@@ -1,0 +1,18 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "0.1.0",
+    "FriendlyName": "FFX Bridge",
+    "Description": "Reads game data from FFX HD Remaster via shared memory for UE5 integration.",
+    "Category": "Rendering",
+    "CreatedBy": "FFXBridge contributors",
+    "CanContainContent": false,
+    "IsBetaVersion": true,
+    "Modules": [
+        {
+            "Name": "FFXBridge",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ]
+}

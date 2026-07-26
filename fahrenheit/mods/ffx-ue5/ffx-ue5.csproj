@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+        <EnableDynamicLoading>true</EnableDynamicLoading>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+        <OutputPath>.\</OutputPath>
+        <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+        <RunAnalyzersDuringLiveAnalysis>false</RunAnalyzersDuringLiveAnalysis>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <AssemblyName>ffx-ue5</AssemblyName>
+        <AssemblyTitle>FFX-UE5 Camera Bridge</AssemblyTitle>
+        <Description>Reads FFX camera data and logs it for UE5 integration.</Description>
+        <Authors>FFXBridge contributors</Authors>
+        <RepositoryUrl>https://github.com/SolomonRFeldman/ffx-ue5-bridge</RepositoryUrl>
+        <InformationalVersion>0.1.0</InformationalVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../../fahrenheit-src/src/core/Fahrenheit.csproj">
+            <Private>false</Private>
+            <ExcludeAssets>runtime;native</ExcludeAssets>
+        </ProjectReference>
+    </ItemGroup>
+
+</Project>

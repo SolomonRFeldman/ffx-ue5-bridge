@@ -1,0 +1,17 @@
+using UnrealBuildTool;
+
+public class FFXBridge : ModuleRules
+{
+    public FFXBridge(ReadOnlyTargetRules Target) : base(Target)
+    {
+        PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
+        CppStandard = CppStandardVersion.Cpp20;
+
+        PublicDependencyModuleNames.AddRange(new string[]
+        {
+            "Core",
+            "CoreUObject",
+            "Engine",
+        });
+    }
+}

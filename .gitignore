@@ -1,0 +1,38 @@
+# Game binaries and DLLs
+*.exe
+*.dll
+*.dll.*
+*.bak
+
+# Game data
+data/
+magicFiles/
+extraction/
+
+# Crash / output logs
+*.dmp
+OUTPUT.TXT
+hook.ini
+hook.log
+
+# Build output
+build/
+
+# Local machine config
+.mcp.json
+
+# Fahrenheit runtime deploy location (built from fahrenheit-src submodule)
+fahrenheit/*
+!fahrenheit/mods/
+
+# Native build artifacts inside mod directory
+fahrenheit/mods/*/build/
+fahrenheit/mods/*/out/
+fahrenheit/mods/*/obj/
+fahrenheit/mods/*/*.pdb
+fahrenheit/mods/*/*.deps.json
+fahrenheit/mods/*/*.runtimeconfig.json
+fahrenheit/mods/*/*.manifest.json
+
+# Claude internal
+.claude/

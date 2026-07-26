@@ -1,0 +1,3 @@
+[submodule "fahrenheit-src"]
+	path = fahrenheit-src
+	url = https://github.com/fahrenheit-crew/fahrenheit
