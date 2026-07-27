@@ -28,13 +28,26 @@ public sealed unsafe class DataSyncModule : FhModule
     private const int OFF_NEARFAR  = 224;
     private const int OFF_FLAGS    = 232;
     private const int OFF_CHARPOS  = 236;
+    private const int OFF_SCENE    = 248;
 
     private const nint ADDR_ACTOR_TABLE = 0x1FC44E4;
     private const nint ACTOR_POS_OFFSET = 0xC;
 
+    private const nint ADDR_SAVE_DATA = 0xD2CA90;
+    private const nint SAVEDATA_ROOM_ID = 0x0;
+    private const nint SAVEDATA_LAST_ROOM_ID = 0x2;
+
+    private const nint ADDR_BTL = 0xD2A8D0;
+    private const nint BTL_BATTLE_STATE = 0x10;
+    private const nint BTL_BATTLE_TRIGGER = 0x12;
+    private const nint ADDR_TO_BTL_EXEC = 0x133C908;
+
+    private ushort _prev_room_id;
+    private byte _prev_battle_state;
+
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        _logger.Info("DataSyncModule::init — FFX-UE5 bridge v3");
+        _logger.Info("DataSyncModule::init — FFX-UE5 bridge v4");
         _logger.Info($"  MMF name={MMF_NAME} size={MMF_SIZE}");
 
         try
@@ -93,7 +106,35 @@ public sealed unsafe class DataSyncModule : FhModule
             chr_z = chrPos[2];
         }
 
-        _logger.Info($"[FFX-UE5] #{_frame_counter} Cam X={pos_x:F1} Y={pos_y:F1} Z={pos_z:F1}  Chr X={chr_x:F1} Y={chr_y:F1} Z={chr_z:F1}");
+        byte* saveData = (byte*)FhUtil.ptr_at<byte>(ADDR_SAVE_DATA);
+        ushort current_room = *(ushort*)(saveData + SAVEDATA_ROOM_ID);
+
+        byte* btl = (byte*)FhUtil.ptr_at<byte>(ADDR_BTL);
+        byte battle_state = *(btl + BTL_BATTLE_STATE);
+        byte battle_trigger = *(btl + BTL_BATTLE_TRIGGER);
+        uint to_btl_exec = *FhUtil.ptr_at<uint>(ADDR_TO_BTL_EXEC);
+
+        uint scene_event = 0;
+        if (current_room != _prev_room_id)
+        {
+            scene_event = 1;
+            _logger.Info($"[FFX-UE5] SCENE: map change {_prev_room_id} -> {current_room}");
+            _prev_room_id = current_room;
+        }
+        if (battle_state != _prev_battle_state)
+        {
+            if (battle_state != 0 && _prev_battle_state == 0)
+            {
+                scene_event = 2;
+                _logger.Info($"[FFX-UE5] SCENE: battle start (state={battle_state}, trigger={battle_trigger}, exec={to_btl_exec}, room={current_room})");
+            }
+            else if (battle_state == 0 && _prev_battle_state != 0)
+            {
+                scene_event = 3;
+                _logger.Info($"[FFX-UE5] SCENE: battle end (room={current_room})");
+            }
+            _prev_battle_state = battle_state;
+        }
 
         if (_accessor != null)
         {
@@ -124,6 +165,9 @@ public sealed unsafe class DataSyncModule : FhModule
             _accessor.Write(OFF_CHARPOS, chr_x);
             _accessor.Write(OFF_CHARPOS + 4, chr_y);
             _accessor.Write(OFF_CHARPOS + 8, chr_z);
+            _accessor.Write(OFF_SCENE, scene_event);
+            _accessor.Write(OFF_SCENE + 4, current_room);
+            _accessor.Write(OFF_SCENE + 6, battle_state);
         }
     }
 
