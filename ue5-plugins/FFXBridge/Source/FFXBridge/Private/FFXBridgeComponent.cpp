@@ -118,67 +118,15 @@ void UFFXBridgeComponent::ActivateCamera()
     }
 }
 
-float UFFXBridgeComponent::GetAxis(const FVector& V, EFFXAxis Axis)
-{
-    switch (Axis)
-    {
-        case EFFXAxis::X:    return V.X;
-        case EFFXAxis::Y:    return V.Y;
-        case EFFXAxis::Z:    return V.Z;
-        case EFFXAxis::NegX: return -V.X;
-        case EFFXAxis::NegY: return -V.Y;
-        case EFFXAxis::NegZ: return -V.Z;
-        default: return 0.f;
-    }
-}
-
-FVector UFFXBridgeComponent::ConvertPos(const FVector& FfxPos) const
-{
-    return FVector(
-        GetAxis(FfxPos, XAxisSource),
-        GetAxis(FfxPos, YAxisSource),
-        GetAxis(FfxPos, ZAxisSource)
-    ) * PositionScale;
-}
-
-FVector UFFXBridgeComponent::ConvertDir(const FVector& FfxDir) const
-{
-    return FVector(
-        GetAxis(FfxDir, XDirSource),
-        GetAxis(FfxDir, YDirSource),
-        GetAxis(FfxDir, ZDirSource)
-    );
-}
-
 void UFFXBridgeComponent::DriveCameraFromData()
 {
-    FVector UE5Pos = ConvertPos(SharedData.WorldPosition);
+    FVector UE5Pos = Converter.ConvertPosition(SharedData.WorldPosition);
+    FRotator UE5Rot = Converter.ConvertRotation(SharedData.ViewMatrix);
 
-    const FMatrix& V = SharedData.ViewMatrix;
-
-    FVector FfxRight(V.M[0][0], V.M[0][1], V.M[0][2]);
-    FVector FfxUp(V.M[1][0], V.M[1][1], V.M[1][2]);
-    FVector FfxFwd(-V.M[2][0], -V.M[2][1], -V.M[2][2]);
-
-    FVector UE5Right = ConvertDir(FfxRight);
-    FVector UE5Up = ConvertDir(FfxUp);
-    FVector UE5Fwd = ConvertDir(FfxFwd);
-
-    FMatrix CamWorld = FMatrix::Identity;
-    CamWorld.SetAxis(0, -UE5Fwd);
-    CamWorld.SetAxis(1, UE5Right);
-    CamWorld.SetAxis(2, UE5Up);
-    CamWorld.SetOrigin(UE5Pos);
-
-    FTransform CamTransform(CamWorld);
-    TargetCamera->SetWorldTransform(CamTransform, false, nullptr, ETeleportType::TeleportPhysics);
-
-    FRotator Rot = CamTransform.GetRotation().Rotator();
-    if (bInvertPitch) Rot.Pitch = -Rot.Pitch;
-    if (bInvertYaw) Rot.Yaw = -Rot.Yaw;
-    TargetCamera->SetWorldRotation(FQuat(Rot));
+    TargetCamera->SetWorldLocation(UE5Pos);
+    TargetCamera->SetWorldRotation(FQuat(UE5Rot));
 
     UE_LOG(LogTemp, Log, TEXT("FFXBridge: pos=(%.3f, %.3f, %.3f) rot=(%.3f, %.3f, %.3f)"),
         UE5Pos.X, UE5Pos.Y, UE5Pos.Z,
-        Rot.Pitch, Rot.Yaw, Rot.Roll);
+        UE5Rot.Pitch, UE5Rot.Yaw, UE5Rot.Roll);
 }

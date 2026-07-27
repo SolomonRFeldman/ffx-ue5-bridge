@@ -3,19 +3,9 @@
 #include "CoreMinimal.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ActorComponent.h"
+#include "FFXCoordinateConverter.h"
 #include "FFXSharedData.h"
 #include "FFXBridgeComponent.generated.h"
-
-UENUM(BlueprintType)
-enum class EFFXAxis : uint8
-{
-    X = 0,
-    Y,
-    Z,
-    NegX,
-    NegY,
-    NegZ,
-};
 
 UCLASS(ClassGroup=(FFX), meta=(BlueprintSpawnableComponent))
 class FFXBRIDGE_API UFFXBridgeComponent : public UActorComponent
@@ -42,31 +32,7 @@ public:
     bool bAutoCreateCamera = true;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion")
-    float PositionScale = 0.01f;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion")
-    EFFXAxis XAxisSource = EFFXAxis::NegZ;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion")
-    EFFXAxis YAxisSource = EFFXAxis::X;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion")
-    EFFXAxis ZAxisSource = EFFXAxis::NegY;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion|Direction")
-    EFFXAxis XDirSource = EFFXAxis::NegZ;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion|Direction")
-    EFFXAxis YDirSource = EFFXAxis::X;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion|Direction")
-    EFFXAxis ZDirSource = EFFXAxis::Y;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion")
-    bool bInvertPitch = true;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion")
-    bool bInvertYaw = false;
+    FFXCoordinateConverter Converter;
 
     UFUNCTION(BlueprintCallable, Category = "FFX Bridge")
     bool GetLatestData(FFXSharedData& OutData);
@@ -80,8 +46,4 @@ private:
     void EnsureCamera();
     void ActivateCamera();
     void DriveCameraFromData();
-
-    FVector ConvertPos(const FVector& FfxPos) const;
-    FVector ConvertDir(const FVector& FfxDir) const;
-    static float GetAxis(const FVector& V, EFFXAxis Axis);
 };
