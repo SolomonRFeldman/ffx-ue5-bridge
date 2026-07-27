@@ -3,17 +3,26 @@ Ideally only change the ffx-ue5 mod, but we forked the Fahrenheit source in case
 
 # Build & Deployment Commands
 
-## Build + Deploy (core + mod)
+## Build Mod (ffx-ue5)
 ```powershell
-.\build.ps1
+.\fahrenheit\mods\ffx-ue5\build.ps1
 # or clean first:
-.\build.ps1 -Clean
+.\fahrenheit\mods\ffx-ue5\build.ps1 -Clean
 ```
 Location: `fahrenheit/mods/ffx-ue5/build.ps1`
 
-- Builds `Fahrenheit.csproj` (core, Release) → `fh.dll`
 - Builds `ffx-ue5.csproj` (mod, x86 Release) → `ffx-ue5.dll`
-- Copies both to `fahrenheit/bin/` (where the game loads from)
+
+## Build Fahrenheit Core (fahrenheit-src)
+```powershell
+.\fahrenheit-src\build.ps1
+# or clean first:
+.\fahrenheit-src\build.ps1 -Clean
+```
+Location: `fahrenheit-src/build.ps1`
+
+- Builds `Fahrenheit.csproj` (core, Release) → `fh.dll`, `fhr.dll`
+- Copies core binaries to `fahrenheit/bin/` (where the game loads from)
 
 ## Deploy UE5 Plugin
 The UE5 plugin is applied by copying it to:
