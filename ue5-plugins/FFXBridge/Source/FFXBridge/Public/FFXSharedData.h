@@ -22,6 +22,8 @@ struct FFXSharedData
     float FarClip = 0.0f;
 
     uint32 Flags = 0;
+
+    FVector CharacterPosition = FVector::ZeroVector;
 };
 
 class FFXSharedMemoryReader
@@ -50,4 +52,5 @@ namespace FFXSharedOffsets
     constexpr int32 Fwd      = 212;
     constexpr int32 NearFar  = 224;
     constexpr int32 Flags    = 232;
+    constexpr int32 CharPos  = 236;
 }

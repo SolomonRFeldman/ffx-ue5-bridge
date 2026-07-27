@@ -95,5 +95,8 @@ bool FFXSharedMemoryReader::Read(FFXSharedData& OutData)
     OutData.FarClip = *reinterpret_cast<const float*>(P + FFXSharedOffsets::NearFar + 4);
     OutData.Flags = *reinterpret_cast<const uint32*>(P + FFXSharedOffsets::Flags);
 
+    const float* CharPosF = reinterpret_cast<const float*>(P + FFXSharedOffsets::CharPos);
+    OutData.CharacterPosition = FVector(CharPosF[0], CharPosF[1], CharPosF[2]);
+
     return true;
 }

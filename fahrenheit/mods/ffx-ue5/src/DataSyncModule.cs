@@ -27,6 +27,10 @@ public sealed unsafe class DataSyncModule : FhModule
     private const int OFF_FWD      = 212;
     private const int OFF_NEARFAR  = 224;
     private const int OFF_FLAGS    = 232;
+    private const int OFF_CHARPOS  = 236;
+
+    private const nint ADDR_ACTOR_TABLE = 0x1FC44E4;
+    private const nint ACTOR_POS_OFFSET = 0xC;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
@@ -58,18 +62,6 @@ public sealed unsafe class DataSyncModule : FhModule
         float* view = FhUtil.ptr_at<float>(0x1F11440);
         float* proj = FhUtil.ptr_at<float>(0x1F11480);
 
-        if (_frame_counter <= 5)
-        {
-            _logger.Info($"[FFX-UE5] #{_frame_counter} View[0..3]  = {FormatRow(view, 0)}");
-            _logger.Info($"[FFX-UE5] #{_frame_counter} View[4..7]  = {FormatRow(view, 4)}");
-            _logger.Info($"[FFX-UE5] #{_frame_counter} View[8..11] = {FormatRow(view, 8)}");
-            _logger.Info($"[FFX-UE5] #{_frame_counter} View[12..15]= {FormatRow(view, 12)}");
-            _logger.Info($"[FFX-UE5] #{_frame_counter} Proj[0..3]  = {FormatRow(proj, 0)}");
-            _logger.Info($"[FFX-UE5] #{_frame_counter} Proj[4..7]  = {FormatRow(proj, 4)}");
-            _logger.Info($"[FFX-UE5] #{_frame_counter} Proj[8..11] = {FormatRow(proj, 8)}");
-            _logger.Info($"[FFX-UE5] #{_frame_counter} Proj[12..15]= {FormatRow(proj, 12)}");
-        }
-
         float pos_x = -(view[0] * view[12] + view[1] * view[13] + view[2] * view[14]);
         float pos_y = -(view[4] * view[12] + view[5] * view[13] + view[6] * view[14]);
         float pos_z = -(view[8] * view[12] + view[9] * view[13] + view[10] * view[14]);
@@ -90,11 +82,18 @@ public sealed unsafe class DataSyncModule : FhModule
 
         uint flags = *FhUtil.ptr_at<uint>(0x1F114F4);
 
-        float ue_x = -pos_z * 0.01f;
-        float ue_y = pos_x * 0.01f;
-        float ue_z = -pos_y * 0.01f;
+        float chr_x = 0, chr_y = 0, chr_z = 0;
+        nint* actorTablePtr = FhUtil.ptr_at<nint>(ADDR_ACTOR_TABLE);
+        nint actorArray = *actorTablePtr;
+        if (actorArray != 0)
+        {
+            float* chrPos = (float*)(actorArray + ACTOR_POS_OFFSET);
+            chr_x = chrPos[0];
+            chr_y = chrPos[1];
+            chr_z = chrPos[2];
+        }
 
-        _logger.Info($"[FFX-UE5] #{_frame_counter} FFX X={pos_x:F1} Y={pos_y:F1} Z={pos_z:F1} -> UE X={ue_x:F3} Y={ue_y:F3} Z={ue_z:F3}");
+        _logger.Info($"[FFX-UE5] #{_frame_counter} Cam X={pos_x:F1} Y={pos_y:F1} Z={pos_z:F1}  Chr X={chr_x:F1} Y={chr_y:F1} Z={chr_z:F1}");
 
         if (_accessor != null)
         {
@@ -122,6 +121,9 @@ public sealed unsafe class DataSyncModule : FhModule
             _accessor.Write(OFF_NEARFAR, near_val);
             _accessor.Write(OFF_NEARFAR + 4, far_val);
             _accessor.Write(OFF_FLAGS, flags);
+            _accessor.Write(OFF_CHARPOS, chr_x);
+            _accessor.Write(OFF_CHARPOS + 4, chr_y);
+            _accessor.Write(OFF_CHARPOS + 8, chr_z);
         }
     }
 
@@ -133,10 +135,5 @@ public sealed unsafe class DataSyncModule : FhModule
         m.M31 = p[8];  m.M32 = p[9];  m.M33 = p[10]; m.M34 = p[11];
         m.M41 = p[12]; m.M42 = p[13]; m.M43 = p[14]; m.M44 = p[15];
         return m;
-    }
-
-    private static string FormatRow(float* p, int offset)
-    {
-        return $"({p[offset]:F6}, {p[offset + 1]:F6}, {p[offset + 2]:F6}, {p[offset + 3]:F6})";
     }
 }
