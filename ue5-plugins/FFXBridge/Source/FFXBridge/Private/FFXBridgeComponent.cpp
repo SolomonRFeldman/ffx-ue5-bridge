@@ -1,4 +1,5 @@
 #include "FFXBridgeComponent.h"
+#include "FFXBridgeHud.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
@@ -20,6 +21,7 @@ void UFFXBridgeComponent::BeginPlay()
 
     EnsureCamera();
     ActivateCamera();
+    SpawnHUD();
 }
 
 void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -128,4 +130,45 @@ void UFFXBridgeComponent::DriveCameraFromData()
 
     FVector UE5Chr = Converter.ConvertPosition(SharedData.CharacterPosition);
     UE_LOG(LogTemp, Log, TEXT("FFXBridge: chr=(%.1f, %.1f, %.1f)"), UE5Chr.X, UE5Chr.Y, UE5Chr.Z);
+}
+
+void UFFXBridgeComponent::SpawnHUD()
+{
+    APlayerController* PC = nullptr;
+    AActor* Owner = GetOwner();
+    if (Owner)
+    {
+        APawn* Pawn = Cast<APawn>(Owner);
+        if (Pawn)
+            PC = Cast<APlayerController>(Pawn->GetController());
+    }
+
+    if (!PC)
+    {
+        for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+        {
+            PC = It->Get();
+            if (PC)
+                break;
+        }
+    }
+
+    if (PC)
+    {
+        AFFXBridgeHud* Hud = PC->GetHUD<AFFXBridgeHud>();
+        if (!Hud)
+        {
+            Hud = PC->GetWorld()->SpawnActor<AFFXBridgeHud>();
+            if (Hud)
+            {
+                Hud->SetReader(&Reader);
+                PC->MyHUD = Hud;
+                UE_LOG(LogTemp, Log, TEXT("FFXBridge: HUD spawned"));
+            }
+        }
+        else
+        {
+            Hud->SetReader(&Reader);
+        }
+    }
 }

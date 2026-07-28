@@ -33,11 +33,43 @@ bool FFXSharedMemoryReader::Open()
         return false;
     }
 
-    UE_LOG(LogTemp, Log, TEXT("FFXBridge: Shared memory opened OK"));
+    UE_LOG(LogTemp, Log, TEXT("FFXBridge: Shared memory opened OK (%d bytes)"), FFX_SHARED_MEMORY_SIZE);
     return true;
 #else
     return false;
 #endif
+}
+
+int32 FFXSharedMemoryReader::ScanUIElements(FFXUIElement* OutElements, int32 MaxElements)
+{
+    if (!MappedPtr || MaxElements <= 0)
+        return 0;
+
+    const uint8* P = static_cast<const uint8*>(MappedPtr);
+    int32 Count = 0;
+
+    for (int32 i = 0; i < MaxElements; i++)
+    {
+        const auto* Raw = reinterpret_cast<const FFXUIElementRaw*>(P + FFX_UI_HEADER_BYTES + i * FFX_UI_ELEMENT_BYTES);
+        if (Raw->Kind != FFX_EK_SHAPE && Raw->Kind != FFX_EK_FONT)
+            break;
+
+        OutElements[Count].Kind = Raw->Kind;
+        OutElements[Count].Arg0 = Raw->Arg0;
+        OutElements[Count].Arg1 = Raw->Arg1;
+        OutElements[Count].A0 = Raw->A0;
+        OutElements[Count].A1 = Raw->A1;
+        OutElements[Count].A2 = Raw->A2;
+        OutElements[Count].A3 = Raw->A3;
+        OutElements[Count].A4 = Raw->A4;
+        OutElements[Count].A5 = Raw->A5;
+        OutElements[Count].T0 = Raw->T0;
+        OutElements[Count].T1 = Raw->T1;
+        OutElements[Count].T2 = Raw->T2;
+        Count++;
+    }
+
+    return Count;
 }
 
 void FFXSharedMemoryReader::Close()

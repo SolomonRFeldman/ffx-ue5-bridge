@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Linq;
@@ -52,8 +51,6 @@ public sealed unsafe class UiStateLogModule : FhModule
     private ulong _cntFont;
     private ulong _cntFnDraw;
     private ulong _cntTexNameHook;
-    private readonly Stopwatch _uptime = new();
-    private double _lastLogSec;
 
     // Per-frame element list
     private readonly object           _frameLock      = new();
@@ -68,8 +65,9 @@ public sealed unsafe class UiStateLogModule : FhModule
     private readonly Dictionary<nint, string>         _fnDrawNames     = new();
     private nint _lastActiveFnDraw;
 
-    // fn_draw retry schedule (menus are lazily allocated)
-    private readonly HashSet<int> _fnDrawRetrySchedule = [1, 2, 4, 8, 16, 32];
+    // Last shape position — filled by h_TOMkpShapeXYWHUV, read by h_TOGetShapTextureName
+    private float _lastShapeX, _lastShapeY, _lastShapeW, _lastShapeH;
+    private int   _lastShapeArg1;
 
     private struct ElementRec
     {
@@ -86,8 +84,6 @@ public sealed unsafe class UiStateLogModule : FhModule
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        _logger.Info("UiStateLogModule::init — minimal UI state logger");
-
         try
         {
             _mmf = MemoryMappedFile.CreateOrOpen(MMF_NAME, MMF_SIZE);
@@ -95,7 +91,6 @@ public sealed unsafe class UiStateLogModule : FhModule
             _accessor.Write(OFF_UI_FRAME,      0UL);
             _accessor.Write(OFF_UI_ELEM_COUNT, 0u);
             _accessor.Write(OFF_UI_GEN,        0UL);
-            _logger.Info($"  MMF ready: capacity={ELEMENT_CAPACITY} ({MMF_SIZE - HEADER_BYTES} bytes)");
         }
         catch (Exception ex)
         {
@@ -104,26 +99,16 @@ public sealed unsafe class UiStateLogModule : FhModule
         }
 
         InstallHooks();
+        DiscoverAndHookFnDraws();
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return true;
     }
 
     private void InstallHooks()
     {
-        if (FFXFhCall.TOMkpShapeXYWHUV.hook(this, h_TOMkpShapeXYWHUV))
-            _logger.Info("  hooked TOMkpShapeXYWHUV");
-        else
-            _logger.Warning("  failed to hook TOMkpShapeXYWHUV");
-
-        if (FFXFhCall.TOMkpCrossExtMesFontLClut.hook(this, h_TOMkpCrossExtMesFontLClut))
-            _logger.Info("  hooked TOMkpCrossExtMesFontLClut");
-        else
-            _logger.Warning("  failed to hook TOMkpCrossExtMesFontLClut");
-
-        if (FFXFhCall.TOGetShapTextureName.hook(this, h_TOGetShapTextureName))
-            _logger.Info("  hooked TOGetShapTextureName");
-        else
-            _logger.Warning("  failed to hook TOGetShapTextureName");
+        FFXFhCall.TOMkpShapeXYWHUV.hook(this, h_TOMkpShapeXYWHUV);
+        FFXFhCall.TOMkpCrossExtMesFontLClut.hook(this, h_TOMkpCrossExtMesFontLClut);
+        FFXFhCall.TOGetShapTextureName.hook(this, h_TOGetShapTextureName);
     }
 
     // --- TkMenu.fn_draw dynamic hooking ---
@@ -153,27 +138,17 @@ public sealed unsafe class UiStateLogModule : FhModule
 
     private void DiscoverAndHookFnDraws()
     {
-        _logger.Info("[fndraw] discovering TkMenu.fn_draw targets...");
-        int hooked = 0, skipped = 0, notReady = 0;
-
         const nint FFX_CODE_LO = 0x00400000;
         const nint FFX_CODE_HI = 0x00C00000;
 
         foreach (var (name, globalAddr) in TkMenuGlobals)
         {
-            if (_fnDrawNames.ContainsValue(name)) { hooked++; continue; }
+            if (_fnDrawNames.ContainsValue(name)) continue;
 
             TkMenu* menu = FhUtil.ptr_at<TkMenu>(globalAddr);
             nint fnDrawAddr = (nint)menu->fn_draw;
-            if (fnDrawAddr == 0) { notReady++; continue; }
-
-            if (fnDrawAddr < FFX_CODE_LO || fnDrawAddr >= FFX_CODE_HI)
-            {
-                if (notReady + skipped <= 3)
-                    _logger.Info($"  [fndraw] {name} fn_draw=0x{fnDrawAddr:X8} out of range, skipping");
-                skipped++;
-                continue;
-            }
+            if (fnDrawAddr == 0) continue;
+            if (fnDrawAddr < FFX_CODE_LO || fnDrawAddr >= FFX_CODE_HI) continue;
 
             _fnDrawNames[fnDrawAddr] = name;
 
@@ -183,20 +158,12 @@ public sealed unsafe class UiStateLogModule : FhModule
             _fnDrawDelegates[fnDrawAddr] = hookDel;
 
             var handle = new FhMethodHandle<d_TkMenuFnDraw>(new FhMethodLocation(fnDrawAddr));
-            if (handle.hook(this, hookDel))
+            if (!handle.hook(this, hookDel))
             {
-                hooked++;
-                _logger.Info($"  [fndraw] hooked {name} fn_draw=0x{fnDrawAddr:X8}");
-            }
-            else
-            {
-                _logger.Warning($"  [fndraw] FAILED to hook {name} fn_draw=0x{fnDrawAddr:X8}");
                 _fnDrawDelegates.Remove(fnDrawAddr);
                 _fnDrawNames.Remove(fnDrawAddr);
             }
         }
-
-        _logger.Info($"[fndraw] done: {hooked} hooked, {skipped} bad, {notReady} not-ready");
     }
 
     private unsafe void h_TkMenuFnDraw(TkMenu* menu, string name, nint fnDrawAddr)
@@ -204,14 +171,7 @@ public sealed unsafe class UiStateLogModule : FhModule
         try
         {
             _cntFnDraw++;
-            nint prev = _lastActiveFnDraw;
             _lastActiveFnDraw = fnDrawAddr;
-
-            if (_cntFnDraw <= 10 || prev != fnDrawAddr)
-            {
-                string prevName = prev != 0 && _fnDrawNames.TryGetValue(prev, out string? pn) ? pn : $"0x{prev:X8}";
-                _logger.Info($"[fndraw] #{_cntFnDraw} {name} menu=0x{(nint)menu:X8} prev={prevName}");
-            }
         }
         catch (Exception ex)
         {
@@ -235,6 +195,8 @@ public sealed unsafe class UiStateLogModule : FhModule
         try
         {
             _cntShape++;
+            _lastShapeX = x; _lastShapeY = y; _lastShapeW = w; _lastShapeH = h;
+            _lastShapeArg1 = arg1;
             AddElement(new ElementRec
             {
                 Kind = EK_SHAPE,
@@ -287,17 +249,16 @@ public sealed unsafe class UiStateLogModule : FhModule
             _cntTexNameHook++;
             byte* ret = FFXFhCall.TOGetShapTextureName.chain_from(h_TOGetShapTextureName).fnptr!(type_id);
 
-            if (_cntTexNameHook <= 40 || (_cntTexNameHook & 0xFF) == 0)
-            {
-                string path = "";
-                if (ret != null)
-                {
-                    int len = 0;
-                    while (len < 512 && ret[len] != 0) len++;
-                    if (len > 0 && len < 512) path = Encoding.UTF8.GetString(ret, len);
-                }
-                _logger.Info($"[texname] #{_cntTexNameHook} typeId=0x{type_id:X4} path={path}");
-            }
+            // string path = "";
+            // if (ret != null)
+            // {
+            //     int len = 0;
+            //     while (len < 512 && ret[len] != 0) len++;
+            //     if (len > 0 && len < 512) path = Encoding.UTF8.GetString(ret, len);
+            // }
+            // _logger.Info($"[ui-snap] #{_cntTexNameHook} typeId=0x{type_id:X4} arg1={_lastShapeArg1} " +
+            //              $"pos=({_lastShapeX:F0},{_lastShapeY:F0}) size=({_lastShapeW:F0}x{_lastShapeH:F0}) " +
+            //              $"path={path}");
 
             return ret;
         }
@@ -438,6 +399,10 @@ public sealed unsafe class UiStateLogModule : FhModule
         for (int i = 0; i < n; i++)
             WriteElement(i * ELEMENT_BYTES + HEADER_BYTES, frameSnapshot[i]);
 
+        long terminatorOff = HEADER_BYTES + n * ELEMENT_BYTES;
+        if (terminatorOff < MMF_SIZE)
+            _accessor.Write(terminatorOff, (byte)0xFF);
+
         _generation++;
         _accessor.Write(OFF_UI_GEN, _generation);
     }
@@ -446,13 +411,6 @@ public sealed unsafe class UiStateLogModule : FhModule
     {
         if (FhGlobal.game_id != FhGameId.FFX) return;
         if (_accessor == null) return;
-
-        if (!_uptime.IsRunning) _uptime.Start();
-        double sec = _uptime.Elapsed.TotalSeconds;
-
-        // Retry fn_draw hooking at intervals (menus are lazily allocated)
-        if (_fnDrawRetrySchedule.Remove((int)sec))
-            DiscoverAndHookFnDraws();
 
         // Snapshot per-frame list
         ElementRec[] frameSnapshot;
@@ -464,58 +422,5 @@ public sealed unsafe class UiStateLogModule : FhModule
         }
 
         CommitSnapshot(frameSnapshot);
-
-        // Log every 60 frames (~2s at 30fps)
-        if (sec - _lastLogSec >= 2.0 && sec > 1.0)
-        {
-            int shapes = 0, fonts = 0;
-            foreach (var el in frameSnapshot)
-            {
-                if (el.Kind == EK_SHAPE) shapes++;
-                else if (el.Kind == EK_FONT) fonts++;
-            }
-
-            _logger.Info($"[ui-snap] frame={_frameCounter} shape={shapes} font={fonts} " +
-                         $"lifetime=[shape:{_cntShape} font:{_cntFont} fn_draw:{_cntFnDraw} texname:{_cntTexNameHook}]");
-
-            // Active menu
-            if (_lastActiveFnDraw != 0 && _fnDrawNames.TryGetValue(_lastActiveFnDraw, out string? menuName))
-                _logger.Info($"[ui-snap]   active menu: {menuName}");
-
-            // Sample decoded texts (up to 4)
-            int fontLogged = 0;
-            foreach (var el in frameSnapshot)
-            {
-                if (el.Kind != EK_FONT || fontLogged >= 4) continue;
-                byte[] raw = new byte[FONT_TEXT_BYTES];
-                BitConverter.GetBytes(el.T0).CopyTo(raw, 0);
-                BitConverter.GetBytes(el.T1).CopyTo(raw, 8);
-                BitConverter.GetBytes(el.T2).CopyTo(raw, 16);
-                string decoded = DecodeTextRaw(raw);
-                if (!string.IsNullOrEmpty(decoded))
-                {
-                    _logger.Info($"[ui-snap]   text: \"{decoded.Replace("\n", "\\n")}\" x={el.A0:F0} y={el.A1:F0} scale={el.A2:F2} color={el.Arg1}");
-                    fontLogged++;
-                }
-            }
-
-            // Log unique arg1 values from shapes
-            var seenArg1 = new Dictionary<int, int>();
-            foreach (var el in frameSnapshot)
-            {
-                if (el.Kind != EK_SHAPE) continue;
-                int a1 = (int)el.Arg0;
-                seenArg1.TryGetValue(a1, out int ac);
-                seenArg1[a1] = ac + 1;
-            }
-            if (seenArg1.Count > 0)
-            {
-                _logger.Info($"[ui-snap]   unique arg1 values: {seenArg1.Count}");
-                foreach (var (a, cnt) in seenArg1.OrderByDescending(x => x.Value).Take(5))
-                    _logger.Info($"[ui-snap]     arg1={a} count={cnt}");
-            }
-
-            _lastLogSec = sec;
-        }
     }
 }

@@ -46,4 +46,5 @@ private:
     void EnsureCamera();
     void ActivateCamera();
     void DriveCameraFromData();
+    void SpawnHUD();
 };
