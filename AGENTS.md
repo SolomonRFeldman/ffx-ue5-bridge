@@ -1,3 +1,14 @@
+# Project
+This project's purpose is to use the native Final Fantasy 10 game to emit game state to an Unreal Engine 5 renderer.
+
+This is comprised of two parts, a Fahrenheit mod called 'ffx-ue5', which intercepts and emits game events and state,
+and a UE5 plugin called FFXBridge, which handles communication on the UE5 side.
+
+First milestone, which is in progress, is to send all asset locations in 3d and 2d space in game, and the file locations on disk,
+to completely render the game in UE5. We will also drive the game's user input from UE5 and eventually shut down the display of the native game.
+
+Then we will begin replacing assets one by one with ones that take advantage of UE5's capabilities.
+
 # Guidance
 Ideally only change the ffx-ue5 mod, but we forked the Fahrenheit source in case it makes more sense to change things there.
 
@@ -11,7 +22,7 @@ Ideally only change the ffx-ue5 mod, but we forked the Fahrenheit source in case
 ```
 Location: `fahrenheit/mods/ffx-ue5/build.ps1`
 
-- Builds `ffx-ue5.csproj` (mod, x86 Release) → `ffx-ue5.dll`
+- Builds `ffx-ue5.csproj` (mod, x86 Release) -> `ffx-ue5.dll`
 
 ## Build Fahrenheit Core (fahrenheit-src)
 ```powershell
@@ -21,7 +32,7 @@ Location: `fahrenheit/mods/ffx-ue5/build.ps1`
 ```
 Location: `fahrenheit-src/build.ps1`
 
-- Builds `Fahrenheit.csproj` (core, Release) → `fh.dll`, `fhr.dll`
+- Builds `Fahrenheit.csproj` (core, Release) -> `fh.dll`, `fhr.dll`
 - Copies core binaries to `fahrenheit/bin/` (where the game loads from)
 
 ## Deploy UE5 Plugin
@@ -35,39 +46,13 @@ Full replace of the file/folder there. No build required.
 fahrenheit\logs\<timestamp>\FfxUe5.UiStateLogModule.log
 ```
 
-# Toolchain
+# Tools
+## Fahrenheit
+Fahrenheit is a reverse-engineering project and mod framework for the Final Fantasy X and X-2 HD Remasters.
+The source code is a sub module under fahrenheit-src. It provides mappings to FFX functions. These mappings mostly live in 
+fahrenheit-src/src/core and for FFX specific functions, in fahrenheit-src/src/core/ffx.
 
-## Disassembler (Capstone, Python)
-**Capstone 5.0.9** (already `pip install`ed in
-Python 3.14) to disassemble `FFX.exe` directly. FFX.exe is 10.6 MB; it's a
-plain 32-bit PE so `rva + image_base` is straightforward to resolve.
+Try to find the functions we need in the Fahrenheit API first, if we can't find them, then resort to Ghidra.
+Once mappings and function calls are mapped out in Ghidra, update fahrenheit-src.
 
-Workflow:
-```python
-import capstone
-with open(r'<game_dir>\FFX.exe', 'rb') as f:
-    data = f.read()
-
-# FFX.exe image base
-IMAGE_BASE = 0x00400000
-# .text section: VA 0x401000..0xXXX000, file offset = VA - 0x400000
-def va_to_off(va): return va - 0x400000
-
-md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-md.detail = True
-
-# Scan the entire .text for `call <target_va>`
-def find_callers(target_va):
-    callers = []
-    # Walk instructions, look for direct call (E8 rel32) where target == target_va
-    for ins in md.disasm(data, IMAGE_BASE):
-        if ins.mnemonic == 'call' and ins.operands and ins.operands[0].type == capstone.x86.X86_OP_IMM:
-            if ins.operands[0].imm == target_va:
-                callers.append(ins.address)
-    return callers
-```
-
-`_disasm_helper.py` (raw byte reader at fixed offsets) is useful for reading known data structures, but for control flow use
-Capstone. Prefer Fahrenheit over raw address poking where possible — use
-`FhUtil.ptr_at<T>(address)` from C# rather than `Marshal.ReadIntPtr` from
-Python.
+## Ghidra MCP
