@@ -127,9 +127,6 @@ void UFFXBridgeComponent::DriveCameraFromData()
 
     TargetCamera->SetWorldLocation(UE5Pos);
     TargetCamera->SetWorldRotation(FQuat(UE5Rot));
-
-    FVector UE5Chr = Converter.ConvertPosition(SharedData.CharacterPosition);
-    UE_LOG(LogTemp, Log, TEXT("FFXBridge: chr=(%.1f, %.1f, %.1f)"), UE5Chr.X, UE5Chr.Y, UE5Chr.Z);
 }
 
 void UFFXBridgeComponent::SpawnHUD()
