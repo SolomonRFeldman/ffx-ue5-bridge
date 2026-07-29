@@ -19,6 +19,8 @@ void UFFXBridgeComponent::BeginPlay()
         UE_LOG(LogTemp, Log, TEXT("FFXBridge: Component connected to shared memory"));
     }
 
+    InputForwarder.Open();
+
     EnsureCamera();
     ActivateCamera();
     SpawnHUD();
@@ -40,12 +42,18 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
             }
         }
     }
+
+    if (bForwardInput && InputForwarder.IsConnected())
+    {
+        InputForwarder.Update(FindPlayerController());
+    }
 }
 
 void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     Reader.Close();
     bIsConnected = false;
+    InputForwarder.Close();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -83,6 +91,27 @@ void UFFXBridgeComponent::EnsureCamera()
     }
 }
 
+APlayerController* UFFXBridgeComponent::FindPlayerController() const
+{
+    AActor* Owner = GetOwner();
+    if (Owner)
+    {
+        if (APawn* Pawn = Cast<APawn>(Owner))
+        {
+            if (APlayerController* PC = Cast<APlayerController>(Pawn->GetController()))
+                return PC;
+        }
+    }
+
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    {
+        if (APlayerController* PC = It->Get())
+            return PC;
+    }
+
+    return nullptr;
+}
+
 void UFFXBridgeComponent::ActivateCamera()
 {
     if (!TargetCamera)
@@ -92,31 +121,11 @@ void UFFXBridgeComponent::ActivateCamera()
     if (!Owner)
         return;
 
-    APawn* Pawn = Cast<APawn>(Owner);
-    if (Pawn)
+    APlayerController* PC = FindPlayerController();
+    if (PC)
     {
-        APlayerController* PC = Cast<APlayerController>(Pawn->GetController());
-        if (PC)
-        {
-            PC->SetViewTarget(Owner);
-            UE_LOG(LogTemp, Log, TEXT("FFXBridge: Set bridge camera as view target"));
-        }
-    }
-
-    if (!Pawn)
-    {
-        APlayerController* PC = nullptr;
-        for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-        {
-            PC = It->Get();
-            if (PC)
-                break;
-        }
-        if (PC)
-        {
-            PC->SetViewTarget(Owner);
-            UE_LOG(LogTemp, Log, TEXT("FFXBridge: Set bridge camera as view target (non-pawn)"));
-        }
+        PC->SetViewTarget(Owner);
+        UE_LOG(LogTemp, Log, TEXT("FFXBridge: Set bridge camera as view target"));
     }
 }
 
@@ -131,25 +140,7 @@ void UFFXBridgeComponent::DriveCameraFromData()
 
 void UFFXBridgeComponent::SpawnHUD()
 {
-    APlayerController* PC = nullptr;
-    AActor* Owner = GetOwner();
-    if (Owner)
-    {
-        APawn* Pawn = Cast<APawn>(Owner);
-        if (Pawn)
-            PC = Cast<APlayerController>(Pawn->GetController());
-    }
-
-    if (!PC)
-    {
-        for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-        {
-            PC = It->Get();
-            if (PC)
-                break;
-        }
-    }
-
+    APlayerController* PC = FindPlayerController();
     if (PC)
     {
         AFFXBridgeHud* Hud = PC->GetHUD<AFFXBridgeHud>();

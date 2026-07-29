@@ -12,6 +12,7 @@ public class FFXBridge : ModuleRules
             "Core",
             "CoreUObject",
             "Engine",
+            "InputCore",
         });
     }
 }

@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/ActorComponent.h"
 #include "FFXCoordinateConverter.h"
+#include "FFXInputForwarder.h"
 #include "FFXSharedData.h"
 #include "FFXBridgeComponent.generated.h"
 
@@ -34,11 +35,18 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Conversion")
     FFXCoordinateConverter Converter;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge|Input")
+    bool bForwardInput = true;
+
+    UFUNCTION(BlueprintPure, Category = "FFX Bridge|Input")
+    bool IsInputConnected() const { return InputForwarder.IsConnected(); }
+
     UFUNCTION(BlueprintCallable, Category = "FFX Bridge")
     bool GetLatestData(FFXSharedData& OutData);
 
 private:
     FFXSharedMemoryReader Reader;
+    FFXInputForwarder InputForwarder;
 
     UPROPERTY()
     TObjectPtr<UCameraComponent> TargetCamera;
@@ -47,4 +55,5 @@ private:
     void ActivateCamera();
     void DriveCameraFromData();
     void SpawnHUD();
+    APlayerController* FindPlayerController() const;
 };
