@@ -74,4 +74,4 @@ Write-Host "=== Done ===" -ForegroundColor Green
 Write-Host "  Mod:   $dllPath ($machineName, $((Get-Item $dllPath).Length / 1KB) KB)"
 Write-Host ""
 Write-Host "Launch FFX to test. Logs:"
-Write-Host "  fahrenheit\logs\<timestamp>\FfxUe5.UiStateLogModule.log"
+Write-Host "  fahrenheit\logs\<timestamp>\FfxUe5.UiMirrorModule.log"

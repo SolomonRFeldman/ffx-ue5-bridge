@@ -2,9 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
-#include "FFXSharedData.h"
+#include "Engine/Texture2D.h"
+#include "FFXMirrorTexture.h"
+#include "FFXMirrorTextureImporter.h"
 #include "FFXBridgeHud.generated.h"
 
+// Draws the FFX mod's live mirror of its own composited UI full-screen every frame.
 UCLASS()
 class FFXBRIDGE_API AFFXBridgeHud : public AHUD
 {
@@ -13,11 +16,12 @@ class FFXBRIDGE_API AFFXBridgeHud : public AHUD
 public:
     virtual void DrawHUD() override;
 
-    void SetReader(FFXSharedMemoryReader* InReader) { Reader = InReader; }
-
 private:
-    FFXSharedMemoryReader* Reader = nullptr;
+    UPROPERTY()
+    TObjectPtr<UFFXMirrorTexture> MirrorTexture;
 
-    FLinearColor GetColorForElement(const FFXUIElement& Elem) const;
-    void DrawElement(const FFXUIElement& Elem, float ScaleX, float ScaleY);
+    FFXMirrorTextureImporter MirrorTextureImporter;
+    float LastMirrorAcquireAttemptTime = -1000.0f;
+
+    void RetryAcquireMirrorTexture();
 };

@@ -15,8 +15,8 @@ public sealed unsafe class DataSyncModule : FhModule
     private MemoryMappedFile? _mmf;
     private MemoryMappedViewAccessor? _accessor;
 
-    private const string MMF_NAME = UiStateLogModule.MMF_NAME;
-    private const int MMF_SIZE = UiStateLogModule.MMF_SIZE;
+    private const string MMF_NAME = "FFX_UE5_Data";
+    private const int MMF_SIZE = 256 + 4096 * 64;
 
     private const int OFF_FRAME    = 0;
     private const int OFF_DELTA    = 4;

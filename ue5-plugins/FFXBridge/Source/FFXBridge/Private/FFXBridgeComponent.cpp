@@ -149,14 +149,9 @@ void UFFXBridgeComponent::SpawnHUD()
             Hud = PC->GetWorld()->SpawnActor<AFFXBridgeHud>();
             if (Hud)
             {
-                Hud->SetReader(&Reader);
                 PC->MyHUD = Hud;
                 UE_LOG(LogTemp, Log, TEXT("FFXBridge: HUD spawned"));
             }
-        }
-        else
-        {
-            Hud->SetReader(&Reader);
         }
     }
 }
