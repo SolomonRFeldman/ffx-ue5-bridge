@@ -43,7 +43,8 @@ Full replace of the file/folder there. No build required.
 
 ## Logs
 ```
-fahrenheit\logs\<timestamp>\FfxUe5.UiStateLogModule.log
+fahrenheit\logs\<timestamp>\FfxUe5.UiMirrorModule.log
+fahrenheit\logs\<timestamp>\FfxUe5.DataSyncModule.log
 ```
 
 # Tools
@@ -56,3 +57,8 @@ Try to find the functions we need in the Fahrenheit API first, if we can't find 
 Once mappings and function calls are mapped out in Ghidra, update fahrenheit-src.
 
 ## Ghidra MCP
+
+## Coding Practices
+Follow Object Oriented Programming, Single Responsibility Principle, Composition over Inheritance, Dependency Injection, self describing code, with proper variable and method names, rather then comments etc.
+
+An exception is made for proof of concept exploratory work.
