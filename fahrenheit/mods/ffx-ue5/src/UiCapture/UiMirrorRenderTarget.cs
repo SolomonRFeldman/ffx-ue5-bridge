@@ -15,15 +15,13 @@ internal sealed unsafe class UiMirrorRenderTarget
     private const uint Width  = 2560;
     private const uint Height = 1440;
     private const string SharedName = "FFX_UE5_UIMirror";
-    private const uint GenericAllAccess = 0x10000000;
-
-    private static readonly Guid IID_IDXGIResource1 = new("30961379-4609-4a41-998e-54fe567ee0c1");
 
     private readonly FhLogger _logger;
 
     private ID3D11Device*           _device;
     private ID3D11Texture2D*        _texture;
     private ID3D11RenderTargetView* _renderTargetView;
+    private nint                    _sharedHandle;
 
     public UiMirrorRenderTarget(FhLogger logger) => _logger = logger;
 
@@ -111,25 +109,10 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     private void ExportSharedHandle(ID3D11Texture2D* texture)
     {
-        Guid iid = IID_IDXGIResource1;
-        void* dxgiResource = null;
-        int qiHr = FfxD3D11Calls.ComQueryInterface((nint)texture).fnptr!((nint)texture, &iid, &dxgiResource);
-        if (qiHr < 0 || dxgiResource == null)
+        if (!SharedResourceHandle.TryExport(
+                (ID3D11Resource*)texture, SharedName, out _sharedHandle, out HRESULT hr))
         {
-            _logger.Warning($"[ui-mirror] QueryInterface(IDXGIResource1) failed: 0x{qiHr:X8}");
-            return;
+            _logger.Warning($"[ui-mirror] Sharing '{SharedName}' failed: 0x{(uint)hr:X8}");
         }
-
-        HRESULT hr;
-        nint sharedHandle = 0;
-        fixed (char* name = SharedName)
-        {
-            hr = FfxD3D11Calls.DXGI_IDXGIResource1_CreateSharedHandle((nint)dxgiResource)
-                .fnptr!((nint)dxgiResource, 0, GenericAllAccess, name, &sharedHandle);
-        }
-        FfxD3D11Calls.ComRelease((nint)dxgiResource).fnptr!((nint)dxgiResource);
-
-        if (hr != HRESULT.S_OK || sharedHandle == 0)
-            _logger.Warning($"[ui-mirror] CreateSharedHandle failed: 0x{(uint)hr:X8}");
     }
 }

@@ -44,7 +44,7 @@ struct FFXInputState
 
 // Writes FFXInputState into a named shared memory section that the FFX mod's
 // FfxInputSyncModule reads every native frame and forwards to FfxInput. This is the reverse
-// direction of FFXSharedMemoryReader (FFXSharedData.h): UE5 is the writer here, FFX is the
+// direction of the geometry stream: UE5 is the writer here, FFX is the
 // reader.
 class FFXSharedInputWriter
 {

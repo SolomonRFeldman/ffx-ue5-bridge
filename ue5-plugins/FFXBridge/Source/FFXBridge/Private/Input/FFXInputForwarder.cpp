@@ -1,4 +1,4 @@
-#include "FFXInputForwarder.h"
+#include "Input/FFXInputForwarder.h"
 #include "GameFramework/PlayerController.h"
 
 bool FFXInputForwarder::Open()

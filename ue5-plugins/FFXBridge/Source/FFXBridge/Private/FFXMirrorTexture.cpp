@@ -8,10 +8,11 @@
 class FFXMirrorTextureResource final : public FTextureResource
 {
 public:
-    FFXMirrorTextureResource(FTextureRHIRef InExternalTextureRHI, uint32 InSizeX, uint32 InSizeY)
+    FFXMirrorTextureResource(FTextureRHIRef InExternalTextureRHI, uint32 InSizeX, uint32 InSizeY, bool bInWrap)
         : ExternalTextureRHI(MoveTemp(InExternalTextureRHI))
         , SizeX(InSizeX)
         , SizeY(InSizeY)
+        , bWrap(bInWrap)
     {
     }
 
@@ -20,7 +21,11 @@ public:
         TextureRHI = ExternalTextureRHI;
         TextureRHI->SetName(TEXT("FFXMirrorTexture"));
 
-        FSamplerStateInitializerRHI SamplerStateInitializer(SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp);
+        // Wrapping matters for scene geometry: tiling surfaces address far outside 0..1, and
+        // clamping collapses every such sample onto the edge texel, smearing it across the surface.
+        const ESamplerAddressMode AddressMode = bWrap ? AM_Wrap : AM_Clamp;
+
+        FSamplerStateInitializerRHI SamplerStateInitializer(SF_Bilinear, AddressMode, AddressMode, AddressMode);
         SamplerStateRHI = GetOrCreateSamplerState(SamplerStateInitializer);
 
         RHICmdList.UpdateTextureReference(GetTextureReference(), TextureRHI);
@@ -41,6 +46,7 @@ private:
     FTextureRHIRef ExternalTextureRHI;
     uint32 SizeX;
     uint32 SizeY;
+    bool bWrap;
 };
 
 void UFFXMirrorTexture::SetExternalTextureRHI(FTextureRHIRef InTextureRHI, uint32 InSizeX, uint32 InSizeY)
@@ -57,5 +63,5 @@ FTextureResource* UFFXMirrorTexture::CreateResource()
     {
         return nullptr;
     }
-    return new FFXMirrorTextureResource(ExternalTextureRHI, SizeX, SizeY);
+    return new FFXMirrorTextureResource(ExternalTextureRHI, SizeX, SizeY, bWrapAddressing);
 }

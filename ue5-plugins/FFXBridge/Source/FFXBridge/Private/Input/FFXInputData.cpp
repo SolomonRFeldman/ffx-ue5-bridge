@@ -1,4 +1,4 @@
-#include "FFXInputData.h"
+#include "Input/FFXInputData.h"
 
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"

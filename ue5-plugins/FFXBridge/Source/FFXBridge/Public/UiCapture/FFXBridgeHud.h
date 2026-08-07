@@ -4,7 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "Engine/Texture2D.h"
 #include "FFXMirrorTexture.h"
-#include "FFXMirrorTextureImporter.h"
+#include "UiCapture/FFXMirrorTextureImporter.h"
 #include "FFXBridgeHud.generated.h"
 
 // Draws the FFX mod's live mirror of its own composited UI full-screen every frame.

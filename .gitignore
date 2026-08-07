@@ -25,7 +25,11 @@ build/
 fahrenheit/*
 !fahrenheit/mods/
 
+# Compiled shader bytecode - generated from the .hlsl by the mod's build
+*.cso
+
 # Native build artifacts inside mod directory
+fahrenheit/mods/*/build-logs/
 fahrenheit/mods/*/build/
 fahrenheit/mods/*/out/
 fahrenheit/mods/*/obj/
@@ -36,3 +40,4 @@ fahrenheit/mods/*/*.manifest.json
 
 # Claude internal
 .claude/
+

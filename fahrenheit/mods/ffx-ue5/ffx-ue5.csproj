@@ -16,12 +16,47 @@
 
     <PropertyGroup>
         <AssemblyName>ffx-ue5</AssemblyName>
-        <AssemblyTitle>FFX-UE5 Camera Bridge</AssemblyTitle>
-        <Description>Reads FFX camera data and logs it for UE5 integration.</Description>
+        <AssemblyTitle>FFX-UE5 Scene Bridge</AssemblyTitle>
+        <Description>Captures FFX scene geometry, textures and camera and publishes them to UE5.</Description>
         <Authors>FFXBridge contributors</Authors>
         <RepositoryUrl>https://github.com/SolomonRFeldman/ffx-ue5-bridge</RepositoryUrl>
         <InformationalVersion>0.1.0</InformationalVersion>
     </PropertyGroup>
+
+    <!-- The pack shader is embedded as bytecode so the mod carries its own copy rather than
+         depending on d3dcompiler at runtime or a loose file next to the DLL. The .cso is a build
+         artifact compiled from the .hlsl below and is not source-controlled - the .hlsl is the only
+         source of truth, so the two cannot drift. -->
+    <ItemGroup>
+        <EmbeddedResource Include="shaders\SceneGeometryPack.cso">
+            <LogicalName>SceneGeometryPack.cso</LogicalName>
+        </EmbeddedResource>
+    </ItemGroup>
+
+    <Target Name="LocatePackShaderCompiler">
+        <ItemGroup>
+            <PackShaderCompilerCandidate Include="$(MSBuildProgramFiles32)\Windows Kits\10\bin\*\x64\fxc.exe" />
+            <PackShaderCompilerCandidate Include="$(ProgramW6432)\Windows Kits\10\bin\*\x64\fxc.exe" />
+        </ItemGroup>
+        <!-- Batches over the candidates; the last assignment wins, i.e. the highest SDK version. -->
+        <PropertyGroup>
+            <PackShaderCompiler>%(PackShaderCompilerCandidate.FullPath)</PackShaderCompiler>
+        </PropertyGroup>
+    </Target>
+
+    <!-- Inputs/Outputs keep this incremental, so a missing fxc only breaks builds that actually
+         need to recompile the shader. -->
+    <Target Name="CompilePackShader"
+            BeforeTargets="PrepareForBuild"
+            DependsOnTargets="LocatePackShaderCompiler"
+            Inputs="shaders\SceneGeometryPack.hlsl"
+            Outputs="shaders\SceneGeometryPack.cso">
+        <Error Condition="'$(PackShaderCompiler)' == ''"
+               Text="fxc.exe not found under 'Windows Kits\10\bin\*\x64'. Install the Windows SDK, or compile it manually: fxc /T cs_5_0 /E main /O3 /Fo shaders\SceneGeometryPack.cso shaders\SceneGeometryPack.hlsl" />
+        <Message Importance="high" Text="  Compiling SceneGeometryPack.hlsl with $(PackShaderCompiler)" />
+        <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
+              Command="&quot;$(PackShaderCompiler)&quot; /nologo /T cs_5_0 /E main /O3 /Fo shaders\SceneGeometryPack.cso shaders\SceneGeometryPack.hlsl" />
+    </Target>
 
     <ItemGroup>
         <ProjectReference Include="../../../fahrenheit-src/src/core/Fahrenheit.csproj">

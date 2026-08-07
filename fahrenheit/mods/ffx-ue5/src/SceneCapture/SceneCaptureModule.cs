@@ -1,0 +1,64 @@
+using System.IO;
+
+using Windows.Win32.Graphics.Direct3D11;
+
+using Fahrenheit;
+using Fahrenheit.Events;
+
+namespace FfxUe5;
+
+// Wires SceneDrawCapture into Fahrenheit's rendering events. Nothing here is asset- or
+// shader-specific: the GPU has already resolved skinning, and textures are whatever was bound.
+[FhLoad(FhGameId.FFX | FhGameId.FFX2)]
+public sealed unsafe class SceneCaptureModule : FhModule
+{
+    private readonly SceneDrawCapture _capture;
+
+    public SceneCaptureModule()
+    {
+        _capture = new SceneDrawCapture(_logger);
+    }
+
+    public override bool init(FhModContext mod_context, FileStream global_state_file)
+    {
+        FhApi.Events.Common.Rendering.DrawIndexed.subscribe(on_draw_indexed);
+        FhApi.Events.Common.Rendering.VertexShaderCreated.subscribe(on_vertex_shader_created);
+        FhApi.Events.Common.Rendering.PixelShaderCreated.subscribe(on_pixel_shader_created);
+        FhApi.Events.Common.Rendering.TextureCreated.subscribe(on_texture_created);
+        FhApi.Events.Common.Rendering.PresentCalled.subscribe(on_present_called);
+        FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
+        return true;
+    }
+
+    private void on_vertex_shader_created(VertexShaderCreatedEventArgs e)
+    {
+        _capture.OnVertexShaderCreated(e);
+    }
+
+    private void on_pixel_shader_created(PixelShaderCreatedEventArgs e)
+    {
+        _capture.OnPixelShaderCreated(e);
+    }
+
+    private void on_texture_created(TextureCreatedEventArgs e)
+    {
+        _capture.OnTextureCreated(e);
+    }
+
+    private void on_draw_indexed(UiDrawIndexedEventArgs e)
+    {
+        var deviceContext = (ID3D11DeviceContext*)e.DeviceContext;
+
+        _capture.OnDrawIndexed(deviceContext, e.IndexCount, e.StartIndexLocation, e.BaseVertexLocation);
+    }
+
+    private void on_present_called(PresentCalledEventArgs e)
+    {
+        _capture.FinalizeAtPresent();
+    }
+
+    private void on_post_update(UpdateLoopEventArgs e)
+    {
+        _capture.AdvanceLifecycle();
+    }
+}

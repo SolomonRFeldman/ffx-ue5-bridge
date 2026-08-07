@@ -1,14 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "FFXInputData.h"
+#include "Input/FFXInputData.h"
 
 class APlayerController;
 
 // Reads an APlayerController's raw controller/keyboard state each tick, translates it into
 // FFX's button wire format, and writes it to shared memory via FFXSharedInputWriter. Owns its
 // own connection state - UFFXBridgeComponent just owns an instance of this and calls
-// Open/Update/Close, the same way it owns a separate FFXSharedMemoryReader for the opposite
+// Open/Update/Close, the counterpart to the FFX-to-UE5 geometry stream flowing the opposite
 // (FFX -> UE5) data direction.
 class FFXBRIDGE_API FFXInputForwarder
 {

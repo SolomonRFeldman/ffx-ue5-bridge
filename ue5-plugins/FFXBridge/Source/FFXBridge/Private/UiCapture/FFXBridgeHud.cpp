@@ -1,4 +1,4 @@
-#include "FFXBridgeHud.h"
+#include "UiCapture/FFXBridgeHud.h"
 #include "Engine/Canvas.h"
 
 void AFFXBridgeHud::DrawHUD()

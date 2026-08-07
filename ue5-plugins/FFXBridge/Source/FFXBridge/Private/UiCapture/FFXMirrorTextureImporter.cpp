@@ -1,4 +1,4 @@
-#include "FFXMirrorTextureImporter.h"
+#include "UiCapture/FFXMirrorTextureImporter.h"
 
 #if PLATFORM_WINDOWS
 #include "ID3D12DynamicRHI.h"

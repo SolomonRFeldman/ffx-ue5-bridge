@@ -15,6 +15,7 @@ public class FFXBridge : ModuleRules
             "InputCore",
             "RHI",
             "RenderCore",
+            "ProceduralMeshComponent",
         });
 
         // Bot: ID3D12DynamicRHI opens the mod's shared D3D11 textures on UE5's D3D12 device.

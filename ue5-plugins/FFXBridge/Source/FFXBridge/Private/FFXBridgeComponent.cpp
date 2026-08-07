@@ -1,6 +1,9 @@
 #include "FFXBridgeComponent.h"
-#include "FFXBridgeHud.h"
+#include "UiCapture/FFXBridgeHud.h"
+#include "SceneCapture/FFXSceneGeometryComponent.h"
+#include "SceneCapture/FFXWorldTransform.h"
 #include "Camera/CameraComponent.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 
@@ -13,11 +16,6 @@ UFFXBridgeComponent::UFFXBridgeComponent()
 void UFFXBridgeComponent::BeginPlay()
 {
     Super::BeginPlay();
-    bIsConnected = Reader.Open();
-    if (bIsConnected)
-    {
-        UE_LOG(LogTemp, Log, TEXT("FFXBridge: Component connected to shared memory"));
-    }
 
     InputForwarder.Open();
 
@@ -30,16 +28,12 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-    if (bIsConnected)
+    if (bDriveCamera)
     {
-        bool bNewData = Reader.Read(SharedData);
-        if (bNewData && bDriveCamera)
+        EnsureCamera();
+        if (TargetCamera)
         {
-            EnsureCamera();
-            if (TargetCamera)
-            {
-                DriveCameraFromData();
-            }
+            DriveCamera();
         }
     }
 
@@ -51,18 +45,8 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    Reader.Close();
-    bIsConnected = false;
     InputForwarder.Close();
     Super::EndPlay(EndPlayReason);
-}
-
-bool UFFXBridgeComponent::GetLatestData(FFXSharedData& OutData)
-{
-    if (!bIsConnected)
-        return false;
-    OutData = SharedData;
-    return true;
 }
 
 void UFFXBridgeComponent::EnsureCamera()
@@ -129,13 +113,63 @@ void UFFXBridgeComponent::ActivateCamera()
     }
 }
 
-void UFFXBridgeComponent::DriveCameraFromData()
+void UFFXBridgeComponent::DriveCamera()
 {
-    FVector UE5Pos = Converter.ConvertPosition(SharedData.WorldPosition);
-    FRotator UE5Rot = Converter.ConvertRotation(SharedData.ViewMatrix);
+    if (!bSearchedForStreamSource)
+    {
+        bSearchedForStreamSource = true;
+        for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+        {
+            if (UFFXSceneGeometryComponent* Found = It->FindComponentByClass<UFFXSceneGeometryComponent>())
+            {
+                StreamCameraSource = Found;
 
-    TargetCamera->SetWorldLocation(UE5Pos);
-    TargetCamera->SetWorldRotation(FQuat(UE5Rot));
+                PrimaryComponentTick.AddPrerequisite(Found, Found->PrimaryComponentTick);
+                break;
+            }
+        }
+    }
+
+    if (UFFXSceneGeometryComponent* Source = StreamCameraSource.Get())
+    {
+        UFFXSceneGeometryComponent::FStreamCamera Camera;
+        if (Source->GetStreamCamera(Camera, StreamCameraRevision))
+        {
+            ApplyCameraSample(ConvertCameraSample(
+                Camera.ViewForward, Camera.ViewUp, Camera.EyePosition, Camera.ProjectionM00));
+        }
+    }
+}
+
+UFFXBridgeComponent::FCameraSample UFFXBridgeComponent::ConvertCameraSample(
+    const FVector& ViewForward, const FVector& ViewUp, const FVector& EyePosition,
+    double ProjectionM00) const
+{
+    constexpr float DirectionSign = FFXWorldTransform::DirectionSign;
+
+    const FQuat World = FFXWorldTransform::Rotation();
+    const FVector FwdUe = World.RotateVector(ViewForward * DirectionSign);
+    const FVector UpUe  = World.RotateVector(ViewUp * DirectionSign);
+
+    FCameraSample Sample;
+    Sample.Position = World.RotateVector(EyePosition * FFXWorldTransform::PositionScale);
+    Sample.Rotation = FRotationMatrix::MakeFromXZ(FwdUe, UpUe).ToQuat();
+
+    Sample.FieldOfView = ProjectionM00 > KINDA_SMALL_NUMBER
+        ? static_cast<float>(2.0 * FMath::RadiansToDegrees(FMath::Atan(1.0 / ProjectionM00)))
+        : 0.0f;
+
+    return Sample;
+}
+
+void UFFXBridgeComponent::ApplyCameraSample(const FCameraSample& Sample)
+{
+    TargetCamera->SetWorldLocation(Sample.Position);
+    TargetCamera->SetWorldRotation(Sample.Rotation);
+    if (Sample.FieldOfView > 0.0f)
+    {
+        TargetCamera->SetFieldOfView(Sample.FieldOfView);
+    }
 }
 
 void UFFXBridgeComponent::SpawnHUD()
