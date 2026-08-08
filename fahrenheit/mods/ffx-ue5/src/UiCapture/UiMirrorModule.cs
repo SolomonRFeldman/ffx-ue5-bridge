@@ -17,7 +17,7 @@ public sealed class UiMirrorModule : FhModule
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
+        FhApi.Events.Common.Rendering.PresentCalled.subscribe(on_present_called);
         FhApi.Events.Common.Rendering.DrawIndexed.subscribe(on_draw_indexed);
         FhApi.Events.Common.Rendering.PixelShaderCreated.subscribe(on_pixel_shader_created);
         return true;
@@ -33,9 +33,5 @@ public sealed class UiMirrorModule : FhModule
         _renderer.Draw(e);
     }
 
-    private void on_post_update(UpdateLoopEventArgs e)
-    {
-        if (FhGlobal.game_id != FhGameId.FFX) return;
-        _renderer.BeginFrame();
-    }
+    private void on_present_called(PresentCalledEventArgs e) => _renderer.EndFrame();
 }

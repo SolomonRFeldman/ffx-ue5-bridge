@@ -8,8 +8,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Owns the private, cross-process-shared D3D11 render target that UE5's FFXBridge plugin imports
-// by name to display FFX's mirrored UI.
+// Owns the D3D11 render target the mirrored UI is drawn into, and the cross-process-shared texture
+// UE5's FFXBridge plugin imports by name; Publish copies the finished frame from one to the other.
 internal sealed unsafe class UiMirrorRenderTarget
 {
     private const uint Width  = 2560;
@@ -19,7 +19,8 @@ internal sealed unsafe class UiMirrorRenderTarget
     private readonly FhLogger _logger;
 
     private ID3D11Device*           _device;
-    private ID3D11Texture2D*        _texture;
+    private ID3D11Texture2D*        _drawTexture;
+    private ID3D11Texture2D*        _sharedTexture;
     private ID3D11RenderTargetView* _renderTargetView;
     private nint                    _sharedHandle;
 
@@ -35,27 +36,39 @@ internal sealed unsafe class UiMirrorRenderTarget
         ID3D11Device* device = GetOwningDevice(deviceContext);
         if (device == null) return false;
 
-        ID3D11Texture2D* texture = CreateSharedTexture(device);
-        if (texture == null)
-        {
-            FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
-            return false;
-        }
+        ID3D11Texture2D* drawTexture = CreateTexture(device, sharable: false);
+        ID3D11Texture2D* sharedTexture = drawTexture != null ? CreateTexture(device, sharable: true) : null;
+        ID3D11RenderTargetView* renderTargetView =
+            sharedTexture != null ? CreateRenderTargetView(device, drawTexture) : null;
 
-        ID3D11RenderTargetView* renderTargetView = CreateRenderTargetView(device, texture);
         if (renderTargetView == null)
         {
-            FfxD3D11Calls.ComRelease((nint)texture).fnptr!((nint)texture);
-            FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
+            Release((nint)sharedTexture);
+            Release((nint)drawTexture);
+            Release((nint)device);
             return false;
         }
 
-        ExportSharedHandle(texture);
+        ExportSharedHandle(sharedTexture);
 
         _device           = device;
-        _texture          = texture;
+        _drawTexture      = drawTexture;
+        _sharedTexture    = sharedTexture;
         _renderTargetView = renderTargetView;
         return true;
+    }
+
+    public void Publish(ID3D11DeviceContext* deviceContext)
+    {
+        if (_sharedTexture == null || _drawTexture == null) return;
+
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
+            .fnptr!(deviceContext, (ID3D11Resource*)_sharedTexture, (ID3D11Resource*)_drawTexture);
+    }
+
+    private static void Release(nint resource)
+    {
+        if (resource != 0) FfxD3D11Calls.ComRelease(resource).fnptr!(resource);
     }
 
     private ID3D11Device* GetOwningDevice(ID3D11DeviceContext* deviceContext)
@@ -67,7 +80,7 @@ internal sealed unsafe class UiMirrorRenderTarget
         return device;
     }
 
-    private ID3D11Texture2D* CreateSharedTexture(ID3D11Device* device)
+    private ID3D11Texture2D* CreateTexture(ID3D11Device* device, bool sharable)
     {
         var desc = new D3D11_TEXTURE2D_DESC
         {
@@ -80,15 +93,17 @@ internal sealed unsafe class UiMirrorRenderTarget
             Usage          = D3D11_USAGE.D3D11_USAGE_DEFAULT,
             BindFlags      = D3D11_BIND_FLAG.D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE,
             CPUAccessFlags = 0,
-            MiscFlags      = D3D11_RESOURCE_MISC_FLAG.D3D11_RESOURCE_MISC_SHARED
-                            | D3D11_RESOURCE_MISC_FLAG.D3D11_RESOURCE_MISC_SHARED_NTHANDLE,
+            MiscFlags      = sharable
+                ? D3D11_RESOURCE_MISC_FLAG.D3D11_RESOURCE_MISC_SHARED
+                    | D3D11_RESOURCE_MISC_FLAG.D3D11_RESOURCE_MISC_SHARED_NTHANDLE
+                : 0,
         };
 
         ID3D11Texture2D* texture = null;
         HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D(device).fnptr!(device, &desc, null, &texture);
         if (hr != HRESULT.S_OK || texture == null)
         {
-            _logger.Warning($"[ui-mirror] CreateTexture2D failed: 0x{(uint)hr:X8}");
+            _logger.Warning($"[ui-mirror] CreateTexture2D (sharable: {sharable}) failed: 0x{(uint)hr:X8}");
             return null;
         }
         return texture;

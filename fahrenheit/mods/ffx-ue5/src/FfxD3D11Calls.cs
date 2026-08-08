@@ -480,4 +480,13 @@ internal static unsafe class FfxD3D11Calls
     public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CopySubresourceRegion> D3D11_ID3D11DeviceContext_CopySubresourceRegion
         (ID3D11DeviceContext* ptr_device_context)
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[46]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CopyResource(
+        ID3D11DeviceContext* pDeviceContext,
+        ID3D11Resource*      pDstResource,
+        ID3D11Resource*      pSrcResource);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CopyResource> D3D11_ID3D11DeviceContext_CopyResource
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[47]));
 }

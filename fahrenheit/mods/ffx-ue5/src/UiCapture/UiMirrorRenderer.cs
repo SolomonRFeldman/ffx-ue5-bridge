@@ -16,6 +16,7 @@ internal sealed unsafe class UiMirrorRenderer
     private readonly UiMirrorRenderTarget _target;
     private readonly AlphaMaxBlendStateCache _blendStates;
 
+    private ID3D11DeviceContext* _lastDrawContext;
     private bool _clearedThisFrame;
     private ulong _errorCount;
 
@@ -27,8 +28,6 @@ internal sealed unsafe class UiMirrorRenderer
     }
 
     public bool IsDrawing { get; private set; }
-
-    public void BeginFrame() => _clearedThisFrame = false;
 
     public void Draw(UiDrawIndexedEventArgs e)
     {
@@ -48,11 +47,18 @@ internal sealed unsafe class UiMirrorRenderer
         }
     }
 
+    public void EndFrame()
+    {
+        if (_clearedThisFrame && _lastDrawContext != null) _target.Publish(_lastDrawContext);
+        _clearedThisFrame = false;
+    }
+
     private void DrawCore(UiDrawIndexedEventArgs e)
     {
         var deviceContext = (ID3D11DeviceContext*)e.DeviceContext;
         if (!_target.EnsureCreated(deviceContext)) return;
 
+        _lastDrawContext = deviceContext;
         ClearTargetOnce(deviceContext);
 
         ID3D11RenderTargetView* savedRtv = null;
