@@ -1,8 +1,8 @@
-// Packs captured stream-output vertices into the shared texture UE5 reads. Each 20-byte canonical
+// Packs captured stream-output vertices into the shared texture UE5 reads. Each 32-byte canonical
 // vertex is exactly two RGBA32F texels:
 //
 //   texel 0: position.xyz, uv.x
-//   texel 1: uv.y, 0, 0, 0
+//   texel 1: uv.y, color.rgb
 //
 // Row 0 is reserved for the header/draw table/camera tail; vertex texels begin at row 1.
 
@@ -65,6 +65,7 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
     // ByteAddressBuffer loads return raw bits; asfloat reinterprets without converting.
     const float3 Position = asfloat(SourceVertices.Load3(ByteBase +  0));
     const float2 Uv       = asfloat(SourceVertices.Load2(ByteBase + 12));
+    const float3 Color    = asfloat(SourceVertices.Load3(ByteBase + 20));
 
     const uint FirstTexel = VertexIndex * TexelsPerVertex;
 
@@ -72,5 +73,5 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
     const uint2 TexelB = uint2((FirstTexel + 1) % TextureWidth, FirstVertexRow + ((FirstTexel + 1) / TextureWidth));
 
     Destination[TexelA] = float4(Position, Uv.x);
-    Destination[TexelB] = float4(Uv.y, 0.0f, 0.0f, 0.0f);
+    Destination[TexelB] = float4(Uv.y, Color);
 }

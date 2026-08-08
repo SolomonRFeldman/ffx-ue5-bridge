@@ -9,25 +9,29 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// The single 20-byte layout every captured draw is normalised to. Attribute sources established
-// from raw stream-output bytes: TEXCOORD1.xyz = world position, TEXCOORD0 = UV; no FFX shader
-// declares a NORMAL semantic.
+// The single 32-byte layout every captured draw is normalised to. Attribute sources established
+// from raw stream-output bytes: TEXCOORD1.xyz = world position, TEXCOORD0 = UV, COLOR0.rgb =
+// per-vertex shading term; no FFX shader declares a NORMAL semantic.
 internal static class CanonicalVertex
 {
-    public const uint StrideBytes = 20;
+    public const uint StrideBytes = 32;
 
     public const uint PositionComponents = 3;
     public const uint UvComponents       = 2;
+    public const uint ColorComponents    = 3;
 
     public const string PositionSemantic      = "TEXCOORD";
     public const uint   PositionSemanticIndex = 1;
     public const string UvSemantic            = "TEXCOORD";
     public const uint   UvSemanticIndex       = 0;
+    public const string ColorSemantic         = "COLOR";
+    public const uint   ColorSemanticIndex    = 0;
 }
 
 internal sealed class SoCaptureLayout
 {
     public required nint GeometryShader { get; init; }
+    public required bool HasColor       { get; init; }
 }
 
 // One stream-output pseudo-GS per vertex shader, normalising its output to CanonicalVertex with
@@ -79,6 +83,8 @@ internal sealed unsafe class SoGeometryShaderCache
             return null;
         }
 
+        LogSignature(vertexShader, signature);
+
         DxbcOutputElement? position = FindElement(
             signature, CanonicalVertex.PositionSemantic, CanonicalVertex.PositionSemanticIndex,
             CanonicalVertex.PositionComponents);
@@ -91,7 +97,11 @@ internal sealed unsafe class SoGeometryShaderCache
         DxbcOutputElement? uv = FindElement(
             signature, CanonicalVertex.UvSemantic, CanonicalVertex.UvSemanticIndex, CanonicalVertex.UvComponents);
 
-        nint geometryShader = CreateStreamOutShader(device, bytecode, position, uv);
+        DxbcOutputElement? color = FindElement(
+            signature, CanonicalVertex.ColorSemantic, CanonicalVertex.ColorSemanticIndex,
+            CanonicalVertex.ColorComponents);
+
+        nint geometryShader = CreateStreamOutShader(device, bytecode, position, uv, color);
         if (geometryShader == 0) return null;
 
         _createdGeometryShaders.Add(geometryShader);
@@ -99,22 +109,37 @@ internal sealed unsafe class SoGeometryShaderCache
         return new SoCaptureLayout
         {
             GeometryShader = geometryShader,
+            HasColor       = color != null,
         };
+    }
+
+    private void LogSignature(nint vertexShader, List<DxbcOutputElement> signature)
+    {
+        var described = new System.Text.StringBuilder();
+        foreach (DxbcOutputElement element in signature)
+        {
+            if (described.Length > 0) described.Append(' ');
+            described.Append(element.SemanticName).Append(element.SemanticIndex)
+                     .Append('(').Append("xyzw".Substring(element.StartComponent, element.ComponentCount)).Append(')');
+        }
+        _logger.Info($"[so-cache] VS 0x{vertexShader:X8} outputs: {described}");
     }
 
     private nint CreateStreamOutShader(
         ID3D11Device* device,
         byte[] bytecode,
         DxbcOutputElement position,
-        DxbcOutputElement? uv)
+        DxbcOutputElement? uv,
+        DxbcOutputElement? color)
     {
-        var entries = new List<FfxD3D11Calls.FfxSoDeclarationEntry>(4);
-        var allocatedNames = new List<nint>(2);
+        var entries = new List<FfxD3D11Calls.FfxSoDeclarationEntry>(6);
+        var allocatedNames = new List<nint>(3);
 
         try
         {
             AppendSlot(entries, allocatedNames, position, CanonicalVertex.PositionComponents);
             AppendSlot(entries, allocatedNames, uv,       CanonicalVertex.UvComponents);
+            AppendSlot(entries, allocatedNames, color,    CanonicalVertex.ColorComponents);
 
             uint bufferStride = CanonicalVertex.StrideBytes;
             nint geometryShader = 0;

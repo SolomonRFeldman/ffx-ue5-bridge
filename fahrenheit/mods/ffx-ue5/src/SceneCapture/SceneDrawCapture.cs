@@ -28,6 +28,7 @@ internal sealed unsafe class SceneDrawCapture
         public required uint            ByteOffset   { get; init; }
         public required int             TextureId    { get; init; }
         public required SceneBlendMode  BlendMode    { get; init; }
+        public required bool            HasColor     { get; init; }
         public required nint            RenderTarget { get; init; } // pointer identity only
 
         public uint FirstVertex => ByteOffset / CanonicalVertex.StrideBytes;
@@ -206,6 +207,7 @@ internal sealed unsafe class SceneDrawCapture
                 ByteOffset   = _appendOffset,
                 TextureId    = _materialProbe.ResolveTextureId(deviceContext, device, _textureShare),
                 BlendMode    = blendMode,
+                HasColor     = layout.HasColor,
                 RenderTarget = GetCurrentRenderTarget(deviceContext),
             });
 

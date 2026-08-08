@@ -18,7 +18,7 @@ namespace
 {
     constexpr uint32 kTexelsPerVertex = 2;
     constexpr uint32 kFirstVertexRow  = 1;
-    constexpr uint32 kExpectedStride  = 20;
+    constexpr uint32 kExpectedStride  = 32;
     constexpr uint32 kBytesPerTexel   = 16;
 
     constexpr double kHeaderPollSeconds = 0.003;
@@ -340,11 +340,13 @@ struct FFXSceneGeometryStream::FImpl
             Range.VertexCount = static_cast<uint32>(Entry.G);
             Range.TextureId   = static_cast<int32>(Entry.B);
 
-            // Flags: bits 0-1 blend mode.
-            const uint32 BlendBits = static_cast<uint32>(Entry.A) & 0x3;
+            // Flags: bits 0-1 blend mode, bit 2 has vertex color.
+            const uint32 Flags = static_cast<uint32>(Entry.A);
+            const uint32 BlendBits = Flags & 0x3;
             Range.BlendMode = BlendBits == 2 ? FDrawRange::EBlendMode::Translucent
                             : BlendBits == 1 ? FDrawRange::EBlendMode::AlphaTested
                             : FDrawRange::EBlendMode::Opaque;
+            Range.bHasVertexColor = (Flags & 0x4) != 0;
 
             if (Range.VertexCount == 0) continue;
             if (Range.FirstVertex + Range.VertexCount > VertexCount)
@@ -406,6 +408,7 @@ struct FFXSceneGeometryStream::FImpl
 
         Target.Positions.Reset(VertexCount);
         Target.UVs.Reset(VertexCount);
+        Target.Colors.Reset(VertexCount);
 
         const auto TexelAt = [Texels, PitchInTexels, Width](uint32 TexelIndex) -> const FLinearColor*
         {
@@ -420,12 +423,14 @@ struct FFXSceneGeometryStream::FImpl
             const uint8 BlendByte = static_cast<uint8>(Range.BlendMode);
             DrawHash.Update(&BlendByte, sizeof(BlendByte));
 
+            const uint32 TexelBBytes = Range.bHasVertexColor ? kBytesPerTexel : sizeof(float);
+
             for (uint32 v = 0; v < Range.VertexCount; ++v)
             {
                 const uint32 FirstTexel = (Range.FirstVertex + v) * kTexelsPerVertex;
 
                 DrawHash.Update(TexelAt(FirstTexel), kBytesPerTexel);
-                DrawHash.Update(&TexelAt(FirstTexel + 1)->R, sizeof(float));
+                DrawHash.Update(&TexelAt(FirstTexel + 1)->R, TexelBBytes);
             }
 
             Range.ContentHash = DrawHash.Finalize().Hash;
@@ -440,6 +445,7 @@ struct FFXSceneGeometryStream::FImpl
 
             Target.Positions.Emplace(A.R, A.G, A.B);
             Target.UVs.Emplace(A.A, B.R);
+            Target.Colors.Emplace(B.G, B.B, B.A);
         }
 
         return true;

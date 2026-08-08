@@ -43,18 +43,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
     TObjectPtr<UMaterialInterface> TranslucentMaterial;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
-    float MetallicValue = 0.0f;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
-    float RoughnessValue = 0.8f;
-
     static constexpr const TCHAR* DefaultMaterialPath =
-        TEXT("/glTFRuntime/M_glTFRuntimeBase.M_glTFRuntimeBase");
+        TEXT("/Game/Materials/M_FFXBase.M_FFXBase");
     static constexpr const TCHAR* DefaultMaskedMaterialPath =
-        TEXT("/glTFRuntime/M_glTFRuntimeMasked_Inst.M_glTFRuntimeMasked_Inst");
+        TEXT("/Game/Materials/MI_FFXMasked.MI_FFXMasked");
     static constexpr const TCHAR* DefaultTranslucentMaterialPath =
-        TEXT("/glTFRuntime/M_glTFRuntimeTranslucent_Inst.M_glTFRuntimeTranslucent_Inst");
+        TEXT("/Game/Materials/MI_FFXTranslucent.MI_FFXTranslucent");
 
     struct FStreamCamera
     {

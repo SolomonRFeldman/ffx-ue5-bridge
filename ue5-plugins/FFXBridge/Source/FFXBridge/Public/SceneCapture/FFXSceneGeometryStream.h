@@ -3,9 +3,9 @@
 #include "CoreMinimal.h"
 
 // Receives FFX's captured scene geometry - post-transform, de-indexed triangle lists in FFX's own
-// coordinate space - via a shared RGBA32F texture. Each 20-byte vertex is two texels:
+// coordinate space - via a shared RGBA32F texture. Each 32-byte vertex is two texels:
 //   row 0:          header texel, draw table (one texel per draw), camera tail (last 13 texels)
-//   row 1 onwards:  texel 2n+0 = position.xyz, uv.x | 2n+1 = uv.y, 0, 0, 0
+//   row 1 onwards:  texel 2n+0 = position.xyz, uv.x | 2n+1 = uv.y, color.rgb
 // Reads run on a dedicated thread over a private D3D12 copy queue (externally opened resources
 // can't enter UE's RHI), paced by the producer's publish rate. Torn frames are detected and
 // rejected during parse; Poll only returns frames whose content actually changed.
@@ -31,6 +31,8 @@ public:
 
         EBlendMode BlendMode = EBlendMode::Opaque;
 
+        bool bHasVertexColor = false;
+
         // Hash of vertex bytes + material identity, excluding FirstVertex - a draw that merely
         // slid to a new offset is unchanged. Lets the consumer rebuild only changed sections.
         uint64 ContentHash = 0;
@@ -40,6 +42,7 @@ public:
     {
         TArray<FVector3f>    Positions;
         TArray<FVector2f>    UVs;
+        TArray<FVector3f>    Colors;
 
         TArray<FDrawRange>   Draws;
 

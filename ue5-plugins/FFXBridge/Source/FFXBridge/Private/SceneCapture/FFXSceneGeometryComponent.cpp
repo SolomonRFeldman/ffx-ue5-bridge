@@ -269,7 +269,9 @@ int32 UFFXSceneGeometryComponent::BuildSection(
     const FQuat Rotation = FFXWorldTransform::Rotation();
     constexpr float PositionScale = FFXWorldTransform::PositionScale;
 
-    const auto AppendRange = [&](int32 FirstVertex, int32 RangeCount)
+    const FLinearColor NeutralColor(0.5f, 0.5f, 0.5f, 1.0f);
+
+    const auto AppendRange = [&](int32 FirstVertex, int32 RangeCount, bool bHasVertexColor)
     {
         const int32 Usable = (RangeCount / 3) * 3;
         for (int32 v = 0; v < Usable; ++v)
@@ -283,13 +285,24 @@ int32 UFFXSceneGeometryComponent::BuildSection(
 
             const FVector2f& UV = Frame.UVs[i];
             ScratchUVs.Emplace(UV.X, UV.Y);
+
+            if (bHasVertexColor)
+            {
+                const FVector3f& C = Frame.Colors[i];
+                ScratchColors.Emplace(C.X, C.Y, C.Z, 1.0f);
+            }
+            else
+            {
+                ScratchColors.Add(NeutralColor);
+            }
         }
     };
 
     for (int32 DrawIndex : DrawIndices)
     {
         const FFXSceneGeometryStream::FDrawRange& Draw = Frame.Draws[DrawIndex];
-        AppendRange(static_cast<int32>(Draw.FirstVertex), static_cast<int32>(Draw.VertexCount));
+        AppendRange(static_cast<int32>(Draw.FirstVertex), static_cast<int32>(Draw.VertexCount),
+                    Draw.bHasVertexColor);
     }
 
     const int32 EmittedVertices = ScratchPositions.Num();
@@ -440,7 +453,6 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
         return;
     }
 
-    bool bCreatedInstance = false;
     UMaterialInstanceDynamic* Instance = nullptr;
 
     if (TObjectPtr<UMaterialInstanceDynamic>* Cached = MaterialsByGroupKey.Find(GroupKey))
@@ -456,13 +468,10 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
             return;
         }
 
-        Instance->SetScalarParameterValue(TEXT("metallicFactor"), MetallicValue);
-        Instance->SetScalarParameterValue(TEXT("roughnessFactor"), RoughnessValue);
         MaterialsByGroupKey.Add(GroupKey, Instance);
-        bCreatedInstance = true;
     }
 
-    if (TextureId != INDEX_NONE && (bCreatedInstance || GroupsAwaitingTexture.Contains(GroupKey)))
+    if (TextureId != INDEX_NONE)
     {
         UFFXMirrorTexture* Texture = nullptr;
         if (TObjectPtr<UFFXMirrorTexture>* Held = TexturesByTextureId.Find(TextureId))
