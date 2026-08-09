@@ -380,7 +380,9 @@ internal sealed unsafe class SceneGeometrySharedBuffer
                       | (draw.HasAlphaThreshold ? 1 << 10 : 0)
                       | ((draw.AlphaThresholdComponent & 3) << 11)
                       | (draw.AlphaBlending ? 1 << 13 : 0)
-                      | ((draw.Switches & FfxShaderSwitches.AlphaEnabled) != 0 ? 1 << 14 : 0);
+                      // Bit 14 is retired (was ALPHA_ENABLED); reusing it would let a stale mod
+                      // read as two-sided.
+                      | (draw.DoubleSided ? 1 << 15 : 0);
 
             rowZero[texel + 0] = draw.FirstVertex;
             rowZero[texel + 1] = draw.VertexCount;

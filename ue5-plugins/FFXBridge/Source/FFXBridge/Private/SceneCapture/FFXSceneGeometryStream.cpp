@@ -353,7 +353,7 @@ struct FFXSceneGeometryStream::FImpl
             Range.MainShader     = static_cast<EFFXMainShader>((Flags >> 3) & 0x7F);
             Range.MaterialColour = Material;
             Range.bAlphaBlending = (Flags & (1 << 13)) != 0;
-            Range.bAlphaEnabled  = (Flags & (1 << 14)) != 0;
+            Range.bDoubleSided   = (Flags & (1 << 15)) != 0;
             Range.AlphaThreshold = (Flags & (1 << 10)) != 0 ? (&Scalars.R)[(Flags >> 11) & 3] : 0.0f;
 
             if (Range.VertexCount == 0) continue;

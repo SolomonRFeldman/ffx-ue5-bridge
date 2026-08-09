@@ -34,7 +34,7 @@ internal sealed unsafe class SceneDrawCapture
         public required bool             HasAlphaThreshold { get; init; }
         public required bool             AlphaBlending { get; init; }
         public required int              AlphaThresholdComponent { get; init; }
-        public required FfxShaderSwitches Switches { get; init; }
+        public required bool             DoubleSided  { get; init; }
         public required bool             HasColor     { get; init; }
         public required nint             RenderTarget { get; init; } // pointer identity only
 
@@ -47,6 +47,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneMaterialProbe _materialProbe;
     private readonly SceneTextureShare _textureShare;
     private readonly SceneBlendClassifier _blendClassifier;
+    private readonly SceneCullClassifier _cullClassifier;
     private readonly SceneMainShaderResolver _mainResolver;
     private readonly SceneMaterialParameters _materialParameters;
     private readonly SceneMaterialColourCapture _materialColourCapture;
@@ -78,6 +79,7 @@ internal sealed unsafe class SceneDrawCapture
         _materialProbe = new SceneMaterialProbe();
         _textureShare  = new SceneTextureShare(logger);
         _blendClassifier = new SceneBlendClassifier(logger);
+        _cullClassifier = new SceneCullClassifier();
         _mainResolver  = new SceneMainShaderResolver();
         _materialParameters = new SceneMaterialParameters();
         _materialColourCapture = new SceneMaterialColourCapture(SceneGeometrySharedBuffer.MaxDraws);
@@ -222,7 +224,6 @@ internal sealed unsafe class SceneDrawCapture
                 .fnptr!(deviceContext, &pixelShader, 0, &pixelShaderClassInstances);
 
             FfxMainShader mainShader = _mainResolver.Resolve(pixelShader);
-            FfxShaderSwitches switches = _mainResolver.ResolveSwitches(pixelShader);
             bool hasMaterialColour =
                 _materialParameters.TryGetMaterialColourOffset(pixelShader, out uint materialColourOffset);
             bool hasAlphaThreshold =
@@ -232,6 +233,7 @@ internal sealed unsafe class SceneDrawCapture
 
             int textureId = _materialProbe.ResolveTextureId(deviceContext, device, _textureShare);
             bool alphaBlending = _blendClassifier.IsAlphaBlending(deviceContext);
+            bool doubleSided = _cullClassifier.IsDoubleSided(deviceContext);
 
             // Per draw, not per group: materials sharing a texture atlas differ only in cb0.
             int materialSlot = hasMaterialColour
@@ -250,7 +252,7 @@ internal sealed unsafe class SceneDrawCapture
                 HasAlphaThreshold = hasAlphaThreshold,
                 AlphaBlending = alphaBlending,
                 AlphaThresholdComponent = (int)(alphaThresholdOffset & 15u) / 4,
-                Switches     = switches,
+                DoubleSided  = doubleSided,
                 HasColor     = layout.HasColor,
                 RenderTarget = GetCurrentRenderTarget(deviceContext),
             });

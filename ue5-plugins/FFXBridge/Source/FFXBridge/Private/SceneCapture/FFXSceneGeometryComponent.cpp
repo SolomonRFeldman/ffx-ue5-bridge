@@ -41,23 +41,21 @@ void UFFXSceneGeometryComponent::BeginPlay()
     }
 }
 
-UMaterialInterface* UFFXSceneGeometryComponent::FindVanillaMaterial(EFFXMainShader Main, bool bTranslucent)
+UMaterialInterface* UFFXSceneGeometryComponent::FindVanillaMaterial(
+    EFFXMainShader Main, EVanillaVariant Variant)
 {
     if (Main == EFFXMainShader::Unknown) return nullptr;
 
-    TMap<uint8, TObjectPtr<UMaterialInterface>>& Cache =
-        bTranslucent ? VanillaTranslucentByMain : VanillaMaterialByMain;
-
-    const uint8 Key = static_cast<uint8>(Main);
-    if (TObjectPtr<UMaterialInterface>* Cached = Cache.Find(Key))
+    const int32 Key = static_cast<int32>(Main) | (static_cast<int32>(Variant) << 8);
+    if (TObjectPtr<UMaterialInterface>* Cached = VanillaMaterialByVariant.Find(Key))
     {
         return Cached->Get();
     }
 
-    UMaterialInterface* Loaded = LoadObject<UMaterialInterface>(
-        nullptr, bTranslucent ? *VanillaTranslucentPathFor(Main) : *VanillaMaterialPathFor(Main));
+    UMaterialInterface* Loaded =
+        LoadObject<UMaterialInterface>(nullptr, *VanillaMaterialPathFor(Main, Variant));
 
-    Cache.Add(Key, Loaded);
+    VanillaMaterialByVariant.Add(Key, Loaded);
     return Loaded;
 }
 
@@ -472,10 +470,13 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
     const bool bBlends = AlphaBlendingByGroupKey.FindRef(GroupKey)
                       && AlphaThresholdByGroupKey.FindRef(GroupKey) <= 0.0f;
 
-    UMaterialInterface* Source = FindVanillaMaterial(MainFromGroupKey(GroupKey), bBlends);
-    if (!Source && bBlends)
+    const EFFXMainShader  Main    = MainFromGroupKey(GroupKey);
+    const EVanillaVariant Variant = VanillaVariantFor(bBlends, DoubleSidedFromGroupKey(GroupKey));
+
+    UMaterialInterface* Source = FindVanillaMaterial(Main, Variant);
+    if (!Source && Variant != EVanillaVariant::Base)
     {
-        Source = FindVanillaMaterial(MainFromGroupKey(GroupKey), false);
+        Source = FindVanillaMaterial(Main, EVanillaVariant::Base);
     }
 
     if (!Source)

@@ -116,6 +116,20 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[91]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_RSGetState(
+        ID3D11DeviceContext* pDeviceContext,
+        nint*                ppRasterizerState);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_RSGetState> D3D11_ID3D11DeviceContext_RSGetState
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[94]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11RasterizerState_GetDesc(nint pRasterizerState, D3D11_RASTERIZER_DESC* pDesc);
+    public static FhMethodHandle<d_D3D11_ID3D11RasterizerState_GetDesc> D3D11_ID3D11RasterizerState_GetDesc
+        (nint ptr_rasterizer_state)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_rasterizer_state)->lpVtbl[7]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate uint d_ComAddRef(nint pUnknown);
     public static FhMethodHandle<d_ComAddRef> ComAddRef
         (nint ptr_unknown)

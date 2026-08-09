@@ -40,9 +40,9 @@ public:
         float AlphaThreshold = 0.0f;
         bool  bAlphaBlending = false;
 
-        // The permutation's authored ALPHA_ENABLED switch - a stable cutout marker, unlike the
-        // runtime blend state.
-        bool  bAlphaEnabled  = false;
+        // The permutation's authored DOUBLE_SIDED switch. Compile-time, so it is stable enough to
+        // key a section on, unlike the runtime blend state.
+        bool  bDoubleSided   = false;
 
         bool bHasVertexColor = false;
 

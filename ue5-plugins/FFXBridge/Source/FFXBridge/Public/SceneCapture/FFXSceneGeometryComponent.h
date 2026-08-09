@@ -64,27 +64,41 @@ public:
     // the same leaf name.
     static constexpr const TCHAR* VanillaMaterialFolder = TEXT("/Game/Materials/Vanilla/");
 
-    static FString VanillaMaterialPathFor(EFFXMainShader Main)
+    // Blend mode and two-sidedness are static material properties in UE - a runtime MID cannot
+    // change either - so each combination is its own authored instance beside the base material.
+    enum class EVanillaVariant : uint8
     {
-        const FString Asset = FString::Printf(TEXT("M_%s"), FFXMainShaderName(Main));
+        Base                 = 0,
+        Translucent          = 1,
+        TwoSided             = 2,
+        TranslucentTwoSided  = 3,
+    };
+
+    static FString VanillaMaterialPathFor(EFFXMainShader Main, EVanillaVariant Variant)
+    {
+        const TCHAR* Suffix =
+              Variant == EVanillaVariant::Translucent         ? TEXT("_Translucent")
+            : Variant == EVanillaVariant::TwoSided            ? TEXT("_TwoSided")
+            : Variant == EVanillaVariant::TranslucentTwoSided ? TEXT("_Translucent_TwoSided")
+            :                                                   TEXT("");
+
+        const FString Asset = Variant == EVanillaVariant::Base
+            ? FString::Printf(TEXT("M_%s"), FFXMainShaderName(Main))
+            : FString::Printf(TEXT("MI_%s%s"), FFXMainShaderName(Main), Suffix);
+
         return FString::Printf(TEXT("%s%s.%s"), VanillaMaterialFolder, *Asset, *Asset);
+    }
+
+    static EVanillaVariant VanillaVariantFor(bool bTranslucent, bool bTwoSided)
+    {
+        return static_cast<EVanillaVariant>((bTranslucent ? 1 : 0) | (bTwoSided ? 2 : 0));
     }
 
     // Null when the main has no material authored yet; misses are cached.
-    UMaterialInterface* FindVanillaMaterial(EFFXMainShader Main, bool bTranslucent);
-
-    // Blend mode is compile-time in UE, so alpha-blending draws need a separate translucent instance.
-    static FString VanillaTranslucentPathFor(EFFXMainShader Main)
-    {
-        const FString Asset = FString::Printf(TEXT("MI_%s_Translucent"), FFXMainShaderName(Main));
-        return FString::Printf(TEXT("%s%s.%s"), VanillaMaterialFolder, *Asset, *Asset);
-    }
+    UMaterialInterface* FindVanillaMaterial(EFFXMainShader Main, EVanillaVariant Variant);
 
     UPROPERTY()
-    TMap<uint8, TObjectPtr<UMaterialInterface>> VanillaMaterialByMain;
-
-    UPROPERTY()
-    TMap<uint8, TObjectPtr<UMaterialInterface>> VanillaTranslucentByMain;
+    TMap<int32, TObjectPtr<UMaterialInterface>> VanillaMaterialByVariant;
 
     TMap<int32, FLinearColor> MaterialColourByGroupKey;
     TMap<int32, float> AlphaThresholdByGroupKey;
@@ -145,17 +159,18 @@ private:
 
     // Draws sharing a section share a material, so cb0-derived identity is part of the key.
     // Runtime blend state is not: FFX toggles blending for fades.
-    // Layout: [tex:15][main:7][blend:2][alphaEnabled:1][thrq:6].
+    // Layout: [tex:15][main:7][blend:2][doubleSided:1][thrq:6].
     static int32 MakeGroupKey(const FFXSceneGeometryStream::FDrawRange& Draw)
     {
         const int32 ThresholdQ = FMath::Clamp(FMath::RoundToInt(Draw.AlphaThreshold * 63.0f), 0, 63);
         return ((Draw.TextureId + 1) << 16)
              | (static_cast<int32>(Draw.MainShader) << 9)
              | (static_cast<int32>(Draw.BlendMode) << 7)
-             | ((Draw.bAlphaEnabled ? 1 : 0) << 6)
+             | ((Draw.bDoubleSided ? 1 : 0) << 6)
              | ThresholdQ;
     }
     static int32 TextureIdFromGroupKey(int32 GroupKey) { return (GroupKey >> 16) - 1; }
+    static bool  DoubleSidedFromGroupKey(int32 GroupKey) { return (GroupKey & (1 << 6)) != 0; }
     static FFXSceneGeometryStream::FDrawRange::EBlendMode BlendModeFromGroupKey(int32 GroupKey)
     {
         return static_cast<FFXSceneGeometryStream::FDrawRange::EBlendMode>((GroupKey >> 7) & 3);
