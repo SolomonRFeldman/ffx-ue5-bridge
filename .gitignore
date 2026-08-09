@@ -41,3 +41,5 @@ fahrenheit/mods/*/*.manifest.json
 # Claude internal
 .claude/
 
+__pycache__/
+*.pyc
