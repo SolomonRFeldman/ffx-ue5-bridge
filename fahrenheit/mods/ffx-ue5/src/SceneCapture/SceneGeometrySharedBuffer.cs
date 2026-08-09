@@ -56,8 +56,9 @@ internal sealed unsafe class SceneGeometrySharedBuffer
 
     // CHR_TEXTURE_ANIMATION layers live in their own table rather than inflating every draw - only
     // a few draws use them. Draws point at it through flags bits 16-23; 0 means no layers.
+    // 7 bits of slot index in the flags word, so 127 slots; bit 23 carries the discard flag.
     public const uint AnimLayerCount = 6;
-    private const uint MaxAnimSlots = 255;
+    private const uint MaxAnimSlots = 127;
     private const uint TexelsPerAnimSlot = 10;
 
     private int[]? _materialSlots;
@@ -423,7 +424,8 @@ internal sealed unsafe class SceneGeometrySharedBuffer
                       // Bit 14 is retired (was ALPHA_ENABLED); reusing it would let a stale mod
                       // read as two-sided.
                       | (draw.DoubleSided ? 1 << 15 : 0)
-                      | ((animSlot + 1) << 16);
+                      | (((animSlot + 1) & 0x7F) << 16)
+                      | (draw.Discards ? 1 << 23 : 0);
 
             rowZero[texel + 0] = draw.FirstVertex;
             rowZero[texel + 1] = draw.VertexCount;

@@ -73,7 +73,9 @@ internal sealed unsafe class SceneBlendClassifier
         }
     }
 
-    private bool DoesPixelShaderDiscard(ID3D11DeviceContext* deviceContext)
+    // Whether the bound permutation compiles a discard - compile-time, so unlike blend state it
+    // does not flap between frames.
+    public bool DoesPixelShaderDiscard(ID3D11DeviceContext* deviceContext)
     {
         nint pixelShader = 0;
         uint classInstanceCount = 0;

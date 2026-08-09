@@ -53,11 +53,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
     FName AnimWeightParameterPrefix = TEXT("AnimLayer");
 
-    // Cutout clip value for materials that set no threshold of their own. FFX authors 0 here,
-    // meaning never clip; a small nonzero value stops fully-transparent texels leaking through.
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
-    float DefaultAlphaThreshold = 0.1f;
-
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
     TObjectPtr<UMaterialInterface> MaskedMaterial;
 
@@ -113,6 +108,10 @@ public:
 
     TMap<int32, FLinearColor> MaterialColourByGroupKey;
     TMap<int32, float> AlphaThresholdByGroupKey;
+
+    // Clipping and blending are independent: the discard decides masked-vs-opaque, the blend state
+    // decides translucent. Neither one alone is the whole answer.
+    TMap<int32, bool>  DiscardsByGroupKey;
     TMap<int32, bool>  AlphaBlendingByGroupKey;
 
     // CHR_TEXTURE_ANIMATION layers, refreshed per rebuild so blink weights track the game.
@@ -163,6 +162,9 @@ private:
         uint64 GroupHash       = 0;
         int32  EmittedVertices = 0;
         bool   bVolatile       = false;
+
+        // Own component, so UE can sort it: translucency sorts per primitive, never per section.
+        bool   bDedicated      = false;
     };
 
     void RebuildFromFrame(const FFXSceneGeometryStream::FFrame& Frame);
@@ -173,8 +175,12 @@ private:
     void ApplyAnimLayers(UMaterialInstanceDynamic& Instance, int32 GroupKey);
 
     UProceduralMeshComponent& MeshForTier(bool bVolatile);
+    UProceduralMeshComponent& MeshForSection(int32 GroupKey, const FSectionState& State);
+    UProceduralMeshComponent* FindOrCreateDedicatedMesh(int32 GroupKey);
+    void DestroyDedicatedMesh(int32 GroupKey);
+    bool IsTranslucentGroup(int32 GroupKey) const;
     int32 AllocateSectionIndex(bool bVolatile);
-    void ReleaseSection(const FSectionState& State);
+    void ReleaseSection(int32 GroupKey, const FSectionState& State);
 
     struct FWeldTopology
     {
@@ -224,6 +230,10 @@ private:
     UPROPERTY()
     TObjectPtr<UProceduralMeshComponent> VolatileMesh;
 
+    // One component per translucent group, so each is a primitive UE can sort independently.
+    UPROPERTY()
+    TMap<int32, TObjectPtr<UProceduralMeshComponent>> DedicatedMeshByGroupKey;
+
     TMap<int32, int32> ChurnByGroupKey;
 
     TArray<int32> VolatileFreeSectionIndices;
@@ -248,4 +258,8 @@ private:
     TArray<FProcMeshTangent> ScratchTangents;
     TArray<FVector>          ScratchFaceNormals;
     TArray<FVector>          ScratchWeldAccumulators;
+
+    // Back-to-front triangle order for translucent sections, rebuilt with the section.
+    TArray<int32>            ScratchTriangleOrder;
+    TArray<double>           ScratchTriangleDepth;
 };

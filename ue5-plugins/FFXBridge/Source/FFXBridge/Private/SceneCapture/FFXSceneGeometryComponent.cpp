@@ -3,6 +3,7 @@
 #include "FFXMirrorTexture.h"
 #include "SceneCapture/FFXSceneTextureLibrary.h"
 #include "SceneCapture/FFXWorldTransform.h"
+#include "Algo/Sort.h"
 #include "Hash/xxhash.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -114,6 +115,7 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         DrawsByGroup.FindOrAdd(GroupKey).Add(i);
         MaterialColourByGroupKey.Add(GroupKey, Draw.MaterialColour);
         AlphaThresholdByGroupKey.Add(GroupKey, Draw.AlphaThreshold);
+        DiscardsByGroupKey.Add(GroupKey, Draw.bDiscards);
         AlphaBlendingByGroupKey.Add(GroupKey, Draw.bAlphaBlending);
 
         if (Draw.bHasAnimLayers)
@@ -146,7 +148,7 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
     {
         FSectionState Removed;
         SectionsByGroupKey.RemoveAndCopyValue(GroupKey, Removed);
-        ReleaseSection(Removed);
+        ReleaseSection(GroupKey, Removed);
         ++ChurnByGroupKey.FindOrAdd(GroupKey);
         GroupsAwaitingTexture.Remove(GroupKey);
         WeldByGroupKey.Remove(GroupKey);
@@ -175,22 +177,34 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         {
             ++ChurnByGroupKey.FindOrAdd(Group.Key);
         }
-        const bool bVolatile = ChurnByGroupKey.FindRef(Group.Key) >= 2 && VolatileMesh != nullptr;
+        const bool bDedicated = IsTranslucentGroup(Group.Key);
+        const bool bVolatile  = !bDedicated
+                             && ChurnByGroupKey.FindRef(Group.Key) >= 2 && VolatileMesh != nullptr;
 
-        if (State && State->bVolatile != bVolatile)
+        if (State && (State->bVolatile != bVolatile || State->bDedicated != bDedicated))
         {
-            ReleaseSection(*State);
+            ReleaseSection(Group.Key, *State);
             SectionsByGroupKey.Remove(Group.Key);
             State = nullptr;
         }
 
+        UProceduralMeshComponent* Mesh =
+            bDedicated ? FindOrCreateDedicatedMesh(Group.Key) : &MeshForTier(bVolatile);
+        if (!Mesh)
+        {
+            continue;
+        }
+
         const bool bReusingSection = State != nullptr;
-        const int32 SectionIndex = bReusingSection ? State->SectionIndex : AllocateSectionIndex(bVolatile);
-        const int32 Emitted = BuildSection(Frame, MeshForTier(bVolatile), SectionIndex, Group.Key, Group.Value);
+        const int32 SectionIndex = bDedicated
+            ? 0
+            : (bReusingSection ? State->SectionIndex : AllocateSectionIndex(bVolatile));
+        const int32 Emitted = BuildSection(Frame, *Mesh, SectionIndex, Group.Key, Group.Value);
 
         if (Emitted == 0 && !bReusingSection)
         {
-            (bVolatile ? VolatileFreeSectionIndices : FreeSectionIndices).Add(SectionIndex);
+            if (bDedicated) DestroyDedicatedMesh(Group.Key);
+            else (bVolatile ? VolatileFreeSectionIndices : FreeSectionIndices).Add(SectionIndex);
             continue;
         }
 
@@ -199,6 +213,7 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         NewState.GroupHash       = GroupHash;
         NewState.EmittedVertices = Emitted;
         NewState.bVolatile       = bVolatile;
+        NewState.bDedicated      = bDedicated;
     }
 
     PruneStaleCaches();
@@ -207,6 +222,57 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
 UProceduralMeshComponent& UFFXSceneGeometryComponent::MeshForTier(bool bVolatile)
 {
     return bVolatile ? static_cast<UProceduralMeshComponent&>(*VolatileMesh) : *this;
+}
+
+UProceduralMeshComponent& UFFXSceneGeometryComponent::MeshForSection(
+    int32 GroupKey, const FSectionState& State)
+{
+    TObjectPtr<UProceduralMeshComponent>* Mesh =
+        State.bDedicated ? DedicatedMeshByGroupKey.Find(GroupKey) : nullptr;
+
+    return Mesh && *Mesh ? **Mesh : MeshForTier(State.bVolatile);
+}
+
+// A discard only counts when the threshold can fire: FFX compiles discards sitting at threshold 0,
+// where `alpha - 0 < 0` never holds. Masked wins over translucent, because masked writes depth.
+bool UFFXSceneGeometryComponent::IsTranslucentGroup(int32 GroupKey) const
+{
+    const bool bClips = DiscardsByGroupKey.FindRef(GroupKey)
+                     && AlphaThresholdByGroupKey.FindRef(GroupKey) > 0.0f;
+
+    return AlphaBlendingByGroupKey.FindRef(GroupKey) && !bClips;
+}
+
+UProceduralMeshComponent* UFFXSceneGeometryComponent::FindOrCreateDedicatedMesh(int32 GroupKey)
+{
+    // The entry can outlive its component if the owner tears it down, hence the null re-check.
+    if (TObjectPtr<UProceduralMeshComponent>* Existing = DedicatedMeshByGroupKey.Find(GroupKey))
+    {
+        if (*Existing) return Existing->Get();
+        DedicatedMeshByGroupKey.Remove(GroupKey);
+    }
+
+    AActor* Owner = GetOwner();
+    if (!Owner) return nullptr;
+
+    UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(
+        Owner, *FString::Printf(TEXT("FFXTranslucent_%d"), GroupKey));
+
+    Mesh->SetupAttachment(this);
+    Mesh->RegisterComponent();
+    Mesh->SetCastShadow(CastShadow);
+
+    DedicatedMeshByGroupKey.Add(GroupKey, Mesh);
+    return Mesh;
+}
+
+void UFFXSceneGeometryComponent::DestroyDedicatedMesh(int32 GroupKey)
+{
+    TObjectPtr<UProceduralMeshComponent> Mesh;
+    if (DedicatedMeshByGroupKey.RemoveAndCopyValue(GroupKey, Mesh) && Mesh)
+    {
+        Mesh->DestroyComponent();
+    }
 }
 
 int32 UFFXSceneGeometryComponent::AllocateSectionIndex(bool bVolatile)
@@ -218,8 +284,14 @@ int32 UFFXSceneGeometryComponent::AllocateSectionIndex(bool bVolatile)
     return FreeSectionIndices.Num() > 0 ? FreeSectionIndices.Pop() : NextSectionIndex++;
 }
 
-void UFFXSceneGeometryComponent::ReleaseSection(const FSectionState& State)
+void UFFXSceneGeometryComponent::ReleaseSection(int32 GroupKey, const FSectionState& State)
 {
+    if (State.bDedicated)
+    {
+        DestroyDedicatedMesh(GroupKey);
+        return;
+    }
+
     MeshForTier(State.bVolatile).ClearMeshSection(State.SectionIndex);
     (State.bVolatile ? VolatileFreeSectionIndices : FreeSectionIndices).Add(State.SectionIndex);
 }
@@ -236,7 +308,7 @@ void UFFXSceneGeometryComponent::RetryPendingTextures()
             continue;
         }
 
-        ApplySectionMaterial(MeshForTier(State->bVolatile), State->SectionIndex, GroupKey);
+        ApplySectionMaterial(MeshForSection(GroupKey, *State), State->SectionIndex, GroupKey);
     }
 }
 
@@ -345,12 +417,50 @@ int32 UFFXSceneGeometryComponent::BuildSection(
 
     // Captured winding reads back-facing in UE5, and FFXWorldTransform's mirror reverses facing
     // once more - the two cancel. If the map's sign ever changes, reverse the winding here.
-    for (int32 Triangle = 0; Triangle * 3 + 2 < EmittedVertices; ++Triangle)
+    const int32 TriangleCount = EmittedVertices / 3;
+
+    // Nothing sorts triangles within a section, so a translucent surface that overlaps itself draws
+    // in buffer order. Emit back-to-front instead; we rebuild indices every frame regardless.
+    if (IsTranslucentGroup(GroupKey) && TriangleCount > 1)
     {
-        const int32 Base = Triangle * 3;
-        ScratchIndices.Add(Base + 0);
-        ScratchIndices.Add(Base + 1);
-        ScratchIndices.Add(Base + 2);
+        const FVector Eye = FFXWorldTransform::Rotation().RotateVector(
+            StreamCamera.EyePosition * FFXWorldTransform::PositionScale);
+
+        ScratchTriangleOrder.Reset(TriangleCount);
+        ScratchTriangleDepth.Reset(TriangleCount);
+
+        for (int32 Triangle = 0; Triangle < TriangleCount; ++Triangle)
+        {
+            const int32 Base = Triangle * 3;
+            const FVector Centroid =
+                (ScratchPositions[Base] + ScratchPositions[Base + 1] + ScratchPositions[Base + 2]) / 3.0;
+
+            ScratchTriangleDepth.Add(FVector::DistSquared(Centroid, Eye));
+            ScratchTriangleOrder.Add(Triangle);
+        }
+
+        Algo::Sort(ScratchTriangleOrder, [this](int32 A, int32 B)
+        {
+            return ScratchTriangleDepth[A] > ScratchTriangleDepth[B];
+        });
+
+        for (int32 Triangle : ScratchTriangleOrder)
+        {
+            const int32 Base = Triangle * 3;
+            ScratchIndices.Add(Base + 0);
+            ScratchIndices.Add(Base + 1);
+            ScratchIndices.Add(Base + 2);
+        }
+    }
+    else
+    {
+        for (int32 Triangle = 0; Triangle < TriangleCount; ++Triangle)
+        {
+            const int32 Base = Triangle * 3;
+            ScratchIndices.Add(Base + 0);
+            ScratchIndices.Add(Base + 1);
+            ScratchIndices.Add(Base + 2);
+        }
     }
 
     GenerateNormals(GroupKey);
@@ -476,9 +586,8 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
     const int32      TextureId = TextureIdFromGroupKey(GroupKey);
     const EBlendMode BlendMode = BlendModeFromGroupKey(GroupKey);
 
-    // A blended pass that never clips is genuinely translucent; everything else is masked.
-    const bool bBlends = AlphaBlendingByGroupKey.FindRef(GroupKey)
-                      && AlphaThresholdByGroupKey.FindRef(GroupKey) <= 0.0f;
+    // Same rule the mesh routing uses, so material and primitive can never disagree.
+    const bool bBlends = IsTranslucentGroup(GroupKey);
 
     const EFFXMainShader  Main    = MainFromGroupKey(GroupKey);
     const EVanillaVariant Variant = VanillaVariantFor(bBlends, DoubleSidedFromGroupKey(GroupKey));
@@ -525,10 +634,10 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
         Instance->SetVectorParameterValue(MaterialColourParameterName, *Colour);
     }
 
-    // A zero threshold never clips, so materials that set none get the default instead.
-    const float Threshold = AlphaThresholdByGroupKey.FindRef(GroupKey);
+    // FFX's own value, unmodified. A zero threshold means the pass never clips, which is exactly
+    // what the material does with it - no substitute needed now that blended passes go translucent.
     Instance->SetScalarParameterValue(
-        AlphaThresholdParameterName, Threshold > 0.0f ? Threshold : DefaultAlphaThreshold);
+        AlphaThresholdParameterName, AlphaThresholdByGroupKey.FindRef(GroupKey));
 
     if (TextureId != INDEX_NONE)
     {

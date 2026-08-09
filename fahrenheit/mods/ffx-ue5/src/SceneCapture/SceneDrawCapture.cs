@@ -35,6 +35,7 @@ internal sealed unsafe class SceneDrawCapture
         public required bool             AlphaBlending { get; init; }
         public required int              AlphaThresholdComponent { get; init; }
         public required bool             DoubleSided  { get; init; }
+        public required bool             Discards     { get; init; }
         public required bool             HasColor     { get; init; }
         public required nint             RenderTarget { get; init; } // pointer identity only
 
@@ -241,6 +242,7 @@ internal sealed unsafe class SceneDrawCapture
             int[]? animTextureIds = hasAnimLayers ? ResolveAnimTextureIds(deviceContext, device) : null;
             bool alphaBlending = _blendClassifier.IsAlphaBlending(deviceContext);
             bool doubleSided = _cullClassifier.IsDoubleSided(deviceContext);
+            bool discards = _blendClassifier.DoesPixelShaderDiscard(deviceContext);
 
             // Per draw, not per group: materials sharing a texture atlas differ only in cb0.
             int materialSlot = hasMaterialColour
@@ -264,6 +266,7 @@ internal sealed unsafe class SceneDrawCapture
                 AlphaBlending = alphaBlending,
                 AlphaThresholdComponent = (int)(alphaThresholdOffset & 15u) / 4,
                 DoubleSided  = doubleSided,
+                Discards     = discards,
                 HasColor     = layout.HasColor,
                 RenderTarget = GetCurrentRenderTarget(deviceContext),
                 AnimTextureIds = animTextureIds,

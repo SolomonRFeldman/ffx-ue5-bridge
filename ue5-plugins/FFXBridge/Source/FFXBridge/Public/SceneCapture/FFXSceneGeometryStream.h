@@ -40,6 +40,10 @@ public:
         float AlphaThreshold = 0.0f;
         bool  bAlphaBlending = false;
 
+        // Whether the permutation compiles a discard. FFX decides cutout-vs-blended at compile
+        // time, so this is the faithful signal - and unlike blend state it does not flap.
+        bool  bDiscards      = false;
+
         // The permutation's authored DOUBLE_SIDED switch. Compile-time, so it is stable enough to
         // key a section on, unlike the runtime blend state.
         bool  bDoubleSided   = false;

@@ -391,8 +391,11 @@ struct FFXSceneGeometryStream::FImpl
             Range.bDoubleSided   = (Flags & (1 << 15)) != 0;
             Range.AlphaThreshold = (Flags & (1 << 10)) != 0 ? (&Scalars.R)[(Flags >> 11) & 3] : 0.0f;
 
-            // Flags bits 16-23 hold the anim slot plus one; 0 means the draw has no layers.
-            const uint32 AnimSlot = (Flags >> 16) & 0xFF;
+            // The permutation's own discard, and the faithful cutout-vs-blended signal.
+            Range.bDiscards = (Flags & (1 << 23)) != 0;
+
+            // Flags bits 16-22 hold the anim slot plus one; 0 means the draw has no layers.
+            const uint32 AnimSlot = (Flags >> 16) & 0x7F;
             if (AnimSlot != 0)
             {
                 ReadAnimLayers(Texels, AnimSlot - 1, Range);
