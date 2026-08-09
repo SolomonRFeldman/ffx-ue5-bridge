@@ -51,7 +51,12 @@ internal sealed unsafe class SceneGeometrySharedBuffer
 
     private const uint CameraTailTexels = 13;
 
-    public static uint MaxDraws => TextureWidth - 1 - CameraTailTexels;
+    // Per draw: the CPU-built table entry, then its material parameters, filled by the pack shader.
+    private const uint TexelsPerDraw = 2;
+
+    private int[]? _materialSlots;
+
+    public static uint MaxDraws => (TextureWidth - 1 - CameraTailTexels) / TexelsPerDraw;
 
     public SceneGeometrySharedBuffer(FhLogger logger) => _logger = logger;
 
@@ -74,7 +79,8 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         ID3D11Buffer* streamOutBuffer,
         uint vertexCount,
         System.Collections.Generic.IReadOnlyList<SceneDrawCapture.DrawRecord> draws,
-        nint cameraConstantBuffer)
+        nint cameraConstantBuffer,
+        SceneMaterialColourCapture materialColours)
     {
         _pendingDraws = draws;
         if (_sharedTexture == null || _computeShader == 0 || deviceContext == null || streamOutBuffer == null) return;
@@ -93,17 +99,23 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             _frameSerial++;
             UpdateParams(deviceContext, clampedCount, cameraConstantBuffer != 0);
 
+            UploadMaterialSlots(deviceContext, materialColours);
+
             using (ComputeStageScope.Capture(deviceContext))
             {
-                nint srv = _sourceShaderResourceView;
                 nint uav = _unorderedAccessView;
                 uint uavInitialCount = 0;
                 nint* constants = stackalloc nint[2];
                 constants[0] = _paramsBuffer;
                 constants[1] = cameraConstantBuffer;
 
+                nint* views = stackalloc nint[3];
+                views[0] = _sourceShaderResourceView;
+                views[1] = materialColours.ShaderResourceView;
+                views[2] = materialColours.SlotShaderResourceView;
+
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShader(deviceContext).fnptr!(deviceContext, _computeShader, 0, 0);
-                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 1, &srv);
+                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 3, views);
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews(deviceContext)
                     .fnptr!(deviceContext, 0, 1, &uav, &uavInitialCount);
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetConstantBuffers(deviceContext).fnptr!(deviceContext, 0, 2, constants);
@@ -312,27 +324,45 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         return true;
     }
 
+    private void UploadMaterialSlots(ID3D11DeviceContext* deviceContext, SceneMaterialColourCapture materialColours)
+    {
+        int drawCount = _pendingDraws == null ? 0 : Math.Min(_pendingDraws.Count, (int)MaxDraws);
+        if (drawCount == 0) return;
+
+        if (_materialSlots == null || _materialSlots.Length < drawCount) _materialSlots = new int[drawCount];
+
+        for (int i = 0; i < drawCount; i++) _materialSlots[i] = _pendingDraws![i].MaterialSlot;
+
+        fixed (int* slots = _materialSlots)
+        {
+            materialColours.UpdateSlots(deviceContext, slots, (uint)drawCount);
+        }
+    }
+
     private void UpdateParams(ID3D11DeviceContext* deviceContext, uint vertexCount, bool cameraPresent)
     {
+        uint drawCountForShader = _pendingDraws == null ? 0 : Math.Min((uint)_pendingDraws.Count, MaxDraws);
+
         uint* parameters = stackalloc uint[8];
         parameters[0] = vertexCount;
         parameters[1] = TextureWidth;
         parameters[2] = CanonicalVertex.StrideBytes;
         parameters[3] = cameraPresent ? 1u : 0u;
         parameters[4] = _frameSerial;
-        parameters[5] = 0;
+        parameters[5] = drawCountForShader;
         parameters[6] = 0;
         parameters[7] = 0;
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
             .fnptr!(deviceContext, (ID3D11Resource*)_paramsBuffer, 0, null, parameters, 32, 32);
 
-        // Row 0 wire format: texel 0 = [vertexCount, strideBytes, frameSerial, drawCount], then
-        // one texel per draw = [firstVertex, vertexCount, textureId, flags] where flags is
-        // bits 0-1 blend mode, bit 2 has vertex color, bits 3-9 the FfxMainShader the draw's
-        // pixel shader was compiled from (0 = unknown). textureId -1 = untextured.
+        // Row 0 wire format: texel 0 = [vertexCount, strideBytes, frameSerial, drawCount], then two
+        // texels per draw. The first is [firstVertex, vertexCount, textureId, flags], where flags is
+        // bits 0-1 blend mode, bit 2 has vertex color, bits 3-9 the FfxMainShader the draw's pixel
+        // shader was compiled from (0 = unknown); textureId -1 = untextured. The second carries the
+        // material span slot on the way in, and the pack shader replaces it with MaterialColour.
         int drawCount = _pendingDraws == null ? 0 : Math.Min(_pendingDraws.Count, (int)MaxDraws);
-        int texelCount = 1 + drawCount;
+        int texelCount = 1 + drawCount * (int)TexelsPerDraw;
 
         float[] rowZero = new float[texelCount * 4];
         rowZero[0] = vertexCount;
@@ -343,7 +373,7 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         for (int i = 0; i < drawCount; i++)
         {
             SceneDrawCapture.DrawRecord draw = _pendingDraws![i];
-            int texel = (1 + i) * 4;
+            int texel = (1 + i * (int)TexelsPerDraw) * 4;
 
             int flags = (int)draw.BlendMode | (draw.HasColor ? 4 : 0) | ((int)draw.MainShader << 3);
 
@@ -351,6 +381,11 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             rowZero[texel + 1] = draw.VertexCount;
             rowZero[texel + 2] = draw.TextureId;
             rowZero[texel + 3] = flags;
+
+            rowZero[texel + 4] = draw.MaterialSlot;
+            rowZero[texel + 5] = 0;
+            rowZero[texel + 6] = 0;
+            rowZero[texel + 7] = 0;
         }
 
         var rowZeroBox = new D3D11_BOX

@@ -109,7 +109,9 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
     for (int32 i = 0; i < Frame.Draws.Num(); ++i)
     {
         const FFXSceneGeometryStream::FDrawRange& Draw = Frame.Draws[i];
-        DrawsByGroup.FindOrAdd(MakeGroupKey(Draw.TextureId, Draw.BlendMode, Draw.MainShader)).Add(i);
+        const int32 GroupKey = MakeGroupKey(Draw.TextureId, Draw.BlendMode, Draw.MainShader);
+        DrawsByGroup.FindOrAdd(GroupKey).Add(i);
+        MaterialColourByGroupKey.Add(GroupKey, Draw.MaterialColour);
     }
 
     ++RebuildCounter;
@@ -461,8 +463,7 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
     const int32      TextureId = TextureIdFromGroupKey(GroupKey);
     const EBlendMode BlendMode = BlendModeFromGroupKey(GroupKey);
 
-    // A main's own material wins when it has been authored; everything else still falls back to
-    // the blend-mode material, so mains can be filled in one at a time.
+    // A main's own material wins when authored; otherwise fall back to the blend-mode material.
     UMaterialInterface* Source = FindVanillaMaterial(MainFromGroupKey(GroupKey));
 
     if (!Source)
@@ -494,6 +495,11 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
         }
 
         MaterialsByGroupKey.Add(GroupKey, Instance);
+    }
+
+    if (const FLinearColor* Colour = MaterialColourByGroupKey.Find(GroupKey))
+    {
+        Instance->SetVectorParameterValue(MaterialColourParameterName, *Colour);
     }
 
     if (TextureId != INDEX_NONE)

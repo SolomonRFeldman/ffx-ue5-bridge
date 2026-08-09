@@ -28,7 +28,9 @@ internal sealed unsafe class SceneDrawCapture
         public required uint             ByteOffset   { get; init; }
         public required int              TextureId    { get; init; }
         public required SceneBlendMode   BlendMode    { get; init; }
-        public required FfxMainShader  MainShader { get; init; }
+        public required FfxMainShader  MainShader   { get; init; }
+
+        public required int              MaterialSlot { get; init; }
         public required bool             HasColor     { get; init; }
         public required nint             RenderTarget { get; init; } // pointer identity only
 
@@ -42,6 +44,8 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneTextureShare _textureShare;
     private readonly SceneBlendClassifier _blendClassifier;
     private readonly SceneMainShaderResolver _mainResolver;
+    private readonly SceneMaterialParameters _materialParameters;
+    private readonly SceneMaterialColourCapture _materialColourCapture;
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
     private readonly List<DrawRecord> _records = new();
@@ -62,6 +66,11 @@ internal sealed unsafe class SceneDrawCapture
     private readonly Dictionary<(nint VertexBuffer, uint Start, uint Count, int BaseVertex), SceneBlendMode>
         _capturedRangesThisFrame = new();
 
+    // Draws sharing these collapse to one material instance downstream, so they share one capture.
+    // Per frame, not persistent: the value animates.
+    private readonly Dictionary<(int TextureId, SceneBlendMode Blend, FfxMainShader Main), int>
+        _materialSlotByGroupThisFrame = new();
+
     public SceneDrawCapture(FhLogger logger)
     {
         _logger       = logger;
@@ -71,6 +80,8 @@ internal sealed unsafe class SceneDrawCapture
         _textureShare  = new SceneTextureShare(logger);
         _blendClassifier = new SceneBlendClassifier(logger);
         _mainResolver  = new SceneMainShaderResolver();
+        _materialParameters = new SceneMaterialParameters();
+        _materialColourCapture = new SceneMaterialColourCapture(SceneGeometrySharedBuffer.MaxDraws);
     }
 
     public void OnVertexShaderCreated(VertexShaderCreatedEventArgs e)
@@ -82,6 +93,7 @@ internal sealed unsafe class SceneDrawCapture
     {
         _blendClassifier.OnPixelShaderCreated(e);
         _mainResolver.OnPixelShaderCreated(e);
+        _materialParameters.OnPixelShaderCreated(e);
     }
 
     public void OnTextureCreated(TextureCreatedEventArgs e)
@@ -108,6 +120,7 @@ internal sealed unsafe class SceneDrawCapture
         _textureShare.BeginFrame();
         _records.Clear();
         _capturedRangesThisFrame.Clear();
+        _materialSlotByGroupThisFrame.Clear();
         _appendOffset  = 0;
         _cameraCapturedThisFrame = false;
         _state = CaptureState.Capturing;
@@ -205,15 +218,32 @@ internal sealed unsafe class SceneDrawCapture
                 _capturedRangesThisFrame[drawIdentity] = blendMode;
             }
 
-            FfxMainShader mainShader = _mainResolver.Resolve(deviceContext);
+            nint pixelShader = 0;
+            uint pixelShaderClassInstances = 0;
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSGetShader(deviceContext)
+                .fnptr!(deviceContext, &pixelShader, 0, &pixelShaderClassInstances);
+
+            FfxMainShader mainShader = _mainResolver.Resolve(pixelShader);
+            bool hasMaterialColour =
+                _materialParameters.TryGetMaterialColourOffset(pixelShader, out uint materialColourOffset);
+
+            if (pixelShader != 0) FfxD3D11Calls.ComRelease(pixelShader).fnptr!(pixelShader);
+
+            int textureId = _materialProbe.ResolveTextureId(deviceContext, device, _textureShare);
+
+            int materialSlot = hasMaterialColour
+                ? CaptureMaterialColourOnce(deviceContext, device, materialColourOffset,
+                                            (textureId, blendMode, mainShader))
+                : -1;
 
             _records.Add(new DrawRecord
             {
                 VertexCount  = vertexCount,
                 ByteOffset   = _appendOffset,
-                TextureId    = _materialProbe.ResolveTextureId(deviceContext, device, _textureShare),
+                TextureId    = textureId,
                 BlendMode    = blendMode,
-                MainShader = mainShader,
+                MainShader   = mainShader,
+                MaterialSlot = materialSlot,
                 HasColor     = layout.HasColor,
                 RenderTarget = GetCurrentRenderTarget(deviceContext),
             });
@@ -286,7 +316,8 @@ internal sealed unsafe class SceneDrawCapture
             }
 
             uint vertexCount = _appendOffset / CanonicalVertex.StrideBytes;
-            _sharedBuffer.Publish(deviceContext, _streamOutBuffer, vertexCount, publishedRecords, _publishCameraCb0);
+            _sharedBuffer.Publish(deviceContext, _streamOutBuffer, vertexCount, publishedRecords,
+                                  _publishCameraCb0, _materialColourCapture);
 
             if (_publishCameraCb0 != 0)
             {
@@ -368,6 +399,42 @@ internal sealed unsafe class SceneDrawCapture
         nint key = (nint)renderTargetView;
         FfxD3D11Calls.ComRelease(key).fnptr!(key);
         return key;
+    }
+
+    private int CaptureMaterialColourOnce(
+        ID3D11DeviceContext* deviceContext, ID3D11Device* device, uint sourceOffset,
+        (int TextureId, SceneBlendMode Blend, FfxMainShader Main) group)
+    {
+        if (_materialSlotByGroupThisFrame.TryGetValue(group, out int existing)) return existing;
+
+        int slot = CaptureMaterialColour(deviceContext, device, sourceOffset);
+        _materialSlotByGroupThisFrame[group] = slot;
+        return slot;
+    }
+
+    private int CaptureMaterialColour(ID3D11DeviceContext* deviceContext, ID3D11Device* device, uint sourceOffset)
+    {
+        if (!_materialColourCapture.EnsureCreated(device)) return -1;
+
+        ID3D11Buffer* constantBuffer = null;
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSGetConstantBuffers(deviceContext)
+            .fnptr!(deviceContext, 0, 1, &constantBuffer);
+        if (constantBuffer == null) return -1;
+
+        try
+        {
+            D3D11_BUFFER_DESC desc;
+            FfxD3D11Calls.D3D11_ID3D11Buffer_GetDesc(constantBuffer).fnptr!(constantBuffer, &desc);
+            if (sourceOffset + SceneMaterialColourCapture.SpanBytes > desc.ByteWidth) return -1;
+
+            int slot = _records.Count;
+            _materialColourCapture.Capture(deviceContext, (uint)slot, constantBuffer, sourceOffset);
+            return slot;
+        }
+        finally
+        {
+            FfxD3D11Calls.ComRelease((nint)constantBuffer).fnptr!((nint)constantBuffer);
+        }
     }
 
     private static nint GetBoundVertexBuffer(ID3D11DeviceContext* deviceContext)

@@ -16,10 +16,16 @@ cbuffer PackParams : register(b0)
     uint VertexStrideBytes;
     uint CameraPresent;
     uint FrameSerial;
+    uint DrawCount;
     uint Padding0;
     uint Padding1;
-    uint Padding2;
 };
+
+// One span per draw, copied out of the game's cb0 at draw time.
+StructuredBuffer<float4> MaterialColours : register(t1);
+
+// Which span slot each published draw used; -1 when the shader has no MaterialColour.
+StructuredBuffer<int> MaterialSlots : register(t2);
 
 // The first 48 floats of any world shader's cb0 - the camera block (eye at [12..14], view at
 // [16..31], projection at [32..47]). Binding the captured cb0 directly means the camera in the
@@ -32,6 +38,7 @@ cbuffer CameraBlock : register(b1)
 
 static const uint TexelsPerVertex  = 2;
 static const uint FirstVertexRow   = 1;
+static const uint TexelsPerDraw    = 2;
 
 // Camera tail layout in row 0: flag texel at (TextureWidth-13), then the 12 block texels. The
 // CPU-written draw table is capped to stay clear of it.
@@ -44,6 +51,16 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
     if (VertexIndex >= VertexCount)
     {
         return;
+    }
+
+    // One thread per draw fills that draw's material texel.
+    if (VertexIndex < DrawCount)
+    {
+        const int  Slot         = MaterialSlots[VertexIndex];
+        const uint MaterialTexel = 1 + VertexIndex * TexelsPerDraw + 1;
+
+        Destination[uint2(MaterialTexel, 0)] =
+            Slot >= 0 ? MaterialColours[Slot] : float4(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     // One thread carries the camera into row 0's tail. The flag texel repeats the frame serial so

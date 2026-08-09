@@ -24,6 +24,7 @@ namespace
     constexpr double kHeaderPollSeconds = 0.003;
 
     constexpr uint32 kCameraTailTexels = 13;
+    constexpr uint32 kTexelsPerDraw    = 2;
 }
 
 const TCHAR* FFXSceneGeometryStream::DefaultSharedName()
@@ -333,7 +334,8 @@ struct FFXSceneGeometryStream::FImpl
         uint32 RejectedRanges = 0;
         for (uint32 d = 0; d < DrawCount; ++d)
         {
-            const FLinearColor& Entry = Texels[1 + d];
+            const FLinearColor& Entry    = Texels[1 + d * kTexelsPerDraw];
+            const FLinearColor& Material = Texels[1 + d * kTexelsPerDraw + 1];
 
             FDrawRange Range;
             Range.FirstVertex = static_cast<uint32>(Entry.R);
@@ -347,7 +349,8 @@ struct FFXSceneGeometryStream::FImpl
                             : BlendBits == 1 ? FDrawRange::EBlendMode::AlphaTested
                             : FDrawRange::EBlendMode::Opaque;
             Range.bHasVertexColor = (Flags & 0x4) != 0;
-            Range.MainShader    = static_cast<EFFXMainShader>((Flags >> 3) & 0x7F);
+            Range.MainShader     = static_cast<EFFXMainShader>((Flags >> 3) & 0x7F);
+            Range.MaterialColour = Material;
 
             if (Range.VertexCount == 0) continue;
             if (Range.FirstVertex + Range.VertexCount > VertexCount)

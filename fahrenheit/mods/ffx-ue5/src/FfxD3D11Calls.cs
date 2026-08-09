@@ -283,6 +283,16 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[73]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_PSGetConstantBuffers(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumBuffers,
+        ID3D11Buffer**       ppConstantBuffers);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_PSGetConstantBuffers> D3D11_ID3D11DeviceContext_PSGetConstantBuffers
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[77]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11DeviceContext_PSGetShader(
         ID3D11DeviceContext* pDeviceContext,
         nint*                ppPixelShader,

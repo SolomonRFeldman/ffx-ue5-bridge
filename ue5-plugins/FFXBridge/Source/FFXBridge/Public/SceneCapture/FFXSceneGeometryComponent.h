@@ -38,6 +38,9 @@ public:
     FName TextureParameterName = TEXT("baseColorTexture");
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
+    FName MaterialColourParameterName = TEXT("MaterialColour");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
     TObjectPtr<UMaterialInterface> MaskedMaterial;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
@@ -50,8 +53,8 @@ public:
     static constexpr const TCHAR* DefaultTranslucentMaterialPath =
         TEXT("/Game/Materials/MI_FFXTranslucent.MI_FFXTranslucent");
 
-    // One material per FFX main effect, named after it. An upgraded replacement goes in a sibling
-    // folder under the same leaf name, so swapping it in is a change of folder rather than a rename.
+    // One material per FFX main effect, named after it. Replacements go in a sibling folder under
+    // the same leaf name.
     static constexpr const TCHAR* VanillaMaterialFolder = TEXT("/Game/Materials/Vanilla/");
 
     static FString VanillaMaterialPathFor(EFFXMainShader Main)
@@ -60,12 +63,13 @@ public:
         return FString::Printf(TEXT("%s%s.%s"), VanillaMaterialFolder, *Asset, *Asset);
     }
 
-    // Null when the main has no material authored yet. Misses are cached, so that costs one
-    // LoadObject rather than one per draw.
+    // Null when the main has no material authored yet; misses are cached.
     UMaterialInterface* FindVanillaMaterial(EFFXMainShader Main);
 
     UPROPERTY()
     TMap<uint8, TObjectPtr<UMaterialInterface>> VanillaMaterialByMain;
+
+    TMap<int32, FLinearColor> MaterialColourByGroupKey;
 
     struct FStreamCamera
     {
@@ -120,8 +124,7 @@ private:
 
     void GenerateNormals(int32 GroupKey);
 
-    // Draws sharing a section must share a material, so the main shader is part of the key -
-    // otherwise a ChrLit and a DefaultLit draw on the same texture would be merged.
+    // Draws sharing a section share a material, so the main shader is part of the key.
     static constexpr int32 MainShaderKeyRange = 128;
 
     static int32 MakeGroupKey(int32 TextureId, FFXSceneGeometryStream::FDrawRange::EBlendMode BlendMode,

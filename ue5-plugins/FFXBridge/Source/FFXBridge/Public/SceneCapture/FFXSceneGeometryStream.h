@@ -33,8 +33,9 @@ public:
 
         EBlendMode BlendMode = EBlendMode::Opaque;
 
-        // Unknown for the 2D UI shaders, which are not in the mod's table.
         EFFXMainShader MainShader = EFFXMainShader::Unknown;
+
+        FLinearColor MaterialColour = FLinearColor::White;
 
         bool bHasVertexColor = false;
 
