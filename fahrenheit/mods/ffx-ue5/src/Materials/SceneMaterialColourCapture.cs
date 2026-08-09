@@ -21,11 +21,21 @@ internal sealed unsafe class SceneMaterialColourCapture
     private ID3D11Buffer* _scalarBuffer;
     private nint _scalarShaderResourceView;
 
+    // CHR_TEXTURE_ANIMATION's six UV rects plus the six layer weights, one block per anim slot.
+    private ID3D11Buffer* _animBuffer;
+    private nint _animShaderResourceView;
+
+    // Which anim table slot each published draw uses, -1 for none.
+    private ID3D11Buffer* _animSlotBuffer;
+    private nint _animSlotShaderResourceView;
+
     public SceneMaterialColourCapture(uint slotCount) => _slotCount = slotCount;
 
     public nint ShaderResourceView => _shaderResourceView;
     public nint SlotShaderResourceView => _slotShaderResourceView;
     public nint ScalarShaderResourceView => _scalarShaderResourceView;
+    public nint AnimShaderResourceView => _animShaderResourceView;
+    public nint AnimSlotShaderResourceView => _animSlotShaderResourceView;
 
     public bool EnsureCreated(ID3D11Device* device)
     {
@@ -36,7 +46,10 @@ internal sealed unsafe class SceneMaterialColourCapture
             return false;
 
         if (!TryCreateStructuredBuffer(device, sizeof(uint), out _slotBuffer, out _slotShaderResourceView)
-         || !TryCreateStructuredBuffer(device, SpanBytes, out _scalarBuffer, out _scalarShaderResourceView))
+         || !TryCreateStructuredBuffer(device, SpanBytes, out _scalarBuffer, out _scalarShaderResourceView)
+         || !TryCreateStructuredBuffer(device, SceneMaterialParameters.AnimBlockBytes,
+                                       out _animBuffer, out _animShaderResourceView)
+         || !TryCreateStructuredBuffer(device, sizeof(uint), out _animSlotBuffer, out _animSlotShaderResourceView))
         {
             Release();
             return false;
@@ -45,9 +58,16 @@ internal sealed unsafe class SceneMaterialColourCapture
         return true;
     }
 
-    public void UpdateSlots(ID3D11DeviceContext* deviceContext, int* slots, uint count)
+    public void UpdateSlots(ID3D11DeviceContext* deviceContext, int* slots, uint count) =>
+        UploadSlots(deviceContext, _slotBuffer, slots, count);
+
+    public void UpdateAnimSlots(ID3D11DeviceContext* deviceContext, int* slots, uint count) =>
+        UploadSlots(deviceContext, _animSlotBuffer, slots, count);
+
+    private static void UploadSlots(
+        ID3D11DeviceContext* deviceContext, ID3D11Buffer* buffer, int* slots, uint count)
     {
-        if (_slotBuffer == null || count == 0) return;
+        if (buffer == null || count == 0) return;
 
         var box = new D3D11_BOX
         {
@@ -57,7 +77,7 @@ internal sealed unsafe class SceneMaterialColourCapture
         };
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext).fnptr!(
-            deviceContext, (ID3D11Resource*)_slotBuffer, 0, &box, slots, 0, 0);
+            deviceContext, (ID3D11Resource*)buffer, 0, &box, slots, 0, 0);
     }
 
     private bool TryCreateStructuredBuffer(
@@ -104,15 +124,20 @@ internal sealed unsafe class SceneMaterialColourCapture
     }
 
     public void Capture(ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* source, uint sourceOffset) =>
-        Copy(deviceContext, _buffer, slot, source, sourceOffset, SpanBytes);
+        Copy(deviceContext, _buffer, slot, source, sourceOffset, SpanBytes, SpanBytes);
 
     public void CaptureScalarBlock(
         ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* source, uint blockOffset) =>
-        Copy(deviceContext, _scalarBuffer, slot, source, blockOffset, SpanBytes);
+        Copy(deviceContext, _scalarBuffer, slot, source, blockOffset, SpanBytes, SpanBytes);
+
+    public void CaptureAnimBlock(
+        ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* source, uint blockOffset) =>
+        Copy(deviceContext, _animBuffer, slot, source, blockOffset,
+             SceneMaterialParameters.AnimBlockBytes, SceneMaterialParameters.AnimBlockBytes);
 
     private void Copy(
         ID3D11DeviceContext* deviceContext, ID3D11Buffer* destination, uint slot,
-        ID3D11Buffer* source, uint sourceOffset, uint bytes)
+        ID3D11Buffer* source, uint sourceOffset, uint bytes, uint destinationStride)
     {
         if (destination == null || source == null || slot >= _slotCount) return;
 
@@ -125,7 +150,7 @@ internal sealed unsafe class SceneMaterialColourCapture
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext).fnptr!(
             deviceContext,
-            (ID3D11Resource*)destination, 0, slot * SpanBytes, 0, 0,
+            (ID3D11Resource*)destination, 0, slot * destinationStride, 0, 0,
             (ID3D11Resource*)source, 0, &sourceBox);
     }
 
@@ -137,6 +162,10 @@ internal sealed unsafe class SceneMaterialColourCapture
         if (_slotBuffer != null) FfxD3D11Calls.ComRelease((nint)_slotBuffer).fnptr!((nint)_slotBuffer);
         if (_scalarShaderResourceView != 0) FfxD3D11Calls.ComRelease(_scalarShaderResourceView).fnptr!(_scalarShaderResourceView);
         if (_scalarBuffer != null) FfxD3D11Calls.ComRelease((nint)_scalarBuffer).fnptr!((nint)_scalarBuffer);
+        if (_animShaderResourceView != 0) FfxD3D11Calls.ComRelease(_animShaderResourceView).fnptr!(_animShaderResourceView);
+        if (_animBuffer != null) FfxD3D11Calls.ComRelease((nint)_animBuffer).fnptr!((nint)_animBuffer);
+        if (_animSlotShaderResourceView != 0) FfxD3D11Calls.ComRelease(_animSlotShaderResourceView).fnptr!(_animSlotShaderResourceView);
+        if (_animSlotBuffer != null) FfxD3D11Calls.ComRelease((nint)_animSlotBuffer).fnptr!((nint)_animSlotBuffer);
 
         _shaderResourceView = 0;
         _buffer = null;
@@ -144,5 +173,9 @@ internal sealed unsafe class SceneMaterialColourCapture
         _slotBuffer = null;
         _scalarShaderResourceView = 0;
         _scalarBuffer = null;
+        _animShaderResourceView = 0;
+        _animBuffer = null;
+        _animSlotShaderResourceView = 0;
+        _animSlotBuffer = null;
     }
 }

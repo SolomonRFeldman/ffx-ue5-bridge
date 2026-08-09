@@ -115,6 +115,16 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         MaterialColourByGroupKey.Add(GroupKey, Draw.MaterialColour);
         AlphaThresholdByGroupKey.Add(GroupKey, Draw.AlphaThreshold);
         AlphaBlendingByGroupKey.Add(GroupKey, Draw.bAlphaBlending);
+
+        if (Draw.bHasAnimLayers)
+        {
+            FAnimLayers& Anim = AnimLayersByGroupKey.FindOrAdd(GroupKey);
+            Anim.bPresent = true;
+            for (int32 Layer = 0; Layer < FFXSceneGeometryStream::FDrawRange::AnimLayerCount; ++Layer)
+            {
+                Anim.Layers[Layer] = Draw.AnimLayers[Layer];
+            }
+        }
     }
 
     ++RebuildCounter;
@@ -522,18 +532,7 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
 
     if (TextureId != INDEX_NONE)
     {
-        UFFXMirrorTexture* Texture = nullptr;
-        if (TObjectPtr<UFFXMirrorTexture>* Held = TexturesByTextureId.Find(TextureId))
-        {
-            Texture = Held->Get();
-        }
-        else if (UFFXMirrorTexture* Opened = FFXSceneTextureLibrary::OpenSharedTexture(TextureId, this))
-        {
-            TexturesByTextureId.Add(TextureId, Opened);
-            Texture = Opened;
-        }
-
-        if (Texture)
+        if (UFFXMirrorTexture* Texture = ResolveMirrorTexture(TextureId))
         {
             Instance->SetTextureParameterValue(TextureParameterName, Texture);
             GroupsAwaitingTexture.Remove(GroupKey);
@@ -544,5 +543,67 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
         }
     }
 
+    ApplyAnimLayers(*Instance, GroupKey);
+
     TargetMesh.SetMaterial(SectionIndex, Instance);
+}
+
+UFFXMirrorTexture* UFFXSceneGeometryComponent::ResolveMirrorTexture(int32 TextureId)
+{
+    if (TextureId == INDEX_NONE) return nullptr;
+
+    if (TObjectPtr<UFFXMirrorTexture>* Held = TexturesByTextureId.Find(TextureId))
+    {
+        return Held->Get();
+    }
+
+    UFFXMirrorTexture* Opened = FFXSceneTextureLibrary::OpenSharedTexture(TextureId, this);
+    if (Opened)
+    {
+        TexturesByTextureId.Add(TextureId, Opened);
+    }
+    return Opened;
+}
+
+// Weights are always written, texture and rect only when the layer resolves - a layer whose texture
+// has not arrived yet stays at weight 0 rather than stamping the previous layer's patch.
+void UFFXSceneGeometryComponent::ApplyAnimLayers(UMaterialInstanceDynamic& Instance, int32 GroupKey)
+{
+    using FDrawRange = FFXSceneGeometryStream::FDrawRange;
+
+    // Names are fixed per layer; building them per section would allocate on every rebuild.
+    if (AnimParameterNames.Num() != FDrawRange::AnimLayerCount)
+    {
+        AnimParameterNames.SetNum(FDrawRange::AnimLayerCount);
+        for (int32 Layer = 0; Layer < FDrawRange::AnimLayerCount; ++Layer)
+        {
+            const FString Suffix = FString::FromInt(Layer + 1);
+            AnimParameterNames[Layer].Texture = FName(*(AnimTextureParameterPrefix.ToString() + Suffix));
+            AnimParameterNames[Layer].Rect    = FName(*(AnimRectParameterPrefix.ToString() + Suffix));
+            AnimParameterNames[Layer].Weight  = FName(*(AnimWeightParameterPrefix.ToString() + Suffix));
+        }
+    }
+
+    const FAnimLayers* Anim = AnimLayersByGroupKey.Find(GroupKey);
+
+    for (int32 Layer = 0; Layer < FDrawRange::AnimLayerCount; ++Layer)
+    {
+        const FAnimParameterNames& Names = AnimParameterNames[Layer];
+        float Weight = 0.0f;
+
+        if (Anim && Anim->bPresent)
+        {
+            const FDrawRange::FAnimLayer& Source = Anim->Layers[Layer];
+            if (UFFXMirrorTexture* Texture = ResolveMirrorTexture(Source.TextureId))
+            {
+                Instance.SetTextureParameterValue(Names.Texture, Texture);
+                Instance.SetVectorParameterValue(
+                    Names.Rect,
+                    FLinearColor(Source.Rect.X, Source.Rect.Y, Source.Rect.Z, Source.Rect.W));
+                Weight = Source.Weight;
+            }
+        }
+
+        Instance.SetScalarParameterValue(Names.Weight, Weight);
+    }
 }

@@ -43,9 +43,20 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
     FName AlphaThresholdParameterName = TEXT("AlphaThreshold");
 
-    // Cutout clip value for materials that set no threshold of their own.
+    // Suffixed 1-6 per layer, e.g. AnimTexture1 / AnimRect1 / AnimLayer1.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
-    float DefaultAlphaThreshold = 0.333f;
+    FName AnimTextureParameterPrefix = TEXT("AnimTexture");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
+    FName AnimRectParameterPrefix = TEXT("AnimRect");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
+    FName AnimWeightParameterPrefix = TEXT("AnimLayer");
+
+    // Cutout clip value for materials that set no threshold of their own. FFX authors 0 here,
+    // meaning never clip; a small nonzero value stops fully-transparent texels leaking through.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
+    float DefaultAlphaThreshold = 0.1f;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
     TObjectPtr<UMaterialInterface> MaskedMaterial;
@@ -104,6 +115,25 @@ public:
     TMap<int32, float> AlphaThresholdByGroupKey;
     TMap<int32, bool>  AlphaBlendingByGroupKey;
 
+    // CHR_TEXTURE_ANIMATION layers, refreshed per rebuild so blink weights track the game.
+    struct FAnimLayers
+    {
+        FFXSceneGeometryStream::FDrawRange::FAnimLayer
+            Layers[FFXSceneGeometryStream::FDrawRange::AnimLayerCount];
+        bool bPresent = false;
+    };
+
+    TMap<int32, FAnimLayers> AnimLayersByGroupKey;
+
+    struct FAnimParameterNames
+    {
+        FName Texture;
+        FName Rect;
+        FName Weight;
+    };
+
+    TArray<FAnimParameterNames> AnimParameterNames;
+
     struct FStreamCamera
     {
         FVector ViewUp       = FVector::UpVector;
@@ -139,6 +169,8 @@ private:
     int32 BuildSection(const FFXSceneGeometryStream::FFrame& Frame, UProceduralMeshComponent& TargetMesh,
                        int32 SectionIndex, int32 GroupKey, TArrayView<const int32> DrawIndices);
     void ApplySectionMaterial(UProceduralMeshComponent& TargetMesh, int32 SectionIndex, int32 GroupKey);
+    UFFXMirrorTexture* ResolveMirrorTexture(int32 TextureId);
+    void ApplyAnimLayers(UMaterialInstanceDynamic& Instance, int32 GroupKey);
 
     UProceduralMeshComponent& MeshForTier(bool bVolatile);
     int32 AllocateSectionIndex(bool bVolatile);

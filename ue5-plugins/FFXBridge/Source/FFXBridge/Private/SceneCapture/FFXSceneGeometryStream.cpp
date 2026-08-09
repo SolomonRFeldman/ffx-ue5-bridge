@@ -25,6 +25,41 @@ namespace
 
     constexpr uint32 kCameraTailTexels = 13;
     constexpr uint32 kTexelsPerDraw    = 3;
+
+    // Must match SceneGeometrySharedBuffer: the anim table follows the draw table, and each slot is
+    // two texels of layer texture ids then eight of the captured cb0 block.
+    constexpr uint32 kMaxDraws          = 4096;
+    constexpr uint32 kTexelsPerAnimSlot = 10;
+    constexpr uint32 kAnimTableTexel    = 1 + kMaxDraws * kTexelsPerDraw;
+
+    // Slot layout: [id0..id3][id4,id5,-,-] then six (translate.xy, scale.xy) rects, then
+    // [AlphaThreshold, layer1, layer2, layer3] and [layer4, layer5, layer6, -].
+    void ReadAnimLayers(
+        const FLinearColor* Texels, uint32 AnimSlot, FFXSceneGeometryStream::FDrawRange& Range)
+    {
+        using FDrawRange = FFXSceneGeometryStream::FDrawRange;
+
+        const uint32 Base       = kAnimTableTexel + AnimSlot * kTexelsPerAnimSlot;
+        const FLinearColor& Id0 = Texels[Base];
+        const FLinearColor& Id1 = Texels[Base + 1];
+        const FLinearColor& W0  = Texels[Base + 8];
+        const FLinearColor& W1  = Texels[Base + 9];
+
+        const float Ids[FDrawRange::AnimLayerCount]     = { Id0.R, Id0.G, Id0.B, Id0.A, Id1.R, Id1.G };
+        const float Weights[FDrawRange::AnimLayerCount] = { W0.G, W0.B, W0.A, W1.R, W1.G, W1.B };
+
+        for (int32 Layer = 0; Layer < FDrawRange::AnimLayerCount; ++Layer)
+        {
+            const FLinearColor& Rect = Texels[Base + 2 + Layer];
+
+            FDrawRange::FAnimLayer& Out = Range.AnimLayers[Layer];
+            Out.TextureId = static_cast<int32>(Ids[Layer]);
+            Out.Rect      = FVector4f(Rect.R, Rect.G, Rect.B, Rect.A);
+            Out.Weight    = Weights[Layer];
+
+            Range.bHasAnimLayers |= Out.TextureId != INDEX_NONE && Out.Weight > 0.0f;
+        }
+    }
 }
 
 const TCHAR* FFXSceneGeometryStream::DefaultSharedName()
@@ -355,6 +390,13 @@ struct FFXSceneGeometryStream::FImpl
             Range.bAlphaBlending = (Flags & (1 << 13)) != 0;
             Range.bDoubleSided   = (Flags & (1 << 15)) != 0;
             Range.AlphaThreshold = (Flags & (1 << 10)) != 0 ? (&Scalars.R)[(Flags >> 11) & 3] : 0.0f;
+
+            // Flags bits 16-23 hold the anim slot plus one; 0 means the draw has no layers.
+            const uint32 AnimSlot = (Flags >> 16) & 0xFF;
+            if (AnimSlot != 0)
+            {
+                ReadAnimLayers(Texels, AnimSlot - 1, Range);
+            }
 
             if (Range.VertexCount == 0) continue;
             if (Range.FirstVertex + Range.VertexCount > VertexCount)

@@ -44,6 +44,20 @@ public:
         // key a section on, unlike the runtime blend state.
         bool  bDoubleSided   = false;
 
+        // CHR_TEXTURE_ANIMATION: each layer is a texture stamped onto a rectangle of the base UV,
+        // blended by Weight. Rect is (translate.xy, scale.xy). Blinks are a layer over the eyes.
+        static constexpr int32 AnimLayerCount = 6;
+
+        struct FAnimLayer
+        {
+            int32     TextureId = INDEX_NONE;
+            FVector4f Rect      = FVector4f(0.0f, 0.0f, 1.0f, 1.0f);
+            float     Weight    = 0.0f;
+        };
+
+        FAnimLayer AnimLayers[AnimLayerCount];
+        bool       bHasAnimLayers = false;
+
         bool bHasVertexColor = false;
 
         // Hash of vertex bytes + material identity, excluding FirstVertex - a draw that merely

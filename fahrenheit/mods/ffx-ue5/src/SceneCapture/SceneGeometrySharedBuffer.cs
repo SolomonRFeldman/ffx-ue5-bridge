@@ -54,9 +54,21 @@ internal sealed unsafe class SceneGeometrySharedBuffer
     // Per draw: the CPU-built table entry, then its material parameters, filled by the pack shader.
     private const uint TexelsPerDraw = 3;
 
+    // CHR_TEXTURE_ANIMATION layers live in their own table rather than inflating every draw - only
+    // a few draws use them. Draws point at it through flags bits 16-23; 0 means no layers.
+    public const uint AnimLayerCount = 6;
+    private const uint MaxAnimSlots = 255;
+    private const uint TexelsPerAnimSlot = 10;
+
     private int[]? _materialSlots;
 
-    public static uint MaxDraws => (TextureWidth - 1 - CameraTailTexels) / TexelsPerDraw;
+    // Per draw: which anim table slot the draw uses, -1 for none. Both reused across frames.
+    private int[]? _animSlots;
+    private float[]? _animTable;
+
+    public static uint MaxDraws => 4096;
+
+    private static uint AnimTableTexel => 1 + MaxDraws * TexelsPerDraw;
 
     public SceneGeometrySharedBuffer(FhLogger logger) => _logger = logger;
 
@@ -109,14 +121,16 @@ internal sealed unsafe class SceneGeometrySharedBuffer
                 constants[0] = _paramsBuffer;
                 constants[1] = cameraConstantBuffer;
 
-                nint* views = stackalloc nint[4];
+                nint* views = stackalloc nint[6];
                 views[0] = _sourceShaderResourceView;
                 views[1] = materialColours.ShaderResourceView;
                 views[2] = materialColours.SlotShaderResourceView;
                 views[3] = materialColours.ScalarShaderResourceView;
+                views[4] = materialColours.AnimSlotShaderResourceView;
+                views[5] = materialColours.AnimShaderResourceView;
 
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShader(deviceContext).fnptr!(deviceContext, _computeShader, 0, 0);
-                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 4, views);
+                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 6, views);
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews(deviceContext)
                     .fnptr!(deviceContext, 0, 1, &uav, &uavInitialCount);
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetConstantBuffers(deviceContext).fnptr!(deviceContext, 0, 2, constants);
@@ -338,6 +352,14 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         {
             materialColours.UpdateSlots(deviceContext, slots, (uint)drawCount);
         }
+
+        // UpdateParams fills _animSlots while building row 0, so it always runs before this.
+        if (_animSlots == null || _animSlots.Length < drawCount) return;
+
+        fixed (int* slots = _animSlots)
+        {
+            materialColours.UpdateAnimSlots(deviceContext, slots, (uint)drawCount);
+        }
     }
 
     private void UpdateParams(ID3D11DeviceContext* deviceContext, uint vertexCount, bool cameraPresent)
@@ -351,7 +373,7 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         parameters[3] = cameraPresent ? 1u : 0u;
         parameters[4] = _frameSerial;
         parameters[5] = drawCountForShader;
-        parameters[6] = 0;
+        parameters[6] = AnimTableTexel;
         parameters[7] = 0;
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
@@ -371,10 +393,28 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         rowZero[2] = _frameSerial;
         rowZero[3] = drawCount;
 
+        _animTable ??= new float[MaxAnimSlots * TexelsPerAnimSlot * 4];
+        if (_animSlots == null || _animSlots.Length < drawCount) _animSlots = new int[drawCount];
+
+        float[] animTable = _animTable;
+        int animSlotCount = 0;
+
         for (int i = 0; i < drawCount; i++)
         {
             SceneDrawCapture.DrawRecord draw = _pendingDraws![i];
             int texel = (1 + i * (int)TexelsPerDraw) * 4;
+
+            int animSlot = -1;
+            if (draw.AnimTextureIds != null && animSlotCount < MaxAnimSlots)
+            {
+                animSlot = animSlotCount++;
+
+                // Texels 0-1 are the layer texture ids; the pack shader fills 2-9 from cb0.
+                int animTexel = animSlot * (int)TexelsPerAnimSlot * 4;
+                for (int layer = 0; layer < AnimLayerCount; layer++)
+                    animTable[animTexel + layer] = draw.AnimTextureIds[layer];
+            }
+            _animSlots[i] = animSlot;
 
             int flags = (int)draw.BlendMode | (draw.HasColor ? 4 : 0) | ((int)draw.MainShader << 3)
                       | (draw.HasAlphaThreshold ? 1 << 10 : 0)
@@ -382,7 +422,8 @@ internal sealed unsafe class SceneGeometrySharedBuffer
                       | (draw.AlphaBlending ? 1 << 13 : 0)
                       // Bit 14 is retired (was ALPHA_ENABLED); reusing it would let a stale mod
                       // read as two-sided.
-                      | (draw.DoubleSided ? 1 << 15 : 0);
+                      | (draw.DoubleSided ? 1 << 15 : 0)
+                      | ((animSlot + 1) << 16);
 
             rowZero[texel + 0] = draw.FirstVertex;
             rowZero[texel + 1] = draw.VertexCount;
@@ -392,18 +433,30 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             rowZero[texel + 4] = draw.MaterialSlot;
         }
 
-        var rowZeroBox = new D3D11_BOX
+        UploadRowZeroRegion(deviceContext, 0, texelCount, rowZero);
+
+        if (animSlotCount > 0)
         {
-            left = 0, right = (uint)texelCount,
+            UploadRowZeroRegion(
+                deviceContext, (int)AnimTableTexel, animSlotCount * (int)TexelsPerAnimSlot, animTable);
+        }
+    }
+
+    private void UploadRowZeroRegion(
+        ID3D11DeviceContext* deviceContext, int firstTexel, int texelCount, float[] texels)
+    {
+        var box = new D3D11_BOX
+        {
+            left = (uint)firstTexel, right = (uint)(firstTexel + texelCount),
             top  = 0, bottom = 1,
             front = 0, back = 1,
         };
 
-        uint rowBytes = (uint)texelCount * 16;
-        fixed (float* rowZeroPtr = rowZero)
+        uint bytes = (uint)texelCount * 16;
+        fixed (float* pointer = texels)
         {
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
-                .fnptr!(deviceContext, (ID3D11Resource*)_packTexture, 0, &rowZeroBox, rowZeroPtr, rowBytes, rowBytes);
+                .fnptr!(deviceContext, (ID3D11Resource*)_packTexture, 0, &box, pointer, bytes, bytes);
         }
     }
 

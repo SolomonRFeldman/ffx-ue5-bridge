@@ -38,6 +38,10 @@ internal sealed unsafe class SceneDrawCapture
         public required bool             HasColor     { get; init; }
         public required nint             RenderTarget { get; init; } // pointer identity only
 
+        // CHR_TEXTURE_ANIMATION: the six AnimSampler texture ids, -1 where unbound. The rects and
+        // layer weights ride in the material slot's anim block.
+        public int[]? AnimTextureIds { get; init; }
+
         public uint FirstVertex => ByteOffset / CanonicalVertex.StrideBytes;
     }
 
@@ -228,18 +232,25 @@ internal sealed unsafe class SceneDrawCapture
                 _materialParameters.TryGetMaterialColourOffset(pixelShader, out uint materialColourOffset);
             bool hasAlphaThreshold =
                 _materialParameters.TryGetAlphaThresholdOffset(pixelShader, out uint alphaThresholdOffset);
+            bool hasAnimLayers =
+                _materialParameters.TryGetAnimBlockOffset(pixelShader, out uint animBlockOffset);
 
             if (pixelShader != 0) FfxD3D11Calls.ComRelease(pixelShader).fnptr!(pixelShader);
 
             int textureId = _materialProbe.ResolveTextureId(deviceContext, device, _textureShare);
+            int[]? animTextureIds = hasAnimLayers ? ResolveAnimTextureIds(deviceContext, device) : null;
             bool alphaBlending = _blendClassifier.IsAlphaBlending(deviceContext);
             bool doubleSided = _cullClassifier.IsDoubleSided(deviceContext);
 
             // Per draw, not per group: materials sharing a texture atlas differ only in cb0.
             int materialSlot = hasMaterialColour
                 ? CaptureMaterial(deviceContext, device, materialColourOffset,
-                                  hasAlphaThreshold ? (int)alphaThresholdOffset : -1)
+                                  hasAlphaThreshold ? (int)alphaThresholdOffset : -1,
+                                  hasAnimLayers ? (int)animBlockOffset : -1)
                 : -1;
+
+            // The anim block travels in the material slot, so layers need one to have been taken.
+            if (materialSlot < 0) animTextureIds = null;
 
             _records.Add(new DrawRecord
             {
@@ -255,6 +266,7 @@ internal sealed unsafe class SceneDrawCapture
                 DoubleSided  = doubleSided,
                 HasColor     = layout.HasColor,
                 RenderTarget = GetCurrentRenderTarget(deviceContext),
+                AnimTextureIds = animTextureIds,
             });
 
             _appendOffset  += requiredBytes;
@@ -424,8 +436,24 @@ internal sealed unsafe class SceneDrawCapture
         return key;
     }
 
+    // AnimSampler..AnimSampler6 sit at t1-t6, so slot n holds layer n's texture.
+    private int[]? ResolveAnimTextureIds(ID3D11DeviceContext* deviceContext, ID3D11Device* device)
+    {
+        int[] ids = new int[SceneGeometrySharedBuffer.AnimLayerCount];
+        bool any = false;
+
+        for (uint layer = 0; layer < ids.Length; layer++)
+        {
+            ids[layer] = _materialProbe.ResolveTextureId(deviceContext, device, _textureShare, layer + 1);
+            any |= ids[layer] >= 0;
+        }
+
+        return any ? ids : null;
+    }
+
     private int CaptureMaterial(
-        ID3D11DeviceContext* deviceContext, ID3D11Device* device, uint colourOffset, int alphaThresholdOffset)
+        ID3D11DeviceContext* deviceContext, ID3D11Device* device, uint colourOffset, int alphaThresholdOffset,
+        int animBlockOffset)
     {
         if (!_materialColourCapture.EnsureCreated(device)) return -1;
 
@@ -450,6 +478,11 @@ internal sealed unsafe class SceneDrawCapture
                 if (scalarBlock + SceneMaterialColourCapture.SpanBytes <= desc.ByteWidth)
                     _materialColourCapture.CaptureScalarBlock(deviceContext, (uint)slot, constantBuffer, scalarBlock);
             }
+
+            if (animBlockOffset >= 0
+             && (uint)animBlockOffset + SceneMaterialParameters.AnimBlockBytes <= desc.ByteWidth)
+                _materialColourCapture.CaptureAnimBlock(
+                    deviceContext, (uint)slot, constantBuffer, (uint)animBlockOffset);
 
             return slot;
         }

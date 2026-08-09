@@ -52,13 +52,14 @@ internal sealed unsafe class SceneMaterialProbe
             .fnptr!(e.Texture, &stampGuid, sizeof(int), &stampValue);
     }
 
-    public int ResolveTextureId(ID3D11DeviceContext* deviceContext, ID3D11Device* device, SceneTextureShare textureShare)
+    public int ResolveTextureId(
+        ID3D11DeviceContext* deviceContext, ID3D11Device* device, SceneTextureShare textureShare, uint slot = 0)
     {
         if (deviceContext == null) return -1;
 
         nint shaderResourceView = 0;
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSGetShaderResources(deviceContext)
-            .fnptr!(deviceContext, 0, 1, &shaderResourceView);
+            .fnptr!(deviceContext, slot, 1, &shaderResourceView);
         if (shaderResourceView == 0) return -1;
 
         try
