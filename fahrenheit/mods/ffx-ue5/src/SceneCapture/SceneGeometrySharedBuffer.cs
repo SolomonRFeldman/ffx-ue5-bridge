@@ -52,7 +52,7 @@ internal sealed unsafe class SceneGeometrySharedBuffer
     private const uint CameraTailTexels = 13;
 
     // Per draw: the CPU-built table entry, then its material parameters, filled by the pack shader.
-    private const uint TexelsPerDraw = 2;
+    private const uint TexelsPerDraw = 3;
 
     private int[]? _materialSlots;
 
@@ -109,13 +109,14 @@ internal sealed unsafe class SceneGeometrySharedBuffer
                 constants[0] = _paramsBuffer;
                 constants[1] = cameraConstantBuffer;
 
-                nint* views = stackalloc nint[3];
+                nint* views = stackalloc nint[4];
                 views[0] = _sourceShaderResourceView;
                 views[1] = materialColours.ShaderResourceView;
                 views[2] = materialColours.SlotShaderResourceView;
+                views[3] = materialColours.ScalarShaderResourceView;
 
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShader(deviceContext).fnptr!(deviceContext, _computeShader, 0, 0);
-                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 3, views);
+                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 4, views);
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews(deviceContext)
                     .fnptr!(deviceContext, 0, 1, &uav, &uavInitialCount);
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetConstantBuffers(deviceContext).fnptr!(deviceContext, 0, 2, constants);
@@ -375,7 +376,11 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             SceneDrawCapture.DrawRecord draw = _pendingDraws![i];
             int texel = (1 + i * (int)TexelsPerDraw) * 4;
 
-            int flags = (int)draw.BlendMode | (draw.HasColor ? 4 : 0) | ((int)draw.MainShader << 3);
+            int flags = (int)draw.BlendMode | (draw.HasColor ? 4 : 0) | ((int)draw.MainShader << 3)
+                      | (draw.HasAlphaThreshold ? 1 << 10 : 0)
+                      | ((draw.AlphaThresholdComponent & 3) << 11)
+                      | (draw.AlphaBlending ? 1 << 13 : 0)
+                      | ((draw.Switches & FfxShaderSwitches.AlphaEnabled) != 0 ? 1 << 14 : 0);
 
             rowZero[texel + 0] = draw.FirstVertex;
             rowZero[texel + 1] = draw.VertexCount;
@@ -383,9 +388,6 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             rowZero[texel + 3] = flags;
 
             rowZero[texel + 4] = draw.MaterialSlot;
-            rowZero[texel + 5] = 0;
-            rowZero[texel + 6] = 0;
-            rowZero[texel + 7] = 0;
         }
 
         var rowZeroBox = new D3D11_BOX

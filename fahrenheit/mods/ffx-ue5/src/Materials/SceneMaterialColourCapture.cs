@@ -18,10 +18,14 @@ internal sealed unsafe class SceneMaterialColourCapture
     private ID3D11Buffer* _slotBuffer;
     private nint _slotShaderResourceView;
 
+    private ID3D11Buffer* _scalarBuffer;
+    private nint _scalarShaderResourceView;
+
     public SceneMaterialColourCapture(uint slotCount) => _slotCount = slotCount;
 
     public nint ShaderResourceView => _shaderResourceView;
     public nint SlotShaderResourceView => _slotShaderResourceView;
+    public nint ScalarShaderResourceView => _scalarShaderResourceView;
 
     public bool EnsureCreated(ID3D11Device* device)
     {
@@ -31,7 +35,8 @@ internal sealed unsafe class SceneMaterialColourCapture
         if (!TryCreateStructuredBuffer(device, SpanBytes, out _buffer, out _shaderResourceView))
             return false;
 
-        if (!TryCreateStructuredBuffer(device, sizeof(uint), out _slotBuffer, out _slotShaderResourceView))
+        if (!TryCreateStructuredBuffer(device, sizeof(uint), out _slotBuffer, out _slotShaderResourceView)
+         || !TryCreateStructuredBuffer(device, SpanBytes, out _scalarBuffer, out _scalarShaderResourceView))
         {
             Release();
             return false;
@@ -98,21 +103,30 @@ internal sealed unsafe class SceneMaterialColourCapture
         return true;
     }
 
-    public void Capture(ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* constantBuffer, uint sourceOffset)
+    public void Capture(ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* source, uint sourceOffset) =>
+        Copy(deviceContext, _buffer, slot, source, sourceOffset, SpanBytes);
+
+    public void CaptureScalarBlock(
+        ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* source, uint blockOffset) =>
+        Copy(deviceContext, _scalarBuffer, slot, source, blockOffset, SpanBytes);
+
+    private void Copy(
+        ID3D11DeviceContext* deviceContext, ID3D11Buffer* destination, uint slot,
+        ID3D11Buffer* source, uint sourceOffset, uint bytes)
     {
-        if (_buffer == null || constantBuffer == null || slot >= _slotCount) return;
+        if (destination == null || source == null || slot >= _slotCount) return;
 
         var sourceBox = new D3D11_BOX
         {
-            left = sourceOffset, right = sourceOffset + SpanBytes,
+            left = sourceOffset, right = sourceOffset + bytes,
             top  = 0, bottom = 1,
             front = 0, back = 1,
         };
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext).fnptr!(
             deviceContext,
-            (ID3D11Resource*)_buffer, 0, slot * SpanBytes, 0, 0,
-            (ID3D11Resource*)constantBuffer, 0, &sourceBox);
+            (ID3D11Resource*)destination, 0, slot * SpanBytes, 0, 0,
+            (ID3D11Resource*)source, 0, &sourceBox);
     }
 
     public void Release()
@@ -121,10 +135,14 @@ internal sealed unsafe class SceneMaterialColourCapture
         if (_buffer != null) FfxD3D11Calls.ComRelease((nint)_buffer).fnptr!((nint)_buffer);
         if (_slotShaderResourceView != 0) FfxD3D11Calls.ComRelease(_slotShaderResourceView).fnptr!(_slotShaderResourceView);
         if (_slotBuffer != null) FfxD3D11Calls.ComRelease((nint)_slotBuffer).fnptr!((nint)_slotBuffer);
+        if (_scalarShaderResourceView != 0) FfxD3D11Calls.ComRelease(_scalarShaderResourceView).fnptr!(_scalarShaderResourceView);
+        if (_scalarBuffer != null) FfxD3D11Calls.ComRelease((nint)_scalarBuffer).fnptr!((nint)_scalarBuffer);
 
         _shaderResourceView = 0;
         _buffer = null;
         _slotShaderResourceView = 0;
         _slotBuffer = null;
+        _scalarShaderResourceView = 0;
+        _scalarBuffer = null;
     }
 }

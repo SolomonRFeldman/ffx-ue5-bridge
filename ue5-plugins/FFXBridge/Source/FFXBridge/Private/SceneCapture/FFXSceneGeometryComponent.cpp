@@ -41,20 +41,23 @@ void UFFXSceneGeometryComponent::BeginPlay()
     }
 }
 
-UMaterialInterface* UFFXSceneGeometryComponent::FindVanillaMaterial(EFFXMainShader Main)
+UMaterialInterface* UFFXSceneGeometryComponent::FindVanillaMaterial(EFFXMainShader Main, bool bTranslucent)
 {
     if (Main == EFFXMainShader::Unknown) return nullptr;
 
+    TMap<uint8, TObjectPtr<UMaterialInterface>>& Cache =
+        bTranslucent ? VanillaTranslucentByMain : VanillaMaterialByMain;
+
     const uint8 Key = static_cast<uint8>(Main);
-    if (TObjectPtr<UMaterialInterface>* Cached = VanillaMaterialByMain.Find(Key))
+    if (TObjectPtr<UMaterialInterface>* Cached = Cache.Find(Key))
     {
         return Cached->Get();
     }
 
-    UMaterialInterface* Loaded =
-        LoadObject<UMaterialInterface>(nullptr, *VanillaMaterialPathFor(Main));
+    UMaterialInterface* Loaded = LoadObject<UMaterialInterface>(
+        nullptr, bTranslucent ? *VanillaTranslucentPathFor(Main) : *VanillaMaterialPathFor(Main));
 
-    VanillaMaterialByMain.Add(Key, Loaded);
+    Cache.Add(Key, Loaded);
     return Loaded;
 }
 
@@ -109,9 +112,11 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
     for (int32 i = 0; i < Frame.Draws.Num(); ++i)
     {
         const FFXSceneGeometryStream::FDrawRange& Draw = Frame.Draws[i];
-        const int32 GroupKey = MakeGroupKey(Draw.TextureId, Draw.BlendMode, Draw.MainShader);
+        const int32 GroupKey = MakeGroupKey(Draw);
         DrawsByGroup.FindOrAdd(GroupKey).Add(i);
         MaterialColourByGroupKey.Add(GroupKey, Draw.MaterialColour);
+        AlphaThresholdByGroupKey.Add(GroupKey, Draw.AlphaThreshold);
+        AlphaBlendingByGroupKey.Add(GroupKey, Draw.bAlphaBlending);
     }
 
     ++RebuildCounter;
@@ -463,8 +468,15 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
     const int32      TextureId = TextureIdFromGroupKey(GroupKey);
     const EBlendMode BlendMode = BlendModeFromGroupKey(GroupKey);
 
-    // A main's own material wins when authored; otherwise fall back to the blend-mode material.
-    UMaterialInterface* Source = FindVanillaMaterial(MainFromGroupKey(GroupKey));
+    // A blended pass that never clips is genuinely translucent; everything else is masked.
+    const bool bBlends = AlphaBlendingByGroupKey.FindRef(GroupKey)
+                      && AlphaThresholdByGroupKey.FindRef(GroupKey) <= 0.0f;
+
+    UMaterialInterface* Source = FindVanillaMaterial(MainFromGroupKey(GroupKey), bBlends);
+    if (!Source && bBlends)
+    {
+        Source = FindVanillaMaterial(MainFromGroupKey(GroupKey), false);
+    }
 
     if (!Source)
     {
@@ -501,6 +513,11 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
     {
         Instance->SetVectorParameterValue(MaterialColourParameterName, *Colour);
     }
+
+    // A zero threshold never clips, so materials that set none get the default instead.
+    const float Threshold = AlphaThresholdByGroupKey.FindRef(GroupKey);
+    Instance->SetScalarParameterValue(
+        AlphaThresholdParameterName, Threshold > 0.0f ? Threshold : DefaultAlphaThreshold);
 
     if (TextureId != INDEX_NONE)
     {

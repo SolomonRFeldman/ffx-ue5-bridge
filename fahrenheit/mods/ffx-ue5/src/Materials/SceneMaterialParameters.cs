@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 using Fahrenheit.Events;
@@ -10,28 +11,37 @@ internal sealed class SceneMaterialParameters
 {
     private const string GlobalsBufferName = "$Globals";
     private const string MaterialColourName = "MaterialColour";
+    private const string AlphaThresholdName = "AlphaThreshold";
 
     private const int NotPresent = -1;
 
     private readonly Dictionary<nint, int> _materialColourOffsetByPixelShader = new();
+    private readonly Dictionary<nint, int> _alphaThresholdOffsetByPixelShader = new();
 
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e)
     {
         if (e.PixelShader == 0 || e.Bytecode.IsEmpty) return;
 
-        _materialColourOffsetByPixelShader[e.PixelShader] =
-            DxbcConstantBuffer.TryFindVariableOffset(
-                e.Bytecode, GlobalsBufferName, MaterialColourName, out uint offset)
-                ? (int)offset
-                : NotPresent;
+        _materialColourOffsetByPixelShader[e.PixelShader] = FindOffset(e.Bytecode, MaterialColourName);
+        _alphaThresholdOffsetByPixelShader[e.PixelShader]  = FindOffset(e.Bytecode, AlphaThresholdName);
     }
 
-    public bool TryGetMaterialColourOffset(nint pixelShader, out uint byteOffset)
+    private static int FindOffset(ReadOnlySpan<byte> bytecode, string name) =>
+        DxbcConstantBuffer.TryFindVariableOffset(bytecode, GlobalsBufferName, name, out uint offset)
+            ? (int)offset
+            : NotPresent;
+
+    public bool TryGetMaterialColourOffset(nint pixelShader, out uint byteOffset) =>
+        TryGetOffset(_materialColourOffsetByPixelShader, pixelShader, out byteOffset);
+
+    public bool TryGetAlphaThresholdOffset(nint pixelShader, out uint byteOffset) =>
+        TryGetOffset(_alphaThresholdOffsetByPixelShader, pixelShader, out byteOffset);
+
+    private static bool TryGetOffset(Dictionary<nint, int> offsets, nint pixelShader, out uint byteOffset)
     {
         byteOffset = 0;
 
-        if (!_materialColourOffsetByPixelShader.TryGetValue(pixelShader, out int offset) || offset == NotPresent)
-            return false;
+        if (!offsets.TryGetValue(pixelShader, out int offset) || offset == NotPresent) return false;
 
         byteOffset = (uint)offset;
         return true;

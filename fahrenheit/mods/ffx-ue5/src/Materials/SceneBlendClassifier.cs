@@ -35,6 +35,9 @@ internal sealed unsafe class SceneBlendClassifier
         _bytecodeByPixelShader[e.PixelShader] = e.Bytecode.ToArray();
     }
 
+    public bool IsAlphaBlending(ID3D11DeviceContext* deviceContext) =>
+        GetBlendKind(deviceContext) == BlendKind.AlphaBlend;
+
     public SceneBlendMode Classify(ID3D11DeviceContext* deviceContext)
     {
         if (deviceContext == null) return SceneBlendMode.Opaque;

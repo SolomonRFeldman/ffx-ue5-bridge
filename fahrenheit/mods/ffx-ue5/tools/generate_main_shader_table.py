@@ -56,6 +56,23 @@ def fnv1a64(data: bytes) -> int:
     return h
 
 
+# Switch names sit in plaintext between the effect path and the first DXBC blob. The required
+# underscore also keeps the path's uppercase-hex md5 from matching.
+SWITCH_PATTERN = re.compile(rb"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
+
+
+def switches_for(data: bytes) -> frozenset:
+    anchor = data.find(b".fx#")
+    end = data.find(b"DXBC")
+    if anchor < 0 or end <= anchor:
+        return frozenset()
+    return frozenset(s.decode() for s in SWITCH_PATTERN.findall(data[anchor:end]))
+
+
+def switch_identifier(name: str) -> str:
+    return "".join(part.capitalize() for part in name.split("_"))
+
+
 def iter_dxbc_blobs(data: bytes):
     """Yields every DXBC container embedded in a .phyre cluster.
 
@@ -106,17 +123,37 @@ def main() -> int:
         return 1
 
     mains_by_hash = collections.defaultdict(set)
+    switch_sets_by_hash = collections.defaultdict(list)
+    all_switches = set()
     files = sorted(f for f in os.listdir(shader_dir) if f.endswith(".phyre"))
 
     for name in files:
         main = name.split("#")[0].removesuffix(".phyre").removesuffix(".fx")
         with open(os.path.join(shader_dir, name), "rb") as handle:
             data = handle.read()
+        file_switches = switches_for(data)
+        all_switches |= file_switches
         for blob in iter_dxbc_blobs(data):
-            mains_by_hash[fnv1a64(blob)].add(main)
+            h = fnv1a64(blob)
+            mains_by_hash[h].add(main)
+            switch_sets_by_hash[h].append(file_switches)
 
     unambiguous = {h: next(iter(m)) for h, m in mains_by_hash.items() if len(m) == 1}
     dropped = len(mains_by_hash) - len(unambiguous)
+
+    if len(all_switches) > 64:
+        print(f"switch union exceeds 64 bits ({len(all_switches)}); widen the mask", file=sys.stderr)
+        return 1
+
+    switch_names = sorted(all_switches)
+    bit_for = {name: index for index, name in enumerate(switch_names)}
+
+    # A blob shared by several permutations keeps only the switches every containing file agrees on.
+    def switch_mask(h: int) -> int:
+        mask = 0
+        for name in frozenset.intersection(*switch_sets_by_hash[h]):
+            mask |= 1 << bit_for[name]
+        return mask
 
     # Lowest enum values go to the most-used mains, so the common cases stay readable in logs.
     order = [m for m, _ in collections.Counter(unambiguous.values()).most_common()]
@@ -144,12 +181,36 @@ internal enum FfxMainShader : byte
         for main in order:
             out.write(f"    {names[main]} = {ids[main]}, // {main}\n")
 
+        out.write("""}
+
+/// <summary>The compile-time switches the shader's permutation file declares.</summary>
+[System.Flags]
+internal enum FfxShaderSwitches : ulong
+{
+    None = 0,
+""")
+        for name in switch_names:
+            out.write(f"    {switch_identifier(name)} = 1ul << {bit_for[name]}, // {name}\n")
+
         out.write(f"""}}
 
-/// <summary>Maps a shader's bytecode hash to the main effect it was compiled from.</summary>
+/// <summary>Maps a shader's bytecode hash to the main effect and switch set it was compiled
+/// from. Switches keep only what every file containing the blob agrees on.</summary>
 internal static class FfxMainShaderTable
 {{
     public static FfxMainShader Resolve(ulong bytecodeHash)
+    {{
+        int index = IndexOf(bytecodeHash);
+        return index >= 0 ? (FfxMainShader)Mains[index] : FfxMainShader.Unknown;
+    }}
+
+    public static FfxShaderSwitches ResolveSwitches(ulong bytecodeHash)
+    {{
+        int index = IndexOf(bytecodeHash);
+        return index >= 0 ? (FfxShaderSwitches)Switches[index] : FfxShaderSwitches.None;
+    }}
+
+    private static int IndexOf(ulong bytecodeHash)
     {{
         int low = 0;
         int high = Hashes.Length - 1;
@@ -159,12 +220,12 @@ internal static class FfxMainShaderTable
             int mid = (int)(((uint)low + (uint)high) >> 1);
             ulong candidate = Hashes[mid];
 
-            if (candidate == bytecodeHash) return (FfxMainShader)Mains[mid];
+            if (candidate == bytecodeHash) return mid;
             if (candidate < bytecodeHash) low = mid + 1;
             else high = mid - 1;
         }}
 
-        return FfxMainShader.Unknown;
+        return -1;
     }}
 
     private static readonly ulong[] Hashes =
@@ -182,6 +243,15 @@ internal static class FfxMainShaderTable
         for index in range(0, len(rows), 24):
             chunk = rows[index:index + 24]
             out.write("        " + " ".join(f"{ids[m]}," for _, m in chunk) + "\n")
+
+        out.write("""    };
+
+    private static readonly ulong[] Switches =
+    {
+""")
+        for index in range(0, len(rows), 4):
+            chunk = rows[index:index + 4]
+            out.write("        " + " ".join(f"0x{switch_mask(h):016X}," for h, _ in chunk) + "\n")
 
         out.write("    };\n}\n")
 
@@ -219,7 +289,7 @@ inline const TCHAR* FFXMainShaderName(EFFXMainShader Main)
 
     print(f"{len(files)} files -> {len(mains_by_hash)} distinct blobs, "
           f"{len(rows)} unambiguous, {dropped} dropped")
-    print(f"{len(order)} main effects")
+    print(f"{len(order)} main effects, {len(switch_names)} distinct switches")
     for main, count in collections.Counter(unambiguous.values()).most_common(8):
         print(f"  {count:5d}  {names[main]:<20} {main}")
     print(f"wrote {output}")

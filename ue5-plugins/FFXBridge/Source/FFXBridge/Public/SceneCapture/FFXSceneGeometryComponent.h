@@ -41,6 +41,13 @@ public:
     FName MaterialColourParameterName = TEXT("MaterialColour");
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
+    FName AlphaThresholdParameterName = TEXT("AlphaThreshold");
+
+    // Cutout clip value for materials that set no threshold of their own.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
+    float DefaultAlphaThreshold = 0.333f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
     TObjectPtr<UMaterialInterface> MaskedMaterial;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
@@ -64,12 +71,24 @@ public:
     }
 
     // Null when the main has no material authored yet; misses are cached.
-    UMaterialInterface* FindVanillaMaterial(EFFXMainShader Main);
+    UMaterialInterface* FindVanillaMaterial(EFFXMainShader Main, bool bTranslucent);
+
+    // Blend mode is compile-time in UE, so alpha-blending draws need a separate translucent instance.
+    static FString VanillaTranslucentPathFor(EFFXMainShader Main)
+    {
+        const FString Asset = FString::Printf(TEXT("MI_%s_Translucent"), FFXMainShaderName(Main));
+        return FString::Printf(TEXT("%s%s.%s"), VanillaMaterialFolder, *Asset, *Asset);
+    }
 
     UPROPERTY()
     TMap<uint8, TObjectPtr<UMaterialInterface>> VanillaMaterialByMain;
 
+    UPROPERTY()
+    TMap<uint8, TObjectPtr<UMaterialInterface>> VanillaTranslucentByMain;
+
     TMap<int32, FLinearColor> MaterialColourByGroupKey;
+    TMap<int32, float> AlphaThresholdByGroupKey;
+    TMap<int32, bool>  AlphaBlendingByGroupKey;
 
     struct FStreamCamera
     {
@@ -124,23 +143,26 @@ private:
 
     void GenerateNormals(int32 GroupKey);
 
-    // Draws sharing a section share a material, so the main shader is part of the key.
-    static constexpr int32 MainShaderKeyRange = 128;
-
-    static int32 MakeGroupKey(int32 TextureId, FFXSceneGeometryStream::FDrawRange::EBlendMode BlendMode,
-                              EFFXMainShader Main)
+    // Draws sharing a section share a material, so cb0-derived identity is part of the key.
+    // Runtime blend state is not: FFX toggles blending for fades.
+    // Layout: [tex:15][main:7][blend:2][alphaEnabled:1][thrq:6].
+    static int32 MakeGroupKey(const FFXSceneGeometryStream::FDrawRange& Draw)
     {
-        const int32 WithMain = (TextureId + 1) * MainShaderKeyRange + static_cast<int32>(Main);
-        return WithMain * 4 + static_cast<int32>(BlendMode);
+        const int32 ThresholdQ = FMath::Clamp(FMath::RoundToInt(Draw.AlphaThreshold * 63.0f), 0, 63);
+        return ((Draw.TextureId + 1) << 16)
+             | (static_cast<int32>(Draw.MainShader) << 9)
+             | (static_cast<int32>(Draw.BlendMode) << 7)
+             | ((Draw.bAlphaEnabled ? 1 : 0) << 6)
+             | ThresholdQ;
     }
-    static int32 TextureIdFromGroupKey(int32 GroupKey) { return (GroupKey / 4) / MainShaderKeyRange - 1; }
+    static int32 TextureIdFromGroupKey(int32 GroupKey) { return (GroupKey >> 16) - 1; }
     static FFXSceneGeometryStream::FDrawRange::EBlendMode BlendModeFromGroupKey(int32 GroupKey)
     {
-        return static_cast<FFXSceneGeometryStream::FDrawRange::EBlendMode>(GroupKey % 4);
+        return static_cast<FFXSceneGeometryStream::FDrawRange::EBlendMode>((GroupKey >> 7) & 3);
     }
     static EFFXMainShader MainFromGroupKey(int32 GroupKey)
     {
-        return static_cast<EFFXMainShader>((GroupKey / 4) % MainShaderKeyRange);
+        return static_cast<EFFXMainShader>((GroupKey >> 9) & 0x7F);
     }
 
     TUniquePtr<FFXSceneGeometryStream> Stream;

@@ -37,6 +37,13 @@ public:
 
         FLinearColor MaterialColour = FLinearColor::White;
 
+        float AlphaThreshold = 0.0f;
+        bool  bAlphaBlending = false;
+
+        // The permutation's authored ALPHA_ENABLED switch - a stable cutout marker, unlike the
+        // runtime blend state.
+        bool  bAlphaEnabled  = false;
+
         bool bHasVertexColor = false;
 
         // Hash of vertex bytes + material identity, excluding FirstVertex - a draw that merely
