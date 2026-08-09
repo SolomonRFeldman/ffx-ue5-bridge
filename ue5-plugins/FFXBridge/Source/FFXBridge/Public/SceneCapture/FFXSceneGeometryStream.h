@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 
+#include "FFXMaterials/FFXMainShader.g.h"
+
 // Receives FFX's captured scene geometry - post-transform, de-indexed triangle lists in FFX's own
 // coordinate space - via a shared RGBA32F texture. Each 32-byte vertex is two texels:
 //   row 0:          header texel, draw table (one texel per draw), camera tail (last 13 texels)
@@ -30,6 +32,9 @@ public:
         };
 
         EBlendMode BlendMode = EBlendMode::Opaque;
+
+        // Unknown for the 2D UI shaders, which are not in the mod's table.
+        EFFXMainShader MainShader = EFFXMainShader::Unknown;
 
         bool bHasVertexColor = false;
 

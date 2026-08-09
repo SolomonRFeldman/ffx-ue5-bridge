@@ -329,7 +329,8 @@ internal sealed unsafe class SceneGeometrySharedBuffer
 
         // Row 0 wire format: texel 0 = [vertexCount, strideBytes, frameSerial, drawCount], then
         // one texel per draw = [firstVertex, vertexCount, textureId, flags] where flags is
-        // bits 0-1 blend mode, bit 2 has vertex color. textureId -1 = untextured.
+        // bits 0-1 blend mode, bit 2 has vertex color, bits 3-9 the FfxMainShader the draw's
+        // pixel shader was compiled from (0 = unknown). textureId -1 = untextured.
         int drawCount = _pendingDraws == null ? 0 : Math.Min(_pendingDraws.Count, (int)MaxDraws);
         int texelCount = 1 + drawCount;
 
@@ -344,7 +345,7 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             SceneDrawCapture.DrawRecord draw = _pendingDraws![i];
             int texel = (1 + i) * 4;
 
-            int flags = (int)draw.BlendMode | (draw.HasColor ? 4 : 0);
+            int flags = (int)draw.BlendMode | (draw.HasColor ? 4 : 0) | ((int)draw.MainShader << 3);
 
             rowZero[texel + 0] = draw.FirstVertex;
             rowZero[texel + 1] = draw.VertexCount;

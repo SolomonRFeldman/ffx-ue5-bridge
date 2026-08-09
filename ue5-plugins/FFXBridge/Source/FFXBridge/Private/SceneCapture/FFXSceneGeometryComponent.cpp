@@ -41,6 +41,23 @@ void UFFXSceneGeometryComponent::BeginPlay()
     }
 }
 
+UMaterialInterface* UFFXSceneGeometryComponent::FindVanillaMaterial(EFFXMainShader Main)
+{
+    if (Main == EFFXMainShader::Unknown) return nullptr;
+
+    const uint8 Key = static_cast<uint8>(Main);
+    if (TObjectPtr<UMaterialInterface>* Cached = VanillaMaterialByMain.Find(Key))
+    {
+        return Cached->Get();
+    }
+
+    UMaterialInterface* Loaded =
+        LoadObject<UMaterialInterface>(nullptr, *VanillaMaterialPathFor(Main));
+
+    VanillaMaterialByMain.Add(Key, Loaded);
+    return Loaded;
+}
+
 void UFFXSceneGeometryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     Stream.Reset();
@@ -92,7 +109,7 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
     for (int32 i = 0; i < Frame.Draws.Num(); ++i)
     {
         const FFXSceneGeometryStream::FDrawRange& Draw = Frame.Draws[i];
-        DrawsByGroup.FindOrAdd(MakeGroupKey(Draw.TextureId, Draw.BlendMode)).Add(i);
+        DrawsByGroup.FindOrAdd(MakeGroupKey(Draw.TextureId, Draw.BlendMode, Draw.MainShader)).Add(i);
     }
 
     ++RebuildCounter;
@@ -444,10 +461,18 @@ void UFFXSceneGeometryComponent::ApplySectionMaterial(
     const int32      TextureId = TextureIdFromGroupKey(GroupKey);
     const EBlendMode BlendMode = BlendModeFromGroupKey(GroupKey);
 
-    UMaterialInterface* Source =
-          (BlendMode == EBlendMode::Translucent && TranslucentMaterial) ? TranslucentMaterial
-        : (BlendMode == EBlendMode::AlphaTested && MaskedMaterial)      ? MaskedMaterial
-        :                                                                 BaseMaterial;
+    // A main's own material wins when it has been authored; everything else still falls back to
+    // the blend-mode material, so mains can be filled in one at a time.
+    UMaterialInterface* Source = FindVanillaMaterial(MainFromGroupKey(GroupKey));
+
+    if (!Source)
+    {
+        Source =
+              (BlendMode == EBlendMode::Translucent && TranslucentMaterial) ? TranslucentMaterial
+            : (BlendMode == EBlendMode::AlphaTested && MaskedMaterial)      ? MaskedMaterial
+            :                                                                 BaseMaterial;
+    }
+
     if (!Source)
     {
         return;

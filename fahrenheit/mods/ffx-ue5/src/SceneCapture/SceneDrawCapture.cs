@@ -24,12 +24,13 @@ internal sealed unsafe class SceneDrawCapture
 
     internal sealed class DrawRecord
     {
-        public required uint            VertexCount  { get; init; }
-        public required uint            ByteOffset   { get; init; }
-        public required int             TextureId    { get; init; }
-        public required SceneBlendMode  BlendMode    { get; init; }
-        public required bool            HasColor     { get; init; }
-        public required nint            RenderTarget { get; init; } // pointer identity only
+        public required uint             VertexCount  { get; init; }
+        public required uint             ByteOffset   { get; init; }
+        public required int              TextureId    { get; init; }
+        public required SceneBlendMode   BlendMode    { get; init; }
+        public required FfxMainShader  MainShader { get; init; }
+        public required bool             HasColor     { get; init; }
+        public required nint             RenderTarget { get; init; } // pointer identity only
 
         public uint FirstVertex => ByteOffset / CanonicalVertex.StrideBytes;
     }
@@ -40,6 +41,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneMaterialProbe _materialProbe;
     private readonly SceneTextureShare _textureShare;
     private readonly SceneBlendClassifier _blendClassifier;
+    private readonly SceneMainShaderResolver _mainResolver;
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
     private readonly List<DrawRecord> _records = new();
@@ -68,6 +70,7 @@ internal sealed unsafe class SceneDrawCapture
         _materialProbe = new SceneMaterialProbe();
         _textureShare  = new SceneTextureShare(logger);
         _blendClassifier = new SceneBlendClassifier(logger);
+        _mainResolver  = new SceneMainShaderResolver();
     }
 
     public void OnVertexShaderCreated(VertexShaderCreatedEventArgs e)
@@ -78,6 +81,7 @@ internal sealed unsafe class SceneDrawCapture
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e)
     {
         _blendClassifier.OnPixelShaderCreated(e);
+        _mainResolver.OnPixelShaderCreated(e);
     }
 
     public void OnTextureCreated(TextureCreatedEventArgs e)
@@ -201,12 +205,15 @@ internal sealed unsafe class SceneDrawCapture
                 _capturedRangesThisFrame[drawIdentity] = blendMode;
             }
 
+            FfxMainShader mainShader = _mainResolver.Resolve(deviceContext);
+
             _records.Add(new DrawRecord
             {
                 VertexCount  = vertexCount,
                 ByteOffset   = _appendOffset,
                 TextureId    = _materialProbe.ResolveTextureId(deviceContext, device, _textureShare),
                 BlendMode    = blendMode,
+                MainShader = mainShader,
                 HasColor     = layout.HasColor,
                 RenderTarget = GetCurrentRenderTarget(deviceContext),
             });

@@ -50,6 +50,23 @@ public:
     static constexpr const TCHAR* DefaultTranslucentMaterialPath =
         TEXT("/Game/Materials/MI_FFXTranslucent.MI_FFXTranslucent");
 
+    // One material per FFX main effect, named after it. An upgraded replacement goes in a sibling
+    // folder under the same leaf name, so swapping it in is a change of folder rather than a rename.
+    static constexpr const TCHAR* VanillaMaterialFolder = TEXT("/Game/Materials/Vanilla/");
+
+    static FString VanillaMaterialPathFor(EFFXMainShader Main)
+    {
+        const FString Asset = FString::Printf(TEXT("M_%s"), FFXMainShaderName(Main));
+        return FString::Printf(TEXT("%s%s.%s"), VanillaMaterialFolder, *Asset, *Asset);
+    }
+
+    // Null when the main has no material authored yet. Misses are cached, so that costs one
+    // LoadObject rather than one per draw.
+    UMaterialInterface* FindVanillaMaterial(EFFXMainShader Main);
+
+    UPROPERTY()
+    TMap<uint8, TObjectPtr<UMaterialInterface>> VanillaMaterialByMain;
+
     struct FStreamCamera
     {
         FVector ViewUp       = FVector::UpVector;
@@ -103,14 +120,24 @@ private:
 
     void GenerateNormals(int32 GroupKey);
 
-    static int32 MakeGroupKey(int32 TextureId, FFXSceneGeometryStream::FDrawRange::EBlendMode BlendMode)
+    // Draws sharing a section must share a material, so the main shader is part of the key -
+    // otherwise a ChrLit and a DefaultLit draw on the same texture would be merged.
+    static constexpr int32 MainShaderKeyRange = 128;
+
+    static int32 MakeGroupKey(int32 TextureId, FFXSceneGeometryStream::FDrawRange::EBlendMode BlendMode,
+                              EFFXMainShader Main)
     {
-        return (TextureId + 1) * 4 + static_cast<int32>(BlendMode);
+        const int32 WithMain = (TextureId + 1) * MainShaderKeyRange + static_cast<int32>(Main);
+        return WithMain * 4 + static_cast<int32>(BlendMode);
     }
-    static int32 TextureIdFromGroupKey(int32 GroupKey) { return (GroupKey / 4) - 1; }
+    static int32 TextureIdFromGroupKey(int32 GroupKey) { return (GroupKey / 4) / MainShaderKeyRange - 1; }
     static FFXSceneGeometryStream::FDrawRange::EBlendMode BlendModeFromGroupKey(int32 GroupKey)
     {
         return static_cast<FFXSceneGeometryStream::FDrawRange::EBlendMode>(GroupKey % 4);
+    }
+    static EFFXMainShader MainFromGroupKey(int32 GroupKey)
+    {
+        return static_cast<EFFXMainShader>((GroupKey / 4) % MainShaderKeyRange);
     }
 
     TUniquePtr<FFXSceneGeometryStream> Stream;

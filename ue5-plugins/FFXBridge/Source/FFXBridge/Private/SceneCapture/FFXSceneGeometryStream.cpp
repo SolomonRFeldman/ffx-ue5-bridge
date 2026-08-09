@@ -340,13 +340,14 @@ struct FFXSceneGeometryStream::FImpl
             Range.VertexCount = static_cast<uint32>(Entry.G);
             Range.TextureId   = static_cast<int32>(Entry.B);
 
-            // Flags: bits 0-1 blend mode, bit 2 has vertex color.
+            // Flags: bits 0-1 blend mode, bit 2 has vertex color, bits 3-9 main shader.
             const uint32 Flags = static_cast<uint32>(Entry.A);
             const uint32 BlendBits = Flags & 0x3;
             Range.BlendMode = BlendBits == 2 ? FDrawRange::EBlendMode::Translucent
                             : BlendBits == 1 ? FDrawRange::EBlendMode::AlphaTested
                             : FDrawRange::EBlendMode::Opaque;
             Range.bHasVertexColor = (Flags & 0x4) != 0;
+            Range.MainShader    = static_cast<EFFXMainShader>((Flags >> 3) & 0x7F);
 
             if (Range.VertexCount == 0) continue;
             if (Range.FirstVertex + Range.VertexCount > VertexCount)
