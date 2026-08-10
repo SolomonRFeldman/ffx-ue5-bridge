@@ -36,10 +36,11 @@ Location: `fahrenheit-src/build.ps1`
 - Copies core binaries to `fahrenheit/bin/` (where the game loads from)
 
 ## Deploy UE5 Plugin
-The UE5 plugin is applied by copying it to:
-`<UE5 project>\Plugins`
+`ue5-plugins/FFXBridge/` in this repo is the source of truth. Never edit the deployed copy.
+It is applied by copying to:
+`<UE5 project>\Plugins\FFXBridge`
 
-Full replace of the file/folder there. No build required.
+Copy `Source\` and `FFXBridge.uplugin` only. Leave `Binaries\` and `Intermediate\` alone.
 
 ## Logs
 ```
