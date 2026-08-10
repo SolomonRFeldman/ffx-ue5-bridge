@@ -3,16 +3,20 @@
 #include "CoreMinimal.h"
 #include "FFXMirrorTexture.h"
 
-// Opens FFX's cross-process shared D3D12 texture by name and wraps it as a UFFXMirrorTexture.
-// Must match FfxUe5.UiMirrorRenderTarget's Width/Height/SharedName exactly — hardcoded
-// identically on both sides rather than transmitted, same convention as FFX_SHARED_MEMORY_NAME.
+// Wraps one of the mod's shared textures as a UFFXMirrorTexture. Name and size are agreed with the
+// producer rather than transmitted, so they must match it exactly.
 class FFXMirrorTextureImporter
 {
 public:
+    FFXMirrorTextureImporter(const TCHAR* InSharedName, uint32 InWidth, uint32 InHeight)
+        : SharedName(InSharedName), Width(InWidth), Height(InHeight)
+    {
+    }
+
     UFFXMirrorTexture* TryAcquire(UObject* Outer) const;
 
 private:
-    static constexpr uint32 Width = 2560;
-    static constexpr uint32 Height = 1440;
-    static constexpr TCHAR SharedName[] = TEXT("FFX_UE5_UIMirror");
+    const TCHAR* SharedName;
+    uint32 Width;
+    uint32 Height;
 };

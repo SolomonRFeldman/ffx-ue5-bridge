@@ -53,7 +53,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneTextureShare _textureShare;
     private readonly SceneBlendClassifier _blendClassifier;
     private readonly SceneCullClassifier _cullClassifier;
-    private readonly SceneMainShaderResolver _mainResolver;
+    private readonly MainShaderResolver _mainResolver;
     private readonly SceneMaterialParameters _materialParameters;
     private readonly SceneMaterialColourCapture _materialColourCapture;
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
@@ -85,7 +85,7 @@ internal sealed unsafe class SceneDrawCapture
         _textureShare  = new SceneTextureShare(logger);
         _blendClassifier = new SceneBlendClassifier(logger);
         _cullClassifier = new SceneCullClassifier();
-        _mainResolver  = new SceneMainShaderResolver();
+        _mainResolver  = new MainShaderResolver();
         _materialParameters = new SceneMaterialParameters();
         _materialColourCapture = new SceneMaterialColourCapture(SceneGeometrySharedBuffer.MaxDraws);
     }

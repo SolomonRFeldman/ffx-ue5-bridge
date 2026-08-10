@@ -7,7 +7,7 @@
 #include "UiCapture/FFXMirrorTextureImporter.h"
 #include "FFXBridgeHud.generated.h"
 
-// Draws the FFX mod's live mirror of its own composited UI full-screen every frame.
+// Draws the mod's mirrored 2D layers over UE5's frame, back to front.
 UCLASS()
 class FFXBRIDGE_API AFFXBridgeHud : public AHUD
 {
@@ -20,8 +20,10 @@ private:
     UPROPERTY()
     TObjectPtr<UFFXMirrorTexture> MirrorTexture;
 
-    FFXMirrorTextureImporter MirrorTextureImporter;
-    float LastMirrorAcquireAttemptTime = -1000.0f;
+    FFXMirrorTextureImporter MirrorTextureImporter{ TEXT("FFX_UE5_UIMirror"), 2560, 1440 };
 
-    void RetryAcquireMirrorTexture();
+    float LastAcquireAttemptTime = -1000.0f;
+
+    void RetryAcquireTextures();
+    void DrawFullScreen(UTexture* Texture);
 };

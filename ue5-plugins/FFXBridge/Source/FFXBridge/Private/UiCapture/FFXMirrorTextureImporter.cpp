@@ -9,7 +9,7 @@ UFFXMirrorTexture* FFXMirrorTextureImporter::TryAcquire(UObject* Outer) const
 #if PLATFORM_WINDOWS
     if (!IsRHID3D12())
     {
-        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: current RHI is not D3D12 — UI mirror import is D3D12-only, skipping"));
+        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: current RHI is not D3D12 — mirror import is D3D12-only, skipping"));
         return nullptr;
     }
 
@@ -44,17 +44,17 @@ UFFXMirrorTexture* FFXMirrorTextureImporter::TryAcquire(UObject* Outer) const
 
     if (!WrappedRHI.IsValid())
     {
-        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: RHICreateTexture2DFromResource failed for UI mirror texture"));
+        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: RHICreateTexture2DFromResource failed for \"%s\""), SharedName);
         return nullptr;
     }
 
     UFFXMirrorTexture* Texture = NewObject<UFFXMirrorTexture>(Outer, NAME_None, RF_Transient);
     Texture->SetExternalTextureRHI(WrappedRHI, Width, Height);
 
-    UE_LOG(LogTemp, Log, TEXT("FFXBridge: UI mirror texture acquired (%dx%d)"), Width, Height);
+    UE_LOG(LogTemp, Log, TEXT("FFXBridge: mirror texture \"%s\" acquired (%dx%d)"), SharedName, Width, Height);
     return Texture;
 #else
-    UE_LOG(LogTemp, Warning, TEXT("FFXBridge: UI mirror import is Windows/D3D12-only"));
+    UE_LOG(LogTemp, Warning, TEXT("FFXBridge: mirror import is Windows/D3D12-only"));
     return nullptr;
 #endif
 }

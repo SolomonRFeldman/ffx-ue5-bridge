@@ -7,23 +7,36 @@ void AFFXBridgeHud::DrawHUD()
 
     if (!MirrorTexture)
     {
-        RetryAcquireMirrorTexture();
+        RetryAcquireTextures();
     }
 
-    if (MirrorTexture && Canvas)
-    {
-        DrawTexture(MirrorTexture, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY, 0.0f, 0.0f, 1.0f, 1.0f);
-    }
-}
-
-void AFFXBridgeHud::RetryAcquireMirrorTexture()
-{
-    float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
-    if (Now - LastMirrorAcquireAttemptTime < 3.0f)
+    if (!Canvas)
     {
         return;
     }
 
-    LastMirrorAcquireAttemptTime = Now;
-    MirrorTexture = MirrorTextureImporter.TryAcquire(this);
+    DrawFullScreen(MirrorTexture);
+}
+
+void AFFXBridgeHud::DrawFullScreen(UTexture* Texture)
+{
+    if (!Texture)
+    {
+        return;
+    }
+
+    DrawTexture(Texture, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY, 0.0f, 0.0f, 1.0f, 1.0f);
+}
+
+void AFFXBridgeHud::RetryAcquireTextures()
+{
+    float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+    if (Now - LastAcquireAttemptTime < 3.0f)
+    {
+        return;
+    }
+
+    LastAcquireAttemptTime = Now;
+
+    if (!MirrorTexture) MirrorTexture = MirrorTextureImporter.TryAcquire(this);
 }
