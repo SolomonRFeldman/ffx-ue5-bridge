@@ -237,6 +237,9 @@ UProceduralMeshComponent& UFFXSceneGeometryComponent::MeshForSection(
 // where `alpha - 0 < 0` never holds. Masked wins over translucent, because masked writes depth.
 bool UFFXSceneGeometryComponent::IsTranslucentGroup(int32 GroupKey) const
 {
+    // Water does not have a translucent material type or pass.
+    if (MainFromGroupKey(GroupKey) == EFFXMainShader::Water) return false;
+
     const bool bClips = DiscardsByGroupKey.FindRef(GroupKey)
                      && AlphaThresholdByGroupKey.FindRef(GroupKey) > 0.0f;
 
