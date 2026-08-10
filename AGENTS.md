@@ -62,4 +62,8 @@ Once mappings and function calls are mapped out in Ghidra, update fahrenheit-src
 ## Coding Practices
 Follow Object Oriented Programming, Single Responsibility Principle, Composition over Inheritance, Dependency Injection, self describing code, with proper variable and method names, rather then comments etc.
 
+99% of comments should be short and concise class descriptions. Otherwise comments should only be used for truly unintuitive or reverse engineered arbitrary code.
+
+Clean up loggers after a feature is code complete and tested.
+
 An exception is made for proof of concept exploratory work.
