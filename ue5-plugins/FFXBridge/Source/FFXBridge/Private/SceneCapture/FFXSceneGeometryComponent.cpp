@@ -1,11 +1,10 @@
 #include "SceneCapture/FFXSceneGeometryComponent.h"
 
-#include "FFXMirrorTexture.h"
-#include "SceneCapture/FFXSceneTextureLibrary.h"
+#include "SceneCapture/FFXSceneGroupKey.h"
+#include "SceneCapture/FFXSceneMaterialBinder.h"
 #include "SceneCapture/FFXWorldTransform.h"
 #include "Algo/Sort.h"
 #include "Hash/xxhash.h"
-#include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 UFFXSceneGeometryComponent::UFFXSceneGeometryComponent(const FObjectInitializer& ObjectInitializer)
@@ -15,6 +14,8 @@ UFFXSceneGeometryComponent::UFFXSceneGeometryComponent(const FObjectInitializer&
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
 
     SetCastShadow(true);
+
+    MaterialBinder = CreateDefaultSubobject<UFFXSceneMaterialBinder>(TEXT("MaterialBinder"));
 }
 
 void UFFXSceneGeometryComponent::BeginPlay()
@@ -30,34 +31,10 @@ void UFFXSceneGeometryComponent::BeginPlay()
         VolatileMesh->SetCastShadow(CastShadow);
     }
 
-    if (!BaseMaterial)        BaseMaterial        = LoadObject<UMaterialInterface>(nullptr, DefaultMaterialPath);
-    if (!MaskedMaterial)      MaskedMaterial      = LoadObject<UMaterialInterface>(nullptr, DefaultMaskedMaterialPath);
-    if (!TranslucentMaterial) TranslucentMaterial = LoadObject<UMaterialInterface>(nullptr, DefaultTranslucentMaterialPath);
-
-    if (!BaseMaterial)
+    if (MaterialBinder)
     {
-        UE_LOG(LogTemp, Warning,
-            TEXT("FFXBridge: [scene-geo] '%s' could not be loaded; geometry will render with the engine default."),
-            DefaultMaterialPath);
+        MaterialBinder->LoadDefaultMaterials();
     }
-}
-
-UMaterialInterface* UFFXSceneGeometryComponent::FindVanillaMaterial(
-    EFFXMainShader Main, EVanillaVariant Variant)
-{
-    if (Main == EFFXMainShader::Unknown) return nullptr;
-
-    const int32 Key = static_cast<int32>(Main) | (static_cast<int32>(Variant) << 8);
-    if (TObjectPtr<UMaterialInterface>* Cached = VanillaMaterialByVariant.Find(Key))
-    {
-        return Cached->Get();
-    }
-
-    UMaterialInterface* Loaded =
-        LoadObject<UMaterialInterface>(nullptr, *VanillaMaterialPathFor(Main, Variant));
-
-    VanillaMaterialByVariant.Add(Key, Loaded);
-    return Loaded;
 }
 
 void UFFXSceneGeometryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -111,22 +88,9 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
     for (int32 i = 0; i < Frame.Draws.Num(); ++i)
     {
         const FFXSceneGeometryStream::FDrawRange& Draw = Frame.Draws[i];
-        const int32 GroupKey = MakeGroupKey(Draw);
+        const int32 GroupKey = FFXSceneGroupKey::Make(Draw);
         DrawsByGroup.FindOrAdd(GroupKey).Add(i);
-        MaterialColourByGroupKey.Add(GroupKey, Draw.MaterialColour);
-        AlphaThresholdByGroupKey.Add(GroupKey, Draw.AlphaThreshold);
-        DiscardsByGroupKey.Add(GroupKey, Draw.bDiscards);
-        AlphaBlendingByGroupKey.Add(GroupKey, Draw.bAlphaBlending);
-
-        if (Draw.bHasAnimLayers)
-        {
-            FAnimLayers& Anim = AnimLayersByGroupKey.FindOrAdd(GroupKey);
-            Anim.bPresent = true;
-            for (int32 Layer = 0; Layer < FFXSceneGeometryStream::FDrawRange::AnimLayerCount; ++Layer)
-            {
-                Anim.Layers[Layer] = Draw.AnimLayers[Layer];
-            }
-        }
+        Groups.Record(GroupKey, Draw);
     }
 
     ++RebuildCounter;
@@ -150,7 +114,7 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         SectionsByGroupKey.RemoveAndCopyValue(GroupKey, Removed);
         ReleaseSection(GroupKey, Removed);
         ++ChurnByGroupKey.FindOrAdd(GroupKey);
-        GroupsAwaitingTexture.Remove(GroupKey);
+        if (MaterialBinder) MaterialBinder->CancelTextureRetry(GroupKey);
         WeldByGroupKey.Remove(GroupKey);
     }
 
@@ -177,7 +141,7 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         {
             ++ChurnByGroupKey.FindOrAdd(Group.Key);
         }
-        const bool bDedicated = IsTranslucentGroup(Group.Key);
+        const bool bDedicated = Groups.IsTranslucent(Group.Key);
         const bool bVolatile  = !bDedicated
                              && ChurnByGroupKey.FindRef(Group.Key) >= 2 && VolatileMesh != nullptr;
 
@@ -233,22 +197,9 @@ UProceduralMeshComponent& UFFXSceneGeometryComponent::MeshForSection(
     return Mesh && *Mesh ? **Mesh : MeshForTier(State.bVolatile);
 }
 
-// A discard only counts when the threshold can fire: FFX compiles discards sitting at threshold 0,
-// where `alpha - 0 < 0` never holds. Masked wins over translucent, because masked writes depth.
-bool UFFXSceneGeometryComponent::IsTranslucentGroup(int32 GroupKey) const
-{
-    // Water does not have a translucent material type or pass.
-    if (MainFromGroupKey(GroupKey) == EFFXMainShader::Water) return false;
-
-    const bool bClips = DiscardsByGroupKey.FindRef(GroupKey)
-                     && AlphaThresholdByGroupKey.FindRef(GroupKey) > 0.0f;
-
-    return AlphaBlendingByGroupKey.FindRef(GroupKey) && !bClips;
-}
-
 UProceduralMeshComponent* UFFXSceneGeometryComponent::FindOrCreateDedicatedMesh(int32 GroupKey)
 {
-    // The entry can outlive its component if the owner tears it down, hence the null re-check.
+    // The entry can outlive its component if the owner tears it down.
     if (TObjectPtr<UProceduralMeshComponent>* Existing = DedicatedMeshByGroupKey.Find(GroupKey))
     {
         if (*Existing) return Existing->Get();
@@ -301,13 +252,19 @@ void UFFXSceneGeometryComponent::ReleaseSection(int32 GroupKey, const FSectionSt
 
 void UFFXSceneGeometryComponent::RetryPendingTextures()
 {
-    TArray<int32> Pending = GroupsAwaitingTexture.Array();
+    if (!MaterialBinder)
+    {
+        return;
+    }
+
+    // Copied: binding mutates the pending set.
+    TArray<int32> Pending = MaterialBinder->GroupsAwaitingTexture().Array();
     for (int32 GroupKey : Pending)
     {
         const FSectionState* State = SectionsByGroupKey.Find(GroupKey);
         if (!State)
         {
-            GroupsAwaitingTexture.Remove(GroupKey);
+            MaterialBinder->CancelTextureRetry(GroupKey);
             continue;
         }
 
@@ -334,28 +291,14 @@ void UFFXSceneGeometryComponent::PruneStaleCaches()
 
     for (int32 GroupKey : StaleGroupKeys)
     {
-        MaterialsByGroupKey.Remove(GroupKey);
         LastUsedRebuildByGroupKey.Remove(GroupKey);
-        GroupsAwaitingTexture.Remove(GroupKey);
+        Groups.Forget(GroupKey);
+        if (MaterialBinder) MaterialBinder->Forget(GroupKey);
     }
 
-    TSet<int32> LiveTextureIds;
-    for (const TPair<int32, TObjectPtr<UMaterialInstanceDynamic>>& Cached : MaterialsByGroupKey)
+    if (MaterialBinder)
     {
-        LiveTextureIds.Add(TextureIdFromGroupKey(Cached.Key));
-    }
-
-    TArray<int32> StaleTextureIds;
-    for (const TPair<int32, TObjectPtr<UFFXMirrorTexture>>& Held : TexturesByTextureId)
-    {
-        if (!LiveTextureIds.Contains(Held.Key))
-        {
-            StaleTextureIds.Add(Held.Key);
-        }
-    }
-    for (int32 TextureId : StaleTextureIds)
-    {
-        TexturesByTextureId.Remove(TextureId);
+        MaterialBinder->PruneUnreferencedTextures();
     }
 }
 
@@ -422,9 +365,9 @@ int32 UFFXSceneGeometryComponent::BuildSection(
     // once more - the two cancel. If the map's sign ever changes, reverse the winding here.
     const int32 TriangleCount = EmittedVertices / 3;
 
-    // Nothing sorts triangles within a section, so a translucent surface that overlaps itself draws
-    // in buffer order. Emit back-to-front instead; we rebuild indices every frame regardless.
-    if (IsTranslucentGroup(GroupKey) && TriangleCount > 1)
+    // Nothing sorts triangles within a section, so a self-overlapping translucent surface would
+    // draw in buffer order.
+    if (Groups.IsTranslucent(GroupKey) && TriangleCount > 1)
     {
         const FVector Eye = FFXWorldTransform::Rotation().RotateVector(
             StreamCamera.EyePosition * FFXWorldTransform::PositionScale);
@@ -468,8 +411,7 @@ int32 UFFXSceneGeometryComponent::BuildSection(
 
     GenerateNormals(GroupKey);
 
-    // In-place update when the vertex count is unchanged: CreateMeshSection recreates the whole
-    // scene proxy (every section re-uploaded), UpdateMeshSection patches only this section.
+    // CreateMeshSection recreates the whole scene proxy; UpdateMeshSection patches just this one.
     const FProcMeshSection* Existing = TargetMesh.GetProcMeshSection(SectionIndex);
     if (Existing && Existing->ProcVertexBuffer.Num() == EmittedVertices)
     {
@@ -578,144 +520,19 @@ void UFFXSceneGeometryComponent::GenerateNormals(int32 GroupKey)
 void UFFXSceneGeometryComponent::ApplySectionMaterial(
     UProceduralMeshComponent& TargetMesh, int32 SectionIndex, int32 GroupKey)
 {
-    using EBlendMode = FFXSceneGeometryStream::FDrawRange::EBlendMode;
-
     if (!bApplyMaterials)
     {
         TargetMesh.SetMaterial(SectionIndex, nullptr);
         return;
     }
 
-    const int32      TextureId = TextureIdFromGroupKey(GroupKey);
-    const EBlendMode BlendMode = BlendModeFromGroupKey(GroupKey);
-
-    // Same rule the mesh routing uses, so material and primitive can never disagree.
-    const bool bBlends = IsTranslucentGroup(GroupKey);
-
-    const EFFXMainShader  Main    = MainFromGroupKey(GroupKey);
-    const EVanillaVariant Variant = VanillaVariantFor(bBlends, DoubleSidedFromGroupKey(GroupKey));
-
-    UMaterialInterface* Source = FindVanillaMaterial(Main, Variant);
-    if (!Source && Variant != EVanillaVariant::Base)
-    {
-        Source = FindVanillaMaterial(Main, EVanillaVariant::Base);
-    }
-
-    if (!Source)
-    {
-        Source =
-              (BlendMode == EBlendMode::Translucent && TranslucentMaterial) ? TranslucentMaterial
-            : (BlendMode == EBlendMode::AlphaTested && MaskedMaterial)      ? MaskedMaterial
-            :                                                                 BaseMaterial;
-    }
-
-    if (!Source)
+    if (!MaterialBinder)
     {
         return;
     }
 
-    UMaterialInstanceDynamic* Instance = nullptr;
-
-    if (TObjectPtr<UMaterialInstanceDynamic>* Cached = MaterialsByGroupKey.Find(GroupKey))
+    if (UMaterialInstanceDynamic* Instance = MaterialBinder->Bind(GroupKey, Groups))
     {
-        Instance = Cached->Get();
-    }
-
-    if (!Instance)
-    {
-        Instance = UMaterialInstanceDynamic::Create(Source, this);
-        if (!Instance)
-        {
-            return;
-        }
-
-        MaterialsByGroupKey.Add(GroupKey, Instance);
-    }
-
-    if (const FLinearColor* Colour = MaterialColourByGroupKey.Find(GroupKey))
-    {
-        Instance->SetVectorParameterValue(MaterialColourParameterName, *Colour);
-    }
-
-    // FFX's own value, unmodified. A zero threshold means the pass never clips, which is exactly
-    // what the material does with it - no substitute needed now that blended passes go translucent.
-    Instance->SetScalarParameterValue(
-        AlphaThresholdParameterName, AlphaThresholdByGroupKey.FindRef(GroupKey));
-
-    if (TextureId != INDEX_NONE)
-    {
-        if (UFFXMirrorTexture* Texture = ResolveMirrorTexture(TextureId))
-        {
-            Instance->SetTextureParameterValue(TextureParameterName, Texture);
-            GroupsAwaitingTexture.Remove(GroupKey);
-        }
-        else
-        {
-            GroupsAwaitingTexture.Add(GroupKey);
-        }
-    }
-
-    ApplyAnimLayers(*Instance, GroupKey);
-
-    TargetMesh.SetMaterial(SectionIndex, Instance);
-}
-
-UFFXMirrorTexture* UFFXSceneGeometryComponent::ResolveMirrorTexture(int32 TextureId)
-{
-    if (TextureId == INDEX_NONE) return nullptr;
-
-    if (TObjectPtr<UFFXMirrorTexture>* Held = TexturesByTextureId.Find(TextureId))
-    {
-        return Held->Get();
-    }
-
-    UFFXMirrorTexture* Opened = FFXSceneTextureLibrary::OpenSharedTexture(TextureId, this);
-    if (Opened)
-    {
-        TexturesByTextureId.Add(TextureId, Opened);
-    }
-    return Opened;
-}
-
-// Weights are always written, texture and rect only when the layer resolves - a layer whose texture
-// has not arrived yet stays at weight 0 rather than stamping the previous layer's patch.
-void UFFXSceneGeometryComponent::ApplyAnimLayers(UMaterialInstanceDynamic& Instance, int32 GroupKey)
-{
-    using FDrawRange = FFXSceneGeometryStream::FDrawRange;
-
-    // Names are fixed per layer; building them per section would allocate on every rebuild.
-    if (AnimParameterNames.Num() != FDrawRange::AnimLayerCount)
-    {
-        AnimParameterNames.SetNum(FDrawRange::AnimLayerCount);
-        for (int32 Layer = 0; Layer < FDrawRange::AnimLayerCount; ++Layer)
-        {
-            const FString Suffix = FString::FromInt(Layer + 1);
-            AnimParameterNames[Layer].Texture = FName(*(AnimTextureParameterPrefix.ToString() + Suffix));
-            AnimParameterNames[Layer].Rect    = FName(*(AnimRectParameterPrefix.ToString() + Suffix));
-            AnimParameterNames[Layer].Weight  = FName(*(AnimWeightParameterPrefix.ToString() + Suffix));
-        }
-    }
-
-    const FAnimLayers* Anim = AnimLayersByGroupKey.Find(GroupKey);
-
-    for (int32 Layer = 0; Layer < FDrawRange::AnimLayerCount; ++Layer)
-    {
-        const FAnimParameterNames& Names = AnimParameterNames[Layer];
-        float Weight = 0.0f;
-
-        if (Anim && Anim->bPresent)
-        {
-            const FDrawRange::FAnimLayer& Source = Anim->Layers[Layer];
-            if (UFFXMirrorTexture* Texture = ResolveMirrorTexture(Source.TextureId))
-            {
-                Instance.SetTextureParameterValue(Names.Texture, Texture);
-                Instance.SetVectorParameterValue(
-                    Names.Rect,
-                    FLinearColor(Source.Rect.X, Source.Rect.Y, Source.Rect.Z, Source.Rect.W));
-                Weight = Source.Weight;
-            }
-        }
-
-        Instance.SetScalarParameterValue(Names.Weight, Weight);
+        TargetMesh.SetMaterial(SectionIndex, Instance);
     }
 }
