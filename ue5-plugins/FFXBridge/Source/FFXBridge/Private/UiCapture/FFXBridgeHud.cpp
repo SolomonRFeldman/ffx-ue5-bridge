@@ -5,7 +5,7 @@ void AFFXBridgeHud::DrawHUD()
 {
     Super::DrawHUD();
 
-    if (!MirrorTexture)
+    if (!UiTexture || !IggyTexture)
     {
         RetryAcquireTextures();
     }
@@ -15,12 +15,14 @@ void AFFXBridgeHud::DrawHUD()
         return;
     }
 
-    DrawFullScreen(MirrorTexture);
+    DrawFullScreen(UiTexture);
 
     if (FadeCover.A > 0.0f)
     {
         DrawRect(FadeCover, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
     }
+
+    DrawFullScreen(IggyTexture);
 }
 
 void AFFXBridgeHud::DrawFullScreen(UTexture* Texture)
@@ -43,5 +45,6 @@ void AFFXBridgeHud::RetryAcquireTextures()
 
     LastAcquireAttemptTime = Now;
 
-    if (!MirrorTexture) MirrorTexture = MirrorTextureImporter.TryAcquire(this);
+    if (!UiTexture)   UiTexture   = UiImporter.TryAcquire(this);
+    if (!IggyTexture) IggyTexture = IggyImporter.TryAcquire(this);
 }

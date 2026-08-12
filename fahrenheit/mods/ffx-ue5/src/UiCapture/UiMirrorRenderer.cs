@@ -13,19 +13,19 @@ internal enum DrawKind { Indexed, NonIndexed }
 // A draw the game just issued, in the form needed to issue it a second time.
 internal readonly record struct MirroredDraw(DrawKind Kind, uint Count, uint Start, int BaseVertex);
 
-// Re-issues a qualifying UI draw call into UiMirrorRenderTarget instead of the real backbuffer,
-// so UE5 displays the game's own real pixel output without reimplementing any shader.
+// Re-issues a qualifying UI draw call into a UiMirrorRenderTarget instead of the real backbuffer, so
+// UE5 displays the game's own real pixel output without reimplementing any shader.
 internal sealed unsafe class UiMirrorRenderer
 {
-    private const uint ClearDepthAndStencil = 3;
+    private const string UiSharedName   = "FFX_UE5_UIMirror";
+    private const string IggySharedName = "FFX_UE5_UIMirrorIggy";
 
     private readonly FhLogger _logger;
     private readonly UiDrawFilter _filter;
-    private readonly UiMirrorRenderTarget _target;
+    private readonly UiMirrorRenderTarget _uiTarget;
+    private readonly UiMirrorRenderTarget _iggyTarget;
     private readonly UiLayerBlendStateCache _blendStates;
 
-    private bool _clearedThisFrame;
-    private bool _iggyDepthClearedThisFrame;
     private bool _isDrawing;
     private ulong _errorCount;
 
@@ -33,7 +33,8 @@ internal sealed unsafe class UiMirrorRenderer
     {
         _logger      = logger;
         _filter      = filter;
-        _target      = new UiMirrorRenderTarget(logger);
+        _uiTarget    = new UiMirrorRenderTarget(logger, UiSharedName);
+        _iggyTarget  = new UiMirrorRenderTarget(logger, IggySharedName);
         _blendStates = new UiLayerBlendStateCache(logger);
     }
 
@@ -54,12 +55,10 @@ internal sealed unsafe class UiMirrorRenderer
         var deviceContext = (ID3D11DeviceContext*)context;
         if (!_filter.ShouldMirror(deviceContext, pixelShader, out IggyDraw iggy)) return;
 
-        if (iggy == IggyDraw.MainTarget) ClearIggyDepthOnce(deviceContext);
-
         _isDrawing = true;
         try
         {
-            MirrorDraw(deviceContext, draw);
+            MirrorDraw(deviceContext, iggy == IggyDraw.MainTarget ? _iggyTarget : _uiTarget, draw);
         }
         catch (Exception ex)
         {
@@ -76,26 +75,31 @@ internal sealed unsafe class UiMirrorRenderer
     // UI in the shared texture.
     public void Publish(ID3D11DeviceContext* deviceContext)
     {
-        if (deviceContext == null || !_target.EnsureCreated(deviceContext)) return;
+        if (deviceContext == null) return;
 
-        ClearTargetOnce(deviceContext);
-        _target.Publish(deviceContext);
+        PublishTarget(deviceContext, _uiTarget);
+        PublishTarget(deviceContext, _iggyTarget);
+    }
 
-        _clearedThisFrame          = false;
-        _iggyDepthClearedThisFrame = false;
+    private static void PublishTarget(ID3D11DeviceContext* deviceContext, UiMirrorRenderTarget target)
+    {
+        if (!target.EnsureCreated(deviceContext)) return;
+
+        target.ClearOnce(deviceContext);
+        target.Publish(deviceContext);
     }
 
     // Reissues the draw with the game's colour blending intact; only alpha is varied.
-    private void MirrorDraw(ID3D11DeviceContext* deviceContext, in MirroredDraw draw)
+    private void MirrorDraw(ID3D11DeviceContext* deviceContext, UiMirrorRenderTarget target, in MirroredDraw draw)
     {
-        if (!_target.EnsureCreated(deviceContext)) return;
+        if (!target.EnsureCreated(deviceContext)) return;
 
-        ClearTargetOnce(deviceContext);
+        target.ClearOnce(deviceContext);
 
         using var borrowed = MirrorDrawScope.Capture(deviceContext);
 
-        borrowed.BindMirror(_target.RenderTargetView, _target.DepthStencilView,
-                            _blendStates.GetOrCreate(_target.Device, borrowed.GameBlendState));
+        borrowed.BindMirror(target.RenderTargetView, target.DepthStencilView,
+                            _blendStates.GetOrCreate(target.Device, borrowed.GameBlendState));
         Reissue(deviceContext, draw);
     }
 
@@ -107,35 +111,5 @@ internal sealed unsafe class UiMirrorRenderer
         else
             FhCall.D3D11_ID3D11DeviceContext_Draw(deviceContext)
                 .fnptr!(deviceContext, draw.Count, draw.Start);
-    }
-
-    private void ClearTargetOnce(ID3D11DeviceContext* deviceContext)
-    {
-        if (_clearedThisFrame) return;
-
-        float* clearColor = stackalloc float[4];
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearRenderTargetView(deviceContext)
-            .fnptr!(deviceContext, _target.RenderTargetView, clearColor);
-        ClearDepth(deviceContext);
-
-        _clearedThisFrame = true;
-    }
-
-    // GDraw clears its depth buffer once per Iggy frame before drawing (FUN_00A3A820), so Iggy is
-    // never depth-tested against the accumulator UI already mirrored beneath it.
-    private void ClearIggyDepthOnce(ID3D11DeviceContext* deviceContext)
-    {
-        if (_iggyDepthClearedThisFrame || !_target.EnsureCreated(deviceContext)) return;
-
-        ClearDepth(deviceContext);
-        _iggyDepthClearedThisFrame = true;
-    }
-
-    private void ClearDepth(ID3D11DeviceContext* deviceContext)
-    {
-        if (_target.DepthStencilView == null) return;
-
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
-            .fnptr!(deviceContext, _target.DepthStencilView, ClearDepthAndStencil, 1.0f, 0);
     }
 }

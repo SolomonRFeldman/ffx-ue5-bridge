@@ -11,18 +11,19 @@ internal sealed unsafe class UiMirrorRenderTarget
 {
     private const uint Width  = 2560;
     private const uint Height = 1440;
-    private const string SharedName = "FFX_UE5_UIMirror";
+    private const uint ClearDepthAndStencil = 3;
 
     private readonly FhLogger _logger;
     private readonly TexturePublisher _publisher;
 
     private ID3D11RenderTargetView* _renderTargetView;
     private ID3D11DepthStencilView* _depthStencilView;
+    private bool _clearedThisFrame;
 
-    public UiMirrorRenderTarget(FhLogger logger)
+    public UiMirrorRenderTarget(FhLogger logger, string sharedName)
     {
         _logger    = logger;
-        _publisher = new TexturePublisher(logger, SharedName);
+        _publisher = new TexturePublisher(logger, sharedName);
     }
 
     public ID3D11Device*           Device           => _publisher.Device;
@@ -44,7 +45,26 @@ internal sealed unsafe class UiMirrorRenderTarget
         return _renderTargetView != null;
     }
 
-    public void Publish(ID3D11DeviceContext* deviceContext) => _publisher.Commit(deviceContext);
+    public void ClearOnce(ID3D11DeviceContext* deviceContext)
+    {
+        if (_clearedThisFrame) return;
+
+        float* clearColor = stackalloc float[4];
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearRenderTargetView(deviceContext)
+            .fnptr!(deviceContext, _renderTargetView, clearColor);
+
+        if (_depthStencilView != null)
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
+                .fnptr!(deviceContext, _depthStencilView, ClearDepthAndStencil, 1.0f, 0);
+
+        _clearedThisFrame = true;
+    }
+
+    public void Publish(ID3D11DeviceContext* deviceContext)
+    {
+        _publisher.Commit(deviceContext);
+        _clearedThisFrame = false;
+    }
 
     private ID3D11DepthStencilView* CreateDepthStencilView(ID3D11Device* device)
     {
