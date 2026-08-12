@@ -83,8 +83,6 @@ internal sealed unsafe class SoGeometryShaderCache
             return null;
         }
 
-        LogSignature(vertexShader, signature);
-
         DxbcOutputElement? position = FindElement(
             signature, CanonicalVertex.PositionSemantic, CanonicalVertex.PositionSemanticIndex,
             CanonicalVertex.PositionComponents);
@@ -111,18 +109,6 @@ internal sealed unsafe class SoGeometryShaderCache
             GeometryShader = geometryShader,
             HasColor       = color != null,
         };
-    }
-
-    private void LogSignature(nint vertexShader, List<DxbcOutputElement> signature)
-    {
-        var described = new System.Text.StringBuilder();
-        foreach (DxbcOutputElement element in signature)
-        {
-            if (described.Length > 0) described.Append(' ');
-            described.Append(element.SemanticName).Append(element.SemanticIndex)
-                     .Append('(').Append("xyzw".Substring(element.StartComponent, element.ComponentCount)).Append(')');
-        }
-        _logger.Info($"[so-cache] VS 0x{vertexShader:X8} outputs: {described}");
     }
 
     private nint CreateStreamOutShader(
