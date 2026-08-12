@@ -1,28 +1,37 @@
 #include "UiCapture/FFXBridgeHud.h"
 #include "Engine/Canvas.h"
 
+namespace
+{
+    constexpr int32 MirrorIndexMemorySize = 64;
+    constexpr int32 MirrorIndexOffset = 0;
+}
+
 void AFFXBridgeHud::DrawHUD()
 {
     Super::DrawHUD();
 
-    if (!UiTexture || !IggyTexture)
-    {
-        RetryAcquireTextures();
-    }
+    RetryAcquireTextures();
 
     if (!Canvas)
     {
         return;
     }
 
-    DrawFullScreen(UiTexture);
+    DrawFullScreen(CurrentBuffer(UiBuffers, UiIndex));
 
     if (FadeCover.A > 0.0f)
     {
         DrawRect(FadeCover, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
     }
 
-    DrawFullScreen(IggyTexture);
+    DrawFullScreen(CurrentBuffer(IggyBuffers, IggyIndex));
+}
+
+UTexture* AFFXBridgeHud::CurrentBuffer(
+    TObjectPtr<UFFXMirrorTexture>* Buffers, FFXSharedMemoryChannel& Index) const
+{
+    return Buffers[Index.ReadUInt32(MirrorIndexOffset) % BufferCount];
 }
 
 void AFFXBridgeHud::DrawFullScreen(UTexture* Texture)
@@ -45,6 +54,30 @@ void AFFXBridgeHud::RetryAcquireTextures()
 
     LastAcquireAttemptTime = Now;
 
-    if (!UiTexture)   UiTexture   = UiImporter.TryAcquire(this);
-    if (!IggyTexture) IggyTexture = IggyImporter.TryAcquire(this);
+    AcquireLayer(UiBuffers, UiIndex, UiImporter);
+    AcquireLayer(IggyBuffers, IggyIndex, IggyImporter);
+}
+
+void AFFXBridgeHud::AcquireLayer(
+    TObjectPtr<UFFXMirrorTexture>* Buffers, FFXSharedMemoryChannel& Index,
+    const FFXMirrorTextureImporter& Importer)
+{
+    for (int32 Buffer = 0; Buffer < BufferCount; ++Buffer)
+    {
+        if (!Buffers[Buffer])
+        {
+            Buffers[Buffer] = Importer.TryAcquireBuffer(this, Buffer);
+        }
+
+        // The producer cycles through every buffer, so the layer waits until they are all open.
+        if (!Buffers[Buffer])
+        {
+            return;
+        }
+    }
+
+    if (!Index.IsOpen())
+    {
+        Index.Open(*FString::Printf(TEXT("%sIndex"), Importer.GetSharedName()), MirrorIndexMemorySize, false);
+    }
 }

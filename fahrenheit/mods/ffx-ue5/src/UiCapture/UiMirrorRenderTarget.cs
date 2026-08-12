@@ -15,8 +15,9 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     private readonly FhLogger _logger;
     private readonly TexturePublisher _publisher;
+    private readonly ID3D11RenderTargetView*[] _renderTargetViews =
+        new ID3D11RenderTargetView*[TexturePublisher.BufferCount];
 
-    private ID3D11RenderTargetView* _renderTargetView;
     private ID3D11DepthStencilView* _depthStencilView;
     private bool _clearedThisFrame;
 
@@ -27,7 +28,7 @@ internal sealed unsafe class UiMirrorRenderTarget
     }
 
     public ID3D11Device*           Device           => _publisher.Device;
-    public ID3D11RenderTargetView* RenderTargetView => _renderTargetView;
+    public ID3D11RenderTargetView* RenderTargetView => _renderTargetViews[_publisher.WriteIndex];
 
     // The mirror's own, never the game's: a replay writing into the game's buffer would change what
     // its own draw of the same element then tests against.
@@ -35,14 +36,19 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     public bool EnsureCreated(ID3D11DeviceContext* deviceContext)
     {
-        if (_renderTargetView != null) return true;
+        if (_renderTargetViews[0] != null) return true;
 
         if (!_publisher.EnsureCreated(deviceContext, Width, Height, DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM))
             return false;
 
-        _renderTargetView = CreateRenderTargetView(_publisher.Device, _publisher.StagingTexture);
+        for (uint buffer = 0; buffer < TexturePublisher.BufferCount; buffer++)
+        {
+            _renderTargetViews[buffer] = CreateRenderTargetView(_publisher.Device, _publisher.Texture(buffer));
+            if (_renderTargetViews[buffer] == null) return false;
+        }
+
         _depthStencilView = CreateDepthStencilView(_publisher.Device);
-        return _renderTargetView != null;
+        return true;
     }
 
     public void ClearOnce(ID3D11DeviceContext* deviceContext)
@@ -51,7 +57,7 @@ internal sealed unsafe class UiMirrorRenderTarget
 
         float* clearColor = stackalloc float[4];
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearRenderTargetView(deviceContext)
-            .fnptr!(deviceContext, _renderTargetView, clearColor);
+            .fnptr!(deviceContext, RenderTargetView, clearColor);
 
         if (_depthStencilView != null)
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
@@ -60,9 +66,9 @@ internal sealed unsafe class UiMirrorRenderTarget
         _clearedThisFrame = true;
     }
 
-    public void Publish(ID3D11DeviceContext* deviceContext)
+    public void Publish()
     {
-        _publisher.Commit(deviceContext);
+        _publisher.Commit();
         _clearedThisFrame = false;
     }
 

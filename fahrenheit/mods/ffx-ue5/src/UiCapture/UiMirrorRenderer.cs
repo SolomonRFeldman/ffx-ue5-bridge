@@ -86,7 +86,7 @@ internal sealed unsafe class UiMirrorRenderer
         if (!target.EnsureCreated(deviceContext)) return;
 
         target.ClearOnce(deviceContext);
-        target.Publish(deviceContext);
+        target.Publish();
     }
 
     // Reissues the draw with the game's colour blending intact; only alpha is varied.
