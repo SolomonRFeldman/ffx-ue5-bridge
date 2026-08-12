@@ -1,0 +1,31 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+// A named shared memory section shared with the mod's SharedMemoryChannel.cs; both sides create-or-open it.
+class FFXBRIDGE_API FFXSharedMemoryChannel
+{
+public:
+    FFXSharedMemoryChannel() = default;
+    ~FFXSharedMemoryChannel() { Close(); }
+
+    FFXSharedMemoryChannel(const FFXSharedMemoryChannel&) = delete;
+    FFXSharedMemoryChannel& operator=(const FFXSharedMemoryChannel&) = delete;
+
+    bool Open(const TCHAR* Name, int32 Size, bool bWritable);
+    void Close();
+
+    bool IsOpen() const { return MappedPtr != nullptr; }
+
+    uint8  ReadByte(int32 Offset) const { return IsOpen() ? *At(Offset) : 0; }
+    int16  ReadInt16(int32 Offset) const { return IsOpen() ? *reinterpret_cast<const int16*>(At(Offset)) : 0; }
+    uint32 ReadUInt32(int32 Offset) const { return IsOpen() ? *reinterpret_cast<const uint32*>(At(Offset)) : 0; }
+
+    void WriteUInt32(int32 Offset, uint32 Value) { if (IsOpen()) *reinterpret_cast<uint32*>(At(Offset)) = Value; }
+
+private:
+    uint8* At(int32 Offset) const { return static_cast<uint8*>(MappedPtr) + Offset; }
+
+    void* MappedPtr = nullptr;
+    void* Handle = nullptr;
+};

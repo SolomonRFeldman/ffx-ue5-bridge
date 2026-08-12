@@ -16,6 +16,11 @@ void AFFXBridgeHud::DrawHUD()
     }
 
     DrawFullScreen(MirrorTexture);
+
+    if (FadeCover.A > 0.0f)
+    {
+        DrawRect(FadeCover, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+    }
 }
 
 void AFFXBridgeHud::DrawFullScreen(UTexture* Texture)

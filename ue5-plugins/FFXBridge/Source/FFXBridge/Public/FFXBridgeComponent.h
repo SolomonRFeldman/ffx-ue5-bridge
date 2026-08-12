@@ -4,6 +4,8 @@
 #include "Camera/CameraComponent.h"
 #include "Components/ActorComponent.h"
 #include "Input/FFXInputForwarder.h"
+#include "PostProcess/FFXScreenFilterChannel.h"
+#include "PostProcess/FFXScreenFade.h"
 #include "FFXBridgeComponent.generated.h"
 
 UCLASS(ClassGroup=(FFX), meta=(BlueprintSpawnableComponent))
@@ -33,6 +35,11 @@ public:
 private:
     FFXInputForwarder InputForwarder;
 
+    FFXScreenFilterChannel ScreenFilters;
+    TArray<FFXScreenFilter> PolledFilters;
+
+    FFXScreenFade ScreenFade;
+
     UPROPERTY()
     TObjectPtr<UCameraComponent> TargetCamera;
 
@@ -42,6 +49,8 @@ private:
         FQuat Rotation = FQuat::Identity;
         float FieldOfView = 0.0f;
     };
+
+    APlayerController* GetPlayerController() const;
 
     void EnsureCamera();
     void ActivateCamera();
@@ -53,8 +62,6 @@ private:
 
     void ApplyCameraSample(const FCameraSample& Sample);
     void SpawnHUD();
-    APlayerController* FindPlayerController() const;
-
     TWeakObjectPtr<class UFFXSceneGeometryComponent> StreamCameraSource;
     int64 StreamCameraRevision = 0;
     bool bSearchedForStreamSource = false;

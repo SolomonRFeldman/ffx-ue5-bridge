@@ -5,7 +5,7 @@
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
 
 UFFXBridgeComponent::UFFXBridgeComponent()
 {
@@ -18,6 +18,7 @@ void UFFXBridgeComponent::BeginPlay()
     Super::BeginPlay();
 
     InputForwarder.Open();
+    ScreenFilters.Open();
 
     EnsureCamera();
     ActivateCamera();
@@ -39,13 +40,30 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
     if (bForwardInput && InputForwarder.IsConnected())
     {
-        InputForwarder.Update(FindPlayerController());
+        InputForwarder.Update(GetPlayerController());
+    }
+
+    ScreenFilters.Poll(PolledFilters);
+    for (const FFXScreenFilter& Filter : PolledFilters)
+    {
+        ScreenFade.Handle(Filter);
+    }
+
+    ScreenFade.Tick(DeltaTime);
+
+    if (APlayerController* PC = GetPlayerController())
+    {
+        if (AFFXBridgeHud* Hud = PC->GetHUD<AFFXBridgeHud>())
+        {
+            Hud->SetFadeCover(ScreenFade.Cover());
+        }
     }
 }
 
 void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     InputForwarder.Close();
+    ScreenFilters.Close();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -75,25 +93,9 @@ void UFFXBridgeComponent::EnsureCamera()
     }
 }
 
-APlayerController* UFFXBridgeComponent::FindPlayerController() const
+APlayerController* UFFXBridgeComponent::GetPlayerController() const
 {
-    AActor* Owner = GetOwner();
-    if (Owner)
-    {
-        if (APawn* Pawn = Cast<APawn>(Owner))
-        {
-            if (APlayerController* PC = Cast<APlayerController>(Pawn->GetController()))
-                return PC;
-        }
-    }
-
-    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-    {
-        if (APlayerController* PC = It->Get())
-            return PC;
-    }
-
-    return nullptr;
+    return UGameplayStatics::GetPlayerController(this, 0);
 }
 
 void UFFXBridgeComponent::ActivateCamera()
@@ -105,7 +107,7 @@ void UFFXBridgeComponent::ActivateCamera()
     if (!Owner)
         return;
 
-    APlayerController* PC = FindPlayerController();
+    APlayerController* PC = GetPlayerController();
     if (PC)
     {
         PC->SetViewTarget(Owner);
@@ -174,7 +176,7 @@ void UFFXBridgeComponent::ApplyCameraSample(const FCameraSample& Sample)
 
 void UFFXBridgeComponent::SpawnHUD()
 {
-    APlayerController* PC = FindPlayerController();
+    APlayerController* PC = GetPlayerController();
     if (PC)
     {
         AFFXBridgeHud* Hud = PC->GetHUD<AFFXBridgeHud>();

@@ -16,7 +16,11 @@ class FFXBRIDGE_API AFFXBridgeHud : public AHUD
 public:
     virtual void DrawHUD() override;
 
+    void SetFadeCover(const FLinearColor& InCover) { FadeCover = InCover; }
+
 private:
+    FLinearColor FadeCover = FLinearColor::Transparent;
+
     UPROPERTY()
     TObjectPtr<UFFXMirrorTexture> MirrorTexture;
 

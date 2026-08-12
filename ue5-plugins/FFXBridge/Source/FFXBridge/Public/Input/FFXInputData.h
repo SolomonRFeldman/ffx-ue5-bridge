@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FFXSharedMemoryChannel.h"
 
 // Digital buttons FFX's FfxInput API (fahrenheit/mods/ffx-ue5/src/FfxInput.cs) knows how to
 // press. Named for the original PS2-era DualShock layout (Select/Start), matching FfxButton on
@@ -54,8 +55,7 @@ public:
     void Write(const FFXInputState& State);
 
 private:
-    void* MappedPtr = nullptr;
-    void* Handle = nullptr;
+    FFXSharedMemoryChannel Channel;
     uint32 FrameCounter = 0;
 };
 
