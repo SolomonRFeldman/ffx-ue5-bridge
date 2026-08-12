@@ -67,3 +67,6 @@ Follow Object Oriented Programming, Single Responsibility Principle, Composition
 Clean up loggers after a feature is code complete and tested.
 
 An exception is made for proof of concept exploratory work.
+
+# Other
+You do not know when day and night is. You do not know my timezone. The ffx logs are in UTC.
