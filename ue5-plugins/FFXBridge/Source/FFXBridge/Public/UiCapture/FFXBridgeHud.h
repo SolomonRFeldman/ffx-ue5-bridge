@@ -26,16 +26,16 @@ private:
     FLinearColor FadeCover = FLinearColor::Transparent;
 
     UPROPERTY()
-    TObjectPtr<UFFXMirrorTexture> UiBuffers[BufferCount];
+    TObjectPtr<UFFXMirrorTexture> UnderFadeBuffers[BufferCount];
 
     UPROPERTY()
-    TObjectPtr<UFFXMirrorTexture> IggyBuffers[BufferCount];
+    TObjectPtr<UFFXMirrorTexture> OverFadeBuffers[BufferCount];
 
-    FFXSharedMemoryChannel UiIndex;
-    FFXSharedMemoryChannel IggyIndex;
+    FFXSharedMemoryChannel UnderFadeIndex;
+    FFXSharedMemoryChannel OverFadeIndex;
 
-    FFXMirrorTextureImporter UiImporter{ TEXT("FFX_UE5_UIMirror"), 2560, 1440 };
-    FFXMirrorTextureImporter IggyImporter{ TEXT("FFX_UE5_UIMirrorIggy"), 2560, 1440 };
+    FFXMirrorTextureImporter UnderFadeImporter{ TEXT("FFX_UE5_UIMirrorUnderFade"), 2560, 1440 };
+    FFXMirrorTextureImporter OverFadeImporter{ TEXT("FFX_UE5_UIMirrorOverFade"), 2560, 1440 };
 
     float LastAcquireAttemptTime = -1000.0f;
 

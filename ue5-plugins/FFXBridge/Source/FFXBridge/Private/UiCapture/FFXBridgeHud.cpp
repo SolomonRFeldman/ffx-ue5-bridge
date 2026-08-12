@@ -18,14 +18,14 @@ void AFFXBridgeHud::DrawHUD()
         return;
     }
 
-    DrawFullScreen(CurrentBuffer(UiBuffers, UiIndex));
+    DrawFullScreen(CurrentBuffer(UnderFadeBuffers, UnderFadeIndex));
 
     if (FadeCover.A > 0.0f)
     {
         DrawRect(FadeCover, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
     }
 
-    DrawFullScreen(CurrentBuffer(IggyBuffers, IggyIndex));
+    DrawFullScreen(CurrentBuffer(OverFadeBuffers, OverFadeIndex));
 }
 
 UTexture* AFFXBridgeHud::CurrentBuffer(
@@ -54,8 +54,8 @@ void AFFXBridgeHud::RetryAcquireTextures()
 
     LastAcquireAttemptTime = Now;
 
-    AcquireLayer(UiBuffers, UiIndex, UiImporter);
-    AcquireLayer(IggyBuffers, IggyIndex, IggyImporter);
+    AcquireLayer(UnderFadeBuffers, UnderFadeIndex, UnderFadeImporter);
+    AcquireLayer(OverFadeBuffers, OverFadeIndex, OverFadeImporter);
 }
 
 void AFFXBridgeHud::AcquireLayer(

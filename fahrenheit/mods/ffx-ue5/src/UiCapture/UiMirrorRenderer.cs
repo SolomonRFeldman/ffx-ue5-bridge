@@ -17,13 +17,13 @@ internal readonly record struct MirroredDraw(DrawKind Kind, uint Count, uint Sta
 // UE5 displays the game's own real pixel output without reimplementing any shader.
 internal sealed unsafe class UiMirrorRenderer
 {
-    private const string UiSharedName   = "FFX_UE5_UIMirror";
-    private const string IggySharedName = "FFX_UE5_UIMirrorIggy";
+    private const string UnderFadeSharedName = "FFX_UE5_UIMirrorUnderFade";
+    private const string OverFadeSharedName  = "FFX_UE5_UIMirrorOverFade";
 
     private readonly FhLogger _logger;
     private readonly UiDrawFilter _filter;
-    private readonly UiMirrorRenderTarget _uiTarget;
-    private readonly UiMirrorRenderTarget _iggyTarget;
+    private readonly UiMirrorRenderTarget _underFadeTarget;
+    private readonly UiMirrorRenderTarget _overFadeTarget;
     private readonly UiLayerBlendStateCache _blendStates;
 
     private bool _isDrawing;
@@ -31,11 +31,11 @@ internal sealed unsafe class UiMirrorRenderer
 
     public UiMirrorRenderer(FhLogger logger, UiDrawFilter filter)
     {
-        _logger      = logger;
-        _filter      = filter;
-        _uiTarget    = new UiMirrorRenderTarget(logger, UiSharedName);
-        _iggyTarget  = new UiMirrorRenderTarget(logger, IggySharedName);
-        _blendStates = new UiLayerBlendStateCache(logger);
+        _logger          = logger;
+        _filter          = filter;
+        _underFadeTarget = new UiMirrorRenderTarget(logger, UnderFadeSharedName);
+        _overFadeTarget  = new UiMirrorRenderTarget(logger, OverFadeSharedName);
+        _blendStates     = new UiLayerBlendStateCache(logger);
     }
 
     public void OnDrawIndexed(UiDrawIndexedEventArgs e) =>
@@ -53,12 +53,14 @@ internal sealed unsafe class UiMirrorRenderer
         if (_isDrawing) return;
 
         var deviceContext = (ID3D11DeviceContext*)context;
-        if (!_filter.ShouldMirror(deviceContext, pixelShader, out IggyDraw iggy)) return;
+        if (!_filter.ShouldMirror(deviceContext, pixelShader)) return;
+
+        UiMirrorRenderTarget target = _filter.OverFade ? _overFadeTarget : _underFadeTarget;
 
         _isDrawing = true;
         try
         {
-            MirrorDraw(deviceContext, iggy == IggyDraw.MainTarget ? _iggyTarget : _uiTarget, draw);
+            MirrorDraw(deviceContext, target, draw);
         }
         catch (Exception ex)
         {
@@ -77,8 +79,8 @@ internal sealed unsafe class UiMirrorRenderer
     {
         if (deviceContext == null) return;
 
-        PublishTarget(deviceContext, _uiTarget);
-        PublishTarget(deviceContext, _iggyTarget);
+        PublishTarget(deviceContext, _underFadeTarget);
+        PublishTarget(deviceContext, _overFadeTarget);
     }
 
     private static void PublishTarget(ID3D11DeviceContext* deviceContext, UiMirrorRenderTarget target)

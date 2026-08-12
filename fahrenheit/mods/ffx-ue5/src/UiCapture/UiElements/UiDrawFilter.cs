@@ -29,6 +29,9 @@ internal sealed unsafe class UiDrawFilter
     private readonly TextureAssetPaths _assetPaths;
     private readonly MainShaderResolver _mains = new();
 
+    // Which layer the last mirrored draw belonged to.
+    public bool OverFade { get; private set; }
+
     public UiDrawFilter(FhLogger logger) => _assetPaths = new TextureAssetPaths(logger);
 
     public void Install(FhModule owner) => _assetPaths.Install(owner);
@@ -37,26 +40,49 @@ internal sealed unsafe class UiDrawFilter
 
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e) => _mains.OnPixelShaderCreated(e);
 
-    public bool ShouldMirror(ID3D11DeviceContext* deviceContext, nint pixelShader, out IggyDraw iggy)
+    public bool ShouldMirror(ID3D11DeviceContext* deviceContext, nint pixelShader)
     {
-        iggy = IggyDrawProbe.Classify(deviceContext);
+        IggyDraw iggy = IggyDrawProbe.Classify(deviceContext);
 
         // An intermediate is a half-built surface at its own coordinates; the composite that samples
         // it is a main-target draw and arrives on its own.
         if (iggy == IggyDraw.Offscreen) return false;
-        if (iggy == IggyDraw.MainTarget) return true;
+
+        if (iggy == IggyDraw.MainTarget)
+        {
+            OverFade = true;
+            return true;
+        }
 
         string?[] boundAssets = _assetPaths.BoundAssets(deviceContext, out bool anyTextureBound);
         FfxMainShader main = _mains.Resolve(pixelShader);
 
         // A draw sampling interface art is UI whatever drew it. The shader name reaches glyphs,
         // which carry no nameable texture at all.
-        if (SamplesUiArt(boundAssets)) return true;
-        if (MenuMains.Contains(main)) return true;
+        bool mirror = SamplesUiArt(boundAssets) || MenuMains.Contains(main);
 
         // FFX's UI shaders are the blobs the table drops or compiles into the exe, so a shader that
         // does resolve - ChrLit, Brokenscreen - is known to be something else.
-        return !anyTextureBound && main == FfxMainShader.Unknown && !DrawDepthState.TestsDepth(deviceContext);
+        mirror = mirror || (!anyTextureBound && main == FfxMainShader.Unknown && !DrawDepthState.TestsDepth(deviceContext));
+
+        if (mirror) OverFade = DrawsOverFade(boundAssets);
+
+        return mirror;
+    }
+
+    // Exp menu draws over fade.
+    private bool DrawsOverFade(string?[] boundAssets)
+    {
+        foreach (string? asset in boundAssets)
+        {
+            if (asset == null) continue;
+            if (asset.Contains("/base_ftc/")) continue;
+            if (asset.Contains("/menu/titl/")) return false;
+
+            return asset.Contains("/menu/") || asset.Contains("/menu_us/");
+        }
+
+        return OverFade;
     }
 
     private static bool SamplesUiArt(string?[] boundAssets)
