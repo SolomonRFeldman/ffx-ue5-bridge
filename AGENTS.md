@@ -40,7 +40,7 @@ Location: `fahrenheit-src/build.ps1`
 It is applied by copying to:
 `<UE5 project>\Plugins\FFXBridge`
 
-Copy `Source\` and `FFXBridge.uplugin` only. Leave `Binaries\` and `Intermediate\` alone.
+Copy `Source\`, `Shaders\` and `FFXBridge.uplugin` only. Leave `Binaries\` and `Intermediate\` alone.
 
 ## Logs
 ```

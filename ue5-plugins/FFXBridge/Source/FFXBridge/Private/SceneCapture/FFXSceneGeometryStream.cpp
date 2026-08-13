@@ -30,7 +30,12 @@ namespace
     // two texels of layer texture ids then eight of the captured cb0 block.
     constexpr uint32 kMaxDraws          = 4096;
     constexpr uint32 kTexelsPerAnimSlot = 10;
+    constexpr uint32 kMaxAnimSlots      = 127;
     constexpr uint32 kAnimTableTexel    = 1 + kMaxDraws * kTexelsPerDraw;
+
+    // Bot: The effect table follows the anim table: one float per draw, four draws to a texel.
+    constexpr uint32 kEffectsPerTexel  = 4;
+    constexpr uint32 kEffectTableTexel = kAnimTableTexel + kMaxAnimSlots * kTexelsPerAnimSlot;
 
     // Slot layout: [id0..id3][id4,id5,-,-] then six (translate.xy, scale.xy) rects, then
     // [AlphaThreshold, layer1, layer2, layer3] and [layer4, layer5, layer6, -].
@@ -335,7 +340,9 @@ struct FFXSceneGeometryStream::FImpl
         const uint32 VertexCount = static_cast<uint32>(Header.R);
         const uint32 StrideBytes = static_cast<uint32>(Header.G);
         const uint32 FrameSerial = static_cast<uint32>(Header.B);
-        const uint32 DrawCount   = FMath::Min(static_cast<uint32>(Header.A), Width - 1 - kCameraTailTexels);
+        // Bot: Clamped to the table the producer actually writes, not to the row: the side tables sit
+        // past the draw table, so a torn header claiming more draws would read off the end of row 0.
+        const uint32 DrawCount   = FMath::Min(static_cast<uint32>(Header.A), kMaxDraws);
 
         if (VertexCount == 0 || PitchInTexels == 0)
         {
@@ -400,6 +407,12 @@ struct FFXSceneGeometryStream::FImpl
             {
                 ReadAnimLayers(Texels, AnimSlot - 1, Range);
             }
+
+            // Bot: Own table because the flags word is full to bit 23.
+            const uint32 EffectBits = static_cast<uint32>(
+                (&Texels[kEffectTableTexel + d / kEffectsPerTexel].R)[d % kEffectsPerTexel]);
+
+            Range.Effect = FFXEffectDraw::FromWireBits(EffectBits, Scalars);
 
             if (Range.VertexCount == 0) continue;
             if (Range.FirstVertex + Range.VertexCount > VertexCount)

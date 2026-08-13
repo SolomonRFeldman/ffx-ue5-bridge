@@ -1,0 +1,26 @@
+#include "FFXEffectShaders.h"
+
+#include "Interfaces/IPluginManager.h"
+#include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
+#include "ShaderCore.h"
+
+IMPLEMENT_GLOBAL_SHADER(FFFXEffectVS, "/FFXBridge/FFXEffect.usf", "MainVS", SF_Vertex);
+IMPLEMENT_GLOBAL_SHADER(FFFXEffectPS, "/FFXBridge/FFXEffect.usf", "MainPS", SF_Pixel);
+
+// Bot: Maps the virtual shader path the IMPLEMENT_GLOBAL_SHADER calls above refer to. It has to happen
+// in this module, at PostConfigInit, because the mapping must exist before shaders are compiled.
+class FFFXBridgeShadersModule : public IModuleInterface
+{
+public:
+    virtual void StartupModule() override
+    {
+        if (const TSharedPtr<IPlugin> Plugin = IPluginManager::Get().FindPlugin(TEXT("FFXBridge")))
+        {
+            AddShaderSourceDirectoryMapping(
+                TEXT("/FFXBridge"), FPaths::Combine(Plugin->GetBaseDir(), TEXT("Shaders")));
+        }
+    }
+};
+
+IMPLEMENT_MODULE(FFFXBridgeShadersModule, FFXBridgeShaders)

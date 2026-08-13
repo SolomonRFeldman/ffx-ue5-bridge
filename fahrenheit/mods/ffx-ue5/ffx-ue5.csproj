@@ -31,6 +31,9 @@
         <EmbeddedResource Include="shaders\SceneGeometryPack.cso">
             <LogicalName>SceneGeometryPack.cso</LogicalName>
         </EmbeddedResource>
+        <EmbeddedResource Include="shaders\EffectCapture.cso">
+            <LogicalName>EffectCapture.cso</LogicalName>
+        </EmbeddedResource>
     </ItemGroup>
 
     <Target Name="LocatePackShaderCompiler">
@@ -56,6 +59,19 @@
         <Message Importance="high" Text="  Compiling SceneGeometryPack.hlsl with $(PackShaderCompiler)" />
         <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
               Command="&quot;$(PackShaderCompiler)&quot; /nologo /T cs_5_0 /E main /O3 /Fo shaders\SceneGeometryPack.cso shaders\SceneGeometryPack.hlsl" />
+    </Target>
+
+    <!-- Bot: gs_4_0, not 5_0: it is linked against the game's own SM4 vertex shaders. -->
+    <Target Name="CompileEffectCaptureShader"
+            BeforeTargets="PrepareForBuild"
+            DependsOnTargets="LocatePackShaderCompiler"
+            Inputs="shaders\EffectCapture.hlsl"
+            Outputs="shaders\EffectCapture.cso">
+        <Error Condition="'$(PackShaderCompiler)' == ''"
+               Text="fxc.exe not found under 'Windows Kits\10\bin\*\x64'. Install the Windows SDK, or compile it manually: fxc /T gs_4_0 /E main /O3 /Fo shaders\EffectCapture.cso shaders\EffectCapture.hlsl" />
+        <Message Importance="high" Text="  Compiling EffectCapture.hlsl with $(PackShaderCompiler)" />
+        <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
+              Command="&quot;$(PackShaderCompiler)&quot; /nologo /T gs_4_0 /E main /O3 /Fo shaders\EffectCapture.cso shaders\EffectCapture.hlsl" />
     </Target>
 
     <ItemGroup>

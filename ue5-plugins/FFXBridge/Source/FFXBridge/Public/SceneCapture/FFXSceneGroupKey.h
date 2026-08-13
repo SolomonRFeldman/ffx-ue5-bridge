@@ -5,7 +5,8 @@
 #include "SceneCapture/FFXSceneGeometryStream.h"
 
 // Section identity: [tex:15][main:7][blend:2][doubleSided:1][thrq:6]. Runtime blend state is
-// deliberately excluded - FFX toggles it for fades.
+// deliberately excluded - FFX toggles it for fades. Effect draws never reach here; they leave the
+// mesh path in FFXEffectDrawCollector.
 namespace FFXSceneGroupKey
 {
     using EBlendMode = FFXSceneGeometryStream::FDrawRange::EBlendMode;

@@ -1,0 +1,50 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Effects/FFXEffectBlend.g.h"
+#include "Effects/FFXEffectVariant.g.h"
+
+// Bot: What the mod's classifier decided about a draw. Blend None means ordinary geometry, bound for
+// the mesh path. Mirrors SceneEffectDraw in the mod, which owns the wire values.
+struct FFXEffectDraw
+{
+    EFFXEffectBlend   Blend   = EFFXEffectBlend::None;
+    EFFXEffectVariant Variant = EFFXEffectVariant::None;
+
+    // Bot: The vertex shader emitted NDC directly: not unprojected, drawn with identity.
+    bool bScreenSpace = false;
+
+    float SoftParticleScale    = 0.0f;
+    float SoftParticleContrast = 1.0f;
+    bool  bSoftParticleEnabled = false;
+
+    bool IsEffect() const { return Blend != EFFXEffectBlend::None; }
+
+    // Bot: One float per draw in the effect table: blend bits 0-2, shading model 3-8, screen-space 9,
+    // soft-particle present 10. One of blend/model without the other is a torn entry, and stays
+    // not-an-effect. Soft-particle constants ride the draw's material scalars.
+    static FFXEffectDraw FromWireBits(uint32 Bits, const FLinearColor& Scalars)
+    {
+        const uint32 Blend   = Bits & 0x7u;
+        const uint32 Variant = (Bits >> 3) & 0x3Fu;
+
+        FFXEffectDraw Draw;
+        if (Blend == 0 || Blend >= FFXEffectBlendCount || Variant == 0 || Variant > FFXEffectVariantMax)
+        {
+            return Draw;
+        }
+
+        Draw.Blend        = static_cast<EFFXEffectBlend>(Blend);
+        Draw.Variant      = static_cast<EFFXEffectVariant>(Variant);
+        Draw.bScreenSpace = (Bits & (1u << 9)) != 0;
+
+        if ((Bits & (1u << 10)) != 0)
+        {
+            Draw.SoftParticleScale    = Scalars.R;
+            Draw.SoftParticleContrast = Scalars.G;
+            Draw.bSoftParticleEnabled = Scalars.B != 0.0f;
+        }
+
+        return Draw;
+    }
+};

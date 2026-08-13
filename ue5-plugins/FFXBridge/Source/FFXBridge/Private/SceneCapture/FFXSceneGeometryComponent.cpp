@@ -1,5 +1,8 @@
 #include "SceneCapture/FFXSceneGeometryComponent.h"
 
+#include "Effects/FFXEffectDrawCollector.h"
+#include "Effects/FFXEffectRenderer.h"
+#include "SceneViewExtension.h"
 #include "SceneCapture/FFXSceneGroupKey.h"
 #include "SceneCapture/FFXSceneMaterialBinder.h"
 #include "SceneCapture/FFXWorldTransform.h"
@@ -22,6 +25,13 @@ void UFFXSceneGeometryComponent::BeginPlay()
 {
     Super::BeginPlay();
     Stream = MakeUnique<FFXSceneGeometryStream>();
+
+    // Bot: FSceneViewExtensions registers itself with the engine on construction and draws for every
+    // view; the component only feeds it.
+    if (!EffectRenderer.IsValid())
+    {
+        EffectRenderer = FSceneViewExtensions::NewExtension<FFXEffectRenderer>();
+    }
 
     if (AActor* Owner = GetOwner())
     {
@@ -66,12 +76,7 @@ void UFFXSceneGeometryComponent::TickComponent(
 
     if (Frame.bHasCamera)
     {
-        const float* Block = Frame.CameraBlock;
-        StreamCamera.ViewUp        = FVector( Block[20],  Block[21],  Block[22]);
-        StreamCamera.ViewForward   = FVector(-Block[24], -Block[25], -Block[26]);
-        StreamCamera.EyePosition   = FVector(Block[12], Block[13], Block[14]);
-        StreamCamera.ProjectionM00 = Block[32];
-        ++StreamCameraRevision;
+        StreamCamera.Read(Frame.CameraBlock);
     }
 
     RebuildFromFrame(Frame);
@@ -84,10 +89,23 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         return;
     }
 
+    if (EffectRenderer.IsValid())
+    {
+        EffectRenderer->SetFrameData(
+            FFXEffectDrawCollector::Collect(Frame, StreamCamera, MaterialBinder));
+    }
+
     TMap<int32, TArray<int32>> DrawsByGroup;
     for (int32 i = 0; i < Frame.Draws.Num(); ++i)
     {
         const FFXSceneGeometryStream::FDrawRange& Draw = Frame.Draws[i];
+
+        // Bot: The effect collector already took these. Sectioning them as well composites them twice.
+        if (Draw.Effect.IsEffect())
+        {
+            continue;
+        }
+
         const int32 GroupKey = FFXSceneGroupKey::Make(Draw);
         DrawsByGroup.FindOrAdd(GroupKey).Add(i);
         Groups.Record(GroupKey, Draw);
@@ -95,7 +113,9 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
 
     ++RebuildCounter;
 
-    if (DrawsByGroup.Num() == 0)
+    // Bot: Guards a frame that carried nothing, not one whose draws all went to the custom pass - that
+    // one still has to release the sections those draws used to own.
+    if (Frame.Draws.Num() == 0)
     {
         return;
     }
@@ -370,7 +390,7 @@ int32 UFFXSceneGeometryComponent::BuildSection(
     if (Groups.IsTranslucent(GroupKey) && TriangleCount > 1)
     {
         const FVector Eye = FFXWorldTransform::Rotation().RotateVector(
-            StreamCamera.EyePosition * FFXWorldTransform::PositionScale);
+            StreamCamera.GetEyePosition() * FFXWorldTransform::PositionScale);
 
         ScratchTriangleOrder.Reset(TriangleCount);
         ScratchTriangleDepth.Reset(TriangleCount);

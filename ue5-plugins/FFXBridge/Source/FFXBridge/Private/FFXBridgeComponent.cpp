@@ -134,11 +134,13 @@ void UFFXBridgeComponent::DriveCamera()
 
     if (UFFXSceneGeometryComponent* Source = StreamCameraSource.Get())
     {
-        UFFXSceneGeometryComponent::FStreamCamera Camera;
-        if (Source->GetStreamCamera(Camera, StreamCameraRevision))
+        const FFXStreamCamera& Camera = Source->GetStreamCamera();
+        if (Camera.GetRevision() > StreamCameraRevision)
         {
+            StreamCameraRevision = Camera.GetRevision();
             ApplyCameraSample(ConvertCameraSample(
-                Camera.ViewForward, Camera.ViewUp, Camera.EyePosition, Camera.ProjectionM00));
+                Camera.GetViewForward(), Camera.GetViewUp(), Camera.GetEyePosition(),
+                Camera.GetProjectionM00()));
         }
     }
 }

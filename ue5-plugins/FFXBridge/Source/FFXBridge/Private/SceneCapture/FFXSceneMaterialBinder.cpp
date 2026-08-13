@@ -135,7 +135,8 @@ void UFFXSceneMaterialBinder::Forget(int32 GroupKey)
 
 void UFFXSceneMaterialBinder::PruneUnreferencedTextures()
 {
-    TSet<int32> LiveTextureIds;
+    TSet<int32> LiveTextureIds = EffectLiveTextureIds;
+    EffectLiveTextureIds.Reset();
     for (const TPair<int32, TObjectPtr<UMaterialInstanceDynamic>>& Cached : MaterialsByGroupKey)
     {
         LiveTextureIds.Add(FFXSceneGroupKey::TextureId(Cached.Key));

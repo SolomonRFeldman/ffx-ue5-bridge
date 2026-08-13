@@ -16,6 +16,19 @@ public class FFXBridge : ModuleRules
             "RHI",
             "RenderCore",
             "ProceduralMeshComponent",
+            "FFXBridgeShaders",   // Bot: global shader types, registered at PostConfigInit
+        });
+
+        // Bot: The effect pass builds its own PSOs and reads scene textures.
+        PrivateDependencyModuleNames.AddRange(new string[]
+        {
+            "Renderer",
+        });
+
+        // Bot: FPostProcessingInputs lives in Renderer/Internal, not Private.
+        PrivateIncludePaths.AddRange(new string[]
+        {
+            System.IO.Path.Combine(GetModuleDirectory("Renderer"), "Internal"),
         });
 
         // Bot: ID3D12DynamicRHI opens the mod's shared D3D11 textures on UE5's D3D12 device.

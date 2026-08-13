@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 #include "FFXMaterials/FFXMainShader.g.h"
+#include "Effects/FFXEffectDraw.h"
 
 // Receives FFX's captured scene geometry - post-transform, de-indexed triangle lists in FFX's own
 // coordinate space - via a shared RGBA32F texture. Each 32-byte vertex is two texels:
@@ -32,6 +33,8 @@ public:
         };
 
         EBlendMode BlendMode = EBlendMode::Opaque;
+
+        FFXEffectDraw Effect;
 
         EFFXMainShader MainShader = EFFXMainShader::Unknown;
 

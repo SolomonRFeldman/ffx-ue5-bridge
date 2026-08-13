@@ -15,6 +15,10 @@ internal sealed class SceneMaterialParameters
     private const string AnimRectsName = "AnimTranslate_GAME";
     private const string AnimLayersName = "layer1";
 
+    private const string SoftParticleScaleName = "softParticleScale";
+    private const string SoftParticleContrastName = "softParticleContrast";
+    private const string SoftParticleEnabledName = "softParticleEnabled";
+
     // Six interleaved translate/scale pairs, then AlphaThreshold, then six layer weights - one
     // copy covers all of it.
     public const uint AnimBlockBytes = 128;
@@ -25,6 +29,7 @@ internal sealed class SceneMaterialParameters
     private readonly Dictionary<nint, int> _materialColourOffsetByPixelShader = new();
     private readonly Dictionary<nint, int> _alphaThresholdOffsetByPixelShader = new();
     private readonly Dictionary<nint, int> _animBlockOffsetByPixelShader = new();
+    private readonly Dictionary<nint, int> _softParticleOffsetByPixelShader = new();
 
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e)
     {
@@ -33,7 +38,23 @@ internal sealed class SceneMaterialParameters
         _materialColourOffsetByPixelShader[e.PixelShader] = FindOffset(e.Bytecode, MaterialColourName);
         _alphaThresholdOffsetByPixelShader[e.PixelShader]  = FindOffset(e.Bytecode, AlphaThresholdName);
         _animBlockOffsetByPixelShader[e.PixelShader]        = FindAnimBlockOffset(e.Bytecode);
+        _softParticleOffsetByPixelShader[e.PixelShader]     = FindSoftParticleOffset(e.Bytecode);
     }
+
+    private static int FindSoftParticleOffset(ReadOnlySpan<byte> bytecode)
+    {
+        int scale    = FindOffset(bytecode, SoftParticleScaleName);
+        int contrast = FindOffset(bytecode, SoftParticleContrastName);
+        int enabled  = FindOffset(bytecode, SoftParticleEnabledName);
+
+        if (scale == NotPresent || contrast == NotPresent || enabled == NotPresent) return NotPresent;
+        if (scale % 16 != 0 || contrast - scale != 4 || enabled - scale != 8) return NotPresent;
+
+        return scale;
+    }
+
+    public bool TryGetSoftParticleOffset(nint pixelShader, out uint byteOffset) =>
+        TryGetOffset(_softParticleOffsetByPixelShader, pixelShader, out byteOffset);
 
     // Rejects the block unless the weights sit where the layout says, so a permutation arranging
     // them differently is skipped rather than read as garbage.

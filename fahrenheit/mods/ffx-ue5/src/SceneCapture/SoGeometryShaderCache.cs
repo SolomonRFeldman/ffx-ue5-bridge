@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 using Windows.Win32.Foundation;
@@ -26,6 +28,17 @@ internal static class CanonicalVertex
     public const uint   UvSemanticIndex       = 0;
     public const string ColorSemantic         = "COLOR";
     public const uint   ColorSemanticIndex    = 0;
+
+    // Bot: Effect shaders emit no world position - SV_POSITION is the only position there is, and it is
+    // a system value stream-output never receives, so EffectCapture.hlsl republishes it here. Clip
+    // w rides in the colour slot, costing these draws their vertex colour.
+    public const string ClipPositionSemantic      = "TEXCOORD";
+    public const uint   ClipPositionSemanticIndex = 3;
+
+    // Bot: Its own register, not TEXCOORD3.w: naming one semantic twice in a stream-output declaration
+    // silently delivers only one of the entries.
+    public const string ClipWSemantic      = "TEXCOORD";
+    public const uint   ClipWSemanticIndex = 4;
 }
 
 internal sealed class SoCaptureLayout
@@ -40,8 +53,16 @@ internal sealed unsafe class SoGeometryShaderCache
 {
     private const uint RasterizedStreamNormalRender = 0;
 
+    private const string EffectCaptureResourceName = "EffectCapture.cso";
+
+    private nint _effectGeometryShader;
+
+    private readonly HashSet<nint> _warnedEffectSignatures = new();
+
     private readonly FhLogger _logger;
-    private readonly Dictionary<nint, SoCaptureLayout?> _layoutByVertexShader = new();
+    // Bot: Keyed by shader and by which layout the draw needs: the same program can in principle be bound
+    // for both, and the two capture different registers.
+    private readonly Dictionary<(nint VertexShader, bool Effect), SoCaptureLayout?> _layoutByVertexShader = new();
 
     private readonly HashSet<nint> _createdGeometryShaders = new();
 
@@ -49,27 +70,29 @@ internal sealed unsafe class SoGeometryShaderCache
 
     public bool IsOwnGeometryShader(nint geometryShader) => _createdGeometryShaders.Contains(geometryShader);
 
-    public bool TryGetOrCreate(ID3D11Device* device, nint vertexShader, byte[] bytecode, out SoCaptureLayout layout)
+    public bool TryGetOrCreate(
+        ID3D11Device* device, nint vertexShader, byte[] bytecode, bool effect, out SoCaptureLayout layout)
     {
         layout = null!;
         if (vertexShader == 0 || device == null) return false;
 
-        if (_layoutByVertexShader.TryGetValue(vertexShader, out SoCaptureLayout? cached))
+        var key = (vertexShader, effect);
+        if (_layoutByVertexShader.TryGetValue(key, out SoCaptureLayout? cached))
         {
             if (cached == null) return false;
             layout = cached;
             return true;
         }
 
-        SoCaptureLayout? created = Create(device, vertexShader, bytecode);
-        _layoutByVertexShader[vertexShader] = created;
+        SoCaptureLayout? created = Create(device, vertexShader, bytecode, effect);
+        _layoutByVertexShader[key] = created;
         if (created == null) return false;
 
         layout = created;
         return true;
     }
 
-    private SoCaptureLayout? Create(ID3D11Device* device, nint vertexShader, byte[] bytecode)
+    private SoCaptureLayout? Create(ID3D11Device* device, nint vertexShader, byte[] bytecode, bool effect)
     {
         if (bytecode == null || bytecode.Length == 0)
         {
@@ -82,6 +105,8 @@ internal sealed unsafe class SoGeometryShaderCache
             _logger.Warning($"[so-cache] VS 0x{vertexShader:X8}: {parseFailure}");
             return null;
         }
+
+        if (effect) return CreateEffectLayout(device, vertexShader, signature);
 
         DxbcOutputElement? position = FindElement(
             signature, CanonicalVertex.PositionSemantic, CanonicalVertex.PositionSemanticIndex,
@@ -109,6 +134,82 @@ internal sealed unsafe class SoGeometryShaderCache
             GeometryShader = geometryShader,
             HasColor       = color != null,
         };
+    }
+
+    // Bot: One pass-through GS serves every effect draw, so it is built once and shared.
+    private SoCaptureLayout? CreateEffectLayout(
+        ID3D11Device* device, nint vertexShader, List<DxbcOutputElement> vertexSignature)
+    {
+        if (!MatchesEffectSignature(vertexSignature))
+        {
+            if (_warnedEffectSignatures.Add(vertexShader))
+                _logger.Warning(
+                    $"[so-cache] VS 0x{vertexShader:X8}: effect draw whose outputs do not match " +
+                    "EffectCapture.hlsl's input; it is not captured. Add a variant for its signature.");
+            return null;
+        }
+
+        if (_effectGeometryShader == 0)
+        {
+            byte[]? gs = LoadEffectCaptureShader();
+            if (gs == null) return null;
+
+            // Bot: Read the GS's own signature rather than assuming where its outputs sit: fxc packs
+            // them, so a hardcoded StartComponent of 0 silently captures the wrong bytes.
+            if (!DxbcOutputSignature.TryParse(gs, out List<DxbcOutputElement> gsSignature, out string gsFailure))
+            {
+                _logger.Warning($"[so-cache] EffectCapture.cso: {gsFailure}");
+                return null;
+            }
+
+            DxbcOutputElement? clip = FindElement(
+                gsSignature, CanonicalVertex.ClipPositionSemantic, CanonicalVertex.ClipPositionSemanticIndex,
+                CanonicalVertex.PositionComponents);
+            DxbcOutputElement? uv = FindElement(
+                gsSignature, CanonicalVertex.UvSemantic, CanonicalVertex.UvSemanticIndex,
+                CanonicalVertex.UvComponents);
+            DxbcOutputElement? clipW = FindElement(
+                gsSignature, CanonicalVertex.ClipWSemantic, CanonicalVertex.ClipWSemanticIndex, 1);
+
+            if (clip == null || uv == null || clipW == null)
+            {
+                _logger.Warning("[so-cache] EffectCapture.cso does not expose the expected capture outputs");
+                return null;
+            }
+
+            _effectGeometryShader = CreateStreamOutShader(device, gs, clip, uv, clipW);
+            if (_effectGeometryShader == 0) return null;
+
+            _createdGeometryShaders.Add(_effectGeometryShader);
+        }
+
+        return new SoCaptureLayout
+        {
+            GeometryShader = _effectGeometryShader,
+            HasColor       = false,
+        };
+    }
+
+    // Bot: The GS is compiled against one signature, and D3D rejects a mismatched vertex stage outright.
+    private static bool MatchesEffectSignature(List<DxbcOutputElement> signature)
+        => FindElement(signature, "SV_POSITION", 0, 4) != null
+        && FindElement(signature, "TEXCOORD",    1, 4) != null
+        && FindElement(signature, "TEXCOORD",    0, 2) != null
+        && FindElement(signature, "TEXCOORD",    2, 3) != null;
+
+    private byte[]? LoadEffectCaptureShader()
+    {
+        using Stream? stream = Assembly.GetExecutingAssembly()
+            .GetManifestResourceStream(EffectCaptureResourceName);
+        if (stream == null)
+        {
+            _logger.Warning($"[so-cache] Embedded '{EffectCaptureResourceName}' is missing from the assembly");
+            return null;
+        }
+
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
     }
 
     private nint CreateStreamOutShader(

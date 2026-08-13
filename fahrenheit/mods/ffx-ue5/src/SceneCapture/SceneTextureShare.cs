@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Direct3D11;
@@ -72,6 +72,12 @@ internal sealed unsafe class SceneTextureShare
 
         if (sourceDesc.Width == 0 || sourceDesc.Height == 0 || sourceDesc.ArraySize != 1 || sourceDesc.SampleDesc.Count != 1)
         {
+            // Bot: Named rather than silently dropped: an unshared effect texture renders black, which
+            // reads as a shading bug rather than a missing texture.
+            _logger.Warning(
+                $"[scene-share] texture {textureId} not shareable: {sourceDesc.Width}x{sourceDesc.Height} " +
+                $"format={sourceDesc.Format} array={sourceDesc.ArraySize} samples={sourceDesc.SampleDesc.Count}");
+
             _failedTextureIds.Add(textureId);
             return;
         }

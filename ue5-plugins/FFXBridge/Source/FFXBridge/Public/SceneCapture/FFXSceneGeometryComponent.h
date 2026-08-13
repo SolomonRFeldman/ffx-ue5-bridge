@@ -4,6 +4,7 @@
 #include "ProceduralMeshComponent.h"
 #include "SceneCapture/FFXSceneGeometryStream.h"
 #include "SceneCapture/FFXSceneGroupTable.h"
+#include "SceneCapture/FFXStreamCamera.h"
 #include "FFXSceneGeometryComponent.generated.h"
 
 class UFFXSceneMaterialBinder;
@@ -34,28 +35,10 @@ public:
     UPROPERTY(Instanced)
     TObjectPtr<UFFXSceneMaterialBinder> MaterialBinder;
 
-    struct FStreamCamera
-    {
-        FVector ViewUp       = FVector::UpVector;
-        FVector ViewForward  = FVector::ForwardVector;
-        FVector EyePosition  = FVector::ZeroVector;
-        double  ProjectionM00 = 0.0;
-    };
-
-    bool GetStreamCamera(FStreamCamera& OutCamera, int64& InOutRevision) const
-    {
-        if (InOutRevision >= StreamCameraRevision)
-        {
-            return false;
-        }
-        OutCamera      = StreamCamera;
-        InOutRevision  = StreamCameraRevision;
-        return true;
-    }
+    const FFXStreamCamera& GetStreamCamera() const { return StreamCamera; }
 
 private:
-    FStreamCamera StreamCamera;
-    int64 StreamCameraRevision = 0;
+    FFXStreamCamera StreamCamera;
 
     struct FSectionState
     {
@@ -69,6 +52,9 @@ private:
     };
 
     void RebuildFromFrame(const FFXSceneGeometryStream::FFrame& Frame);
+
+    // Bot: Registered once; the renderer lives on the view-extension list, not in the component tree.
+    TSharedPtr<class FFXEffectRenderer, ESPMode::ThreadSafe> EffectRenderer;
     int32 BuildSection(const FFXSceneGeometryStream::FFrame& Frame, UProceduralMeshComponent& TargetMesh,
                        int32 SectionIndex, int32 GroupKey, TArrayView<const int32> DrawIndices);
     void ApplySectionMaterial(UProceduralMeshComponent& TargetMesh, int32 SectionIndex, int32 GroupKey);

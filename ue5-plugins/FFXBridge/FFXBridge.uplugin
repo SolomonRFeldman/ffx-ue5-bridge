@@ -10,6 +10,11 @@
     "IsBetaVersion": true,
     "Modules": [
         {
+            "Name": "FFXBridgeShaders",
+            "Type": "Runtime",
+            "LoadingPhase": "PostConfigInit"
+        },
+        {
             "Name": "FFXBridge",
             "Type": "Runtime",
             "LoadingPhase": "Default"

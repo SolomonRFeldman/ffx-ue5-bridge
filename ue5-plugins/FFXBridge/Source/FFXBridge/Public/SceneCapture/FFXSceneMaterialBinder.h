@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "FFXMaterials/FFXMainShader.g.h"
+#include "SceneCapture/FFXSceneGeometryStream.h"
 #include "FFXSceneMaterialBinder.generated.h"
 
 class UMaterialInterface;
@@ -101,6 +102,15 @@ public:
     // Null when the main has no material authored yet; misses are cached.
     UMaterialInterface* FindVanillaMaterial(EFFXMainShader Main, EVanillaVariant Variant);
 
+    // Bot: The effect pass binds the mirror straight to its own shader, so PruneUnreferencedTextures
+    // cannot see the usage through MaterialsByGroupKey. Resolving marks the id live until the
+    // next prune - hence Touch, not Find.
+    UFFXMirrorTexture* TouchEffectTexture(int32 TextureId)
+    {
+        EffectLiveTextureIds.Add(TextureId);
+        return ResolveMirrorTexture(TextureId);
+    }
+
 private:
     UFFXMirrorTexture* ResolveMirrorTexture(int32 TextureId);
     void ApplyAnimLayers(UMaterialInstanceDynamic& Instance, const FFXSceneGroupTable& Groups, int32 GroupKey);
@@ -126,4 +136,7 @@ private:
     TMap<int32, TObjectPtr<UFFXMirrorTexture>> TexturesByTextureId;
 
     TSet<int32> AwaitingTexture;
+
+    // Bot: Effect textures reach no material, so their liveness has to be recorded as they are used.
+    TSet<int32> EffectLiveTextureIds;
 };

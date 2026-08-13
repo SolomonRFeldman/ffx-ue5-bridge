@@ -61,15 +61,22 @@ internal sealed unsafe class SceneGeometrySharedBuffer
     private const uint MaxAnimSlots = 127;
     private const uint TexelsPerAnimSlot = 10;
 
+    // Bot: Effect blend equations, four draws to a texel, riding in row 0's slack because the flags word
+    // is full to bit 23. CPU-written only; the pack shader never touches it.
+    private const uint EffectsPerTexel = 4;
+
     private int[]? _materialSlots;
 
     // Per draw: which anim table slot the draw uses, -1 for none. Both reused across frames.
     private int[]? _animSlots;
     private float[]? _animTable;
+    private float[]? _effectTable;
 
-    public static uint MaxDraws => 4096;
+    public const uint MaxDraws = 4096;
 
-    private static uint AnimTableTexel => 1 + MaxDraws * TexelsPerDraw;
+    private const uint AnimTableTexel = 1 + MaxDraws * TexelsPerDraw;
+
+    private const uint EffectTableTexel = AnimTableTexel + MaxAnimSlots * TexelsPerAnimSlot;
 
     public SceneGeometrySharedBuffer(FhLogger logger) => _logger = logger;
 
@@ -395,9 +402,11 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         rowZero[3] = drawCount;
 
         _animTable ??= new float[MaxAnimSlots * TexelsPerAnimSlot * 4];
+        _effectTable ??= new float[MaxDraws];
         if (_animSlots == null || _animSlots.Length < drawCount) _animSlots = new int[drawCount];
 
         float[] animTable = _animTable;
+        float[] effectTable = _effectTable;
         int animSlotCount = 0;
 
         for (int i = 0; i < drawCount; i++)
@@ -433,6 +442,12 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             rowZero[texel + 3] = flags;
 
             rowZero[texel + 4] = draw.MaterialSlot;
+
+            // Bot: Blend bits 0-2, shading model 3-8, screen-space 9, soft-particle present 10.
+            effectTable[i] = (int)draw.Effect.Blend
+                           | ((int)draw.Effect.Variant << 3)
+                           | (draw.Effect.IsScreenSpace ? 1 << 9 : 0)
+                           | (draw.HasSoftParticle ? 1 << 10 : 0);
         }
 
         UploadRowZeroRegion(deviceContext, 0, texelCount, rowZero);
@@ -441,6 +456,14 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         {
             UploadRowZeroRegion(
                 deviceContext, (int)AnimTableTexel, animSlotCount * (int)TexelsPerAnimSlot, animTable);
+        }
+
+        // Bot: Whole texels only, so the tail rounds up over draws that do not exist; the consumer stops
+        // at drawCount and never reads them.
+        int effectTexels = (drawCount + (int)EffectsPerTexel - 1) / (int)EffectsPerTexel;
+        if (effectTexels > 0)
+        {
+            UploadRowZeroRegion(deviceContext, (int)EffectTableTexel, effectTexels, effectTable);
         }
     }
 

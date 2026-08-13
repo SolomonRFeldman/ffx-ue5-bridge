@@ -1,0 +1,168 @@
+// Bot: Global shaders that draw FFX's effects with our own shading, in FFXEffect.ush. This
+// exists instead of a material because UE5 material blend modes cannot express FFX's subtractive
+// blends (ONE,ONE,REV_SUBTRACT and ONE,SRC_ALPHA,SUBTRACT).
+//
+// The shading model is a uniform switch rather than a shader permutation: the branch is coherent
+// across a batch, and a permutation per model per blend would cost a pipeline state for no gain.
+
+#include "/Engine/Private/Common.ush"
+#include "/FFXBridge/FFXEffectVariant.ush"
+#include "/FFXBridge/FFXEffect.ush"
+
+float4x4 FFXViewProjection;   // Bot: UE5's, not FFX's - this is what makes effects survive the camera moving
+float3   FFXPreViewTranslation;
+uint     FFXEffectVariant;
+float    FFXSoftParticleScale;
+float    FFXSoftParticleContrast;
+float    FFXSoftParticleEnabled;
+float    FFXDepthUnitScale;   // Bot: UE centimetres -> FFX near-plane units
+float4   FFXInvDeviceZToWorldZ;
+
+// Bot: View depth from device depth by the view's InvDeviceZToWorldZTransform, whose xy serve an orthographic
+// view and zw a perspective one. This pass binds no View uniform buffer to ask instead.
+float FFXLinearDepth(float DeviceZ)
+{
+    const float Orthographic = dot(FFXInvDeviceZToWorldZ.xy, float2(DeviceZ, 1.0f));
+    const float Perspective  = rcp(dot(FFXInvDeviceZToWorldZ.zw, float2(DeviceZ, -1.0f)));
+    return Orthographic + Perspective;
+}
+
+Texture2D    FFXEffectTexture;
+SamplerState FFXEffectSampler;
+
+Texture2D FFXSceneDepth;
+
+struct FFXEffectInterpolants
+{
+    float4 Position : SV_POSITION;
+    float4 Tint     : TEXCOORD1;
+    float2 Uv       : TEXCOORD0;
+};
+
+// Bot: Positions arrive in absolute FFX-mapped world, already unprojected from the captured clip
+// position. UE renders in translated world, so the camera offset is added here. Screen-space batches
+// pass a zero translation; their positions are already NDC.
+void MainVS(
+    in  float3 InPosition : ATTRIBUTE0,
+    in  float2 InUv       : ATTRIBUTE1,
+    in  float4 InTint     : ATTRIBUTE2,
+    out FFXEffectInterpolants Output)
+{
+    Output.Position = mul(float4(InPosition + FFXPreViewTranslation, 1.0f), FFXViewProjection);
+    Output.Uv       = InUv;
+    Output.Tint     = InTint;
+}
+
+// Bot: The camera-fade permutations shade as their base model: doCameraFadeout reads 0 off cb0 for every
+// live variant, so the ramp resolves to 1 and carrying the constants would buy a multiply by one.
+float4 ShadeVariant(uint Variant, float4 Texel, float4 Tint, float SoftFade)
+{
+    switch (Variant)
+    {
+    case EFFECT_VARIANT_MODULATE:
+    case EFFECT_VARIANT_MODULATE_FLIP_V:
+        return FFXEffectModulate(Texel, Tint);
+
+    case EFFECT_VARIANT_MODULATE_OPAQUE_TEXTURE:
+        return FFXEffectModulate(float4(Texel.xyz, 1.0f), Tint);
+
+    // Bot: Same equation; separate values only so a filter can target the proven set alone.
+    case EFFECT_VARIANT_PREMULTIPLIED:
+    case EFFECT_VARIANT_PREMULTIPLIED_CAMERA_FADE:
+    case EFFECT_VARIANT_PREMULTIPLIED_SLOT_ZERO:
+        return FFXEffectPremultiplied(Texel, Tint, SoftFade);
+
+    case EFFECT_VARIANT_PREMULTIPLIED_DOUBLED:
+        return FFXEffectPremultipliedDoubled(Texel, Tint);
+
+    case EFFECT_VARIANT_PREMULTIPLIED_TINT_ALPHA:
+        return FFXEffectPremultipliedTintAlpha(Texel, Tint);
+
+    case EFFECT_VARIANT_PREMULTIPLIED_CUTOUT_30:
+        return FFXEffectPremultipliedCutout(Texel, Tint, 0.030f);
+
+    case EFFECT_VARIANT_PREMULTIPLIED_CUTOUT_10:
+        return FFXEffectPremultipliedCutout(Texel, Tint, 0.010f);
+
+    case EFFECT_VARIANT_PREMULTIPLIED_CUTOUT_03:
+        return FFXEffectPremultipliedCutout(Texel, Tint, 0.003f);
+
+    case EFFECT_VARIANT_STRAIGHT_ALPHA:
+    case EFFECT_VARIANT_STRAIGHT_ALPHA_CAMERA_FADE:
+        return FFXEffectStraightAlpha(Texel, Tint, SoftFade);
+
+    case EFFECT_VARIANT_GRAYSCALE:
+        return FFXEffectGrayscale(Texel, Tint);
+
+    case EFFECT_VARIANT_EXTENDED_ALPHA_LOWER:
+        return FFXEffectExtendedAlpha(Texel, Tint, SoftFade, false);
+
+    case EFFECT_VARIANT_EXTENDED_ALPHA_UPPER:
+        return FFXEffectExtendedAlpha(Texel, Tint, SoftFade, true);
+
+    case EFFECT_VARIANT_DTT_SPECIAL_LOWER:
+        return FFXEffectDttSpecial(Texel, Tint, SoftFade, false);
+
+    case EFFECT_VARIANT_DTT_SPECIAL_UPPER:
+        return FFXEffectDttSpecial(Texel, Tint, SoftFade, true);
+
+    case EFFECT_VARIANT_TINT_ONLY:
+        return Tint;
+
+    case EFFECT_VARIANT_TINT_PREMULTIPLIED:
+        return FFXEffectTintPremultiplied(Tint, SoftFade);
+
+    case EFFECT_VARIANT_TINT_PREMULTIPLIED_CLAMPED:
+        return FFXEffectTintPremultipliedClamped(Tint, SoftFade);
+
+    case EFFECT_VARIANT_TINT_STRAIGHT:
+        return FFXEffectTintStraight(Tint, SoftFade);
+
+    case EFFECT_VARIANT_TINT_EXTENDED_ALPHA_LOWER:
+        return FFXEffectTintExtendedAlpha(Tint, SoftFade, false);
+
+    case EFFECT_VARIANT_TINT_EXTENDED_ALPHA_UPPER:
+        return FFXEffectTintExtendedAlpha(Tint, SoftFade, true);
+
+    // Bot: Recognised on the wire but not shaded here. Dropped rather than approximated with a neighbouring
+    // model: a wrong effect is harder to notice than a missing one.
+    default:
+        discard;
+        return 0.0f;
+    }
+}
+
+float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
+{
+    float Fade = 1.0f;
+
+    if (FFXSoftParticleEnabled != 0.0f)
+    {
+        const float SceneDeviceZ = FFXSceneDepth.Load(int3((int2)Input.Position.xy, 0)).x;
+
+        const float SceneLinear = FFXLinearDepth(SceneDeviceZ)     * FFXDepthUnitScale;
+        const float PixelLinear = FFXLinearDepth(Input.Position.z) * FFXDepthUnitScale;
+
+        Fade = FFXEffectSoftParticle(
+            SceneLinear, PixelLinear, FFXSoftParticleScale, FFXSoftParticleContrast);
+    }
+
+    // Bot: Three permutations sample with V flipped; the flip is in their vertex-to-pixel path, not in
+    // their shading, so it belongs here rather than in the model.
+    const bool bFlipV = FFXEffectVariant == EFFECT_VARIANT_MODULATE_FLIP_V
+                     || FFXEffectVariant == EFFECT_VARIANT_DTT_SPECIAL_LOWER
+                     || FFXEffectVariant == EFFECT_VARIANT_DTT_SPECIAL_UPPER;
+
+    const float2 Uv = bFlipV ? float2(Input.Uv.x, 1.0f - Input.Uv.y) : Input.Uv;
+
+    // Bot: Sampled once, outside the switch: the tint-only models never read it, and an unresolved
+    // texture reads white, which leaves their tint standing alone.
+    const float4 Texel = FFXEffectTexture.Sample(FFXEffectSampler, Uv);
+
+    const float4 Shaded = ShadeVariant(FFXEffectVariant, Texel, Input.Tint, Fade);
+
+    // Bot: Alpha only. FFX composited into an 8-bit UNORM target, so the hardware clamped its alpha
+    // before the blender saw it; the vertex shaders that double COLOR0 push it past 1, which drives
+    // INV_SRC_ALPHA negative and makes the draw subtract the background.
+    return float4(Shaded.rgb, saturate(Shaded.a));
+}

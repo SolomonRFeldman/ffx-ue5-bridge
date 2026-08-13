@@ -23,7 +23,6 @@ internal sealed unsafe class SceneBlendClassifier
 
     private readonly Dictionary<nint, byte[]> _bytecodeByPixelShader = new();
     private readonly Dictionary<nint, bool> _discardsByPixelShader = new();
-    private readonly Dictionary<nint, BlendKind> _blendKindByState = new();
 
     private int _unknownPixelShaderCount;
     private bool _unknownShaderWarningLogged;
@@ -35,18 +34,15 @@ internal sealed unsafe class SceneBlendClassifier
         _bytecodeByPixelShader[e.PixelShader] = e.Bytecode.ToArray();
     }
 
-    public bool IsAlphaBlending(ID3D11DeviceContext* deviceContext) =>
-        GetBlendKind(deviceContext) == BlendKind.AlphaBlend;
+    public bool IsAlphaBlending(in SceneDrawState state) => BlendKindOf(state) == BlendKind.AlphaBlend;
 
-    public SceneBlendMode Classify(ID3D11DeviceContext* deviceContext)
+    public SceneBlendMode Classify(in SceneDrawState state)
     {
-        if (deviceContext == null) return SceneBlendMode.Opaque;
-
-        BlendKind blend = GetBlendKind(deviceContext);
+        BlendKind blend = BlendKindOf(state);
 
         if (blend == BlendKind.Additive) return SceneBlendMode.Translucent;
 
-        if (DoesPixelShaderDiscard(deviceContext)) return SceneBlendMode.AlphaTested;
+        if (DoesPixelShaderDiscard(state.PixelShader)) return SceneBlendMode.AlphaTested;
 
         if (blend == BlendKind.AlphaBlend) return SceneBlendMode.AlphaTested;
 
@@ -75,69 +71,30 @@ internal sealed unsafe class SceneBlendClassifier
 
     // Whether the bound permutation compiles a discard - compile-time, so unlike blend state it
     // does not flap between frames.
-    public bool DoesPixelShaderDiscard(ID3D11DeviceContext* deviceContext)
+    public bool DoesPixelShaderDiscard(nint pixelShader)
     {
-        nint pixelShader = 0;
-        uint classInstanceCount = 0;
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSGetShader(deviceContext)
-            .fnptr!(deviceContext, &pixelShader, 0, &classInstanceCount);
         if (pixelShader == 0) return false;
 
-        try
-        {
-            if (_discardsByPixelShader.TryGetValue(pixelShader, out bool cached)) return cached;
+        if (_discardsByPixelShader.TryGetValue(pixelShader, out bool cached)) return cached;
 
-            if (!_bytecodeByPixelShader.TryGetValue(pixelShader, out byte[]? bytecode))
-            {
-                _unknownPixelShaderCount++;
-                _discardsByPixelShader[pixelShader] = false;
-                return false;
-            }
-
-            bool discards = DxbcShaderAnalysis.ContainsDiscard(bytecode);
-            _discardsByPixelShader[pixelShader] = discards;
-            return discards;
-        }
-        finally
+        if (!_bytecodeByPixelShader.TryGetValue(pixelShader, out byte[]? bytecode))
         {
-            FfxD3D11Calls.ComRelease(pixelShader).fnptr!(pixelShader);
+            _unknownPixelShaderCount++;
+            _discardsByPixelShader[pixelShader] = false;
+            return false;
         }
+
+        bool discards = DxbcShaderAnalysis.ContainsDiscard(bytecode);
+        _discardsByPixelShader[pixelShader] = discards;
+        return discards;
     }
 
-    private BlendKind GetBlendKind(ID3D11DeviceContext* deviceContext)
+    private static BlendKind BlendKindOf(in SceneDrawState state)
     {
-        nint blendState = 0;
-        float* blendFactor = stackalloc float[4];
-        uint sampleMask = 0;
+        if (!state.IsBlending) return BlendKind.None;
 
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMGetBlendState(deviceContext)
-            .fnptr!(deviceContext, &blendState, blendFactor, &sampleMask);
-
-        if (blendState == 0) return BlendKind.None;
-
-        try
-        {
-            if (_blendKindByState.TryGetValue(blendState, out BlendKind cached)) return cached;
-
-            D3D11_BLEND_DESC desc;
-            FfxD3D11Calls.D3D11_ID3D11BlendState_GetDesc(blendState).fnptr!(blendState, &desc);
-
-            BlendKind kind = ClassifyBlendDesc(desc);
-            _blendKindByState[blendState] = kind;
-            return kind;
-        }
-        finally
-        {
-            FfxD3D11Calls.ComRelease(blendState).fnptr!(blendState);
-        }
-    }
-
-    private static BlendKind ClassifyBlendDesc(D3D11_BLEND_DESC desc)
-    {
-        if (desc.RenderTarget._0.BlendEnable == 0) return BlendKind.None;
-
-        D3D11_BLEND source      = desc.RenderTarget._0.SrcBlend;
-        D3D11_BLEND destination = desc.RenderTarget._0.DestBlend;
+        D3D11_BLEND source      = state.Blend.SrcBlend;
+        D3D11_BLEND destination = state.Blend.DestBlend;
 
         if (source == D3D11_BLEND.D3D11_BLEND_ONE && destination == D3D11_BLEND.D3D11_BLEND_ZERO)
             return BlendKind.None;

@@ -1,0 +1,141 @@
+// Bot: Our shading for FFX's effects. FFX's 45 effect pixel shaders come down to the models below; the mod tells which
+// one a draw runs.
+//
+// Two conventions run throughout: `Tint` is TEXCOORD1, which the vertex shader
+// sets to COLOR0 * 2 (PS2's 0x80 = 1.0); `SoftFade` is the depth-fade term, 1.0 when absent, and it
+// always scales alpha, never colour.
+
+#pragma once
+
+// Bot: Soft-particle depth fade, a symmetric contrast ramp either side of 0.5. Depths arrive in FFX near-plane units,
+// linearised by the caller with UE's own transform, since UE's depth is reversed.
+float FFXEffectSoftParticle(
+    float  SceneLinear,
+    float  PixelLinear,
+    float  SoftParticleScale,
+    float  SoftParticleContrast)
+{
+    const float Gap = SceneLinear - PixelLinear;
+
+    // Bot: Both halves of the ramp share one curve, rising from the near end and mirrored from the far one.
+    const float Ramp = saturate(Gap * SoftParticleScale);
+    const float Curve = 0.5f * pow(1.0f - abs(2.0f * Ramp - 1.0f), SoftParticleContrast);
+    const float Fade = Ramp > 0.5f ? 1.0f - Curve : Curve;
+
+    // Bot: A pixel well behind the scene isn't faded; the depth test decides it.
+    return Gap < -0.5f ? 1.0f : Fade;
+}
+
+// Bot: No clamp, no premultiply, no depth sample - these permutations bind artwork at t0 because there
+// is no ZBufferSampler above it.
+float4 FFXEffectModulate(float4 Texel, float4 Tint)
+{
+    return Texel * Tint;
+}
+
+// Bot: The workhorse, and what most spell artwork runs. The tint multiplies all four channels; the
+// clamp applies only to rgb.
+//
+// The output rgb is premultiplied by alpha.
+float4 FFXEffectPremultiplied(float4 Texel, float4 Tint, float SoftFade)
+{
+    float4 Colour = Texel * Tint;
+    Colour.w *= SoftFade;
+
+    return float4(Colour.w * min(Colour.xyz, 1.0f), Colour.w);
+}
+
+// Bot: The same product, emitted without the premultiply and without the clamp. One material cannot
+// serve both this and FFXEffectPremultiplied, which is why routing by blend equation alone renders
+// one of them wrong.
+float4 FFXEffectStraightAlpha(float4 Texel, float4 Tint, float SoftFade)
+{
+    const float4 Colour = Texel * Tint;
+
+    return float4(Colour.xyz, Colour.w * SoftFade);
+}
+
+// Bot: vfxdefaultshadermagic662. The doubling hits alpha as well as colour, and the clamp becomes a
+// saturate.
+float4 FFXEffectPremultipliedDoubled(float4 Texel, float4 Tint)
+{
+    const float4 Colour = (Texel * Tint) * 2.0f;
+
+    return float4(Colour.w * saturate(Colour.xyz), Colour.w);
+}
+
+// Bot: vfxnoztestzwriteshader. Alpha is the tint's alone.
+float4 FFXEffectPremultipliedTintAlpha(float4 Texel, float4 Tint)
+{
+    const float3 Colour = min(Texel.xyz * Tint.xyz, 1.0f);
+
+    return float4(Tint.w * Colour, Tint.w);
+}
+
+// Bot: FFX authored three thresholds, kept apart rather than rounded together because the discard is the
+// one place a small alpha difference is visible. vfxetnbledingzwriteshader tests twice, at 0.010 and
+// 0.003; the tighter test subsumes the other.
+float4 FFXEffectPremultipliedCutout(float4 Texel, float4 Tint, float Threshold)
+{
+    const float4 Shaded = FFXEffectPremultiplied(Texel, Tint, 1.0f);
+    clip(Shaded.w - Threshold);
+    return Shaded;
+}
+
+// Bot: The average of the tinted channels; alpha is the ordinary product.
+float4 FFXEffectGrayscale(float4 Texel, float4 Tint)
+{
+    const float Grey = dot(Texel.xyz * Tint.xyz, 1.0f / 3.0f);
+    return float4(Grey.xxx, Texel.w * Tint.w);
+}
+
+// Bot: FFX draws some effects twice to reach alphas a single pass can't: one draw takes the lower half of the alpha
+// range, the other the upper, and each stretches its half to 0..1. The upper starts at 0.49, so the halves
+// overlap a little, and leaves out what is all but clear. Colour is premultiplied by the whole alpha, times Boost.
+float4 FFXEffectAlphaHalf(float3 Colour, float Alpha, float Boost, bool bUpperHalf)
+{
+    const float Stretched = 2.0f * (bUpperHalf ? Alpha - 0.49f : Alpha);
+    clip(bUpperHalf ? Stretched - 0.01f : 1.0f - Stretched);
+
+    return float4(Colour * (Alpha * Boost), Stretched);
+}
+
+float4 FFXEffectExtendedAlpha(float4 Texel, float4 Tint, float SoftFade, bool bUpperHalf)
+{
+    return FFXEffectAlphaHalf(min(Texel.xyz * Tint.xyz, 1.0f), Texel.w * Tint.w * SoftFade, 3.0f, bUpperHalf);
+}
+
+float4 FFXEffectTintExtendedAlpha(float4 Tint, float SoftFade, bool bUpperHalf)
+{
+    return FFXEffectAlphaHalf(min(Tint.xyz, 1.0f), Tint.w * SoftFade, 2.0f, bUpperHalf);
+}
+
+// Bot: Tint-only models sample no artwork at all - where t0 is bound it is only for the depth fade - and
+// differ in nothing but how they emit the tint.
+float4 FFXEffectTintStraight(float4 Tint, float SoftFade)
+{
+    return float4(Tint.xyz, SoftFade * Tint.w);
+}
+
+float4 FFXEffectTintPremultiplied(float4 Tint, float SoftFade)
+{
+    const float Alpha = SoftFade * Tint.w;
+
+    return float4(Alpha * Tint.xyz, Alpha);
+}
+
+// Bot: vfxsubstractnotexture, alone, clamps all four channels after the premultiply.
+float4 FFXEffectTintPremultipliedClamped(float4 Tint, float SoftFade)
+{
+    return min(FFXEffectTintPremultiplied(Tint, SoftFade), 1.0f);
+}
+
+// Bot: Its artwork arrives V-flipped (applied by the sample), its alpha is the tint's alone, and its colour isn't
+// clamped.
+//
+// Long recorded as a refraction effect needing the scene target bound as its source. It is not:
+// TextureSampler is ordinary artwork at t1, as in every other blob.
+float4 FFXEffectDttSpecial(float4 Texel, float4 Tint, float SoftFade, bool bUpperHalf)
+{
+    return FFXEffectAlphaHalf(Texel.xyz * Tint.xyz, Tint.w * SoftFade, 4.0f, bUpperHalf);
+}
