@@ -143,7 +143,7 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         }
         const bool bDedicated = Groups.IsTranslucent(Group.Key);
         const bool bVolatile  = !bDedicated
-                             && ChurnByGroupKey.FindRef(Group.Key) >= 2 && VolatileMesh != nullptr;
+                             && ChurnByGroupKey.FindRef(Group.Key) >= 2 && VolatileMesh.IsValid();
 
         if (State && (State->bVolatile != bVolatile || State->bDedicated != bDedicated))
         {
@@ -185,24 +185,24 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
 
 UProceduralMeshComponent& UFFXSceneGeometryComponent::MeshForTier(bool bVolatile)
 {
-    return bVolatile ? static_cast<UProceduralMeshComponent&>(*VolatileMesh) : *this;
+    return bVolatile ? *VolatileMesh.Get() : *this;
 }
 
 UProceduralMeshComponent& UFFXSceneGeometryComponent::MeshForSection(
     int32 GroupKey, const FSectionState& State)
 {
-    TObjectPtr<UProceduralMeshComponent>* Mesh =
+    TWeakObjectPtr<UProceduralMeshComponent>* Mesh =
         State.bDedicated ? DedicatedMeshByGroupKey.Find(GroupKey) : nullptr;
 
-    return Mesh && *Mesh ? **Mesh : MeshForTier(State.bVolatile);
+    return Mesh && Mesh->IsValid() ? *Mesh->Get() : MeshForTier(State.bVolatile);
 }
 
 UProceduralMeshComponent* UFFXSceneGeometryComponent::FindOrCreateDedicatedMesh(int32 GroupKey)
 {
     // The entry can outlive its component if the owner tears it down.
-    if (TObjectPtr<UProceduralMeshComponent>* Existing = DedicatedMeshByGroupKey.Find(GroupKey))
+    if (TWeakObjectPtr<UProceduralMeshComponent>* Existing = DedicatedMeshByGroupKey.Find(GroupKey))
     {
-        if (*Existing) return Existing->Get();
+        if (Existing->IsValid()) return Existing->Get();
         DedicatedMeshByGroupKey.Remove(GroupKey);
     }
 
@@ -222,8 +222,8 @@ UProceduralMeshComponent* UFFXSceneGeometryComponent::FindOrCreateDedicatedMesh(
 
 void UFFXSceneGeometryComponent::DestroyDedicatedMesh(int32 GroupKey)
 {
-    TObjectPtr<UProceduralMeshComponent> Mesh;
-    if (DedicatedMeshByGroupKey.RemoveAndCopyValue(GroupKey, Mesh) && Mesh)
+    TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+    if (DedicatedMeshByGroupKey.RemoveAndCopyValue(GroupKey, Mesh) && Mesh.IsValid())
     {
         Mesh->DestroyComponent();
     }

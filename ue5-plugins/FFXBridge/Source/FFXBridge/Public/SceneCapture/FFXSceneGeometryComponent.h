@@ -30,7 +30,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Scene Geometry|Materials")
     bool bApplyMaterials = true;
 
-    UPROPERTY(EditAnywhere, Instanced, Category = "FFX Scene Geometry|Materials")
+    // Not EditAnywhere: inline expansion walks every MID and mirror texture it outers.
+    UPROPERTY(Instanced)
     TObjectPtr<UFFXSceneMaterialBinder> MaterialBinder;
 
     struct FStreamCamera
@@ -103,12 +104,12 @@ private:
     TArray<int32> FreeSectionIndices;
     int32 NextSectionIndex = 0;
 
-    UPROPERTY()
-    TObjectPtr<UProceduralMeshComponent> VolatileMesh;
+    // Unreflected: AttachParent points back here, and a reflected pointer down cycles the
+    // Details panel into a stack overflow. OwnedComponents already roots them.
+    TWeakObjectPtr<UProceduralMeshComponent> VolatileMesh;
 
     // One component per translucent group, so each is a primitive UE can sort independently.
-    UPROPERTY()
-    TMap<int32, TObjectPtr<UProceduralMeshComponent>> DedicatedMeshByGroupKey;
+    TMap<int32, TWeakObjectPtr<UProceduralMeshComponent>> DedicatedMeshByGroupKey;
 
     TMap<int32, int32> ChurnByGroupKey;
 
