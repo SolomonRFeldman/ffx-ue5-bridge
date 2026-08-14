@@ -13,17 +13,9 @@ public:
     {
     }
 
-    const TCHAR* GetSharedName() const { return SharedName; }
-
-    // The producer publishes each buffer as '<shared name><index>'.
-    UFFXMirrorTexture* TryAcquireBuffer(UObject* Outer, int32 BufferIndex) const
-    {
-        return TryAcquire(Outer, *FString::Printf(TEXT("%s%d"), SharedName, BufferIndex));
-    }
+    UFFXMirrorTexture* TryAcquire(UObject* Outer) const;
 
 private:
-    UFFXMirrorTexture* TryAcquire(UObject* Outer, const TCHAR* Name) const;
-
     const TCHAR* SharedName;
     uint32 Width;
     uint32 Height;

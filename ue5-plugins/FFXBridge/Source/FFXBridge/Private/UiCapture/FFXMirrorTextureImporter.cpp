@@ -4,7 +4,7 @@
 #include "ID3D12DynamicRHI.h"
 #endif
 
-UFFXMirrorTexture* FFXMirrorTextureImporter::TryAcquire(UObject* Outer, const TCHAR* Name) const
+UFFXMirrorTexture* FFXMirrorTextureImporter::TryAcquire(UObject* Outer) const
 {
 #if PLATFORM_WINDOWS
     if (!IsRHID3D12())
@@ -21,7 +21,7 @@ UFFXMirrorTexture* FFXMirrorTextureImporter::TryAcquire(UObject* Outer, const TC
     }
 
     HANDLE LocalHandle = nullptr;
-    HRESULT Hr = Device->OpenSharedHandleByName(Name, GENERIC_ALL, &LocalHandle);
+    HRESULT Hr = Device->OpenSharedHandleByName(SharedName, GENERIC_ALL, &LocalHandle);
     if (FAILED(Hr) || !LocalHandle)
     {
         return nullptr;
@@ -32,7 +32,7 @@ UFFXMirrorTexture* FFXMirrorTextureImporter::TryAcquire(UObject* Outer, const TC
     CloseHandle(LocalHandle);
     if (FAILED(Hr) || !D3D12Res.IsValid())
     {
-        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: OpenSharedHandle(\"%s\") failed: 0x%08X"), Name, Hr);
+        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: OpenSharedHandle(\"%s\") failed: 0x%08X"), SharedName, Hr);
         return nullptr;
     }
 
@@ -44,14 +44,14 @@ UFFXMirrorTexture* FFXMirrorTextureImporter::TryAcquire(UObject* Outer, const TC
 
     if (!WrappedRHI.IsValid())
     {
-        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: RHICreateTexture2DFromResource failed for \"%s\""), Name);
+        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: RHICreateTexture2DFromResource failed for \"%s\""), SharedName);
         return nullptr;
     }
 
     UFFXMirrorTexture* Texture = NewObject<UFFXMirrorTexture>(Outer, NAME_None, RF_Transient);
     Texture->SetExternalTextureRHI(WrappedRHI, Width, Height);
 
-    UE_LOG(LogTemp, Log, TEXT("FFXBridge: mirror texture \"%s\" acquired (%dx%d)"), Name, Width, Height);
+    UE_LOG(LogTemp, Log, TEXT("FFXBridge: mirror texture \"%s\" acquired (%dx%d)"), SharedName, Width, Height);
     return Texture;
 #else
     UE_LOG(LogTemp, Warning, TEXT("FFXBridge: mirror import is Windows/D3D12-only"));

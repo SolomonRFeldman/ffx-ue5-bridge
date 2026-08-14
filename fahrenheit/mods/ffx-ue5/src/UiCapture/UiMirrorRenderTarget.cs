@@ -15,9 +15,8 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     private readonly FhLogger _logger;
     private readonly TexturePublisher _publisher;
-    private readonly ID3D11RenderTargetView*[] _renderTargetViews =
-        new ID3D11RenderTargetView*[TexturePublisher.BufferCount];
 
+    private ID3D11RenderTargetView* _renderTargetView;
     private ID3D11DepthStencilView* _depthStencilView;
     private bool _clearedThisFrame;
 
@@ -28,7 +27,7 @@ internal sealed unsafe class UiMirrorRenderTarget
     }
 
     public ID3D11Device*           Device           => _publisher.Device;
-    public ID3D11RenderTargetView* RenderTargetView => _renderTargetViews[_publisher.WriteIndex];
+    public ID3D11RenderTargetView* RenderTargetView => _renderTargetView;
 
     // The mirror's own, never the game's: a replay writing into the game's buffer would change what
     // its own draw of the same element then tests against.
@@ -36,19 +35,14 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     public bool EnsureCreated(ID3D11DeviceContext* deviceContext)
     {
-        if (_renderTargetViews[0] != null) return true;
+        if (_renderTargetView != null) return true;
 
         if (!_publisher.EnsureCreated(deviceContext, Width, Height, DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM))
             return false;
 
-        for (uint buffer = 0; buffer < TexturePublisher.BufferCount; buffer++)
-        {
-            _renderTargetViews[buffer] = CreateRenderTargetView(_publisher.Device, _publisher.Texture(buffer));
-            if (_renderTargetViews[buffer] == null) return false;
-        }
-
+        _renderTargetView = CreateRenderTargetView(_publisher.Device, _publisher.StagingTexture);
         _depthStencilView = CreateDepthStencilView(_publisher.Device);
-        return true;
+        return _renderTargetView != null;
     }
 
     public void ClearOnce(ID3D11DeviceContext* deviceContext)
@@ -66,9 +60,9 @@ internal sealed unsafe class UiMirrorRenderTarget
         _clearedThisFrame = true;
     }
 
-    public void Publish()
+    public void Publish(ID3D11DeviceContext* deviceContext)
     {
-        _publisher.Commit();
+        _publisher.Commit(deviceContext);
         _clearedThisFrame = false;
     }
 
