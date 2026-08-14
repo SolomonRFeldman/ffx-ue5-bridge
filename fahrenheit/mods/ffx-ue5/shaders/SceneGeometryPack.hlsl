@@ -50,6 +50,24 @@ static const uint TexelsPerVertex  = 2;
 static const uint FirstVertexRow   = 1;
 static const uint TexelsPerDraw    = 3;
 
+// Captured vertex data is untrusted: unwritten stream-output tails and zeroed-matrix draws can
+// carry NaN/Inf positions, which give UE NaN bounds and hang the GPU in its translucency pass.
+// Draw regions always start on a multiple of 3, so a triangle is 3 consecutive vertices; if any
+// of the three positions is non-finite the whole triangle collapses to a degenerate point.
+bool TriangleHasNonFinitePosition(uint VertexIndex, uint StrideBytes)
+{
+    const uint TriangleBase = (VertexIndex / 3) * 3;
+    bool NonFinite = false;
+
+    [unroll]
+    for (uint v = 0; v < 3; ++v)
+    {
+        const float3 P = asfloat(SourceVertices.Load3((TriangleBase + v) * StrideBytes));
+        NonFinite = NonFinite || !all(isfinite(P));
+    }
+    return NonFinite;
+}
+
 // Camera tail layout in row 0: flag texel at (TextureWidth-13), then the 12 block texels. The
 // CPU-written draw table is capped to stay clear of it.
 static const uint CameraTexelCount = 13;
@@ -114,11 +132,13 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
     const float2 Uv       = asfloat(SourceVertices.Load2(ByteBase + 12));
     const float3 Color    = asfloat(SourceVertices.Load3(ByteBase + 20));
 
+    const bool Collapse = TriangleHasNonFinitePosition(VertexIndex, VertexStrideBytes);
+
     const uint FirstTexel = VertexIndex * TexelsPerVertex;
 
     const uint2 TexelA = uint2( FirstTexel      % TextureWidth, FirstVertexRow + ( FirstTexel      / TextureWidth));
     const uint2 TexelB = uint2((FirstTexel + 1) % TextureWidth, FirstVertexRow + ((FirstTexel + 1) / TextureWidth));
 
-    Destination[TexelA] = float4(Position, Uv.x);
-    Destination[TexelB] = float4(Uv.y, Color);
+    Destination[TexelA] = Collapse ? float4(0.0f, 0.0f, 0.0f, 0.0f) : float4(Position, Uv.x);
+    Destination[TexelB] = Collapse ? float4(0.0f, 0.0f, 0.0f, 0.0f) : float4(Uv.y, Color);
 }
