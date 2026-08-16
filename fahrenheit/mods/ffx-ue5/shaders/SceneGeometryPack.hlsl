@@ -1,5 +1,5 @@
-// Packs captured stream-output vertices into the shared texture UE5 reads. Each 32-byte canonical
-// vertex is exactly two RGBA32F texels:
+// Bot: Packs captured stream-output vertices into the shared texture UE5 reads. Each 32-byte canonical
+// vertex takes two RGBA32F texels:
 //
 //   texel 0: position.xyz, uv.x
 //   texel 1: uv.y, color.rgb
@@ -18,7 +18,7 @@ cbuffer PackParams : register(b0)
     uint FrameSerial;
     uint DrawCount;
     uint AnimTableTexel;   // row 0 texel where the CHR_TEXTURE_ANIMATION layer table starts
-    uint Padding0;
+    uint FirstVertex;      // where this dispatch's vertices start; static packs cover only their range
 };
 
 // One span per draw, copied out of the game's cb0 at draw time.
@@ -79,17 +79,14 @@ static const uint AnimBlockTexels   = 8;
 [numthreads(64, 1, 1)]
 void main(uint3 DispatchThreadId : SV_DispatchThreadID)
 {
-    const uint VertexIndex = DispatchThreadId.x;
-    if (VertexIndex >= VertexCount)
-    {
-        return;
-    }
+    const uint LocalIndex = DispatchThreadId.x;
 
-    // One thread per draw fills that draw's material texel.
-    if (VertexIndex < DrawCount)
+    // Bot: One thread per draw fills that draw's material texel; static dispatches pass DrawCount 0.
+    // Not gated on VertexCount: a settled frame can have draws and a camera but no vertices.
+    if (LocalIndex < DrawCount)
     {
-        const int  Slot         = MaterialSlots[VertexIndex];
-        const uint MaterialTexel = 1 + VertexIndex * TexelsPerDraw + 1;
+        const int  Slot         = MaterialSlots[LocalIndex];
+        const uint MaterialTexel = 1 + LocalIndex * TexelsPerDraw + 1;
 
         Destination[uint2(MaterialTexel, 0)] =
             Slot >= 0 ? MaterialColours[Slot] : float4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -98,7 +95,7 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
 
         // Layer rects and weights ride in the draw's material slot; the CPU has already written
         // this slot's layer texture ids into the first two texels.
-        const int AnimSlot = AnimSlots[VertexIndex];
+        const int AnimSlot = AnimSlots[LocalIndex];
         if (AnimSlot >= 0 && Slot >= 0)
         {
             const uint AnimBase = AnimTableTexel + (uint)AnimSlot * TexelsPerAnimSlot + 2;
@@ -113,7 +110,7 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
 
     // One thread carries the camera into row 0's tail. The flag texel repeats the frame serial so
     // the consumer can reject a tail that belongs to a different publish than the header it read.
-    if (VertexIndex == 0 && CameraPresent != 0)
+    if (LocalIndex == 0 && CameraPresent != 0)
     {
         const uint TailBase = TextureWidth - CameraTexelCount;
         Destination[uint2(TailBase, 0)] = float4(1.0f, (float)FrameSerial, 0.0f, 0.0f);
@@ -125,7 +122,13 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
         }
     }
 
-    const uint ByteBase = VertexIndex * VertexStrideBytes;
+    if (LocalIndex >= VertexCount)
+    {
+        return;
+    }
+
+    const uint VertexIndex = FirstVertex + LocalIndex;
+    const uint ByteBase    = VertexIndex * VertexStrideBytes;
 
     // ByteAddressBuffer loads return raw bits; asfloat reinterprets without converting.
     const float3 Position = asfloat(SourceVertices.Load3(ByteBase +  0));

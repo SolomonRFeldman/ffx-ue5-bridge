@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "ProceduralMeshComponent.h"
+#include "SceneCapture/FFXSceneGeometryAssembler.h"
 #include "SceneCapture/FFXSceneGeometryStream.h"
 #include "SceneCapture/FFXSceneGroupTable.h"
 #include "SceneCapture/FFXStreamCamera.h"
+#include "SceneCapture/StaticMesh/FFXStaticMeshSet.h"
 #include "FFXSceneGeometryComponent.generated.h"
 
 class UFFXSceneMaterialBinder;
@@ -12,7 +14,8 @@ class UFFXSceneMaterialBinder;
 // Draws FFX's captured scene geometry with its own textures, one mesh section per draw group,
 // rebuilt incrementally by content hash. The FFXWorldTransform map is baked into the vertices so
 // the actor transform stays at identity. Group identity lives in FFXSceneGroupKey, the material a
-// group draws with in UFFXSceneMaterialBinder.
+// group draws with in UFFXSceneMaterialBinder, geometry assembly in FFXSceneGeometryAssembler and
+// static meshes in FFXStaticMeshSet.
 UCLASS(ClassGroup = (FFX), meta = (BlueprintSpawnableComponent))
 class FFXBRIDGE_API UFFXSceneGeometryComponent : public UProceduralMeshComponent
 {
@@ -53,40 +56,38 @@ private:
 
     void RebuildFromFrame(const FFXSceneGeometryStream::FFrame& Frame);
 
-    // Bot: Registered once; the renderer lives on the view-extension list, not in the component tree.
-    TSharedPtr<class FFXEffectRenderer, ESPMode::ThreadSafe> EffectRenderer;
     int32 BuildSection(const FFXSceneGeometryStream::FFrame& Frame, UProceduralMeshComponent& TargetMesh,
-                       int32 SectionIndex, int32 GroupKey, TArrayView<const int32> DrawIndices);
-    void ApplySectionMaterial(UProceduralMeshComponent& TargetMesh, int32 SectionIndex, int32 GroupKey);
+                       int32 SectionIndex, int64 GroupKey, TArrayView<const int32> DrawIndices);
+    void ApplySectionMaterial(UProceduralMeshComponent& TargetMesh, int32 SectionIndex, int64 GroupKey);
 
     UProceduralMeshComponent& MeshForTier(bool bVolatile);
-    UProceduralMeshComponent& MeshForSection(int32 GroupKey, const FSectionState& State);
-    UProceduralMeshComponent* FindOrCreateDedicatedMesh(int32 GroupKey);
-    void DestroyDedicatedMesh(int32 GroupKey);
+    UProceduralMeshComponent& MeshForSection(int64 GroupKey, const FSectionState& State);
+    UProceduralMeshComponent* FindOrCreateDedicatedMesh(int64 GroupKey);
+    void DestroyDedicatedMesh(int64 GroupKey);
     int32 AllocateSectionIndex(bool bVolatile);
-    void ReleaseSection(int32 GroupKey, const FSectionState& State);
-
-    struct FWeldTopology
-    {
-        TArray<int32> GroupIndexByVertex;
-        int32  GroupCount      = 0;
-        uint64 BuiltAtRebuild  = 0;
-    };
+    void ReleaseSection(int64 GroupKey, const FSectionState& State);
 
     void RetryPendingTextures();
 
     void PruneStaleCaches();
 
-    void GenerateNormals(int32 GroupKey);
+    FVector CameraEye() const;
+
+    // Bot: Registered once; the renderer lives on the view-extension list, not in the component tree.
+    TSharedPtr<class FFXEffectRenderer, ESPMode::ThreadSafe> EffectRenderer;
 
     TUniquePtr<FFXSceneGeometryStream> Stream;
 
     FFXSceneGroupTable Groups;
 
-    uint64 RebuildCounter = 0;
-    TMap<int32, uint64> LastUsedRebuildByGroupKey;
+    FFXSceneGeometryAssembler Assembler;
 
-    TMap<int32, FSectionState> SectionsByGroupKey;
+    FFXStaticMeshSet StaticMeshes;
+
+    uint64 RebuildCounter = 0;
+    TMap<int64, uint64> LastUsedRebuildByGroupKey;
+
+    TMap<int64, FSectionState> SectionsByGroupKey;
     TArray<int32> FreeSectionIndices;
     int32 NextSectionIndex = 0;
 
@@ -95,27 +96,12 @@ private:
     TWeakObjectPtr<UProceduralMeshComponent> VolatileMesh;
 
     // One component per translucent group, so each is a primitive UE can sort independently.
-    TMap<int32, TWeakObjectPtr<UProceduralMeshComponent>> DedicatedMeshByGroupKey;
+    TMap<int64, TWeakObjectPtr<UProceduralMeshComponent>> DedicatedMeshByGroupKey;
 
-    TMap<int32, int32> ChurnByGroupKey;
+    TMap<int64, int32> ChurnByGroupKey;
 
     TArray<int32> VolatileFreeSectionIndices;
     int32 VolatileNextSectionIndex = 0;
 
     int32 TicksSinceTextureRetry = 0;
-
-    TMap<int32, FWeldTopology> WeldByGroupKey;
-
-    TArray<FVector>          ScratchPositions;
-    TArray<int32>            ScratchIndices;
-    TArray<FVector>          ScratchNormals;
-    TArray<FVector2D>        ScratchUVs;
-    TArray<FLinearColor>     ScratchColors;
-    TArray<FProcMeshTangent> ScratchTangents;
-    TArray<FVector>          ScratchFaceNormals;
-    TArray<FVector>          ScratchWeldAccumulators;
-
-    // Back-to-front triangle order for translucent sections, rebuilt with the section.
-    TArray<int32>            ScratchTriangleOrder;
-    TArray<double>           ScratchTriangleDepth;
 };

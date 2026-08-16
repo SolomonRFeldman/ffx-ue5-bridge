@@ -11,7 +11,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// The single 32-byte layout every captured draw is normalised to. Attribute sources established
+// Bot: The single 32-byte layout every captured draw is normalised to. Attribute sources established
 // from raw stream-output bytes: TEXCOORD1.xyz = world position, TEXCOORD0 = UV, COLOR0.rgb =
 // per-vertex shading term; no FFX shader declares a NORMAL semantic.
 internal static class CanonicalVertex

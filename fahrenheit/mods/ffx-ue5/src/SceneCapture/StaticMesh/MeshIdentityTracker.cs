@@ -1,0 +1,78 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+using Fahrenheit;
+
+using static FfxUe5.NativePointer;
+
+namespace FfxUe5;
+
+// Bot: Records what FFX knows about each mesh it renders, keyed by the PMesh so a later draw reaches it
+// through its bound vertex buffer.
+internal sealed unsafe class MeshIdentityTracker
+{
+    // Bot: Phyre::PRendering::PRendererBase::renderMeshInstance. __thiscall, verified by RET 0x10.
+    private const int RenderMeshInstanceRva = 0x1B9C30;
+
+    private const int MeshOffset = 0x00;   // PMeshInstance::m_mesh
+    private const int NameOffset = 0x2C;   // PMeshInstance::m_name
+
+    [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
+    private delegate void d_RenderMeshInstance(
+        nint ptrThis, nint ptrInstance, nint ptrMaterialSet, int instanceSegment, int passId);
+
+    private readonly FhLogger _logger;
+    private readonly MeshInstanceClassifier _classifier = new();
+    private readonly MeshGeometryIdentity _geometry;
+
+    public MeshIdentityTracker(FhLogger logger, MeshGeometryIdentity geometry)
+    {
+        _logger   = logger;
+        _geometry = geometry;
+    }
+
+    public bool Install(FhModule owner)
+    {
+        if (Handle.hook(owner, h_render_mesh_instance)) return true;
+
+        _logger.Warning("renderMeshInstance hook failed; captured draws stay anonymous.");
+        return false;
+    }
+
+    private static FhMethodHandle<d_RenderMeshInstance> Handle
+        => new(new FhMethodLocation("FFX.exe", RenderMeshInstanceRva));
+
+    [UnmanagedCallConv(CallConvs = [ typeof(CallConvThiscall) ])]
+    private void h_render_mesh_instance(
+        nint ptrThis, nint ptrInstance, nint ptrMaterialSet, int instanceSegment, int passId)
+    {
+        Record(ptrInstance);
+
+        Handle.chain_from(h_render_mesh_instance)
+              .fnptr!(ptrThis, ptrInstance, ptrMaterialSet, instanceSegment, passId);
+    }
+
+    private void Record(nint instance)
+    {
+        if (!IsPlausible(instance)) return;
+
+        // Bot: Resolve on the PMesh: skinned actors render through clones that are not cluster members,
+        // but every clone points back at its cluster's one PMesh.
+        nint mesh = *(nint*)(instance + MeshOffset);
+        if (!IsPlausible(mesh)) return;
+
+        // Bot: Not cached - the cluster is what tells a live claim on a recycled address from a
+        // stale one.
+        string cluster = FhApi.Clusters.try_get_source(mesh, out string? path) ? path : "<unresolved>";
+
+        _geometry.Describe(mesh, cluster, ReadName(instance));
+        _geometry.Observe(mesh, _classifier.Classify(instance));
+    }
+
+    // Bot: Names read back missing their leading byte ('olySurfaceShape30'); do not match on a literal.
+    private static string ReadName(nint instance)
+    {
+        nint buffer = *(nint*)(instance + NameOffset);
+        return buffer == 0 ? string.Empty : Marshal.PtrToStringAnsi(buffer) ?? string.Empty;
+    }
+}

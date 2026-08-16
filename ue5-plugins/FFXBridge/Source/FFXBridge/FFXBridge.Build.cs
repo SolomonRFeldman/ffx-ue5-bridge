@@ -17,6 +17,11 @@ public class FFXBridge : ModuleRules
             "RenderCore",
             "ProceduralMeshComponent",
             "FFXBridgeShaders",   // Bot: global shader types, registered at PostConfigInit
+
+            // Bot: Runtime UStaticMesh builds for captured static geometry.
+            "MeshDescription",
+            "StaticMeshDescription",
+            "PhysicsCore",
         });
 
         // Bot: The effect pass builds its own PSOs and reads scene textures.

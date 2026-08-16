@@ -40,7 +40,7 @@ UMaterialInterface* UFFXSceneMaterialBinder::FindVanillaMaterial(
     return Loaded;
 }
 
-UMaterialInterface* UFFXSceneMaterialBinder::ResolveSourceMaterial(int32 GroupKey, bool bTranslucent)
+UMaterialInterface* UFFXSceneMaterialBinder::ResolveSourceMaterial(int64 GroupKey, bool bTranslucent)
 {
     using EBlendMode = FFXSceneGeometryStream::FDrawRange::EBlendMode;
 
@@ -57,6 +57,17 @@ UMaterialInterface* UFFXSceneMaterialBinder::ResolveSourceMaterial(int32 GroupKe
     {
         if (UMaterialInterface* Fallback = FindVanillaMaterial(Main, EVanillaVariant::Base))
         {
+            // Bot: Said once per main+variant; falling back silently is how missing variants go unnoticed.
+            const int32 MissKey = static_cast<int32>(Main) | (static_cast<int32>(Variant) << 8);
+            bool bAlreadyReported = false;
+            ReportedVariantMisses.Add(MissKey, &bAlreadyReported);
+            if (!bAlreadyReported)
+            {
+                UE_LOG(LogTemp, Warning,
+                    TEXT("FFXBridge: [scene-geo] no '%s' authored; those groups draw with %s instead."),
+                    *VanillaMaterialPathFor(Main, Variant),
+                    *VanillaMaterialPathFor(Main, EVanillaVariant::Base));
+            }
             return Fallback;
         }
     }
@@ -68,7 +79,7 @@ UMaterialInterface* UFFXSceneMaterialBinder::ResolveSourceMaterial(int32 GroupKe
 }
 
 UMaterialInstanceDynamic* UFFXSceneMaterialBinder::Bind(
-    int32 GroupKey, const FFXSceneGroupTable& Groups)
+    int64 GroupKey, const FFXSceneGroupTable& Groups)
 {
     // Same rule the mesh routing uses, so material and primitive can never disagree.
     UMaterialInterface* Source =
@@ -122,12 +133,12 @@ UMaterialInstanceDynamic* UFFXSceneMaterialBinder::Bind(
     return Instance;
 }
 
-void UFFXSceneMaterialBinder::CancelTextureRetry(int32 GroupKey)
+void UFFXSceneMaterialBinder::CancelTextureRetry(int64 GroupKey)
 {
     AwaitingTexture.Remove(GroupKey);
 }
 
-void UFFXSceneMaterialBinder::Forget(int32 GroupKey)
+void UFFXSceneMaterialBinder::Forget(int64 GroupKey)
 {
     MaterialsByGroupKey.Remove(GroupKey);
     AwaitingTexture.Remove(GroupKey);
@@ -137,7 +148,7 @@ void UFFXSceneMaterialBinder::PruneUnreferencedTextures()
 {
     TSet<int32> LiveTextureIds = EffectLiveTextureIds;
     EffectLiveTextureIds.Reset();
-    for (const TPair<int32, TObjectPtr<UMaterialInstanceDynamic>>& Cached : MaterialsByGroupKey)
+    for (const TPair<int64, TObjectPtr<UMaterialInstanceDynamic>>& Cached : MaterialsByGroupKey)
     {
         LiveTextureIds.Add(FFXSceneGroupKey::TextureId(Cached.Key));
     }
@@ -176,7 +187,7 @@ UFFXMirrorTexture* UFFXSceneMaterialBinder::ResolveMirrorTexture(int32 TextureId
 // Weights always written, texture and rect only when the layer resolves - an unarrived texture
 // stays at weight 0 rather than stamping the previous layer's patch.
 void UFFXSceneMaterialBinder::ApplyAnimLayers(
-    UMaterialInstanceDynamic& Instance, const FFXSceneGroupTable& Groups, int32 GroupKey)
+    UMaterialInstanceDynamic& Instance, const FFXSceneGroupTable& Groups, int64 GroupKey)
 {
     using FDrawRange = FFXSceneGeometryStream::FDrawRange;
 

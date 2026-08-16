@@ -21,6 +21,8 @@ public sealed unsafe class SceneCaptureModule : FhModule
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
+        _capture.Install(this);
+
         FhApi.Events.Common.Rendering.DrawIndexed.subscribe(on_draw_indexed);
         FhApi.Events.Common.Rendering.VertexShaderCreated.subscribe(on_vertex_shader_created);
         FhApi.Events.Common.Rendering.PixelShaderCreated.subscribe(on_pixel_shader_created);

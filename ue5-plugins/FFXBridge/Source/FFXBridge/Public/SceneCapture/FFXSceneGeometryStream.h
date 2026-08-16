@@ -67,18 +67,66 @@ public:
 
         bool bHasVertexColor = false;
 
+        // Bot: FFX's own bookkeeping says the mesh cannot deform and no instance of it animates.
+        // False also covers "not identified".
+        bool bStaticGeometry = false;
+
+        // Bot: Which PMesh this draw belongs to. 0 = unattributed; static draws with id 0 share a
+        // catch-all mesh.
+        int32 MeshId = 0;
+
+        // Bot: Which PMesh segment: (MeshId << 6) | segment index. The segment is Phyre's material
+        // unit, so it is what sections and materials key on. 0 = unattributed.
+        int32 SegmentId = 0;
+
         // Hash of vertex bytes + material identity, excluding FirstVertex - a draw that merely
         // slid to a new offset is unchanged. Lets the consumer rebuild only changed sections.
         uint64 ContentHash = 0;
+    };
+
+    // Bot: The static region's vertices, read once per scene. Immutable once published: frames share
+    // a snapshot instead of copying the arrays every frame.
+    struct FStaticVertices
+    {
+        TArray<FVector3f> Positions;
+        TArray<FVector2f> UVs;
+        TArray<FVector3f> Colors;
     };
 
     struct FFrame
     {
         TArray<FVector3f>    Positions;
         TArray<FVector2f>    UVs;
+        // Bot: On effect draws the slot carries clip w and the packed tint instead of a colour.
         TArray<FVector3f>    Colors;
 
         TArray<FDrawRange>   Draws;
+
+        // Bot: Changes when FFX releases the scene these draws belong to; static meshes drop with it.
+        int32 SceneGeneration = 0;
+
+        // Bot: Static geometry lives in its own region of the vertex space, written once per scene.
+        // Indices are global; subtract the base.
+        static constexpr int32 StaticVertexBase = 1048576 - 262144;
+
+        TSharedPtr<const FStaticVertices> Static;
+
+        bool IsStaticVertex(int32 Index) const { return Index >= StaticVertexBase; }
+
+        int32 StaticVertexCount() const { return Static ? Static->Positions.Num() : 0; }
+
+        const FVector3f& PositionAt(int32 Index) const
+        {
+            return IsStaticVertex(Index) ? Static->Positions[Index - StaticVertexBase] : Positions[Index];
+        }
+        const FVector2f& UvAt(int32 Index) const
+        {
+            return IsStaticVertex(Index) ? Static->UVs[Index - StaticVertexBase] : UVs[Index];
+        }
+        const FVector3f& ColorAt(int32 Index) const
+        {
+            return IsStaticVertex(Index) ? Static->Colors[Index - StaticVertexBase] : Colors[Index];
+        }
 
         // The camera that rendered THIS frame's geometry: cb0's eye at [12..14], view matrix at
         // [16..31], projection at [32..47]. Carried inside the texture so camera and geometry

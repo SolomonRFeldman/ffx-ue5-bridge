@@ -15,14 +15,15 @@ public:
         bool bPresent = false;
     };
 
-    void Record(int32 GroupKey, const FFXSceneGeometryStream::FDrawRange& Draw);
-    void Forget(int32 GroupKey);
+    /// <summary>Bot: Returns true when the facts a material is built from moved, so a bound one is stale.</summary>
+    bool Record(int64 GroupKey, const FFXSceneGeometryStream::FDrawRange& Draw);
+    void Forget(int64 GroupKey);
 
-    const FLinearColor* MaterialColour(int32 GroupKey) const;
-    const FAnimLayers*  AnimLayers(int32 GroupKey) const;
+    const FLinearColor* MaterialColour(int64 GroupKey) const;
+    const FAnimLayers*  AnimLayers(int64 GroupKey) const;
 
-    float AlphaThreshold(int32 GroupKey) const;
-    bool  IsTranslucent(int32 GroupKey) const;
+    float AlphaThreshold(int64 GroupKey) const;
+    bool  IsTranslucent(int64 GroupKey) const;
 
 private:
     struct FGroupFacts
@@ -34,5 +35,5 @@ private:
         FAnimLayers  Anim;
     };
 
-    TMap<int32, FGroupFacts> FactsByGroupKey;
+    TMap<int64, FGroupFacts> FactsByGroupKey;
 };

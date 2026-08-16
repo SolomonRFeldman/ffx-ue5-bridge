@@ -89,14 +89,14 @@ public:
 
     // Null when nothing resolves. A group whose texture has not been published yet still binds,
     // and stays in GroupsAwaitingTexture until it does.
-    UMaterialInstanceDynamic* Bind(int32 GroupKey, const FFXSceneGroupTable& Groups);
+    UMaterialInstanceDynamic* Bind(int64 GroupKey, const FFXSceneGroupTable& Groups);
 
-    const TSet<int32>& GroupsAwaitingTexture() const { return AwaitingTexture; }
+    const TSet<int64>& GroupsAwaitingTexture() const { return AwaitingTexture; }
 
     // Keeps the MID cached - groups come back, and rebuilding one costs more than holding it.
-    void CancelTextureRetry(int32 GroupKey);
+    void CancelTextureRetry(int64 GroupKey);
 
-    void Forget(int32 GroupKey);
+    void Forget(int64 GroupKey);
     void PruneUnreferencedTextures();
 
     // Null when the main has no material authored yet; misses are cached.
@@ -113,9 +113,9 @@ public:
 
 private:
     UFFXMirrorTexture* ResolveMirrorTexture(int32 TextureId);
-    void ApplyAnimLayers(UMaterialInstanceDynamic& Instance, const FFXSceneGroupTable& Groups, int32 GroupKey);
+    void ApplyAnimLayers(UMaterialInstanceDynamic& Instance, const FFXSceneGroupTable& Groups, int64 GroupKey);
 
-    UMaterialInterface* ResolveSourceMaterial(int32 GroupKey, bool bTranslucent);
+    UMaterialInterface* ResolveSourceMaterial(int64 GroupKey, bool bTranslucent);
 
     struct FAnimParameterNames
     {
@@ -130,12 +130,14 @@ private:
     TMap<int32, TObjectPtr<UMaterialInterface>> VanillaMaterialByVariant;
 
     UPROPERTY()
-    TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> MaterialsByGroupKey;
+    TMap<int64, TObjectPtr<UMaterialInstanceDynamic>> MaterialsByGroupKey;
 
     UPROPERTY()
     TMap<int32, TObjectPtr<UFFXMirrorTexture>> TexturesByTextureId;
 
-    TSet<int32> AwaitingTexture;
+    TSet<int64> AwaitingTexture;
+
+    TSet<int32> ReportedVariantMisses;
 
     // Bot: Effect textures reach no material, so their liveness has to be recorded as they are used.
     TSet<int32> EffectLiveTextureIds;
