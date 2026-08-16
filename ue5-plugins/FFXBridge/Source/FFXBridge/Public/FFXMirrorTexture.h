@@ -23,6 +23,8 @@ public:
     // tiling surfaces address outside 0..1 and clamping smears the edge texel across them.
     void SetWrapAddressing(bool bInWrap) { bWrapAddressing = bInWrap; }
 
+    const FTextureRHIRef& GetExternalTextureRHI() const { return ExternalTextureRHI; }
+
     virtual FTextureResource* CreateResource() override;
 
 private:

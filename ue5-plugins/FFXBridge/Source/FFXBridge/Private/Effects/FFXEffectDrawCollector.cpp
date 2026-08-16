@@ -25,11 +25,7 @@ namespace
     FTextureRHIRef ResolveBatchTexture(UFFXSceneMaterialBinder* MaterialBinder, int32 TextureId)
     {
         UFFXMirrorTexture* Mirror = MaterialBinder ? MaterialBinder->TouchEffectTexture(TextureId) : nullptr;
-        if (!Mirror || !Mirror->GetResource())
-        {
-            return nullptr;
-        }
-        return Mirror->GetResource()->TextureRHI;
+        return Mirror ? Mirror->GetExternalTextureRHI() : FTextureRHIRef();
     }
 
     // Bot: A draw reserves stream-output room for every vertex it indexes, but the capture shader
