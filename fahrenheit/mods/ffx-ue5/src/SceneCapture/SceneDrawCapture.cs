@@ -59,6 +59,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly MainShaderResolver _mainResolver;
     private readonly SceneMaterialParameters _materialParameters;
     private readonly SceneMaterialColourCapture _materialColourCapture;
+    private readonly ConstantBufferShadow _shadow;
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
     private readonly List<DrawRecord> _records = new();
@@ -98,6 +99,7 @@ internal sealed unsafe class SceneDrawCapture
         _mainResolver  = new MainShaderResolver();
         _materialParameters = new SceneMaterialParameters();
         _materialColourCapture = new SceneMaterialColourCapture(SceneGeometrySharedBuffer.MaxDraws);
+        _shadow = new ConstantBufferShadow(logger);
     }
 
     public void OnVertexShaderCreated(VertexShaderCreatedEventArgs e)
@@ -117,6 +119,11 @@ internal sealed unsafe class SceneDrawCapture
     public void OnTextureCreated(TextureCreatedEventArgs e)
     {
         _materialProbe.OnTextureCreated(e);
+    }
+
+    public void OnPlatformBound(FhModule owner, PlatformBoundEventArgs e)
+    {
+        _shadow.Install(owner, (ID3D11DeviceContext*)e.DeviceContext);
     }
 
     public void AdvanceLifecycle()
@@ -232,7 +239,8 @@ internal sealed unsafe class SceneDrawCapture
 
             nint soTarget = (nint)_streamOutBuffer;
             uint soOffset = _appendOffset;
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext).fnptr!(deviceContext, 1, &soTarget, &soOffset);
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext)
+                .fnptr!(deviceContext, 1, &soTarget, &soOffset);
 
             nint boundVertexBuffer = GetBoundVertexBuffer(deviceContext);
             SceneBlendMode blendMode = _blendClassifier.Classify(state);
@@ -262,6 +270,10 @@ internal sealed unsafe class SceneDrawCapture
             // would publish the colour block and have it read as soft-particle constants.
             bool hasSoftParticle = effect.IsEffect && hasSoftParticleConstants && !hasMaterialColour;
 
+            bool alphaBlending = _blendClassifier.IsAlphaBlending(state);
+            bool doubleSided = _cullClassifier.IsDoubleSided(deviceContext);
+            bool discards = _blendClassifier.DoesPixelShaderDiscard(state.PixelShader);
+
             // Bot: An effect's artwork register comes from its own blob's RDEF: permutations that sample
             // depth bind ZBufferSampler at t0 and artwork at t1, the rest bind artwork at t0, and
             // the tint-only models sample none.
@@ -272,9 +284,6 @@ internal sealed unsafe class SceneDrawCapture
                           deviceContext, device, _textureShare, (uint)effect.ArtworkRegister)
                     : -1;
             int[]? animTextureIds = hasAnimLayers ? ResolveAnimTextureIds(deviceContext, device) : null;
-            bool alphaBlending = _blendClassifier.IsAlphaBlending(state);
-            bool doubleSided = _cullClassifier.IsDoubleSided(deviceContext);
-            bool discards = _blendClassifier.DoesPixelShaderDiscard(state.PixelShader);
 
             // Per draw, not per group: materials sharing a texture atlas differ only in cb0.
             int materialSlot = hasMaterialColour
@@ -375,6 +384,8 @@ internal sealed unsafe class SceneDrawCapture
                     if (record.RenderTarget == dominantTarget) publishedRecords.Add(record);
                 }
             }
+
+            _materialColourCapture.Upload(deviceContext, (uint)_records.Count);
 
             uint vertexCount = _appendOffset / CanonicalVertex.StrideBytes;
             _sharedBuffer.Publish(deviceContext, _streamOutBuffer, vertexCount, publishedRecords,
@@ -543,12 +554,15 @@ internal sealed unsafe class SceneDrawCapture
 
         try
         {
-            D3D11_BUFFER_DESC desc;
-            FfxD3D11Calls.D3D11_ID3D11Buffer_GetDesc(constantBuffer).fnptr!(constantBuffer, &desc);
-            if (blockOffset + SceneMaterialColourCapture.SpanBytes > desc.ByteWidth) return -1;
+            if (!TrackConstantBuffer(constantBuffer, out uint byteWidth)) return -1;
+            if (blockOffset + SceneMaterialColourCapture.SpanBytes > byteWidth) return -1;
+
+            byte* span = stackalloc byte[(int)SceneMaterialParameters.AnimBlockBytes];
+            if (!_shadow.TryRead((nint)constantBuffer, blockOffset, SceneMaterialColourCapture.SpanBytes, span))
+                return -1;
 
             int slot = _records.Count;
-            _materialColourCapture.CaptureScalarBlock(deviceContext, (uint)slot, constantBuffer, blockOffset);
+            _materialColourCapture.WriteScalarBlock((uint)slot, span);
             return slot;
         }
         finally
@@ -557,6 +571,8 @@ internal sealed unsafe class SceneDrawCapture
         }
     }
 
+    // Read from the CPU shadow rather than copied on the GPU: a CopySubresourceRegion per span cost
+    // ~2.7us apiece in command and barrier overhead, for sixteen bytes. See docs/bot/ffx-gpu-budget.md.
     private int CaptureMaterial(
         ID3D11DeviceContext* deviceContext, ID3D11Device* device, uint colourOffset, int alphaThresholdOffset,
         int animBlockOffset)
@@ -570,25 +586,31 @@ internal sealed unsafe class SceneDrawCapture
 
         try
         {
-            D3D11_BUFFER_DESC desc;
-            FfxD3D11Calls.D3D11_ID3D11Buffer_GetDesc(constantBuffer).fnptr!(constantBuffer, &desc);
-            if (colourOffset + SceneMaterialColourCapture.SpanBytes > desc.ByteWidth) return -1;
+            if (!TrackConstantBuffer(constantBuffer, out uint byteWidth)) return -1;
+            if (colourOffset + SceneMaterialColourCapture.SpanBytes > byteWidth) return -1;
+
+            byte* span = stackalloc byte[(int)SceneMaterialParameters.AnimBlockBytes];
+            if (!_shadow.TryRead((nint)constantBuffer, colourOffset, SceneMaterialColourCapture.SpanBytes, span))
+                return -1;
 
             int slot = _records.Count;
-            _materialColourCapture.Capture(deviceContext, (uint)slot, constantBuffer, colourOffset);
+            _materialColourCapture.WriteColour((uint)slot, span);
 
-            // Copies are whole 16-byte blocks, so align down and let the consumer pick the component.
+            // Whole 16-byte blocks, so align down and let the consumer pick the component.
             if (alphaThresholdOffset >= 0)
             {
                 uint scalarBlock = (uint)alphaThresholdOffset & ~15u;
-                if (scalarBlock + SceneMaterialColourCapture.SpanBytes <= desc.ByteWidth)
-                    _materialColourCapture.CaptureScalarBlock(deviceContext, (uint)slot, constantBuffer, scalarBlock);
+                if (scalarBlock + SceneMaterialColourCapture.SpanBytes <= byteWidth
+                 && _shadow.TryRead((nint)constantBuffer, scalarBlock,
+                                    SceneMaterialColourCapture.SpanBytes, span))
+                    _materialColourCapture.WriteScalarBlock((uint)slot, span);
             }
 
             if (animBlockOffset >= 0
-             && (uint)animBlockOffset + SceneMaterialParameters.AnimBlockBytes <= desc.ByteWidth)
-                _materialColourCapture.CaptureAnimBlock(
-                    deviceContext, (uint)slot, constantBuffer, (uint)animBlockOffset);
+             && (uint)animBlockOffset + SceneMaterialParameters.AnimBlockBytes <= byteWidth
+             && _shadow.TryRead((nint)constantBuffer, (uint)animBlockOffset,
+                                SceneMaterialParameters.AnimBlockBytes, span))
+                _materialColourCapture.WriteAnimBlock((uint)slot, span);
 
             return slot;
         }
@@ -596,6 +618,17 @@ internal sealed unsafe class SceneDrawCapture
         {
             FfxD3D11Calls.ComRelease((nint)constantBuffer).fnptr!((nint)constantBuffer);
         }
+    }
+
+    // Registering costs one GetDesc; the shadow needs the width to know how much to snapshot.
+    private bool TrackConstantBuffer(ID3D11Buffer* constantBuffer, out uint byteWidth)
+    {
+        D3D11_BUFFER_DESC desc;
+        FfxD3D11Calls.D3D11_ID3D11Buffer_GetDesc(constantBuffer).fnptr!(constantBuffer, &desc);
+
+        byteWidth = desc.ByteWidth;
+        _shadow.Track((nint)constantBuffer, desc.ByteWidth);
+        return byteWidth != 0;
     }
 
     private static ID3D11Buffer* CreateBuffer(

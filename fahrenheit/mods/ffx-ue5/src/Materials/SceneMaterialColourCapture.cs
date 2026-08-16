@@ -11,6 +11,11 @@ internal sealed unsafe class SceneMaterialColourCapture
 
     private readonly uint _slotCount;
 
+    // Filled per draw from ConstantBufferShadow, uploaded once at publish.
+    private byte[]? _colourStaging;
+    private byte[]? _scalarStaging;
+    private byte[]? _animStaging;
+
     private ID3D11Buffer* _buffer;
     private nint _shaderResourceView;
 
@@ -123,35 +128,54 @@ internal sealed unsafe class SceneMaterialColourCapture
         return true;
     }
 
-    public void Capture(ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* source, uint sourceOffset) =>
-        Copy(deviceContext, _buffer, slot, source, sourceOffset, SpanBytes, SpanBytes);
+    public void WriteColour(uint slot, byte* source) => Write(ref _colourStaging, slot, SpanBytes, source);
 
-    public void CaptureScalarBlock(
-        ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* source, uint blockOffset) =>
-        Copy(deviceContext, _scalarBuffer, slot, source, blockOffset, SpanBytes, SpanBytes);
+    public void WriteScalarBlock(uint slot, byte* source) => Write(ref _scalarStaging, slot, SpanBytes, source);
 
-    public void CaptureAnimBlock(
-        ID3D11DeviceContext* deviceContext, uint slot, ID3D11Buffer* source, uint blockOffset) =>
-        Copy(deviceContext, _animBuffer, slot, source, blockOffset,
-             SceneMaterialParameters.AnimBlockBytes, SceneMaterialParameters.AnimBlockBytes);
+    public void WriteAnimBlock(uint slot, byte* source) =>
+        Write(ref _animStaging, slot, SceneMaterialParameters.AnimBlockBytes, source);
 
-    private void Copy(
-        ID3D11DeviceContext* deviceContext, ID3D11Buffer* destination, uint slot,
-        ID3D11Buffer* source, uint sourceOffset, uint bytes, uint destinationStride)
+    private void Write(ref byte[]? staging, uint slot, uint stride, byte* source)
     {
-        if (destination == null || source == null || slot >= _slotCount) return;
+        if (slot >= _slotCount) return;
 
-        var sourceBox = new D3D11_BOX
+        staging ??= new byte[_slotCount * stride];
+
+        fixed (byte* target = staging)
         {
-            left = sourceOffset, right = sourceOffset + bytes,
+            System.Buffer.MemoryCopy(source, target + slot * stride, stride, stride);
+        }
+    }
+
+    // One UpdateSubresource per buffer for the whole frame. The per-draw CopySubresourceRegion this
+    // replaces cost ~2.7us apiece in driver command and barrier overhead, for sixteen bytes.
+    public void Upload(ID3D11DeviceContext* deviceContext, uint slotCount)
+    {
+        uint used = slotCount < _slotCount ? slotCount : _slotCount;
+        if (used == 0) return;
+
+        UploadRegion(deviceContext, _buffer,       _colourStaging, used * SpanBytes);
+        UploadRegion(deviceContext, _scalarBuffer, _scalarStaging, used * SpanBytes);
+        UploadRegion(deviceContext, _animBuffer,   _animStaging,   used * SceneMaterialParameters.AnimBlockBytes);
+    }
+
+    private static void UploadRegion(
+        ID3D11DeviceContext* deviceContext, ID3D11Buffer* destination, byte[]? staging, uint bytes)
+    {
+        if (destination == null || staging == null || bytes == 0) return;
+
+        var box = new D3D11_BOX
+        {
+            left = 0, right = bytes,
             top  = 0, bottom = 1,
             front = 0, back = 1,
         };
 
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext).fnptr!(
-            deviceContext,
-            (ID3D11Resource*)destination, 0, slot * destinationStride, 0, 0,
-            (ID3D11Resource*)source, 0, &sourceBox);
+        fixed (byte* pointer = staging)
+        {
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
+                .fnptr!(deviceContext, (ID3D11Resource*)destination, 0, &box, pointer, bytes, bytes);
+        }
     }
 
     public void Release()

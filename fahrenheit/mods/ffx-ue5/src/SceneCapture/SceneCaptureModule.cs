@@ -25,6 +25,7 @@ public sealed unsafe class SceneCaptureModule : FhModule
         FhApi.Events.Common.Rendering.VertexShaderCreated.subscribe(on_vertex_shader_created);
         FhApi.Events.Common.Rendering.PixelShaderCreated.subscribe(on_pixel_shader_created);
         FhApi.Events.Common.Rendering.TextureCreated.subscribe(on_texture_created);
+        FhApi.Events.Common.Rendering.PlatformBound.subscribe(on_platform_bound);
         FhApi.Events.Common.Rendering.PresentCalled.subscribe(on_present_called);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return true;
@@ -43,6 +44,11 @@ public sealed unsafe class SceneCaptureModule : FhModule
     private void on_texture_created(TextureCreatedEventArgs e)
     {
         _capture.OnTextureCreated(e);
+    }
+
+    private void on_platform_bound(PlatformBoundEventArgs e)
+    {
+        _capture.OnPlatformBound(this, e);
     }
 
     private void on_draw_indexed(UiDrawIndexedEventArgs e)

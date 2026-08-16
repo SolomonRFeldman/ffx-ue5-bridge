@@ -195,6 +195,37 @@ internal static unsafe class FfxD3D11Calls
         (nint ptr_dxgi_resource1)
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_dxgi_resource1)->lpVtbl[13]));
 
+    /// <summary>D3D11_MAPPED_SUBRESOURCE. Written by the driver, never by us, hence CS0649.</summary>
+#pragma warning disable CS0649
+    public struct FfxMappedSubresource
+    {
+        public void* pData;
+        public uint  RowPitch;
+        public uint  DepthPitch;
+    }
+#pragma warning restore CS0649
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11DeviceContext_Map(
+        ID3D11DeviceContext*  pDeviceContext,
+        ID3D11Resource*       pResource,
+        uint                  Subresource,
+        uint                  MapType,
+        uint                  MapFlags,
+        FfxMappedSubresource* pMappedResource);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_Map> D3D11_ID3D11DeviceContext_Map
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[14]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_Unmap(
+        ID3D11DeviceContext* pDeviceContext,
+        ID3D11Resource*      pResource,
+        uint                 Subresource);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_Unmap> D3D11_ID3D11DeviceContext_Unmap
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[15]));
+
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11DeviceContext_UpdateSubresource(
         ID3D11DeviceContext* pDeviceContext,
