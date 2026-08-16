@@ -90,6 +90,7 @@ struct FFXSceneGeometryStream::FImpl
     uint32 TextureHeight = 0;
     uint32 MaxVertices   = 0;
 
+    uint32 CopiedRows      = 0;
     uint32 LastFrameSerial = 0;
     uint64 LastContentHash = 0;
     uint32 TornFrameCount = 0;
@@ -139,7 +140,8 @@ struct FFXSceneGeometryStream::FImpl
         }
     }
 
-    bool TryReadHeaderSerial(uint32& OutSerial)
+    // Bot: Row 0 texel 0 is [vertexCount, strideBytes, frameSerial, drawCount].
+    bool TryReadHeaderSerial(uint32& OutSerial, uint32& OutVertexCount)
     {
         void* Mapped = nullptr;
         const D3D12_RANGE ReadRange = { 0, sizeof(FLinearColor) };
@@ -148,11 +150,19 @@ struct FFXSceneGeometryStream::FImpl
             return false;
         }
 
-        OutSerial = static_cast<uint32>(static_cast<const FLinearColor*>(Mapped)->B);
+        const FLinearColor* Header = static_cast<const FLinearColor*>(Mapped);
+        OutSerial      = static_cast<uint32>(Header->B);
+        OutVertexCount = static_cast<uint32>(Header->R);
 
         const D3D12_RANGE WrittenRange = { 0, 0 };
         ReadbackBuffer->Unmap(0, &WrittenRange);
         return true;
+    }
+
+    uint32 RowsFor(uint32 VertexCount) const
+    {
+        const uint32 Texels = VertexCount * kTexelsPerVertex;
+        return kFirstVertexRow + (TextureWidth ? (Texels + TextureWidth - 1) / TextureWidth : 0);
     }
 
     void ReaderLoop()
@@ -172,7 +182,7 @@ struct FFXSceneGeometryStream::FImpl
                 }
             }
 
-            KickCopy(/*bHeaderOnly*/ true);
+            KickCopy(kFirstVertexRow);
             WaitCopyFence();
             if (bStopRequested.load())
             {
@@ -180,7 +190,8 @@ struct FFXSceneGeometryStream::FImpl
             }
 
             uint32 HeaderSerial = 0;
-            if (!TryReadHeaderSerial(HeaderSerial))
+            uint32 HeaderVertexCount = 0;
+            if (!TryReadHeaderSerial(HeaderSerial, HeaderVertexCount))
             {
                 InterruptibleSleep(0.05);
                 continue;
@@ -191,7 +202,12 @@ struct FFXSceneGeometryStream::FImpl
                 continue;
             }
 
-            KickCopy(/*bHeaderOnly*/ false);
+            // Bot: Sized from the header rather than the whole texture, so a light frame costs what it
+            // occupies. A publish landing between the two copies is caught by the row check in
+            // ParseReadback and retried.
+            CopiedRows = FMath::Min(RowsFor(HeaderVertexCount), TextureHeight);
+
+            KickCopy(CopiedRows);
             WaitCopyFence();
             if (bStopRequested.load())
             {
@@ -289,7 +305,7 @@ struct FFXSceneGeometryStream::FImpl
         return true;
     }
 
-    void KickCopy(bool bHeaderOnly)
+    void KickCopy(uint32 RowCount)
     {
         CopyAllocator->Reset();
         CopyList->Reset(CopyAllocator, nullptr);
@@ -304,12 +320,12 @@ struct FFXSceneGeometryStream::FImpl
         Dst.Type            = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
         Dst.PlacedFootprint = ReadbackFootprint;
 
-        D3D12_BOX HeaderRowBox = {};
-        HeaderRowBox.right  = TextureWidth;
-        HeaderRowBox.bottom = 1;
-        HeaderRowBox.back   = 1;
+        D3D12_BOX SourceBox = {};
+        SourceBox.right  = TextureWidth;
+        SourceBox.bottom = FMath::Clamp(RowCount, 1u, TextureHeight);
+        SourceBox.back   = 1;
 
-        CopyList->CopyTextureRegion(&Dst, 0, 0, 0, &Src, bHeaderOnly ? &HeaderRowBox : nullptr);
+        CopyList->CopyTextureRegion(&Dst, 0, 0, 0, &Src, &SourceBox);
         CopyList->Close();
 
         ID3D12CommandList* Lists[] = { CopyList.GetReference() };
@@ -320,7 +336,7 @@ struct FFXSceneGeometryStream::FImpl
     bool ParseReadback()
     {
         void* Mapped = nullptr;
-        const D3D12_RANGE ReadRange = { 0, static_cast<SIZE_T>(ReadbackFootprint.Footprint.RowPitch) * TextureHeight };
+        const D3D12_RANGE ReadRange = { 0, static_cast<SIZE_T>(ReadbackFootprint.Footprint.RowPitch) * CopiedRows };
         if (FAILED(ReadbackBuffer->Map(0, &ReadRange, &Mapped)) || !Mapped)
         {
             return false;
@@ -362,6 +378,13 @@ struct FFXSceneGeometryStream::FImpl
             UE_LOG(LogTemp, Warning,
                 TEXT("FFXBridge: [scene-geo] Rejected header: %u vertices exceeds the %u this %ux texture holds"),
                 VertexCount, MaxVertices, Width);
+            return false;
+        }
+
+        // Bot: The frame grew between the header copy and the full one, so the tail rows were never
+        // copied. Left unread, it is picked up on the next pass.
+        if (RowsFor(VertexCount) > CopiedRows)
+        {
             return false;
         }
 

@@ -14,7 +14,7 @@ namespace FfxUe5;
 // the stream-output buffer by a compute shader - see SceneGeometryPack.hlsl for the texel layout.
 internal sealed unsafe class SceneGeometrySharedBuffer
 {
-    public const uint MaxVertices = 262144;
+    public const uint MaxVertices = 1048576;
 
     private const uint TexelsPerVertex = 2;
     private const uint TextureWidth    = 16384;
@@ -155,10 +155,12 @@ internal sealed unsafe class SceneGeometrySharedBuffer
 
             // Vertex rows copied FIRST, header row LAST: the consumer treats a new serial as
             // "frame ready", and a single CopyResource has no defined internal order.
+            uint vertexRows = (clampedCount * TexelsPerVertex + TextureWidth - 1) / TextureWidth;
+
             var vertexRowsBox = new D3D11_BOX
             {
                 left = 0, right = TextureWidth,
-                top  = HeaderRows, bottom = TextureHeight,
+                top  = HeaderRows, bottom = HeaderRows + vertexRows,
                 front = 0, back = 1,
             };
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext).fnptr!(
