@@ -212,6 +212,8 @@ internal sealed unsafe class SceneDrawCapture
             // register, so the capture declaration depends on the answer.
             SceneEffectDraw effect = _effectClassifier.Classify(state, _pipeline.DepthStencilState);
 
+            if (!effect.IsEffect && _effectClassifier.IsEffectPixelShader(pixelShader)) return false;
+
             _bytecodeByVertexShader.TryGetValue(state.VertexShader, out byte[]? bytecode);
             if (!_shaderCache.TryGetOrCreate(
                     device, state.VertexShader, bytecode ?? Array.Empty<byte>(),
