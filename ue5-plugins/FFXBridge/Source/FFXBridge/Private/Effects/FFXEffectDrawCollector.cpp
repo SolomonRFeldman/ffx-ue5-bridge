@@ -42,7 +42,7 @@ namespace
         const FVector3f& Position = Frame.Positions[Index];
         const float      ClipW    = Frame.Colors[Index].X;
 
-        if (!(ClipW > 0.0f))   // Bot: also catches NaN
+        if (!(FMath::Abs(ClipW) > 0.0f))   // Bot: also catches NaN
         {
             return false;
         }

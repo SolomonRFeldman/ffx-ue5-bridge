@@ -28,13 +28,12 @@ struct Captured
 [maxvertexcount(3)]
 void main(triangle VertexOut Input[3], inout TriangleStream<Captured> Stream)
 {
-    // Bot: FFX draws dormant and mid-spawn particles whose clip w is zero or negative, and its rasteriser
-    // discards them for free. The consumer divides by that w to recover a world position, so
-    // transporting them would turn a discarded triangle into one stretched arbitrarily far.
+    // Bot: Dormant vfx carry a zeroed WorldViewProjection, which puts every vertex at clip
+    // (0,0,-1,0). Nothing recovers a position from that, so w of exactly zero drops the triangle.
     [unroll]
     for (int c = 0; c < 3; ++c)
     {
-        if (!(Input[c].Clip.w > 0.0f))
+        if (!(abs(Input[c].Clip.w) > 0.0f))   // Bot: also catches NaN
         {
             return;
         }
