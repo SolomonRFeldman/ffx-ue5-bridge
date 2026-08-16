@@ -241,15 +241,18 @@ internal sealed unsafe class SceneDrawCapture
             nint boundVertexBuffer = _pipeline.VertexBuffer;
             SceneBlendMode blendMode = _blendClassifier.Classify(state);
 
-            var drawIdentity = (boundVertexBuffer, startIndexLocation, indexCount, baseVertexLocation);
-            if (_capturedRangesThisFrame.TryGetValue(drawIdentity, out SceneBlendMode existingMode))
+            if (!effect.IsEffect)
             {
-                if (blendMode == SceneBlendMode.Translucent && existingMode != SceneBlendMode.Translucent)
-                    return true;
-            }
-            else
-            {
-                _capturedRangesThisFrame[drawIdentity] = blendMode;
+                var drawIdentity = (boundVertexBuffer, startIndexLocation, indexCount, baseVertexLocation);
+                if (_capturedRangesThisFrame.TryGetValue(drawIdentity, out SceneBlendMode existingMode))
+                {
+                    if (blendMode == SceneBlendMode.Translucent && existingMode != SceneBlendMode.Translucent)
+                        return true;
+                }
+                else
+                {
+                    _capturedRangesThisFrame[drawIdentity] = blendMode;
+                }
             }
 
             FfxMainShader mainShader = _mainResolver.Resolve(state.PixelShader);
