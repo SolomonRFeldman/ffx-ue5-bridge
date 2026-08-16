@@ -3,6 +3,13 @@
 Measured 2026-08-15. Everything here is from PresentMon's `MsGPUBusy` on FFX.exe, one compile-time
 gate per subsystem, FFX running solo with GPU clocks locked.
 
+> **The solo numbers below stand** - `MsGPUBusy` is reliable when nothing else is on the GPU.
+> **Every contended claim in this file is superseded by `ffx-performance-investigation.md`**, which
+> shows `MsGPUBusy` stops resolving FFX's frame once another process interleaves. Specifically dead:
+> the 16.6x dilation, `MsGPUWait` 0.00 meaning "never denied the GPU", and "GPU saturation is ruled
+> out". See the "Cost and contention are separate problems" section at the end - read it only for the
+> capture-pass fps figures, which came from frame rate rather than `MsGPUBusy` and are sound.
+
 ## Method
 
 ```
