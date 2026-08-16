@@ -53,16 +53,11 @@ internal sealed unsafe class SceneMaterialProbe
     }
 
     public int ResolveTextureId(
-        ID3D11DeviceContext* deviceContext, ID3D11Device* device, SceneTextureShare textureShare, uint slot = 0)
+        nint shaderResourceView, ID3D11Device* device, ID3D11DeviceContext* deviceContext,
+        SceneTextureShare textureShare)
     {
-        if (deviceContext == null) return -1;
+        if (shaderResourceView == 0 || deviceContext == null) return -1;
 
-        nint shaderResourceView = 0;
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSGetShaderResources(deviceContext)
-            .fnptr!(deviceContext, slot, 1, &shaderResourceView);
-        if (shaderResourceView == 0) return -1;
-
-        try
         {
             nint resource = 0;
             FfxD3D11Calls.D3D11_ID3D11View_GetResource(shaderResourceView).fnptr!(shaderResourceView, &resource);
@@ -96,10 +91,6 @@ internal sealed unsafe class SceneMaterialProbe
             {
                 FfxD3D11Calls.ComRelease(resource).fnptr!(resource);
             }
-        }
-        finally
-        {
-            FfxD3D11Calls.ComRelease(shaderResourceView).fnptr!(shaderResourceView);
         }
     }
 }

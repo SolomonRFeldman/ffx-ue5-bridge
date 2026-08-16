@@ -55,7 +55,8 @@ public sealed unsafe class SceneCaptureModule : FhModule
     {
         var deviceContext = (ID3D11DeviceContext*)e.DeviceContext;
 
-        _capture.OnDrawIndexed(deviceContext, e.IndexCount, e.StartIndexLocation, e.BaseVertexLocation);
+        _capture.OnDrawIndexed(
+            deviceContext, e.IndexCount, e.StartIndexLocation, e.BaseVertexLocation, e.BoundPixelShader);
     }
 
     private void on_present_called(PresentCalledEventArgs e)

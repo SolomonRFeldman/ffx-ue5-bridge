@@ -9,162 +9,56 @@ using FhComVtblAccessor = Fahrenheit.FhCall.FhComVtblAccessor;
 
 namespace FfxUe5;
 
-// Generic D3D11/DXGI vtable calls, invoked ad-hoc (not hooked) on pointers from event args.
+// Bot: Generic D3D11/DXGI vtable calls, invoked ad-hoc or hooked on pointers obtained at platform bind.
 // Standard documented ABI slots - not FFX-specific, so they live in the mod, not fahrenheit-src.
 internal static unsafe class FfxD3D11Calls
 {
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_OMSetRenderTargets(
-        ID3D11DeviceContext*     pDeviceContext,
-        uint                     NumViews,
-        ID3D11RenderTargetView** ppRenderTargetViews,
-        ID3D11DepthStencilView*  pDepthStencilView);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMSetRenderTargets> D3D11_ID3D11DeviceContext_OMSetRenderTargets
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[33]));
+    /// <summary>D3D11_MAPPED_SUBRESOURCE. Written by the driver, never by us, hence CS0649.</summary>
+#pragma warning disable CS0649
+    public struct FfxMappedSubresource
+    {
+        public void* pData;
+        public uint  RowPitch;
+        public uint  DepthPitch;
+    }
+#pragma warning restore CS0649
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct FfxSoDeclarationEntry
+    {
+        public uint  Stream;
+        public byte* SemanticName;
+        public uint  SemanticIndex;
+        public byte  StartComponent;
+        public byte  ComponentCount;
+        public byte  OutputSlot;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FfxBufferSrvDesc
+    {
+        public DXGI_FORMAT Format;
+        public uint        ViewDimension; // D3D11_SRV_DIMENSION_BUFFEREX = 11
+        public uint        FirstElement;
+        public uint        NumElements;
+        public uint        Flags;         // D3D11_BUFFEREX_SRV_FLAG_RAW = 1
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FfxTexture2DUavDesc
+    {
+        public DXGI_FORMAT Format;
+        public uint        ViewDimension; // D3D11_UAV_DIMENSION_TEXTURE2D = 4
+        public uint        MipSlice;
+        public uint        Unused0;
+        public uint        Unused1;
+    }
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_OMGetRenderTargets(
-        ID3D11DeviceContext*     pDeviceContext,
-        uint                     NumViews,
-        ID3D11RenderTargetView** ppRenderTargetViews,
-        ID3D11DepthStencilView** ppDepthStencilView);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMGetRenderTargets> D3D11_ID3D11DeviceContext_OMGetRenderTargets
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[89]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_ClearRenderTargetView(
-        ID3D11DeviceContext*    pDeviceContext,
-        ID3D11RenderTargetView* pRenderTargetView,
-        float*                  ColorRGBA);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_ClearRenderTargetView> D3D11_ID3D11DeviceContext_ClearRenderTargetView
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[50]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateBuffer(
-        ID3D11Device*           pDevice,
-        D3D11_BUFFER_DESC*      pDesc,
-        D3D11_SUBRESOURCE_DATA* pInitialData,
-        ID3D11Buffer**          ppBuffer);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateBuffer> D3D11_ID3D11Device_CreateBuffer
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[3]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateDepthStencilView(
-        ID3D11Device*                  pDevice,
-        ID3D11Resource*                pResource,
-        void*                          pDesc,
-        ID3D11DepthStencilView**       ppDepthStencilView);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateDepthStencilView> D3D11_ID3D11Device_CreateDepthStencilView
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[10]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_ClearDepthStencilView(
-        ID3D11DeviceContext*    pDeviceContext,
-        ID3D11DepthStencilView* pDepthStencilView,
-        uint                    ClearFlags,
-        float                   Depth,
-        byte                    Stencil);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_ClearDepthStencilView> D3D11_ID3D11DeviceContext_ClearDepthStencilView
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[53]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateTexture2D(
-        ID3D11Device*         pDevice,
-        D3D11_TEXTURE2D_DESC* pDesc,
-        void*                 pInitialData,
-        ID3D11Texture2D**     ppTexture2D);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateTexture2D> D3D11_ID3D11Device_CreateTexture2D
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[5]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateRenderTargetView(
-        ID3D11Device*                  pDevice,
-        ID3D11Resource*                pResource,
-        D3D11_RENDER_TARGET_VIEW_DESC* pDesc,
-        ID3D11RenderTargetView**       ppRTView);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateRenderTargetView> D3D11_ID3D11Device_CreateRenderTargetView
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[9]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_GetDevice(
-        ID3D11DeviceContext* pDeviceContext,
-        ID3D11Device**       ppDevice);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_GetDevice> D3D11_ID3D11DeviceContext_GetDevice
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[3]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11BlendState_GetDesc(nint pBlendState, D3D11_BLEND_DESC* pDesc);
-    public static FhMethodHandle<d_D3D11_ID3D11BlendState_GetDesc> D3D11_ID3D11BlendState_GetDesc
-        (nint ptr_blend_state)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_blend_state)->lpVtbl[7]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateBlendState(
-        ID3D11Device*      pDevice,
-        D3D11_BLEND_DESC*  pBlendStateDesc,
-        nint*              ppBlendState);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateBlendState> D3D11_ID3D11Device_CreateBlendState
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[20]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_OMSetBlendState(
-        ID3D11DeviceContext* pDeviceContext,
-        nint                 pBlendState,
-        float*               BlendFactor,
-        uint                 SampleMask);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMSetBlendState> D3D11_ID3D11DeviceContext_OMSetBlendState
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[35]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_OMGetBlendState(
-        ID3D11DeviceContext* pDeviceContext,
-        nint*                ppBlendState,
-        float*               BlendFactor,
-        uint*                pSampleMask);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMGetBlendState> D3D11_ID3D11DeviceContext_OMGetBlendState
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[91]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_OMGetDepthStencilState(
-        ID3D11DeviceContext* pDeviceContext,
-        nint*                ppDepthStencilState,
-        uint*                pStencilRef);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMGetDepthStencilState> D3D11_ID3D11DeviceContext_OMGetDepthStencilState
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[92]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DepthStencilState_GetDesc(
-        nint pDepthStencilState, D3D11_DEPTH_STENCIL_DESC* pDesc);
-    public static FhMethodHandle<d_D3D11_ID3D11DepthStencilState_GetDesc> D3D11_ID3D11DepthStencilState_GetDesc
-        (nint ptr_depth_stencil_state)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_depth_stencil_state)->lpVtbl[7]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_RSGetState(
-        ID3D11DeviceContext* pDeviceContext,
-        nint*                ppRasterizerState);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_RSGetState> D3D11_ID3D11DeviceContext_RSGetState
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[94]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11RasterizerState_GetDesc(nint pRasterizerState, D3D11_RASTERIZER_DESC* pDesc);
-    public static FhMethodHandle<d_D3D11_ID3D11RasterizerState_GetDesc> D3D11_ID3D11RasterizerState_GetDesc
-        (nint ptr_rasterizer_state)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_rasterizer_state)->lpVtbl[7]));
+    public delegate int d_ComQueryInterface(nint pUnknown, System.Guid* riid, void** ppvObject);
+    public static FhMethodHandle<d_ComQueryInterface> ComQueryInterface
+        (nint ptr_unknown)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_unknown)->lpVtbl[0]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate uint d_ComAddRef(nint pUnknown);
@@ -179,31 +73,148 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_unknown)->lpVtbl[2]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate int d_ComQueryInterface(nint pUnknown, System.Guid* riid, void** ppvObject);
-    public static FhMethodHandle<d_ComQueryInterface> ComQueryInterface
-        (nint ptr_unknown)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_unknown)->lpVtbl[0]));
+    public delegate HRESULT d_D3D11_ID3D11DeviceChild_GetPrivateData(
+        nint         pDeviceChild,
+        System.Guid* guid,
+        uint*        pDataSize,
+        void*        pData);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceChild_GetPrivateData> D3D11_ID3D11DeviceChild_GetPrivateData
+        (nint ptr_device_child)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_child)->lpVtbl[4]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_DXGI_IDXGIResource1_CreateSharedHandle(
-        nint    pDXGIResource1,
-        nint    pAttributes,
-        uint    dwAccess,
-        char*   lpName,
-        nint*   pHandle);
-    public static FhMethodHandle<d_DXGI_IDXGIResource1_CreateSharedHandle> DXGI_IDXGIResource1_CreateSharedHandle
-        (nint ptr_dxgi_resource1)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_dxgi_resource1)->lpVtbl[13]));
+    public delegate HRESULT d_D3D11_ID3D11DeviceChild_SetPrivateData(
+        nint         pDeviceChild,
+        System.Guid* guid,
+        uint         DataSize,
+        void*        pData);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceChild_SetPrivateData> D3D11_ID3D11DeviceChild_SetPrivateData
+        (nint ptr_device_child)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_child)->lpVtbl[5]));
 
-    /// <summary>D3D11_MAPPED_SUBRESOURCE. Written by the driver, never by us, hence CS0649.</summary>
-#pragma warning disable CS0649
-    public struct FfxMappedSubresource
-    {
-        public void* pData;
-        public uint  RowPitch;
-        public uint  DepthPitch;
-    }
-#pragma warning restore CS0649
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateBuffer(
+        ID3D11Device*           pDevice,
+        D3D11_BUFFER_DESC*      pDesc,
+        D3D11_SUBRESOURCE_DATA* pInitialData,
+        ID3D11Buffer**          ppBuffer);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateBuffer> D3D11_ID3D11Device_CreateBuffer
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[3]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateTexture2D(
+        ID3D11Device*         pDevice,
+        D3D11_TEXTURE2D_DESC* pDesc,
+        void*                 pInitialData,
+        ID3D11Texture2D**     ppTexture2D);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateTexture2D> D3D11_ID3D11Device_CreateTexture2D
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[5]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateShaderResourceView(
+        ID3D11Device*   pDevice,
+        ID3D11Resource* pResource,
+        void*           pDesc,
+        nint*           ppSRView);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateShaderResourceView> D3D11_ID3D11Device_CreateShaderResourceView
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[7]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateUnorderedAccessView(
+        ID3D11Device*   pDevice,
+        ID3D11Resource* pResource,
+        void*           pDesc,
+        nint*           ppUAView);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateUnorderedAccessView> D3D11_ID3D11Device_CreateUnorderedAccessView
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[8]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateRenderTargetView(
+        ID3D11Device*                  pDevice,
+        ID3D11Resource*                pResource,
+        D3D11_RENDER_TARGET_VIEW_DESC* pDesc,
+        ID3D11RenderTargetView**       ppRTView);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateRenderTargetView> D3D11_ID3D11Device_CreateRenderTargetView
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[9]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateDepthStencilView(
+        ID3D11Device*                  pDevice,
+        ID3D11Resource*                pResource,
+        void*                          pDesc,
+        ID3D11DepthStencilView**       ppDepthStencilView);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateDepthStencilView> D3D11_ID3D11Device_CreateDepthStencilView
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[10]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateGeometryShaderWithStreamOutput(
+        ID3D11Device*            pDevice,
+        void*                    pShaderBytecode,
+        nuint                    BytecodeLength,
+        FfxSoDeclarationEntry*   pSODeclaration,
+        uint                     NumEntries,
+        uint*                    pBufferStrides,
+        uint                     NumStrides,
+        uint                     RasterizedStream,
+        nint                     pClassLinkage,
+        nint*                    ppGeometryShader);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateGeometryShaderWithStreamOutput> D3D11_ID3D11Device_CreateGeometryShaderWithStreamOutput
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[14]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateComputeShader(
+        ID3D11Device* pDevice,
+        void*         pShaderBytecode,
+        nuint         BytecodeLength,
+        nint          pClassLinkage,
+        nint*         ppComputeShader);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateComputeShader> D3D11_ID3D11Device_CreateComputeShader
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[18]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateBlendState(
+        ID3D11Device*      pDevice,
+        D3D11_BLEND_DESC*  pBlendStateDesc,
+        nint*              ppBlendState);
+    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateBlendState> D3D11_ID3D11Device_CreateBlendState
+        (ID3D11Device* ptr_device)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[20]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_GetDevice(
+        ID3D11DeviceContext* pDeviceContext,
+        ID3D11Device**       ppDevice);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_GetDevice> D3D11_ID3D11DeviceContext_GetDevice
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[3]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_PSSetShaderResources(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumViews,
+        nint*                ppShaderResourceViews);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_PSSetShaderResources> D3D11_ID3D11DeviceContext_PSSetShaderResources
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[8]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_VSSetShader(
+        ID3D11DeviceContext* pDeviceContext,
+        nint                 pVertexShader,
+        nint                 ppClassInstances,
+        uint                 NumClassInstances);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_VSSetShader> D3D11_ID3D11DeviceContext_VSSetShader
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[11]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate HRESULT d_D3D11_ID3D11DeviceContext_Map(
@@ -227,92 +238,26 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[15]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_UpdateSubresource(
-        ID3D11DeviceContext* pDeviceContext,
-        ID3D11Resource*       pDstResource,
-        uint                 DstSubresource,
-        void*                pDstBox,
-        void*                pSrcData,
-        uint                 SrcRowPitch,
-        uint                 SrcDepthPitch);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_UpdateSubresource> D3D11_ID3D11DeviceContext_UpdateSubresource
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[48]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_IAGetInputLayout(
-        ID3D11DeviceContext* pDeviceContext,
-        nint*                ppInputLayout);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_IAGetInputLayout> D3D11_ID3D11DeviceContext_IAGetInputLayout
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[78]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_IAGetVertexBuffers(
+    public delegate void d_D3D11_ID3D11DeviceContext_PSSetConstantBuffers(
         ID3D11DeviceContext* pDeviceContext,
         uint                 StartSlot,
         uint                 NumBuffers,
-        ID3D11Buffer**       ppVertexBuffers,
+        nint*                ppConstantBuffers);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_PSSetConstantBuffers> D3D11_ID3D11DeviceContext_PSSetConstantBuffers
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[16]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_IASetVertexBuffers(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumBuffers,
+        nint*                ppVertexBuffers,
         uint*                pStrides,
         uint*                pOffsets);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_IAGetVertexBuffers> D3D11_ID3D11DeviceContext_IAGetVertexBuffers
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_IASetVertexBuffers> D3D11_ID3D11DeviceContext_IASetVertexBuffers
         (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[79]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11Buffer_GetDesc(
-        ID3D11Buffer*       pBuffer,
-        D3D11_BUFFER_DESC* pDesc);
-    public static FhMethodHandle<d_D3D11_ID3D11Buffer_GetDesc> D3D11_ID3D11Buffer_GetDesc
-        (ID3D11Buffer* ptr_buffer)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_buffer)->lpVtbl[10]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_VSGetConstantBuffers(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumBuffers,
-        ID3D11Buffer**       ppConstantBuffers);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_VSGetConstantBuffers> D3D11_ID3D11DeviceContext_VSGetConstantBuffers
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[72]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_VSGetShader(
-        ID3D11DeviceContext* pDeviceContext,
-        nint*                ppVertexShader,
-        nint                 ppClassInstances,
-        uint*                pNumClassInstances);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_VSGetShader> D3D11_ID3D11DeviceContext_VSGetShader
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[76]));
-
-    [StructLayout(LayoutKind.Sequential)]
-    public unsafe struct FfxSoDeclarationEntry
-    {
-        public uint  Stream;
-        public byte* SemanticName;
-        public uint  SemanticIndex;
-        public byte  StartComponent;
-        public byte  ComponentCount;
-        public byte  OutputSlot;
-    }
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateGeometryShaderWithStreamOutput(
-        ID3D11Device*            pDevice,
-        void*                    pShaderBytecode,
-        nuint                    BytecodeLength,
-        FfxSoDeclarationEntry*   pSODeclaration,
-        uint                     NumEntries,
-        uint*                    pBufferStrides,
-        uint                     NumStrides,
-        uint                     RasterizedStream,
-        nint                     pClassLinkage,
-        nint*                    ppGeometryShader);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateGeometryShaderWithStreamOutput> D3D11_ID3D11Device_CreateGeometryShaderWithStreamOutput
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[14]));
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[18]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11DeviceContext_GSSetShader(
@@ -325,6 +270,59 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[23]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_IASetPrimitiveTopology(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 Topology);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_IASetPrimitiveTopology> D3D11_ID3D11DeviceContext_IASetPrimitiveTopology
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[24]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_OMSetRenderTargets(
+        ID3D11DeviceContext*     pDeviceContext,
+        uint                     NumViews,
+        ID3D11RenderTargetView** ppRenderTargetViews,
+        ID3D11DepthStencilView*  pDepthStencilView);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMSetRenderTargets> D3D11_ID3D11DeviceContext_OMSetRenderTargets
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[33]));
+
+    // Bot: The other way render targets get bound. Unhooked, a single call through it would leave the
+    // shadowed target stale for every draw after.
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 NumRTVs,
+        nint*                ppRenderTargetViews,
+        nint                 pDepthStencilView,
+        uint                 UAVStartSlot,
+        uint                 NumUAVs,
+        nint*                ppUnorderedAccessViews,
+        uint*                pUAVInitialCounts);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews> D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[34]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_OMSetBlendState(
+        ID3D11DeviceContext* pDeviceContext,
+        nint                 pBlendState,
+        float*               BlendFactor,
+        uint                 SampleMask);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMSetBlendState> D3D11_ID3D11DeviceContext_OMSetBlendState
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[35]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_OMSetDepthStencilState(
+        ID3D11DeviceContext* pDeviceContext,
+        nint                 pDepthStencilState,
+        uint                 StencilRef);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMSetDepthStencilState> D3D11_ID3D11DeviceContext_OMSetDepthStencilState
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[36]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11DeviceContext_SOSetTargets(
         ID3D11DeviceContext* pDeviceContext,
         uint                 NumBuffers,
@@ -333,178 +331,6 @@ internal static unsafe class FfxD3D11Calls
     public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_SOSetTargets> D3D11_ID3D11DeviceContext_SOSetTargets
         (ID3D11DeviceContext* ptr_device_context)
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[37]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_GSGetShader(
-        ID3D11DeviceContext* pDeviceContext,
-        nint*                ppGeometryShader,
-        nint                 ppClassInstances,
-        uint*                pNumClassInstances);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_GSGetShader> D3D11_ID3D11DeviceContext_GSGetShader
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[82]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_IAGetPrimitiveTopology(
-        ID3D11DeviceContext* pDeviceContext,
-        uint*                pTopology);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_IAGetPrimitiveTopology> D3D11_ID3D11DeviceContext_IAGetPrimitiveTopology
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[83]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_PSGetShaderResources(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumViews,
-        nint*                ppShaderResourceViews);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_PSGetShaderResources> D3D11_ID3D11DeviceContext_PSGetShaderResources
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[73]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_PSGetConstantBuffers(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumBuffers,
-        ID3D11Buffer**       ppConstantBuffers);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_PSGetConstantBuffers> D3D11_ID3D11DeviceContext_PSGetConstantBuffers
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[77]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_PSGetShader(
-        ID3D11DeviceContext* pDeviceContext,
-        nint*                ppPixelShader,
-        nint                 ppClassInstances,
-        uint*                pNumClassInstances);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_PSGetShader> D3D11_ID3D11DeviceContext_PSGetShader
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[74]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11View_GetResource(nint pView, nint* ppResource);
-    public static FhMethodHandle<d_D3D11_ID3D11View_GetResource> D3D11_ID3D11View_GetResource
-        (nint ptr_view)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_view)->lpVtbl[7]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11Texture2D_GetDesc(nint pTexture, D3D11_TEXTURE2D_DESC* pDesc);
-    public static FhMethodHandle<d_D3D11_ID3D11Texture2D_GetDesc> D3D11_ID3D11Texture2D_GetDesc
-        (nint ptr_texture)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_texture)->lpVtbl[10]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateComputeShader(
-        ID3D11Device* pDevice,
-        void*         pShaderBytecode,
-        nuint         BytecodeLength,
-        nint          pClassLinkage,
-        nint*         ppComputeShader);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateComputeShader> D3D11_ID3D11Device_CreateComputeShader
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[18]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateShaderResourceView(
-        ID3D11Device*   pDevice,
-        ID3D11Resource* pResource,
-        void*           pDesc,
-        nint*           ppSRView);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateShaderResourceView> D3D11_ID3D11Device_CreateShaderResourceView
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[7]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11Device_CreateUnorderedAccessView(
-        ID3D11Device*   pDevice,
-        ID3D11Resource* pResource,
-        void*           pDesc,
-        nint*           ppUAView);
-    public static FhMethodHandle<d_D3D11_ID3D11Device_CreateUnorderedAccessView> D3D11_ID3D11Device_CreateUnorderedAccessView
-        (ID3D11Device* ptr_device)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device)->lpVtbl[8]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_CSSetShader(
-        ID3D11DeviceContext* pDeviceContext,
-        nint                 pComputeShader,
-        nint                 ppClassInstances,
-        uint                 NumClassInstances);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSSetShader> D3D11_ID3D11DeviceContext_CSSetShader
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[69]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_CSSetShaderResources(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumViews,
-        nint*                ppShaderResourceViews);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSSetShaderResources> D3D11_ID3D11DeviceContext_CSSetShaderResources
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[67]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumUAVs,
-        nint*                ppUnorderedAccessViews,
-        uint*                pUAVInitialCounts);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews> D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[68]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_CSSetConstantBuffers(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumBuffers,
-        nint*                ppConstantBuffers);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSSetConstantBuffers> D3D11_ID3D11DeviceContext_CSSetConstantBuffers
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[71]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_CSGetShader(
-        ID3D11DeviceContext* pDeviceContext,
-        nint*                ppComputeShader,
-        nint                 ppClassInstances,
-        uint*                pNumClassInstances);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSGetShader> D3D11_ID3D11DeviceContext_CSGetShader
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[107]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_CSGetShaderResources(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumViews,
-        nint*                ppShaderResourceViews);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSGetShaderResources> D3D11_ID3D11DeviceContext_CSGetShaderResources
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[105]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_CSGetUnorderedAccessViews(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumUAVs,
-        nint*                ppUnorderedAccessViews);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSGetUnorderedAccessViews> D3D11_ID3D11DeviceContext_CSGetUnorderedAccessViews
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[106]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_CSGetConstantBuffers(
-        ID3D11DeviceContext* pDeviceContext,
-        uint                 StartSlot,
-        uint                 NumBuffers,
-        nint*                ppConstantBuffers);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSGetConstantBuffers> D3D11_ID3D11DeviceContext_CSGetConstantBuffers
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[109]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11DeviceContext_Dispatch(
@@ -516,45 +342,13 @@ internal static unsafe class FfxD3D11Calls
         (ID3D11DeviceContext* ptr_device_context)
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[41]));
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct FfxBufferSrvDesc
-    {
-        public DXGI_FORMAT Format;
-        public uint        ViewDimension; // D3D11_SRV_DIMENSION_BUFFEREX = 11
-        public uint        FirstElement;
-        public uint        NumElements;
-        public uint        Flags;         // D3D11_BUFFEREX_SRV_FLAG_RAW = 1
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct FfxTexture2DUavDesc
-    {
-        public DXGI_FORMAT Format;
-        public uint        ViewDimension; // D3D11_UAV_DIMENSION_TEXTURE2D = 4
-        public uint        MipSlice;
-        public uint        Unused0;
-        public uint        Unused1;
-    }
-
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11DeviceChild_GetPrivateData(
-        nint         pDeviceChild,
-        System.Guid* guid,
-        uint*        pDataSize,
-        void*        pData);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceChild_GetPrivateData> D3D11_ID3D11DeviceChild_GetPrivateData
-        (nint ptr_device_child)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_child)->lpVtbl[4]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate HRESULT d_D3D11_ID3D11DeviceChild_SetPrivateData(
-        nint         pDeviceChild,
-        System.Guid* guid,
-        uint         DataSize,
-        void*        pData);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceChild_SetPrivateData> D3D11_ID3D11DeviceChild_SetPrivateData
-        (nint ptr_device_child)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_child)->lpVtbl[5]));
+    public delegate void d_D3D11_ID3D11DeviceContext_RSSetState(
+        ID3D11DeviceContext* pDeviceContext,
+        nint                 pRasterizerState);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_RSSetState> D3D11_ID3D11DeviceContext_RSSetState
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[43]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11DeviceContext_CopySubresourceRegion(
@@ -579,4 +373,235 @@ internal static unsafe class FfxD3D11Calls
     public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CopyResource> D3D11_ID3D11DeviceContext_CopyResource
         (ID3D11DeviceContext* ptr_device_context)
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[47]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_UpdateSubresource(
+        ID3D11DeviceContext* pDeviceContext,
+        ID3D11Resource*      pDstResource,
+        uint                 DstSubresource,
+        void*                pDstBox,
+        void*                pSrcData,
+        uint                 SrcRowPitch,
+        uint                 SrcDepthPitch);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_UpdateSubresource> D3D11_ID3D11DeviceContext_UpdateSubresource
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[48]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_ClearRenderTargetView(
+        ID3D11DeviceContext*    pDeviceContext,
+        ID3D11RenderTargetView* pRenderTargetView,
+        float*                  ColorRGBA);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_ClearRenderTargetView> D3D11_ID3D11DeviceContext_ClearRenderTargetView
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[50]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_ClearDepthStencilView(
+        ID3D11DeviceContext*    pDeviceContext,
+        ID3D11DepthStencilView* pDepthStencilView,
+        uint                    ClearFlags,
+        float                   Depth,
+        byte                    Stencil);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_ClearDepthStencilView> D3D11_ID3D11DeviceContext_ClearDepthStencilView
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[53]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CSSetShaderResources(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumViews,
+        nint*                ppShaderResourceViews);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSSetShaderResources> D3D11_ID3D11DeviceContext_CSSetShaderResources
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[67]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumUAVs,
+        nint*                ppUnorderedAccessViews,
+        uint*                pUAVInitialCounts);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews> D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[68]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CSSetShader(
+        ID3D11DeviceContext* pDeviceContext,
+        nint                 pComputeShader,
+        nint                 ppClassInstances,
+        uint                 NumClassInstances);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSSetShader> D3D11_ID3D11DeviceContext_CSSetShader
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[69]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CSSetConstantBuffers(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumBuffers,
+        nint*                ppConstantBuffers);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSSetConstantBuffers> D3D11_ID3D11DeviceContext_CSSetConstantBuffers
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[71]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_VSGetConstantBuffers(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumBuffers,
+        ID3D11Buffer**       ppConstantBuffers);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_VSGetConstantBuffers> D3D11_ID3D11DeviceContext_VSGetConstantBuffers
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[72]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_PSGetShaderResources(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumViews,
+        nint*                ppShaderResourceViews);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_PSGetShaderResources> D3D11_ID3D11DeviceContext_PSGetShaderResources
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[73]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_IAGetInputLayout(
+        ID3D11DeviceContext* pDeviceContext,
+        nint*                ppInputLayout);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_IAGetInputLayout> D3D11_ID3D11DeviceContext_IAGetInputLayout
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[78]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_GSGetShader(
+        ID3D11DeviceContext* pDeviceContext,
+        nint*                ppGeometryShader,
+        nint                 ppClassInstances,
+        uint*                pNumClassInstances);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_GSGetShader> D3D11_ID3D11DeviceContext_GSGetShader
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[82]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_OMGetRenderTargets(
+        ID3D11DeviceContext*     pDeviceContext,
+        uint                     NumViews,
+        ID3D11RenderTargetView** ppRenderTargetViews,
+        ID3D11DepthStencilView** ppDepthStencilView);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMGetRenderTargets> D3D11_ID3D11DeviceContext_OMGetRenderTargets
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[89]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_OMGetBlendState(
+        ID3D11DeviceContext* pDeviceContext,
+        nint*                ppBlendState,
+        float*               BlendFactor,
+        uint*                pSampleMask);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMGetBlendState> D3D11_ID3D11DeviceContext_OMGetBlendState
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[91]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_OMGetDepthStencilState(
+        ID3D11DeviceContext* pDeviceContext,
+        nint*                ppDepthStencilState,
+        uint*                pStencilRef);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_OMGetDepthStencilState> D3D11_ID3D11DeviceContext_OMGetDepthStencilState
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[92]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CSGetShaderResources(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumViews,
+        nint*                ppShaderResourceViews);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSGetShaderResources> D3D11_ID3D11DeviceContext_CSGetShaderResources
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[105]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CSGetUnorderedAccessViews(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumUAVs,
+        nint*                ppUnorderedAccessViews);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSGetUnorderedAccessViews> D3D11_ID3D11DeviceContext_CSGetUnorderedAccessViews
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[106]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CSGetShader(
+        ID3D11DeviceContext* pDeviceContext,
+        nint*                ppComputeShader,
+        nint                 ppClassInstances,
+        uint*                pNumClassInstances);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSGetShader> D3D11_ID3D11DeviceContext_CSGetShader
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[107]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_CSGetConstantBuffers(
+        ID3D11DeviceContext* pDeviceContext,
+        uint                 StartSlot,
+        uint                 NumBuffers,
+        nint*                ppConstantBuffers);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_CSGetConstantBuffers> D3D11_ID3D11DeviceContext_CSGetConstantBuffers
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[109]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11View_GetResource(nint pView, nint* ppResource);
+    public static FhMethodHandle<d_D3D11_ID3D11View_GetResource> D3D11_ID3D11View_GetResource
+        (nint ptr_view)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_view)->lpVtbl[7]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11BlendState_GetDesc(nint pBlendState, D3D11_BLEND_DESC* pDesc);
+    public static FhMethodHandle<d_D3D11_ID3D11BlendState_GetDesc> D3D11_ID3D11BlendState_GetDesc
+        (nint ptr_blend_state)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_blend_state)->lpVtbl[7]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DepthStencilState_GetDesc(
+        nint pDepthStencilState, D3D11_DEPTH_STENCIL_DESC* pDesc);
+    public static FhMethodHandle<d_D3D11_ID3D11DepthStencilState_GetDesc> D3D11_ID3D11DepthStencilState_GetDesc
+        (nint ptr_depth_stencil_state)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_depth_stencil_state)->lpVtbl[7]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11RasterizerState_GetDesc(nint pRasterizerState, D3D11_RASTERIZER_DESC* pDesc);
+    public static FhMethodHandle<d_D3D11_ID3D11RasterizerState_GetDesc> D3D11_ID3D11RasterizerState_GetDesc
+        (nint ptr_rasterizer_state)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_rasterizer_state)->lpVtbl[7]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11Buffer_GetDesc(
+        ID3D11Buffer*      pBuffer,
+        D3D11_BUFFER_DESC* pDesc);
+    public static FhMethodHandle<d_D3D11_ID3D11Buffer_GetDesc> D3D11_ID3D11Buffer_GetDesc
+        (ID3D11Buffer* ptr_buffer)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_buffer)->lpVtbl[10]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11Texture2D_GetDesc(nint pTexture, D3D11_TEXTURE2D_DESC* pDesc);
+    public static FhMethodHandle<d_D3D11_ID3D11Texture2D_GetDesc> D3D11_ID3D11Texture2D_GetDesc
+        (nint ptr_texture)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_texture)->lpVtbl[10]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_DXGI_IDXGIResource1_CreateSharedHandle(
+        nint    pDXGIResource1,
+        nint    pAttributes,
+        uint    dwAccess,
+        char*   lpName,
+        nint*   pHandle);
+    public static FhMethodHandle<d_DXGI_IDXGIResource1_CreateSharedHandle> DXGI_IDXGIResource1_CreateSharedHandle
+        (nint ptr_dxgi_resource1)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_dxgi_resource1)->lpVtbl[13]));
 }

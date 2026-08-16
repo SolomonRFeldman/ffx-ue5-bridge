@@ -11,7 +11,6 @@ internal sealed unsafe class SceneMaterialColourCapture
 
     private readonly uint _slotCount;
 
-    // Filled per draw from ConstantBufferShadow, uploaded once at publish.
     private byte[]? _colourStaging;
     private byte[]? _scalarStaging;
     private byte[]? _animStaging;
@@ -147,8 +146,6 @@ internal sealed unsafe class SceneMaterialColourCapture
         }
     }
 
-    // One UpdateSubresource per buffer for the whole frame. The per-draw CopySubresourceRegion this
-    // replaces cost ~2.7us apiece in driver command and barrier overhead, for sixteen bytes.
     public void Upload(ID3D11DeviceContext* deviceContext, uint slotCount)
     {
         uint used = slotCount < _slotCount ? slotCount : _slotCount;

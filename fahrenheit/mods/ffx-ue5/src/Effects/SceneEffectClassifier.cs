@@ -63,10 +63,8 @@ internal sealed unsafe class SceneEffectClassifier
         }
     }
 
-    public SceneEffectDraw Classify(ID3D11DeviceContext* deviceContext, in SceneDrawState state)
+    public SceneEffectDraw Classify(in SceneDrawState state, nint depthStencilState)
     {
-        if (deviceContext == null) return SceneEffectDraw.None;
-
         if (!_pixelShaders.TryGetValue(
                 state.PixelShader, out (FfxEffectVariant Variant, int ArtworkRegister) pixel))
             return SceneEffectDraw.None;
@@ -75,7 +73,7 @@ internal sealed unsafe class SceneEffectClassifier
         if (!screenSpace && !_worldSpaceVertexShaders.Contains(state.VertexShader))
             return SceneEffectDraw.None;
 
-        if (!TestsWithoutWriting(deviceContext)) return SceneEffectDraw.None;
+        if (!TestsWithoutWriting(depthStencilState)) return SceneEffectDraw.None;
 
         if (!state.IsBlending) return SceneEffectDraw.None;
 
@@ -94,24 +92,16 @@ internal sealed unsafe class SceneEffectClassifier
 
     // Bot: FFX writes depth even for blended character surfaces, so the absent depth write is what
     // separates effects from ordinary translucency.
-    private static bool TestsWithoutWriting(ID3D11DeviceContext* deviceContext)
+    private static bool TestsWithoutWriting(nint depthStencilState)
     {
-        nint state      = 0;
-        uint stencilRef = 0;
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMGetDepthStencilState(deviceContext)
-            .fnptr!(deviceContext, &state, &stencilRef);
-
         // Bot: Null is the D3D default state, which both tests and writes.
-        if (state == 0) return false;
+        if (depthStencilState == 0) return false;
 
-        try
-        {
-            D3D11_DEPTH_STENCIL_DESC desc = default;
-            FfxD3D11Calls.D3D11_ID3D11DepthStencilState_GetDesc(state).fnptr!(state, &desc);
+        D3D11_DEPTH_STENCIL_DESC desc = default;
+        FfxD3D11Calls.D3D11_ID3D11DepthStencilState_GetDesc(depthStencilState)
+            .fnptr!(depthStencilState, &desc);
 
-            return desc.DepthEnable
-                && desc.DepthWriteMask == D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ZERO;
-        }
-        finally { FfxD3D11Calls.ComRelease(state).fnptr!(state); }
+        return desc.DepthEnable
+            && desc.DepthWriteMask == D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ZERO;
     }
 }
