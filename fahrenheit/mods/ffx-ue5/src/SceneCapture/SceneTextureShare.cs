@@ -11,10 +11,12 @@ namespace FfxUe5;
 // refreshed while still drawn and evicted once stale. Ids are never reused.
 internal sealed unsafe class SceneTextureShare
 {
-    private const int MaxSharedTextures = 512;
+    private const int MaxSharedTextures = 2048;
 
     private const uint EvictAfterUnseenFrames = 1800;
     private const uint EvictionSweepIntervalFrames = 300;
+
+    private const uint CapWarningIntervalFrames = 300;
 
     private const uint RefreshIntervalFrames = 60;
 
@@ -34,6 +36,10 @@ internal sealed unsafe class SceneTextureShare
     private readonly HashSet<int> _failedTextureIds = new();
 
     private uint _frameIndex;
+
+    private uint _capWarningFrame;
+    private int  _capWarnings;
+    private int  _unsharedSinceWarning;
 
     public SceneTextureShare(FhLogger logger) => _logger = logger;
 
@@ -64,6 +70,7 @@ internal sealed unsafe class SceneTextureShare
 
         if (_entries.Count >= MaxSharedTextures && !EvictLeastRecentlySeen())
         {
+            WarnCapReached(textureId);
             return;
         }
 
@@ -72,7 +79,7 @@ internal sealed unsafe class SceneTextureShare
 
         if (sourceDesc.Width == 0 || sourceDesc.Height == 0 || sourceDesc.ArraySize != 1 || sourceDesc.SampleDesc.Count != 1)
         {
-            // Bot: Named rather than silently dropped: an unshared effect texture renders black, which
+            // Bot: Named rather than silently dropped: an unshared effect texture renders white, which
             // reads as a shading bug rather than a missing texture.
             _logger.Warning(
                 $"[scene-share] texture {textureId} not shareable: {sourceDesc.Width}x{sourceDesc.Height} " +
@@ -127,6 +134,22 @@ internal sealed unsafe class SceneTextureShare
             LastSeenFrame = _frameIndex,
             LastCopyFrame = _frameIndex,
         };
+    }
+
+    private void WarnCapReached(int textureId)
+    {
+        _unsharedSinceWarning++;
+
+        if (_capWarnings > 0 && _frameIndex - _capWarningFrame < CapWarningIntervalFrames) return;
+
+        _logger.Warning(
+            $"[texture-share] {MaxSharedTextures}-texture cap reached with every entry drawn this frame, so " +
+            $"nothing is evictable; {_unsharedSinceWarning} draw(s) since the last report go unshared and " +
+            $"render white, most recently texture {textureId}");
+
+        _capWarningFrame = _frameIndex;
+        _capWarnings++;
+        _unsharedSinceWarning = 0;
     }
 
     private void EvictStale()
