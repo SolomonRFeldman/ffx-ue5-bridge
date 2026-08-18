@@ -36,6 +36,17 @@ public:
 
         FFXEffectDraw Effect;
 
+        // Bot: The draw's own blend equation; Effect.Blend is meaningless without a shading model.
+        EFFXEffectBlend BlendEquation = EFFXEffectBlend::None;
+
+        // Bot: Composited by FFXEffectRenderer's pass; NDC vertices must not be sectioned as world.
+        bool IsCustomPassDraw() const
+        {
+            return Effect.IsEffect()
+                || MainShader == EFFXMainShader::Prerendered
+                || MainShader == EFFXMainShader::Chry0shadow;
+        }
+
         EFFXMainShader MainShader = EFFXMainShader::Unknown;
 
         FLinearColor MaterialColour = FLinearColor::White;
@@ -104,6 +115,17 @@ public:
 
         // Bot: Changes when FFX releases the scene these draws belong to; static meshes drop with it.
         int32 SceneGeneration = 0;
+
+        // Bot: The backdrop layers' clip z back to view distance, ndc = B - A/d, off FFX's
+        // scene.ViewProjection2; absent in a frame that drew no layers.
+        struct FBackdropDepth
+        {
+            float A = 0.0f;
+            float B = 0.0f;
+            bool  bHasValues = false;
+        };
+
+        FBackdropDepth BackdropDepth;
 
         // Bot: Static geometry lives in its own region of the vertex space, written once per scene.
         // Indices are global; subtract the base.

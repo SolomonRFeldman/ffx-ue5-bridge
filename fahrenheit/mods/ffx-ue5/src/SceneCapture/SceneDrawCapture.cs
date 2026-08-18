@@ -41,6 +41,11 @@ internal sealed unsafe class SceneDrawCapture
     private readonly GeometryVerdictGate _verdictGate;
     private readonly SceneCameraCapture _camera = new();
     private readonly SceneDrawRecordBuilder _recordBuilder;
+    private readonly BackdropDepthCapture _backdropDepth;
+    private readonly SceneFramePublisher _publisher;
+
+    // Bot: Latched per scene: the first shadow of a scene can precede its first backdrop layer.
+    private int _backdropSceneGeneration = -1;
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
@@ -50,8 +55,6 @@ internal sealed unsafe class SceneDrawCapture
 
     private CaptureState _state = CaptureState.Idle;
     private uint _appendOffset;
-
-    private readonly Dictionary<nint, int> _renderTargetCounts = new();
 
     private readonly Dictionary<(nint VertexBuffer, uint Start, uint Count, int BaseVertex), SceneBlendMode>
         _capturedRangesThisFrame = new();
@@ -83,6 +86,9 @@ internal sealed unsafe class SceneDrawCapture
         _recordBuilder = new SceneDrawRecordBuilder(
             _pipeline, _blendClassifier, _cullClassifier, _mainResolver, _materialParameters,
             _materialSlots, _materialProbe, _textureShare, _geometryIdentity);
+        _backdropDepth = new BackdropDepthCapture(_shadow);
+        _publisher = new SceneFramePublisher(
+            _sharedBuffer, _buffers, _materialColourCapture, _camera, _staticLedger);
     }
 
     // Bot: Game-function hooks install at load rather than when the device appears.
@@ -152,10 +158,12 @@ internal sealed unsafe class SceneDrawCapture
         _staticLedger.BeginFrame();
 
         _sharedBuffer.SceneGeneration = _sceneGeneration.Current;
+        _sharedBuffer.BackdropDepth = _backdropDepth.Current;
         _records.Clear();
         _capturedRangesThisFrame.Clear();
         _appendOffset  = 0;
         _camera.BeginFrame();
+        _backdropDepth.BeginFrame();
         _state = CaptureState.Capturing;
     }
 
@@ -206,10 +214,20 @@ internal sealed unsafe class SceneDrawCapture
         SceneDrawState state = SceneDrawState.From(_pipeline, pixelShader);
         if (state.VertexShader == 0) return false;
 
+        // Bot: A backdrop layer's TEXCOORD1 is a 512x448 card-space position, not a world one,
+        // so it and the shadow replayed over it are captured in clip space like an effect.
+        FfxMainShader main = _mainResolver.Resolve(pixelShader);
+
+        bool backdrop = main == FfxMainShader.Prerendered;
+        if (backdrop) _backdropSceneGeneration = _sceneGeneration.Current;
+
+        bool shadow = main == FfxMainShader.Chry0shadow
+                   && _sceneGeneration.Current == _backdropSceneGeneration;
+
         // Bot: Settled: replay the record. The camera still comes from this draw's cb0 - a frame of
         // only settled draws must not freeze it.
         var settledKey = (_pipeline.VertexBuffer, startIndexLocation, indexCount, baseVertexLocation);
-        if (_staticLedger.TryGetSettled(settledKey, out SceneDrawRecord? settled))
+        if (!backdrop && !shadow && _staticLedger.TryGetSettled(settledKey, out SceneDrawRecord? settled))
         {
             _records.Add(settled with
             {
@@ -229,22 +247,33 @@ internal sealed unsafe class SceneDrawCapture
             // register, so the capture declaration depends on the answer.
             SceneEffectDraw effect = _effectClassifier.Classify(state, _pipeline.DepthStencilState);
 
-            if (!effect.IsEffect && _effectClassifier.IsEffectPixelShader(pixelShader)) return false;
+            if (!effect.IsEffect && !backdrop && !shadow && _effectClassifier.IsEffectPixelShader(pixelShader))
+                return false;
+
+            bool clipSpaceCapture = effect.IsEffect || backdrop || shadow;
 
             _bytecodeByVertexShader.TryGetValue(state.VertexShader, out byte[]? bytecode);
+
+            if (backdrop) _backdropDepth.CaptureFrom(_pipeline.PixelConstantBuffer, bytecode);
+
+            SoCaptureKind captureKind = backdrop ? SoCaptureKind.Backdrop
+                                       : shadow ? SoCaptureKind.Shadow
+                                       : effect.IsEffect ? SoCaptureKind.Effect
+                                       : SoCaptureKind.Scene;
+
             if (!_shaderCache.TryGetOrCreate(
                     device, state.VertexShader, bytecode ?? Array.Empty<byte>(),
-                    effect.IsEffect, out SoCaptureLayout layout))
+                    captureKind, out SoCaptureLayout layout))
                 return false;
 
             if (!_buffers.EnsureStreamOutBuffer(device)) return false;
-            if (effect.IsEffect && !_buffers.EnsureZeroBuffer(device)) return false;
+            if (clipSpaceCapture && !_buffers.EnsureZeroBuffer(device)) return false;
 
             _geometryIdentity.NoteBoundVertexBuffer(_pipeline.VertexBuffer);
 
             // Bot: Effects never resolve to a PMesh and are never static; only scene draws take a verdict.
             bool staticGeometry = false;
-            if (!effect.IsEffect)
+            if (!clipSpaceCapture)
             {
                 switch (_verdictGate.Decide(_pipeline.VertexBuffer))
                 {
@@ -269,9 +298,10 @@ internal sealed unsafe class SceneDrawCapture
 
             // Bot: The effect capture shader drops whole triangles, so its reserved tail goes
             // unwritten; the scene path's pass-through emits every vertex and needs no fill.
-            if (effect.IsEffect) _buffers.ZeroFillStreamRegion(deviceContext, appendAt, requiredBytes);
+            if (clipSpaceCapture) _buffers.ZeroFillStreamRegion(deviceContext, appendAt, requiredBytes);
 
-            _camera.CaptureFrom(deviceContext);
+            // Bot: scene.ViewProjection is orthographic while a backdrop layer is being drawn.
+            if (!backdrop && !shadow) _camera.CaptureFrom(deviceContext);
 
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext)
                 .fnptr!(deviceContext, layout.GeometryShader, 0, 0);
@@ -284,7 +314,7 @@ internal sealed unsafe class SceneDrawCapture
             nint boundVertexBuffer = _pipeline.VertexBuffer;
             SceneBlendMode blendMode = _blendClassifier.Classify(state);
 
-            if (!effect.IsEffect)
+            if (!clipSpaceCapture)
             {
                 var drawIdentity = (boundVertexBuffer, startIndexLocation, indexCount, baseVertexLocation);
                 if (_capturedRangesThisFrame.TryGetValue(drawIdentity, out SceneBlendMode existingMode))
@@ -327,73 +357,9 @@ internal sealed unsafe class SceneDrawCapture
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext).fnptr!(deviceContext, 0, null, null);
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext).fnptr!(deviceContext, 0, 0, 0);
 
-        PublishToSharedBuffer(deviceContext);
+        _publisher.Publish(deviceContext, _records, _appendOffset);
         _blendClassifier.EndFrame(_records.Count);
         _state = CaptureState.Idle;
-    }
-
-    private void PublishToSharedBuffer(ID3D11DeviceContext* deviceContext)
-    {
-        if (_buffers.StreamOut == null || (_appendOffset == 0 && _records.Count == 0)) return;
-
-        ID3D11Device* device = null;
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
-        if (device == null) return;
-
-        try
-        {
-            if (!_sharedBuffer.EnsureCreated(device)) return;
-
-            // Bot: Only the run captured this frame; static texels keep their positions afterwards.
-            if (_staticLedger.PackVertexCount > 0)
-            {
-                _sharedBuffer.PublishStaticVertices(
-                    deviceContext, _buffers.StreamOut,
-                    _staticLedger.PackFirstVertex, _staticLedger.PackVertexCount, _materialColourCapture);
-            }
-
-            _materialColourCapture.Upload(deviceContext, (uint)_records.Count);
-
-            uint vertexCount = _appendOffset / CanonicalVertex.StrideBytes;
-            _sharedBuffer.Publish(deviceContext, _buffers.StreamOut, vertexCount, DominantTargetRecords(),
-                                  _camera.ConstantBuffer, _materialColourCapture);
-
-            _camera.ReleaseAfterPublish();
-        }
-        finally
-        {
-            FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
-        }
-    }
-
-    // Bot: Only the render target most draws went to is published; the rest are offscreen passes.
-    private List<SceneDrawRecord> DominantTargetRecords()
-    {
-        _renderTargetCounts.Clear();
-        foreach (SceneDrawRecord record in _records)
-        {
-            _renderTargetCounts[record.RenderTarget] = _renderTargetCounts.GetValueOrDefault(record.RenderTarget) + 1;
-        }
-
-        nint dominantTarget = 0;
-        int dominantCount = 0;
-        foreach ((nint target, int count) in _renderTargetCounts)
-        {
-            if (count > dominantCount)
-            {
-                dominantCount  = count;
-                dominantTarget = target;
-            }
-        }
-
-        if (dominantCount == _records.Count) return _records;
-
-        var published = new List<SceneDrawRecord>(dominantCount);
-        foreach (SceneDrawRecord record in _records)
-        {
-            if (record.RenderTarget == dominantTarget) published.Add(record);
-        }
-        return published;
     }
 
     private static bool TryGetStreamedVertexCount(uint topology, uint indexCount, out uint vertexCount)

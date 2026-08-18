@@ -1,4 +1,6 @@
 #include "FFXBridgeComponent.h"
+
+#include "FFXBridgeCameraComponent.h"
 #include "UiCapture/FFXBridgeHud.h"
 #include "SceneCapture/FFXSceneGeometryComponent.h"
 #include "SceneCapture/FFXWorldTransform.h"
@@ -85,7 +87,7 @@ void UFFXBridgeComponent::EnsureCamera()
 
     if (bAutoCreateCamera)
     {
-        TargetCamera = NewObject<UCameraComponent>(Owner, TEXT("FFXBridgeCamera"));
+        TargetCamera = NewObject<UFFXBridgeCameraComponent>(Owner, TEXT("FFXBridgeCamera"));
         TargetCamera->SetupAttachment(Owner->GetRootComponent());
         TargetCamera->RegisterComponent();
         TargetCamera->SetActive(true);
@@ -140,14 +142,14 @@ void UFFXBridgeComponent::DriveCamera()
             StreamCameraRevision = Camera.GetRevision();
             ApplyCameraSample(ConvertCameraSample(
                 Camera.GetViewForward(), Camera.GetViewUp(), Camera.GetEyePosition(),
-                Camera.GetProjectionM00()));
+                Camera.GetProjectionM00(), Camera.GetProjectionOffset()));
         }
     }
 }
 
 UFFXBridgeComponent::FCameraSample UFFXBridgeComponent::ConvertCameraSample(
     const FVector& ViewForward, const FVector& ViewUp, const FVector& EyePosition,
-    double ProjectionM00) const
+    double ProjectionM00, const FVector2D& ProjectionOffset) const
 {
     constexpr float DirectionSign = FFXWorldTransform::DirectionSign;
 
@@ -163,6 +165,8 @@ UFFXBridgeComponent::FCameraSample UFFXBridgeComponent::ConvertCameraSample(
         ? static_cast<float>(2.0 * FMath::RadiansToDegrees(FMath::Atan(1.0 / ProjectionM00)))
         : 0.0f;
 
+    Sample.ProjectionOffset = ProjectionOffset;
+
     return Sample;
 }
 
@@ -173,6 +177,20 @@ void UFFXBridgeComponent::ApplyCameraSample(const FCameraSample& Sample)
     if (Sample.FieldOfView > 0.0f)
     {
         TargetCamera->SetFieldOfView(Sample.FieldOfView);
+    }
+
+    if (UFFXBridgeCameraComponent* Bridge = Cast<UFFXBridgeCameraComponent>(TargetCamera))
+    {
+        Bridge->SetProjectionOffset(Sample.ProjectionOffset);
+    }
+    else if (!Sample.ProjectionOffset.IsZero() && !bWarnedProjectionOffsetUnsupported)
+    {
+        bWarnedProjectionOffsetUnsupported = true;
+        UE_LOG(LogTemp, Warning,
+            TEXT("FFXBridge: the level's camera is a plain UCameraComponent, so FFX's off-centre ")
+            TEXT("projection (%f, %f) cannot be applied; the scene will skew against the backdrop ")
+            TEXT("as the camera pans. Use UFFXBridgeCameraComponent."),
+            Sample.ProjectionOffset.X, Sample.ProjectionOffset.Y);
     }
 }
 

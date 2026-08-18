@@ -31,6 +31,8 @@ internal sealed unsafe class SceneDrawTableEncoder
     private const uint SegmentIdTableTexel = EffectTableTexel + SceneGeometrySharedBuffer.MaxDraws / EffectsPerTexel;
     private const uint SceneGenerationTexel = SegmentIdTableTexel + SceneGeometrySharedBuffer.MaxDraws / SegmentIdsPerTexel;
 
+    private const uint BackdropDepthTexel = SceneGenerationTexel + 1;
+
     private int[]? _materialSlots;
 
     // Per draw: which anim table slot the draw uses, -1 for none. All reused across frames.
@@ -45,7 +47,8 @@ internal sealed unsafe class SceneDrawTableEncoder
         IReadOnlyList<SceneDrawRecord> draws,
         uint vertexCount,
         uint frameSerial,
-        int sceneGeneration)
+        int sceneGeneration,
+        BackdropDepth backdropDepth)
     {
         int drawCount = Math.Min(draws.Count, (int)SceneGeometrySharedBuffer.MaxDraws);
         int texelCount = 1 + drawCount * (int)TexelsPerDraw;
@@ -105,11 +108,13 @@ internal sealed unsafe class SceneDrawTableEncoder
 
             segmentIdTable[i] = draw.SegmentId;
 
-            // Bot: Blend bits 0-2, shading model 3-8, screen-space 9, soft-particle present 10.
+            // Bot: Blend bits 0-2, shading model 3-8, screen-space 9, soft-particle present 10,
+            // the draw's own blend equation 11-13 (read separately - a backdrop has no model).
             effectTable[i] = (int)draw.Effect.Blend
                            | ((int)draw.Effect.Variant << 3)
                            | (draw.Effect.IsScreenSpace ? 1 << 9 : 0)
-                           | (draw.HasSoftParticle ? 1 << 10 : 0);
+                           | (draw.HasSoftParticle ? 1 << 10 : 0)
+                           | (((int)draw.BlendEquation & 0x7) << 11);
         }
 
         UploadRowZeroRegion(deviceContext, packTexture, 0, texelCount, rowZero);
@@ -135,6 +140,10 @@ internal sealed unsafe class SceneDrawTableEncoder
         }
 
         UploadRowZeroRegion(deviceContext, packTexture, (int)SceneGenerationTexel, 1, [ sceneGeneration, 0, 0, 0 ]);
+
+        UploadRowZeroRegion(
+            deviceContext, packTexture, (int)BackdropDepthTexel, 1,
+            [ backdropDepth.A, backdropDepth.B, backdropDepth.HasValues ? 1.0f : 0.0f, 0.0f ]);
     }
 
     public void UploadMaterialSlots(

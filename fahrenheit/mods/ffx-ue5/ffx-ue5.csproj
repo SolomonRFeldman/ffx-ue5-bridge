@@ -27,12 +27,22 @@
          depending on d3dcompiler at runtime or a loose file next to the DLL. The .cso is a build
          artifact compiled from the .hlsl below and is not source-controlled - the .hlsl is the only
          source of truth, so the two cannot drift. -->
+    <!-- Bot: One pass-through per vertex-output layout: stage linkage is positional, so a family
+         whose registers are ordered differently needs its own shader. -->
+    <ItemGroup>
+        <CaptureShader Include="shaders\EffectCapture.hlsl" />
+        <CaptureShader Include="shaders\BackdropCapture.hlsl" />
+        <CaptureShader Include="shaders\ShadowCapture.hlsl" />
+    </ItemGroup>
+
+    <!-- Bot: Enumerated via the item list, not a glob - the .cso files do not exist yet when a
+         clean build evaluates this group. -->
     <ItemGroup>
         <EmbeddedResource Include="shaders\SceneGeometryPack.cso">
             <LogicalName>SceneGeometryPack.cso</LogicalName>
         </EmbeddedResource>
-        <EmbeddedResource Include="shaders\EffectCapture.cso">
-            <LogicalName>EffectCapture.cso</LogicalName>
+        <EmbeddedResource Include="@(CaptureShader->'shaders\%(Filename).cso')">
+            <LogicalName>%(Filename).cso</LogicalName>
         </EmbeddedResource>
     </ItemGroup>
 
@@ -61,17 +71,17 @@
               Command="&quot;$(PackShaderCompiler)&quot; /nologo /T cs_5_0 /E main /O3 /Fo shaders\SceneGeometryPack.cso shaders\SceneGeometryPack.hlsl" />
     </Target>
 
-    <!-- Bot: gs_4_0, not 5_0: it is linked against the game's own SM4 vertex shaders. -->
-    <Target Name="CompileEffectCaptureShader"
+    <!-- Bot: gs_4_0, not 5_0 - they are linked against the game's own SM4 vertex shaders. -->
+    <Target Name="CompileCaptureShaders"
             BeforeTargets="PrepareForBuild"
             DependsOnTargets="LocatePackShaderCompiler"
-            Inputs="shaders\EffectCapture.hlsl"
-            Outputs="shaders\EffectCapture.cso">
+            Inputs="@(CaptureShader)"
+            Outputs="@(CaptureShader->'shaders\%(Filename).cso')">
         <Error Condition="'$(PackShaderCompiler)' == ''"
-               Text="fxc.exe not found under 'Windows Kits\10\bin\*\x64'. Install the Windows SDK, or compile it manually: fxc /T gs_4_0 /E main /O3 /Fo shaders\EffectCapture.cso shaders\EffectCapture.hlsl" />
-        <Message Importance="high" Text="  Compiling EffectCapture.hlsl with $(PackShaderCompiler)" />
+               Text="fxc.exe not found under &apos;Windows Kits\10\bin\*\x64&apos;. Install the Windows SDK, or compile each manually: fxc /T gs_4_0 /E main /O3 /Fo shaders\&lt;name&gt;.cso shaders\&lt;name&gt;.hlsl" />
+        <Message Importance="high" Text="  Compiling %(CaptureShader.Filename).hlsl with $(PackShaderCompiler)" />
         <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
-              Command="&quot;$(PackShaderCompiler)&quot; /nologo /T gs_4_0 /E main /O3 /Fo shaders\EffectCapture.cso shaders\EffectCapture.hlsl" />
+              Command="&quot;$(PackShaderCompiler)&quot; /nologo /T gs_4_0 /E main /O3 /Fo shaders\%(CaptureShader.Filename).cso shaders\%(CaptureShader.Filename).hlsl" />
     </Target>
 
     <ItemGroup>

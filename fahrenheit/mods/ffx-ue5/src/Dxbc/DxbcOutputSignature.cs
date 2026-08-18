@@ -10,6 +10,9 @@ internal sealed class DxbcOutputElement
     public required string SemanticName   { get; init; }
     public required uint   SemanticIndex  { get; init; }
 
+    // Bot: Vertex-to-geometry linkage is by register, not by semantic.
+    public required uint   Register       { get; init; }
+
     public required byte StartComponent { get; init; }
     public required byte ComponentCount { get; init; }
 }
@@ -110,6 +113,7 @@ internal static class DxbcOutputSignature
 
             uint nameOffset      = BinaryPrimitives.ReadUInt32LittleEndian(element[fieldBase..]);
             uint semanticIndex   = BinaryPrimitives.ReadUInt32LittleEndian(element[(fieldBase + 4)..]);
+            uint registerIndex   = BinaryPrimitives.ReadUInt32LittleEndian(element[(fieldBase + 16)..]);
             byte declaredMask    = element[fieldBase + 20];
             byte neverWrittenMask = element[fieldBase + 21];
 
@@ -132,6 +136,7 @@ internal static class DxbcOutputSignature
             {
                 SemanticName    = semanticName,
                 SemanticIndex   = semanticIndex,
+                Register        = registerIndex,
                 StartComponent  = startComponent,
                 ComponentCount  = componentCount,
             });

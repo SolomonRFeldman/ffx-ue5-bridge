@@ -28,6 +28,48 @@ namespace
         return Mirror ? Mirror->GetExternalTextureRHI() : FTextureRHIRef();
     }
 
+    // Bot: Batches an NDC card for FFXBackdrop.usf. Clip w rides in the colour slot's first
+    // component (1 for a backdrop); a zero w is the unwritten stream-output tail and truncates.
+    void CollectClipSpaceCard(
+        const FFXSceneGeometryStream::FFrame& Frame, const FDrawRange& Draw,
+        const FVector2f& DepthMapping, bool bShadow,
+        UFFXSceneMaterialBinder* MaterialBinder, FFXEffectRenderer::FFrameData& Data)
+    {
+        const int32 Usable = (static_cast<int32>(Draw.VertexCount) / 3) * 3;
+        if (Usable < 3) return;
+
+        FFXEffectRenderer::FBatch Batch;
+        Batch.FirstVertex    = Data.Vertices.Num();
+        Batch.bBackdrop      = !bShadow;
+        Batch.bShadow        = bShadow;
+        Batch.DepthMapping   = DepthMapping;
+        Batch.Blend          = Draw.BlendEquation;
+        Batch.AlphaThreshold = Draw.AlphaThreshold;
+        Batch.Colour         = Draw.MaterialColour;
+        Batch.Texture        = ResolveBatchTexture(MaterialBinder, Draw.TextureId);
+
+        for (int32 Index = 0; Index < Usable; ++Index)
+        {
+            const int32 Source = static_cast<int32>(Draw.FirstVertex) + Index;
+            const float ClipW  = Frame.Colors[Source].X;
+            if (!(FMath::Abs(ClipW) > 0.0f)) break;
+
+            const FVector3f& Clip = Frame.Positions[Source];
+
+            FFFXEffectVertex& Vertex = Data.Vertices.AddDefaulted_GetRef();
+            Vertex.Position = FVector3f(Clip.X / ClipW, Clip.Y / ClipW, Clip.Z / ClipW);
+            Vertex.Uv       = Frame.UVs[Source];
+            Vertex.Tint     = FLinearColor::White;
+        }
+
+        Batch.VertexCount = ((Data.Vertices.Num() - Batch.FirstVertex) / 3) * 3;
+        Data.Vertices.SetNum(Batch.FirstVertex + Batch.VertexCount);
+        if (Batch.VertexCount >= 3)
+        {
+            Data.Batches.Add(Batch);
+        }
+    }
+
     // Bot: A draw reserves stream-output room for every vertex it indexes, but the capture shader
     // drops whole triangles, and the mod zeroes the unwritten tail - which arrives here as w = 0.
     bool TryUnprojectCorner(
@@ -63,6 +105,12 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
 {
     FFXEffectRenderer::FFrameData Data;
     Data.DepthUnitScale = Camera.GetDepthUnitScale();
+    const FVector2f BackdropDepthMapping(Frame.BackdropDepth.A, Frame.BackdropDepth.B);
+
+    // Bot: A shadow is only replayed onto a painted backdrop; a 3D room gets UE5's own shadowing.
+    const bool bSceneHasBackdrop = Frame.BackdropDepth.bHasValues
+        && Frame.Draws.ContainsByPredicate([](const FDrawRange& D)
+           { return D.MainShader == EFFXMainShader::Prerendered; });
 
     const FQuat Rotation = FFXWorldTransform::Rotation();
     constexpr float PositionScale = FFXWorldTransform::PositionScale;
@@ -79,6 +127,26 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
 
     for (const FDrawRange& Draw : Frame.Draws)
     {
+        if (Draw.MainShader == EFFXMainShader::Prerendered)
+        {
+            if (Frame.BackdropDepth.bHasValues)
+            {
+                CollectClipSpaceCard(
+                    Frame, Draw, BackdropDepthMapping, /*bShadow*/ false, MaterialBinder, Data);
+            }
+            continue;
+        }
+
+        if (Draw.MainShader == EFFXMainShader::Chry0shadow)
+        {
+            if (bSceneHasBackdrop)
+            {
+                CollectClipSpaceCard(
+                    Frame, Draw, Camera.GetDepthMapping(), /*bShadow*/ true, MaterialBinder, Data);
+            }
+            continue;
+        }
+
         const FFXEffectDraw& Effect = Draw.Effect;
 
         if (!Effect.IsEffect()) continue;

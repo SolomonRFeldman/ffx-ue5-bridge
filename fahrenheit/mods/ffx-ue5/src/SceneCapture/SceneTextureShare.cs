@@ -28,6 +28,9 @@ internal sealed unsafe class SceneTextureShare
         public required nint SharedHandle;
         public uint LastSeenFrame;
         public uint LastCopyFrame;
+
+        // Bot: Render-target sources are redrawn per frame; the ordinary refresh interval is too slow.
+        public required bool Dynamic;
     }
 
     private readonly FhLogger _logger;
@@ -57,7 +60,7 @@ internal sealed unsafe class SceneTextureShare
         {
             entry.LastSeenFrame = _frameIndex;
 
-            if (_frameIndex - entry.LastCopyFrame >= RefreshIntervalFrames)
+            if (entry.Dynamic || _frameIndex - entry.LastCopyFrame >= RefreshIntervalFrames)
             {
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext)
                     .fnptr!(deviceContext, (ID3D11Resource*)entry.Clone, 0, 0, 0, 0, (ID3D11Resource*)sourceTexture, 0, null);
@@ -133,6 +136,7 @@ internal sealed unsafe class SceneTextureShare
             SharedHandle  = sharedHandle,
             LastSeenFrame = _frameIndex,
             LastCopyFrame = _frameIndex,
+            Dynamic       = (sourceDesc.BindFlags & D3D11_BIND_FLAG.D3D11_BIND_RENDER_TARGET) != 0,
         };
     }
 

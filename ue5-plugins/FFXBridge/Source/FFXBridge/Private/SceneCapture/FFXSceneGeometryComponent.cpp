@@ -105,7 +105,7 @@ void UFFXSceneGeometryComponent::RebuildFromFrame(const FFXSceneGeometryStream::
         const FFXSceneGeometryStream::FDrawRange& Draw = Frame.Draws[i];
 
         // Bot: The effect collector already took these. Sectioning them as well composites them twice.
-        if (Draw.Effect.IsEffect())
+        if (Draw.IsCustomPassDraw())
         {
             continue;
         }

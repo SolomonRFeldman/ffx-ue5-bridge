@@ -36,6 +36,14 @@ void FFXStreamCamera::Read(const float* CameraBlock)
         InverseViewProjection = ViewProjection.Inverse();
     }
 
+    // Bot: Two sign flips that cancel: FFX's M[2][3] is -1 where UE's is +1, and UE builds its
+    // frustum from Left = -1 + Offset, whose matrix element is the negated offset.
+    ProjectionOffset = FVector2D(Projection.M[2][0], Projection.M[2][1]);
+
+    // Bot: clip.z = z*M[2][2] + M[3][2] over clip.w = -z gives (a, b) = (-M[3][2], -M[2][2]).
+    DepthMapping = FVector2f(
+        static_cast<float>(-Projection.M[3][2]), static_cast<float>(-Projection.M[2][2]));
+
     ReadDepthUnitScale(Projection);
 
     ++Revision;

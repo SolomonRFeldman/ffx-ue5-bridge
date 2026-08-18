@@ -96,6 +96,10 @@ internal sealed unsafe class SceneDrawRecordBuilder
             BlendMode    = blendMode,
             MainShader   = mainShader,
             Effect       = effect,
+            BlendEquation = state.IsBlending
+                ? FfxEffectBlendTable.Classify(
+                    state.Blend.SrcBlend, state.Blend.DestBlend, state.Blend.BlendOp)
+                : FfxEffectBlend.None,
             MaterialSlot = materialSlot,
             HasAlphaThreshold = hasAlphaThreshold,
             HasSoftParticle = hasSoftParticle && materialSlot >= 0,

@@ -8,7 +8,7 @@ internal static class FfxAssetPath
 {
     private static readonly string[] TextureFileTypes = [".dds", ".phyre", ".swf", ".fgen", ".ico"];
 
-    private static readonly string[] UiArtFolders = ["/menu", "/font", "/flash", "/2d/"];
+    private static readonly string[] UiArtFolders = ["/menu", "/font", "/flash"];
 
     // FFX addresses one asset two ways - a batch names it "/FFX_Data/..." while the file it was
     // loaded from is "../../../FFX_Data/..." - so both are reduced to the identifying part.

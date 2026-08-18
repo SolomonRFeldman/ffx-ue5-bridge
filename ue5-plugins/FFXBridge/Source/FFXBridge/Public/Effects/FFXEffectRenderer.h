@@ -34,6 +34,16 @@ public:
         // Bot: Positions are already NDC - drawn with an identity transform rather than the view's.
         bool bScreenSpace = false;
 
+        bool bBackdrop = false;
+
+        bool bShadow = false;
+
+        // Bot: (a, b) of ndc = b - a/distance for whichever projection wrote this batch's z.
+        FVector2f DepthMapping = FVector2f::ZeroVector;
+
+        float        AlphaThreshold = 0.0f;
+        FLinearColor Colour         = FLinearColor::White;
+
         // Bot: Null until the shared texture resolves; the shader reads white in the meantime.
         FTextureRHIRef Texture;
 

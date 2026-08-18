@@ -1,0 +1,67 @@
+// Bot: Draws FFX's 2D backdrop layers and replayed chry0shadow decals as NDC cards. No UE5
+// material can write scene depth, so the layer's authored depth (scene.ViewProjection2's clip z)
+// is re-encoded through DepthMapping (ndc = B - A/distance, in terms of the captured z) and
+// DeviceZ (UE's own (M[2][2], M[3][2])). IsShadow is a uniform switch, matching FFXEffect.usf.
+
+#include "/Engine/Private/Common.ush"
+
+float2 FFXBackdropDepthMapping;
+
+// Bot: FFX units to UE centimetres, matching the scale baked into every other captured vertex.
+float FFXBackdropDistanceScale;
+
+float2 FFXBackdropDeviceZ;
+
+float FFXBackdropAlphaThreshold;
+
+float4 FFXBackdropColour;
+
+float FFXBackdropIsShadow;
+
+Texture2D    FFXBackdropTexture;
+SamplerState FFXBackdropSampler;
+
+struct FFXBackdropInterpolants
+{
+    float4 Position : SV_POSITION;
+    float2 Uv       : TEXCOORD0;
+};
+
+void MainVS(
+    in  float3 InPosition : ATTRIBUTE0,
+    in  float2 InUv       : ATTRIBUTE1,
+    in  float4 InTint     : ATTRIBUTE2,
+    out FFXBackdropInterpolants Output)
+{
+    // Bot: A vanishing denominator is the far plane; clamp rather than let it become NaN.
+    const float Denominator = FFXBackdropDepthMapping.y - InPosition.z;
+    const float Distance = FFXBackdropDepthMapping.x
+                         / (abs(Denominator) > 1e-9f ? Denominator : 1e-9f);
+
+    const float ViewDistance = max(Distance, 0.0f) * FFXBackdropDistanceScale;
+
+    const float DeviceZ = FFXBackdropDeviceZ.x
+                        + FFXBackdropDeviceZ.y / max(ViewDistance, 1e-4f);
+
+    // Bot: xy are already NDC and w is 1, so this is the final clip position with no transform.
+    Output.Position = float4(InPosition.xy, DeviceZ, 1.0f);
+    Output.Uv       = InUv;
+}
+
+float4 MainPS(FFXBackdropInterpolants Input) : SV_Target0
+{
+    // Bot: chry0shadow's own pixel shader flips V and emits black with the texture's alpha.
+    const bool bShadow = FFXBackdropIsShadow != 0.0f;
+
+    const float2 Uv = bShadow ? float2(Input.Uv.x, 1.0f - Input.Uv.y) : Input.Uv;
+    const float4 Texel = FFXBackdropTexture.Sample(FFXBackdropSampler, Uv);
+
+    if (bShadow)
+    {
+        return float4(0.0f, 0.0f, 0.0f, Texel.a * FFXBackdropColour.a);
+    }
+
+    clip(Texel.a - FFXBackdropAlphaThreshold);
+
+    return Texel * FFXBackdropColour;
+}

@@ -39,6 +39,8 @@ internal sealed unsafe class SceneGeometrySharedBuffer
 
     public int SceneGeneration { private get; set; } = 1;
 
+    public BackdropDepth BackdropDepth { private get; set; }
+
     public bool EnsureCreated(ID3D11Device* device) => _resources.EnsureCreated(device);
 
     public void Publish(
@@ -69,7 +71,8 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             UpdateParams(deviceContext, clampedCount, drawCount, cameraConstantBuffer != 0, firstVertex: 0);
 
             _encoder.EncodeRowZero(
-                deviceContext, _resources.PackTexture, draws, clampedCount, _frameSerial, SceneGeneration);
+                deviceContext, _resources.PackTexture, draws, clampedCount, _frameSerial, SceneGeneration,
+                BackdropDepth);
             _encoder.UploadMaterialSlots(deviceContext, materialColours, draws);
 
             // Bot: Enough threads for the draw table and the camera thread even when the frame has no

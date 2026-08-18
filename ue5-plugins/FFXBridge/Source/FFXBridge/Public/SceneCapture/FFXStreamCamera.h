@@ -21,6 +21,12 @@ public:
     // Bot: UE centimetres -> FFX near-plane units; zero when no usable near plane was derived.
     float GetDepthUnitScale() const { return DepthUnitScale; }
 
+    // Bot: FFX's asymmetric frustum, in UE's own sign convention; zero when centred.
+    const FVector2D& GetProjectionOffset() const { return ProjectionOffset; }
+
+    // Bot: (a, b) of ndc = b - a/distance for the scene projection.
+    const FVector2f& GetDepthMapping() const { return DepthMapping; }
+
     // Bot: Bumped on every read, so a consumer can tell a new camera from a repeat.
     int64 GetRevision() const { return Revision; }
 
@@ -31,6 +37,8 @@ private:
     FVector ViewForward   = FVector::ForwardVector;
     FVector EyePosition   = FVector::ZeroVector;
     double  ProjectionM00 = 0.0;
+    FVector2D ProjectionOffset = FVector2D::ZeroVector;
+    FVector2f DepthMapping = FVector2f::ZeroVector;
 
     FMatrix InverseViewProjection = FMatrix::Identity;
     bool    bHasInverseViewProjection = false;

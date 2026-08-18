@@ -32,6 +32,8 @@ namespace
     // Bot: Which set of assets is loaded; changes when a map or battle load releases the previous one.
     constexpr uint32 kSceneGenerationTexel = kSegmentIdTableTexel + kMaxDraws / kSegmentIdsPerTexel;
 
+    constexpr uint32 kBackdropDepthTexel = kSceneGenerationTexel + 1;
+
     // Slot layout: [id0..id3][id4,id5,-,-] then six (translate.xy, scale.xy) rects, then
     // [AlphaThreshold, layer1, layer2, layer3] and [layer4, layer5, layer6, -].
     void ReadAnimLayers(
@@ -158,6 +160,11 @@ bool FFXSceneFrameParser::Parse(
 
     FFrame& Target = OutFrame;
     Target.SceneGeneration = SceneGeneration;
+
+    const FLinearColor& BackdropTexel = Texels[kBackdropDepthTexel];
+    Target.BackdropDepth.A = BackdropTexel.R;
+    Target.BackdropDepth.B = BackdropTexel.G;
+    Target.BackdropDepth.bHasValues = BackdropTexel.B != 0.0f;
     Target.Draws.Reset(DrawCount);
 
     uint32 RejectedRanges = 0;
@@ -201,6 +208,9 @@ bool FFXSceneFrameParser::Parse(
             (&Texels[kEffectTableTexel + d / kEffectsPerTexel].R)[d % kEffectsPerTexel]);
 
         Range.Effect = FFXEffectDraw::FromWireBits(EffectBits, Scalars);
+
+        // Bot: Not FromWireBits - it drops entries with no shading model, which a backdrop never has.
+        Range.BlendEquation = static_cast<EFFXEffectBlend>((EffectBits >> 11) & 0x7u);
 
         Range.SegmentId = static_cast<int32>(
             (&Texels[kSegmentIdTableTexel + d / kSegmentIdsPerTexel].R)[d % kSegmentIdsPerTexel]);

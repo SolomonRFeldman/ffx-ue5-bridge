@@ -43,11 +43,14 @@ private:
     UPROPERTY()
     TObjectPtr<UCameraComponent> TargetCamera;
 
+    bool bWarnedProjectionOffsetUnsupported = false;
+
     struct FCameraSample
     {
         FVector Position = FVector::ZeroVector;
         FQuat Rotation = FQuat::Identity;
         float FieldOfView = 0.0f;
+        FVector2D ProjectionOffset = FVector2D::ZeroVector;
     };
 
     APlayerController* GetPlayerController() const;
@@ -56,7 +59,8 @@ private:
     void ActivateCamera();
 
     FCameraSample ConvertCameraSample(const FVector& ViewForward, const FVector& ViewUp,
-                                      const FVector& EyePosition, double ProjectionM00) const;
+                                      const FVector& EyePosition, double ProjectionM00,
+                                      const FVector2D& ProjectionOffset) const;
 
     void DriveCamera();
 

@@ -10,6 +10,9 @@ internal sealed record SceneDrawRecord
     public required SceneBlendMode   BlendMode    { get; init; }
     public required FfxMainShader    MainShader   { get; init; }
     public required SceneEffectDraw  Effect       { get; init; }
+
+    // Bot: The draw's own D3D blend equation; Effect.Blend is meaningless without a shading model.
+    public required FfxEffectBlend   BlendEquation { get; init; }
     public required bool             HasSoftParticle { get; init; }
 
     public required int              MaterialSlot { get; init; }
