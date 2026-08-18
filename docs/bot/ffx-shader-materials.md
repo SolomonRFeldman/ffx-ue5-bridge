@@ -24,6 +24,22 @@ switch set in plaintext next to the effect path - `ALPHA_ENABLED`, `DOUBLE_SIDED
 `USE_CHARACTER_LIGHTING`, `SKINNING_ENABLED` and so on. The switches are compile-time defines, not
 runtime uniforms: two-sidedness and alpha testing are baked into which permutation the game picks.
 
+**The blend desc is authored nowhere on disk.** Searching all 793 files for a
+`D3D11_RENDER_TARGET_BLEND_DESC` as seven 32-bit fields finds no alpha (`1,5,6,1,5,6,1`), additive
+(`1,2,2,1,2,2,1`) or premultiplied (`1,2,6,1,2,6,1`) equation in *any* of them - including
+`vfxadditiveshader`, which is additive by definition. The control that makes that negative mean
+something is the rasterizer desc, which uses the same field width and *is* authored: every
+`DOUBLE_SIDED` permutation contains only `CULL_NONE` descs, and every single-sided one contains a
+`CULL_FRONT`. So a permutation's blend equation cannot be read from the shader set - it comes from
+the material in the map cluster, or from the runtime. Do not go looking for it here again.
+
+A map cluster (`map/<map>/<sub>/mdl/d3d11/<sub>.dae.phyre`) names every shader permutation it uses
+by full path - `PS3Data/Shaders/PhyreDefaultLitShader.fx#<MD5>` - alongside its mesh names
+(`…dae#polySurfaceShape57`), its material names (`…dae#colladafxShader19`, plus `-VertexColor`
+variants) and its texture paths. Besaid 00 uses 20 DefaultLit permutations, 2 UvAnimation and 4
+Water, out of the 793 shipped. The names are all in plaintext; the *links* between them are binary,
+so joining mesh to material to shader needs the cluster's own class/member schema parsed.
+
 `PEffect::m_effectFile` and `m_effectSource` are **empty at runtime** - the strings were stripped
 from the shipping build (see `fahrenheit-src/src/core/clustermap.cs`). The names only exist on disk,
 which is why identity is resolved offline rather than by asking the game.
@@ -183,6 +199,12 @@ it writes one draw's colour over another draw's vertex range, and the symptom is
 and characters rendering saturated red. **Consider generating these constants** the way the shader
 enum is generated.
 
+The vertex layout is duplicated across **four** places, not three: `TexelsPerVertex` in those same
+files plus `kExpectedStride` (32) in `FFXSceneFrameParser.cpp`, which the plugin checks the header
+against. That one does error, loudly - `Rejected header: stride=N (expected M)` every frame, with no
+geometry and no camera, since the camera rides in the frame that gets rejected. It is the first thing
+to grep for after any vertex-format change.
+
 ## What PhyreDefaultLitShader actually does
 
 What the look depends on, seen in `phyredefaultlitshader.fx#17e14d70…` (`DOUBLE_SIDED`, `RECEIVE_SHADOWS`,
@@ -298,6 +320,133 @@ dedicated component, no centroid sorting) and the variant lookup lands on `M_Wat
 That one line is the entire water feature on the code side. Water needs no capture-side work at
 all: the main-shader hash already names it, and `M_Water` reads nothing FFX sends.
 
+## How FFX blends terrain
+
+Measured from a Besaid group dump (71 groups), not inferred. There is no layer system, no splat map
+and no second texture: DefaultLit samples one texture. FFX lays a **second thin skin over the
+ground**, sampling the *same atlas* so it can pick up the neighbouring terrain's texels, and
+cross-fades it in with **per-vertex alpha**.
+
+The dump splits into three populations:
+
+| population | n | what it is |
+|---|---|---|
+| `opaque`, threshold 0 | 38 | base geometry |
+| `alphaTested`, threshold 0.5 | 11 | real cutouts - foliage cards |
+| `alphaTested`, threshold 0, translucent | 22 | the blend layer |
+
+18 of the 22 share their texture with an opaque group, and 19 are ground-hugging: Y extent 2-10% of
+their footprint (one is 0.52 tall over a 9.8 span). **20 of the 22 carry a 0.000 - 1.000 vertex-alpha
+ramp**; the two that read flat 1.0 are the vertical ones, standing objects rather than seam skins.
+
+Vertex alpha measures 0..1 globally, so scene `COLOR0.a` does **not** use the PS2 `0x80 = 1.0`
+convention the vfx tint does. It would need no scaling on the wire - but it is not on the wire:
+capture drops it (`ColorComponents = 3`) and the assembler substitutes 1.0, so every skin arrives
+fully opaque. That is why the skins render as solid squares standing off the ground. They always sat
+slightly above the terrain - that is how the trick avoids z-fighting - and in FFX their edges fade to
+nothing, so no edge is ever visible. At opacity 1 you see the sheet.
+
+Note FFX has **no lighting pass** - DefaultLit has no `dot(N,L)`, lighting is baked into `COLOR0.rgb`
+- so blending after lighting and before it are the same operation there. Under UE5's deferred
+renderer they are not. The pre-lighting analogue is a mesh decal, where the skin's albedo mixes into
+the g-buffer and one lighting pass covers the result; translucency gets the edges right and the
+lighting wrong (skin lit separately, no depth write, per-primitive sorting). **Both were tried and
+neither shipped** - see the two sections below before reaching for either again.
+
+### The sheet draw state, measured (2026-08-17)
+
+Read off the live `D3D11_DEPTH_STENCIL_DESC` / `D3D11_BLEND_DESC` / `D3D11_RASTERIZER_DESC` by
+`SceneStateProbe` (`FfxUe5.SceneCaptureModule.log`), not inferred. Every one of Besaid's 25
+classified sheets reported the same state:
+
+```
+DefaultLit depth(test=True write=True func=LESS_EQUAL)
+           blend(SRC_ALPHA/INV_SRC_ALPHA op=ADD mask=0xF)
+           bias(0 slope=0 clamp=0 cull=CULL_FRONT)
+```
+
+Three things follow:
+
+- **Sheets write depth.** They are genuine depth-writing surfaces to FFX, not overlays. In the same
+  log `Vfxadditive` and unnamed effect blobs come back `write=False`, so the absent depth write
+  really is what separates effects from ordinary scene translucency.
+- **Depth bias is 0 on every state object in the scene.** The "sits slightly above the ground"
+  offset is baked into vertex positions, so it survives capture. Nothing needs re-deriving.
+- The blend equation is a plain `SRC_ALPHA/INV_SRC_ALPHA` over. Consistent with the blend desc not
+  being authored on disk (above) - it comes from the runtime state object.
+
+The pixel shader agrees: alpha is the product of the texture's, `MaterialColour`'s, `COLOR0`'s and
+`clrScaleFactor`'s. **`clrScaleFactor` is not captured.** DefaultLit also writes MRT1 = `normalize(TEXCOORD6)`, a world normal.
+
+### Dead end (2026-08-17): terrain sheets as mesh decals
+
+Rendering sheets as mesh decals was built twice - whole sheets, then margins only - and abandoned.
+
+Mechanically the decal works: the classifier (`IsTerrainBlendSkin`, `FFXStaticMeshSet.cpp`) is
+static path, DefaultLit, translucent-routed, any vertex alpha <= 0.001, and it cleanly split
+Besaid's 26 transparent segments into 20 skins + 6 standing objects. `M_DefaultLit_Decal`
+(Deferred Decal domain) stamps correctly in an editor rig.
+
+**Why it cannot work**: a mesh decal rasterizes its own mesh (`MeshDecals.usf` transforms it
+through `TranslatedWorldToClip` plus a small `DecalDepthBias`), but in the g-buffer path it is then
+stencil-tested for equality against the `RECEIVE_DECAL` bit -
+`GetMeshDecalDepthStencilState`, `PostProcessMeshDecals.cpp:39`. Only opaque and masked base-pass
+geometry sets that bit. Over empty space the test fails and the fragment is discarded before it
+writes anything, so a decal can never *create* a pixel - only modify one. Any sheet area with
+nothing behind it renders as a hole. Symptom seen in-scene as missing terrain.
+
+The follow-on plan - split each sheet by vertex alpha into masked interiors plus decal margins -
+**was designed but never implemented, and the measurement that would have justified it came back
+against it.** Counting triangles whose three corners all read alpha >= 0.999 over 25 sheets gave
+**83 interior vs 577 margin**, with **11 sheets at zero interior** and none interior-majority.
+Caveat on that metric: several sheets are only 4-60 triangles, and on a mesh that coarse nearly
+every triangle touches a ramped edge, so it is a lower bound on opaque area rather than a measure
+of it. Redo as a per-vertex alpha histogram before trusting it either way.
+
+A dithered-mask crossfade was considered and rejected: its result depends on the temporal-AA
+resolve, and the project's AA direction is DLAA.
+
+### Why no draw-time approach works, and what ships instead
+
+Decals, translucency, the interior/margin split and RVT ground blending were all tried. They fail
+for one shared reason: **no UE5 primitive both writes depth and blends its colour with what is
+behind it.** The base pass does not blend; decals blend but write no depth and are stencil-gated to
+pixels other geometry wrote; translucency blends but never writes scene depth
+(`AllowTranslucentCustomDepthWrites` is *custom* depth). Exact mimicry is only available by
+replaying FFX's baked `COLOR0` unlit, which the project rejected in favour of UE5 lighting.
+
+RVT ground blending was additionally rejected because it is a top-down world-space projection and
+the scene contains near-vertical blend skins.
+
+**Shipping state**: sheets render as **plain opaque geometry**. Nothing classifies them any more -
+there is no sheet-specific code in the plugin, and `EVanillaVariant::Decal` was removed. They come
+out opaque because `COLOR0.a` never leaves the mod: `ColorComponents = 3` and the canonical vertex
+is back to 32 bytes, so the ramp that would fade their edges is not captured. Result: no holes,
+correct heights, hard colour seams where sheets overlap. That was accepted as good enough.
+
+The blend is expected to become moot rather than solved: the destination is mesh terrain painted by
+hand, keeping FFX's shape. Since the crossfade is output-merger blending - colour only, vertex
+positions untouched - the shape is fully recoverable and repainting deletes the problem. The real
+task there is merging sheets into one non-overlapping paintable surface with usable UVs, offline.
+
+### M_DefaultLit translucency: broken that day, cause unresolved (2026-08-17)
+
+Translucent instances of `M_DefaultLit` rendered **opaque** with the product chain on
+`MP_Opacity` and **invisible** with a literal Constant at 0.3, 0.7 and 1.0 alike - measured by
+pixel sampling on isolated editor planes - while identical setups on `M_ChrLit` worked (all 128
+material properties diff identical, graphs semantically identical). Two candidate causes, both
+unproven: damaged `.uasset` input state, or stale compiled shader permutations that survive
+`recompile` calls and instance reparenting within a session. A later "it's translucent now"
+sighting turned out to be the ChrLit-parented bridge instance, not evidence either way. The
+arbiter, whenever it matters again: a translucent instance parented **directly** to
+`M_DefaultLit` (e.g. the green `MIC_OpacityTestDirect` test plane) in a fresh editor session. If
+it transmits, blame stale shaders; if not, rebuild `M_DefaultLit` fresh - fresh builds wire
+opacity fine (the decal master proved that).
+
+Meanwhile `MI_DefaultLit_Translucent` is a **duplicate of `MI_ChrLit_Translucent`, parent
+`M_ChrLit`** - same `tex x VC x MC` colour and alpha math, anim layers idle at 0 - so everything
+resolving the translucent DefaultLit variant works regardless.
+
 ## Two-sidedness
 
 FFX **culls front faces, never back**. Across a full scene capture the only cull modes observed were
@@ -338,6 +487,11 @@ MI_<Main>_TwoSided                Masked,      2-sided
 MI_<Main>_Translucent             Translucent, 1-sided   (TranslucentOpacity = 1)
 MI_<Main>_Translucent_TwoSided    Translucent, 2-sided   (child of _Translucent)
 ```
+
+There was briefly a fifth variant, `M_<Main>_Decal` (Deferred Decal domain, a master because domain
+is not instance-overridable), serving the terrain blend skins. **`EVanillaVariant::Decal` was removed
+on 2026-08-17** when the decal approach was abandoned - see "Dead end: terrain sheets as mesh
+decals". The `M_DefaultLit_Decal` asset is still on disk but nothing in the plugin references it.
 
 Two-sidedness comes from `BasePropertyOverrides.bOverride_TwoSided` + `twoSided`, the same mechanism
 `MI_<Main>_Translucent` uses for `bOverride_BlendMode`. A MID created from one of these inherits the
@@ -495,10 +649,6 @@ sorting stays correct, and TAA resolves the dither into a soft edge. It requires
   already takes a slot. Worth doing when Ice or the vfx mains get an authored material - not before,
   since nothing consumes their textures today.
 
-- **`COLOR0.a` is dropped at capture** (`ColorComponents = 3`). FFX's alpha is
-  `texture.a × COLOR0.a × MaterialColour.a`; we use the first and third. Recovering it costs a
-  vertex-format change - the 32-byte vertex is full, so it needs a third texel (+50% geometry
-  bandwidth) or packing colour to RGBA8.
 - **The summon cutscene→battle transition breaks.** Reproduced on upstream Fahrenheit `main` with
   an empty `loadorder`, so it is neither this mod nor the fork.
 - **UvAnimation and Prerendered have no authored material** and fall through to `M_FFXBase`,

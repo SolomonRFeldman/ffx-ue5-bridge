@@ -62,3 +62,35 @@ plus `m_type`/`m_index`), and the rest of the clip/channel/binding graph. None o
 `.dae.phyre` cluster (see above) - it's static, from the class descriptor generation pass - but it
 means that once the actual animation-clip file is located, decoding it is a struct-field read, not
 a new binary format to reverse-engineer from scratch.
+
+## Which PMeshInstance fields are actually populated (measured 2026-08-16)
+
+Read live at the `renderMeshInstance` hook (`FFX.exe` RVA `0x1B9C30`) across 185 instances: the
+title screen, Besaid 02 and one character. `petypes.g.cs` names far more fields than the shipping
+build fills in, so this records which ones carry signal.
+
+**Usable:**
+
+| field | offset | what it says |
+|---|---|---|
+| `m_objID` | `+0x58` | per-scene slot index (`0x00`-`0x0E` on bsil02) for registered map objects; **`0xCDCDCDCD` on runtime clones**, which is how every skinned actor is drawn |
+| `m_animCt` | `+0x30` | non-zero on animated map objects |
+| `m_animID0..3` | `+0x34` | distinct per animated object (0-5 on bsil02) |
+| `m_mimeCt` | `+0x44` | morph count; tracks `m_animCt` exactly |
+| `m_dynamicMeshInstance` | `+0x18` | non-null on the same animated set, plus on clones |
+| `m_dObjFlag` | `+0x54` | `0x1` on the animated set, `0x100` on one group of four, else 0 - authored, not yet decoded |
+| `m_localToWorldMatrix` | `+0x04` | pointer to a `PMatrix4x3`; hash it to detect rigid motion in one frame |
+
+**Dead - read zero on all 185, so do not build on them:** `m_currentPose` (`+0x08`) is zero *even on
+a skinned character*, which was the control; `m_DObjKind` (`+0x4C`), `m_RotType` (`+0x50`) and
+`m_flags` (`+0x6C`) are zero everywhere.
+
+Of bsil02's 24 map instances, 6 carry `animCt`/`mimeCt`/`dynamicMesh` together and 18 carry none;
+no map instance's transform moved, while the character's and six unresolved actors' did. So
+"is this geometry static" is answerable per draw from the game's own bookkeeping, without watching
+vertices over time.
+
+Two traps. `m_name` reads back missing its first character (`cene0layer13Shape` for
+`scene0layer13Shape`), so never match it against a literal. And instance pointers sit above 2GB -
+compare them as `nuint`, because `nint` makes them negative and any `>= 0x10000` guard silently
+rejects every real object.
