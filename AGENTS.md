@@ -71,3 +71,5 @@ An exception is made for proof of concept exploratory work.
 
 # Other
 You do not know when day and night is. You do not know my timezone. The ffx logs are in UTC.
+
+The docs/bot directory and comments marked with "Bot: " are written by bots, hardly trustworthy.
