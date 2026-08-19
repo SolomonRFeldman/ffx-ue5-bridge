@@ -29,12 +29,16 @@ public class FFXBridge : ModuleRules
             "AssetRegistry",
         });
 
-        // Bot: level creation (duplicating the SceneTemplate level) is editor-only.
+        // Bot: level creation (duplicating the SceneTemplate level) and proxy import are editor-only.
         if (Target.bBuildEditor)
         {
             PrivateDependencyModuleNames.AddRange(new string[]
             {
                 "AssetTools",
+                "UnrealEd",
+                "ToolMenus",
+                "Slate",
+                "SlateCore",
             });
         }
 

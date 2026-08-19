@@ -13,6 +13,7 @@ namespace FfxUe5;
 public sealed unsafe class SceneCaptureModule : FhModule
 {
     private readonly SceneDrawCapture _capture;
+    private readonly SuppressionChannel _suppression = new();
 
     public SceneCaptureModule()
     {
@@ -22,6 +23,7 @@ public sealed unsafe class SceneCaptureModule : FhModule
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
         _capture.Install(this);
+        _suppression.Open(_logger);
 
         FhApi.Events.Common.Rendering.DrawIndexed.subscribe(on_draw_indexed);
         FhApi.Events.Common.Rendering.VertexShaderCreated.subscribe(on_vertex_shader_created);
@@ -68,6 +70,8 @@ public sealed unsafe class SceneCaptureModule : FhModule
 
     private void on_post_update(UpdateLoopEventArgs e)
     {
+        if (_suppression.TryReadSnapshot(out var entries)) _capture.ApplySuppression(entries);
+
         _capture.AdvanceLifecycle();
     }
 }

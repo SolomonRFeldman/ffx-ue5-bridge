@@ -40,6 +40,9 @@ internal sealed unsafe class SceneGeneration
         Current++;
     }
 
+    /// <summary>Bot: Forces a bump next frame.</summary>
+    public void Bump() => _released = true;
+
     private static FhMethodHandle<d_ReleaseCluster> Handle
         => new(new FhMethodLocation("FFX.exe", ReleaseClusterRva));
 

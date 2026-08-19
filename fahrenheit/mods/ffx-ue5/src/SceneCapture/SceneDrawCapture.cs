@@ -117,6 +117,13 @@ internal sealed unsafe class SceneDrawCapture
         _materialProbe.OnTextureCreated(e);
     }
 
+    // Bot: The flush makes meshes suppressed mid-scene disappear instead of lingering as stale builds.
+    public void ApplySuppression(IReadOnlyList<(string Cluster, string Shape)> entries)
+    {
+        _geometryIdentity.SetSuppression(entries);
+        _sceneGeneration.Bump();
+    }
+
     public void OnPlatformBound(FhModule owner, PlatformBoundEventArgs e)
     {
         var deviceContext = (ID3D11DeviceContext*)e.DeviceContext;
@@ -227,6 +234,9 @@ internal sealed unsafe class SceneDrawCapture
 
         bool shadow = main == FfxMainShader.Chry0shadow
                    && _sceneGeneration.Current == _backdropSceneGeneration;
+
+        // Bot: A suppressed identity stops being captured; the game still draws it natively.
+        if (_geometryIdentity.IsSuppressed(_pipeline.VertexBuffer)) return false;
 
         // Bot: Settled: replay the record. The camera still comes from this draw's cb0 - a frame of
         // only settled draws must not freeze it.

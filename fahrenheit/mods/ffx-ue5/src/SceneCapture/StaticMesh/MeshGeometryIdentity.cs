@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -44,6 +45,9 @@ internal sealed unsafe class MeshGeometryIdentity
 
     private readonly Dictionary<nint, MeshAsset> _assetByMesh = new();
 
+    private readonly List<(string Cluster, string Shape)> _suppressionEntries = new();
+    private readonly HashSet<nint> _suppressedMeshes = new();
+
     private readonly Dictionary<nint, HashSet<(nint Mesh, int Segment)>> _claimsByBuffer = new();
 
     private readonly HashSet<nint> _walkedMeshes = new();
@@ -80,6 +84,51 @@ internal sealed unsafe class MeshGeometryIdentity
         }
 
         _assetByMesh[mesh] = new MeshAsset(clusterPath, shapeName);
+
+        if (MatchesSuppression(clusterPath, shapeName)) _suppressedMeshes.Add(mesh);
+    }
+
+    public void SetSuppression(IReadOnlyList<(string Cluster, string Shape)> entries)
+    {
+        _suppressionEntries.Clear();
+        _suppressionEntries.AddRange(entries);
+        _suppressedMeshes.Clear();
+
+        foreach ((nint mesh, MeshAsset asset) in _assetByMesh)
+        {
+            if (MatchesSuppression(asset.Cluster, asset.Shape)) _suppressedMeshes.Add(mesh);
+        }
+    }
+
+    public bool IsSuppressed(nint vertexBuffer)
+    {
+        if (_suppressedMeshes.Count == 0) return false;
+        if (!_claimsByBuffer.TryGetValue(vertexBuffer, out HashSet<(nint Mesh, int Segment)>? claims)) return false;
+
+        foreach ((nint mesh, int _) in claims)
+        {
+            if (_suppressedMeshes.Contains(mesh)) return true;
+        }
+
+        return false;
+    }
+
+    // Bot: Render-time name reads drop the leading character, so the truncated form matches too.
+    // Entry rooms are level-name keys ('map/bsil/bsil05'), embedded as a path segment in the
+    // room's cluster paths under every address scheme the game uses.
+    private bool MatchesSuppression(string clusterPath, string shapeName)
+    {
+        foreach ((string level, string shape) in _suppressionEntries)
+        {
+            if (shape != shapeName && (shape.Length < 2 || shape[1..] != shapeName)) continue;
+
+            if (($"/{clusterPath}").Contains($"/{level}/", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void Observe(nint mesh, MeshInstanceClass instance)
@@ -98,7 +147,8 @@ internal sealed unsafe class MeshGeometryIdentity
         if (_walkedMeshes.Add(mesh)) Walk(mesh);
     }
 
-    /// <summary>Bot: Drops everything learned; called when FFX releases a cluster.</summary>
+    /// <summary>Bot: Drops everything learned; called when FFX releases a cluster. Suppression
+    /// entries survive - recycled mesh addresses re-match as they re-describe.</summary>
     public void Reset()
     {
         _classByMesh.Clear();
@@ -107,6 +157,7 @@ internal sealed unsafe class MeshGeometryIdentity
         _claimsByBuffer.Clear();
         _walkedMeshes.Clear();
         _idByMesh.Clear();
+        _suppressedMeshes.Clear();
     }
 
     /// <summary>

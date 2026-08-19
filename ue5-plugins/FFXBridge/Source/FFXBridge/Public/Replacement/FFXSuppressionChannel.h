@@ -1,0 +1,21 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "FFXSharedMemoryChannel.h"
+
+// Bot: Publishes the suppression set to the mod over MMF as a versioned snapshot: a seqlock
+// version (odd while writing), entry count, then u16-length-prefixed UTF-8 (cluster path,
+// shape name) pairs. Republished whole on every edit; the mod re-reads on version change.
+class FFXBRIDGE_API FFXSuppressionChannel
+{
+public:
+    static constexpr const TCHAR* ChannelName = TEXT("FFX_UE5_Suppression");
+    static constexpr int32 ChannelSize = 256 * 1024;
+
+    // Bot: Each pair is (cluster path, shape name).
+    bool Publish(const TArray<TPair<FString, FString>>& Shapes);
+
+private:
+    FFXSharedMemoryChannel Channel;
+    uint32 Version = 0;
+};
