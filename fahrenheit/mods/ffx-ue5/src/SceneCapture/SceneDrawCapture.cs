@@ -156,6 +156,7 @@ internal sealed unsafe class SceneDrawCapture
 
         _verdictGate.OnFrame();
         _staticLedger.BeginFrame();
+        FfxUiRooms.OnFrame(_sceneGeneration.Current);
 
         _sharedBuffer.SceneGeneration = _sceneGeneration.Current;
         _sharedBuffer.BackdropDepth = _backdropDepth.Current;
@@ -217,6 +218,9 @@ internal sealed unsafe class SceneDrawCapture
         // Bot: A backdrop layer's TEXCOORD1 is a 512x448 card-space position, not a world one,
         // so it and the shadow replayed over it are captured in clip space like an effect.
         FfxMainShader main = _mainResolver.Resolve(pixelShader);
+
+        // Bot: A UI room's prerendered layers are interface, replayed by the UI mirror.
+        if (main == FfxMainShader.Prerendered && FfxUiRooms.UiScreenActive) return false;
 
         bool backdrop = main == FfxMainShader.Prerendered;
         if (backdrop) _backdropSceneGeneration = _sceneGeneration.Current;

@@ -59,7 +59,8 @@ internal sealed unsafe class UiDrawFilter
 
         // A draw sampling interface art is UI whatever drew it. The shader name reaches glyphs,
         // which carry no nameable texture at all.
-        bool mirror = SamplesUiArt(boundAssets) || MenuMains.Contains(main);
+        bool mirror = SamplesUiArt(boundAssets) || MenuMains.Contains(main)
+                   || (main == FfxMainShader.Prerendered && FfxUiRooms.UiScreenActive);
 
         // FFX's UI shaders are the blobs the table drops or compiles into the exe, so a shader that
         // does resolve - ChrLit, Brokenscreen - is known to be something else.
