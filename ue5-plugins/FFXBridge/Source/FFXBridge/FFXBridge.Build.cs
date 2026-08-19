@@ -16,9 +16,7 @@ public class FFXBridge : ModuleRules
             "RHI",
             "RenderCore",
             "ProceduralMeshComponent",
-            "FFXBridgeShaders",   // Bot: global shader types, registered at PostConfigInit
-
-            // Bot: Runtime UStaticMesh builds for captured static geometry.
+            "FFXBridgeShaders",
             "MeshDescription",
             "StaticMeshDescription",
             "PhysicsCore",
@@ -28,7 +26,17 @@ public class FFXBridge : ModuleRules
         PrivateDependencyModuleNames.AddRange(new string[]
         {
             "Renderer",
+            "AssetRegistry",
         });
+
+        // Bot: level creation (duplicating the SceneTemplate level) is editor-only.
+        if (Target.bBuildEditor)
+        {
+            PrivateDependencyModuleNames.AddRange(new string[]
+            {
+                "AssetTools",
+            });
+        }
 
         // Bot: FPostProcessingInputs lives in Renderer/Internal, not Private.
         PrivateIncludePaths.AddRange(new string[]
