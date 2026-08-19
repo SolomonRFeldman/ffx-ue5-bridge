@@ -45,6 +45,7 @@ FFXScreenFilter FFXScreenFilterChannel::ReadRecord(uint32 Index) const
 
     FFXScreenFilter Filter;
     Filter.Mode     = static_cast<EFFXScreenFilterMode>(Channel.ReadByte(At + 0));
+    Filter.bEnded   = Channel.ReadByte(At + 1) != 0;
     Filter.Duration = Channel.ReadInt16(At + 2);
     return Filter;
 }

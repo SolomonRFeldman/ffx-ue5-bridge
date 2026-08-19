@@ -25,6 +25,13 @@ void FFXScreenFade::Handle(const FFXScreenFilter& Filter)
     if (!IsFade(Filter.Mode))
         return;
 
+    if (Filter.bEnded)
+    {
+        Alpha = FromAlpha = ToAlpha = 0.0f;
+        Elapsed = Duration = 0.0f;
+        return;
+    }
+
     Colour = FadeColour(Filter.Mode);
 
     FromAlpha = Alpha;
@@ -38,7 +45,6 @@ void FFXScreenFade::Handle(const FFXScreenFilter& Filter)
     }
 }
 
-// A finished fade holds its coverage until the next fade replaces it.
 void FFXScreenFade::Tick(float DeltaSeconds)
 {
     if (Elapsed >= Duration)

@@ -6,8 +6,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Publishes each FFX screen filter as it starts, so UE5 runs it on its own clock. Every mode is
-// published verbatim; UE5 handles the ones it can render and ignores the rest.
+// Publishes each FFX screen filter as it starts and ends, so UE5 runs it on its own clock. Every
+// mode is published verbatim; UE5 handles the ones it can render and ignores the rest.
 [FhLoad(FhGameId.FFX)]
 public sealed class ScreenFilterModule : FhModule
 {
@@ -60,21 +60,26 @@ public sealed class ScreenFilterModule : FhModule
         bool was_running = _running[slot];
         _running[slot] = is_running;
 
-        if (!is_running) return;
+        if (!is_running)
+        {
+            if (was_running) publish(_filters[slot], ScreenFilterEvent.Ended);
+            return;
+        }
 
         ScreenFilterSlot previous = _filters[slot];
         _filters[slot] = current;
 
-        if (!was_running || is_restart(previous, current)) publish(current);
+        if (!was_running || is_restart(previous, current)) publish(current, ScreenFilterEvent.Started);
     }
 
     // Duration's meaning is mode-dependent - a fade's length in frames, a blur's amount - so it is
-    // published raw for the handler to read. Byte 1 is padding, to keep Duration aligned.
-    private void publish(ScreenFilterSlot filter)
+    // published raw for the handler to read.
+    private void publish(ScreenFilterSlot filter, ScreenFilterEvent kind)
     {
         int at = OffsetRecords + (int)(_writeCount % RecordCapacity) * RecordStride;
 
         _channel.WriteByte (at + 0, (byte)filter.Mode);
+        _channel.WriteByte (at + 1, (byte)kind);
         _channel.WriteInt16(at + 2, filter.Duration);
 
         // Written last, so a reader never pairs a new count with a half-written record.
