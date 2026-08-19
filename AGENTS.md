@@ -63,7 +63,7 @@ Once mappings and function calls are mapped out in Ghidra, update fahrenheit-src
 Follow Object Oriented Programming, Single Responsibility Principle, Composition over Inheritance, Dependency Injection, self describing code, with proper variable and method names, rather then comments etc.
 
 99% of comments should be short and concise class descriptions. Otherwise comments should only be used for truly unintuitive or reverse engineered arbitrary code.
-If you do add comments, prefix them with "Bot: ".
+If you do add comments, prefix them with "Bot: ". Do not write comments about historical issues that are no longer relevant, ex: "X was here, but we moved it cause of Y".
 
 Clean up loggers after a feature is code complete and tested.
 
