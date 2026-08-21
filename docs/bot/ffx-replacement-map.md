@@ -139,6 +139,32 @@ Therefore the streaming rule is **match the cover window, never block**:
   FFX uses natively, so UE5 is never slower than the game. Suppression cannot race level loads:
   the set is global and independent of them.
 
+## Authoring: transient level import
+
+Decided 2026-08-19, first slice built the same day. Marking assets replaced happens against a
+**transient editor import of the room's source geometry**, not against the live mirror — the mirror
+stays uncoupled from dev-time tasks, and capture-sourced snapshots would inherit FFX's culling and
+the actor stream. The geometry is read on demand from
+the room file the player's own game loads:
+
+- UE5 editor asks for a room over the `FFX_UE5_LevelExtract` MMF; the mod force-loads the map
+  cluster via `ClusterManager::loadPCluster` (works from anywhere, title screen included), captures
+  vertex/index bytes off `CreateBuffer` during the load, correlates them to PMesh segments by the
+  data block's `m_buffers.m_u` out-slot address, and writes a flat `FXLV` payload (positions,
+  normals, colours, uvs, indices per segment; objects keyed by instance name). The cluster is
+  released afterwards.
+- The walk enumerates the cluster's own instances, so actors never appear and culling is
+  irrelevant — the room is complete, with authored normals the SO stream cannot carry.
+- Everything lives in the mod (`src/LevelExtract/`); always on — idle cost is one MMF poll per
+  tick and a disarmed bool check per CreateBuffer. The only fahrenheit-src addition is
+  `FhClusterMap.objects_of`, the inverse of `try_get_source`.
+- UE5 side: the "FFX Proxies" toolbar button derives the room from the open level's name, requests
+  the payload, and spawns transient one-actor-per-PMeshInstance proxies tagged
+  (FFXProxy, level name, shape name) — the click surface for authoring ReplacementMap entries.
+
+World VFX (see known holes) never appear in this import; their authoring surface is a live effect
+draw list keyed by texture path, not clickable proxies.
+
 ## Sequencing
 
 1. **First slice:** level name onto the wire → per-scene level auto-load → one ReplacementMap entry:
@@ -158,6 +184,14 @@ Therefore the streaming rule is **match the cover window, never block**:
 
 - CPU-written `PDynamicMesh` foliage has no identity (its buffers are never named by any PMesh
   walk) — it cannot be replaced until an identity for it exists.
+- Ambient world VFX (measured 2026-08-19: the Besaid waterfall) render through the **effects pass**,
+  not as map cluster geometry — draws classify via
+  `SceneEffectClassifier`. Mesh-key suppression cannot touch them; they need a
+  suppress-effect-by-texture-path entry kind. **Verified live at the falls (`EffectTextureProbe`,
+  20260819_205826 log):** the draws bind the room's `fp/tex/d3d11/*` set on t1 with resolvable
+  paths — water sheets (14336), foam (14400/14592), 16-frame mist (13888) and rainbow (13824)
+  flipbooks — under Premultiplied/StraightAlpha(+CameraFade) variants. Spell textures come from
+  other roots (`yonishi_data/.../bat_eff`), so ambient-vs-spell is distinguishable by path alone.
 - Verify live, one session each: `battle_state` value meanings; per-room (path, shape name)
   uniqueness; how often `atel_save_dic_index` actually moves (save points only, or per area).
 - Whether two rooms ever share one level name, which would make them share a `.umap`.
