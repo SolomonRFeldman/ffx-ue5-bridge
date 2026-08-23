@@ -16,12 +16,12 @@ public class FFXBridgeShaders : ModuleRules
             "Core",
             "RHI",
             "RenderCore",
+            "Engine",
         });
 
         PrivateDependencyModuleNames.AddRange(new string[]
         {
             "CoreUObject",
-            "Engine",
             "Projects",   // Bot: IPluginManager, for the shader source directory mapping
         });
     }

@@ -111,6 +111,7 @@ void FFXEffectRenderer::PrePostProcessPass_RenderThread(
     Parameters->FFXEffectTexture        = GWhiteTexture->TextureRHI;
     Parameters->FFXEffectSampler        = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
     Parameters->FFXSceneDepth           = SceneDepth;
+    Parameters->View                    = View.ViewUniformBuffer;
 
     // Bot: Only a backdrop layer writes depth; a frame of pure effects keeps read-only depth.
     const bool bHasBackdrop = RenderThreadData.Batches.ContainsByPredicate(

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GlobalShader.h"
 #include "RenderGraphResources.h"
+#include "SceneView.h"
 #include "ShaderParameterStruct.h"
 
 // Bot: The global shaders that draw FFX's effects, running our own shading (Shaders/FFXEffect.ush).
@@ -22,6 +23,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FFFXEffectParameters, FFXBRIDGESHADERS_API)
     SHADER_PARAMETER_TEXTURE(Texture2D, FFXEffectTexture)
     SHADER_PARAMETER_SAMPLER(SamplerState, FFXEffectSampler)
     SHADER_PARAMETER_RDG_TEXTURE(Texture2D, FFXSceneDepth)
+    SHADER_PARAMETER_STRUCT_REF(FViewUniformShaderParameters, View)
     RENDER_TARGET_BINDING_SLOTS()
 END_SHADER_PARAMETER_STRUCT()
 
