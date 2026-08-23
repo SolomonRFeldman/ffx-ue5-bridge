@@ -39,10 +39,12 @@ internal sealed unsafe class SceneDrawCapture
     private readonly MeshIdentityTracker _identity;
     private readonly StaticGeometryLedger _staticLedger;
     private readonly GeometryVerdictGate _verdictGate;
-    private readonly SceneCameraCapture _camera = new();
+    private readonly SceneCameraCapture _camera;
     private readonly SceneDrawRecordBuilder _recordBuilder;
     private readonly BackdropDepthCapture _backdropDepth;
+    private readonly SceneMirrorRenderer _mirror;
     private readonly SceneFramePublisher _publisher;
+    private readonly CameraLatchChannel _cameraLatch;
 
     // Bot: Latched per scene: the first shadow of a scene can precede its first backdrop layer.
     private int _backdropSceneGeneration = -1;
@@ -73,6 +75,7 @@ internal sealed unsafe class SceneDrawCapture
         _materialParameters = new SceneMaterialParameters();
         _materialColourCapture = new SceneMaterialColourCapture(SceneGeometrySharedBuffer.MaxDraws);
         _shadow = new ConstantBufferShadow(logger);
+        _camera = new SceneCameraCapture(_shadow);
         _pipeline = new PipelineStateShadow(logger);
         _buffers = new SceneCaptureBuffers(logger);
         _materialSlots = new SceneMaterialSlotCapture(
@@ -87,8 +90,10 @@ internal sealed unsafe class SceneDrawCapture
             _pipeline, _blendClassifier, _cullClassifier, _mainResolver, _materialParameters,
             _materialSlots, _materialProbe, _textureShare, _geometryIdentity);
         _backdropDepth = new BackdropDepthCapture(_shadow);
+        _mirror = new SceneMirrorRenderer(logger);
         _publisher = new SceneFramePublisher(
             _sharedBuffer, _buffers, _materialColourCapture, _camera, _staticLedger);
+        _cameraLatch = new CameraLatchChannel(_shadow, logger);
     }
 
     // Bot: Game-function hooks install at load rather than when the device appears.
@@ -181,6 +186,8 @@ internal sealed unsafe class SceneDrawCapture
     {
         if (deviceContext == null) return;
 
+        if (_mirror.IsReplaying) return;
+
         if (_state == CaptureState.AwaitingFinalize)
         {
             FinalizeCapture(deviceContext);
@@ -203,28 +210,50 @@ internal sealed unsafe class SceneDrawCapture
 
         if (gameOwnsGeometryShader) return;
 
+        FfxMainShader main = _mainResolver.Resolve(pixelShader);
+
+        if (SceneMirrorRenderer.ShouldMirror(main))
+        {
+            if (ownGeometryShaderStillBound) ClearOwnStreamOutBindings(deviceContext);
+
+            _geometryIdentity.NoteBoundVertexBuffer(_pipeline.VertexBuffer);
+
+            if (!_geometryIdentity.IsSuppressed(_pipeline.VertexBuffer))
+            {
+                CaptureCamera(deviceContext);
+                _mirror.Replay(
+                    deviceContext, _pipeline.RenderTargetView,
+                    indexCount, startIndexLocation, baseVertexLocation);
+            }
+            return;
+        }
+
         if (!TryAppendDrawAndLeaveBindingsSet(
-                deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader)
+                deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader, main)
             && ownGeometryShaderStillBound)
         {
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext).fnptr!(deviceContext, 0, null, null);
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext).fnptr!(deviceContext, 0, 0, 0);
+            ClearOwnStreamOutBindings(deviceContext);
         }
     }
 
+    private static void ClearOwnStreamOutBindings(ID3D11DeviceContext* deviceContext)
+    {
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext).fnptr!(deviceContext, 0, null, null);
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext).fnptr!(deviceContext, 0, 0, 0);
+    }
+
+    // Bot: A backdrop layer's TEXCOORD1 is a 512x448 card-space position, not a world one, so it and
+    // the shadow replayed over it are captured in clip space like an effect - hence main is needed
+    // before the capture layout is chosen.
     private bool TryAppendDrawAndLeaveBindingsSet(
         ID3D11DeviceContext* deviceContext, uint indexCount, uint startIndexLocation, int baseVertexLocation,
-        nint pixelShader)
+        nint pixelShader, FfxMainShader main)
     {
         if (!TryGetStreamedVertexCount(_pipeline.PrimitiveTopology, indexCount, out uint vertexCount))
             return false;
 
         SceneDrawState state = SceneDrawState.From(_pipeline, pixelShader);
         if (state.VertexShader == 0) return false;
-
-        // Bot: A backdrop layer's TEXCOORD1 is a 512x448 card-space position, not a world one,
-        // so it and the shadow replayed over it are captured in clip space like an effect.
-        FfxMainShader main = _mainResolver.Resolve(pixelShader);
 
         // Bot: A UI room's prerendered layers are interface, replayed by the UI mirror.
         if (main == FfxMainShader.Prerendered && FfxUiRooms.UiScreenActive) return false;
@@ -247,7 +276,7 @@ internal sealed unsafe class SceneDrawCapture
             {
                 MaterialSlot = _materialSlots.Recapture(deviceContext, state, settled, _records.Count),
             });
-            _camera.CaptureFrom(deviceContext);
+            CaptureCamera(deviceContext);
             return false;
         }
 
@@ -315,7 +344,7 @@ internal sealed unsafe class SceneDrawCapture
             if (clipSpaceCapture) _buffers.ZeroFillStreamRegion(deviceContext, appendAt, requiredBytes);
 
             // Bot: scene.ViewProjection is orthographic while a backdrop layer is being drawn.
-            if (!backdrop && !shadow) _camera.CaptureFrom(deviceContext);
+            if (!backdrop && !shadow) CaptureCamera(deviceContext);
 
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext)
                 .fnptr!(deviceContext, layout.GeometryShader, 0, 0);
@@ -366,11 +395,20 @@ internal sealed unsafe class SceneDrawCapture
         FinalizeCapture(_captureContext);
     }
 
+    private void CaptureCamera(ID3D11DeviceContext* deviceContext)
+    {
+        if (_camera.CaptureFrom(deviceContext))
+        {
+            _cameraLatch.CaptureFromShadow(_camera.ConstantBuffer, _camera.ConstantBufferByteWidth);
+        }
+    }
+
     private void FinalizeCapture(ID3D11DeviceContext* deviceContext)
     {
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext).fnptr!(deviceContext, 0, null, null);
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext).fnptr!(deviceContext, 0, 0, 0);
+        ClearOwnStreamOutBindings(deviceContext);
 
+        _cameraLatch.PublishAtPresent();
+        _mirror.Publish(deviceContext, _cameraLatch.CurrentFrameId);
         _publisher.Publish(deviceContext, _records, _appendOffset);
         _blendClassifier.EndFrame(_records.Count);
         _state = CaptureState.Idle;

@@ -43,6 +43,9 @@ namespace
         case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
             return PF_R8G8B8A8;
 
+        case DXGI_FORMAT_R32_FLOAT:
+            return PF_R32_FLOAT;
+
         default:
             return PF_Unknown;
         }
@@ -69,22 +72,26 @@ namespace
 #endif
 }
 
-UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(int32 TextureId, UObject* Outer)
+namespace
 {
+
+FTextureRHIRef OpenSharedTextureRHI(const FString& SharedName, uint32& OutSizeX, uint32& OutSizeY)
+{
+    OutSizeX = 0;
+    OutSizeY = 0;
+
 #if PLATFORM_WINDOWS
-    if (TextureId < 0 || !IsRHID3D12())
+    if (!IsRHID3D12())
     {
-        return nullptr;
+        return FTextureRHIRef();
     }
 
     ID3D12DynamicRHI* DynamicRHI = GetID3D12DynamicRHI();
     ID3D12Device* Device = DynamicRHI->RHIGetDevice(0);
     if (!Device)
     {
-        return nullptr;
+        return FTextureRHIRef();
     }
-
-    const FString SharedName = FString::Printf(TEXT("FFX_GPU_Texture_%d"), TextureId);
 
     HANDLE NamedHandle = nullptr;
     HRESULT Hr = Device->OpenSharedHandleByName(*SharedName, GENERIC_ALL, &NamedHandle);
@@ -97,7 +104,7 @@ UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(int32 TextureId, UO
                 TEXT("FFXBridge: [scene-tex] '%s' not available yet (0x%08X), attempt %d"),
                 *SharedName, Hr, ReportedFailures);
         }
-        return nullptr;
+        return FTextureRHIRef();
     }
 
     TRefCountPtr<ID3D12Resource> SharedResource;
@@ -106,7 +113,7 @@ UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(int32 TextureId, UO
     if (FAILED(Hr) || !SharedResource.IsValid())
     {
         UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [scene-tex] OpenSharedHandle('%s') failed: 0x%08X"), *SharedName, Hr);
-        return nullptr;
+        return FTextureRHIRef();
     }
 
     const D3D12_RESOURCE_DESC Desc = SharedResource->GetDesc();
@@ -115,7 +122,7 @@ UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(int32 TextureId, UO
     {
         UE_LOG(LogTemp, Warning,
             TEXT("FFXBridge: [scene-tex] '%s' has unmapped DXGI format %d"), *SharedName, static_cast<int32>(Desc.Format));
-        return nullptr;
+        return FTextureRHIRef();
     }
 
     const ETextureCreateFlags ColorSpaceFlag =
@@ -127,20 +134,42 @@ UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(int32 TextureId, UO
     if (!WrappedRHI.IsValid())
     {
         UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [scene-tex] Wrapping '%s' failed"), *SharedName);
+        return FTextureRHIRef();
+    }
+
+    OutSizeX = static_cast<uint32>(Desc.Width);
+    OutSizeY = static_cast<uint32>(Desc.Height);
+
+    return WrappedRHI;
+#else
+    return FTextureRHIRef();
+#endif
+}
+
+}
+
+UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(int32 TextureId, UObject* Outer)
+{
+    if (TextureId < 0)
+    {
+        return nullptr;
+    }
+    return OpenSharedTextureByName(FString::Printf(TEXT("FFX_GPU_Texture_%d"), TextureId), Outer);
+}
+
+UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTextureByName(const FString& SharedName, UObject* Outer)
+{
+    uint32 SizeX = 0;
+    uint32 SizeY = 0;
+    FTextureRHIRef WrappedRHI = OpenSharedTextureRHI(SharedName, SizeX, SizeY);
+    if (!WrappedRHI.IsValid())
+    {
         return nullptr;
     }
 
-    const uint32 SizeX = static_cast<uint32>(Desc.Width);
-    const uint32 SizeY = static_cast<uint32>(Desc.Height);
-
     UFFXMirrorTexture* Texture = NewObject<UFFXMirrorTexture>(Outer);
-
     Texture->SetWrapAddressing(true);
-
     Texture->SetExternalTextureRHI(WrappedRHI, SizeX, SizeY);
 
     return Texture;
-#else
-    return nullptr;
-#endif
 }

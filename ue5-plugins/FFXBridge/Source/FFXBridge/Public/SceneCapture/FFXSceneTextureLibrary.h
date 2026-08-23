@@ -10,4 +10,6 @@ class UFFXMirrorTexture;
 namespace FFXSceneTextureLibrary
 {
     FFXBRIDGE_API UFFXMirrorTexture* OpenSharedTexture(int32 TextureId, UObject* Outer);
+
+    FFXBRIDGE_API UFFXMirrorTexture* OpenSharedTextureByName(const FString& SharedName, UObject* Outer);
 }

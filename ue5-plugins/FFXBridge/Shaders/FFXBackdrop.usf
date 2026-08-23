@@ -63,5 +63,6 @@ float4 MainPS(FFXBackdropInterpolants Input) : SV_Target0
 
     clip(Texel.a - FFXBackdropAlphaThreshold);
 
-    return Texel * FFXBackdropColour;
+    const float4 Shaded = Texel * FFXBackdropColour;
+    return float4(Shaded.rgb * View.PreExposure, Shaded.a);
 }

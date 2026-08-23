@@ -6,7 +6,12 @@
 #include "Input/FFXInputForwarder.h"
 #include "PostProcess/FFXScreenFilterChannel.h"
 #include "PostProcess/FFXScreenFade.h"
+#include "SceneCapture/FFXCameraLatchChannel.h"
+#include "SceneCapture/FFXMirrorFence.h"
+#include "SceneCapture/FFXStreamCamera.h"
 #include "FFXBridgeComponent.generated.h"
+
+struct FFXCameraPose;
 
 UCLASS(ClassGroup=(FFX), meta=(BlueprintSpawnableComponent))
 class FFXBRIDGE_API UFFXBridgeComponent : public UActorComponent
@@ -32,6 +37,10 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX Bridge|Input")
     bool IsInputConnected() const { return InputForwarder.IsConnected(); }
 
+    bool HasLatchCamera() const { return SelectedLatchFrameId != 0; }
+    const FFXStreamCamera& GetLatchCamera() const { return SelectedLatchCamera; }
+    uint32 GetLatchFrameId() const { return SelectedLatchFrameId; }
+
 private:
     FFXInputForwarder InputForwarder;
 
@@ -45,28 +54,26 @@ private:
 
     bool bWarnedProjectionOffsetUnsupported = false;
 
-    struct FCameraSample
-    {
-        FVector Position = FVector::ZeroVector;
-        FQuat Rotation = FQuat::Identity;
-        float FieldOfView = 0.0f;
-        FVector2D ProjectionOffset = FVector2D::ZeroVector;
-    };
-
     APlayerController* GetPlayerController() const;
 
     void EnsureCamera();
     void ActivateCamera();
 
-    FCameraSample ConvertCameraSample(const FVector& ViewForward, const FVector& ViewUp,
-                                      const FVector& EyePosition, double ProjectionM00,
-                                      const FVector2D& ProjectionOffset) const;
-
     void DriveCamera();
 
-    void ApplyCameraSample(const FCameraSample& Sample);
+    void ApplyCameraSample(const FFXCameraPose& Sample);
     void SpawnHUD();
-    TWeakObjectPtr<class UFFXSceneGeometryComponent> StreamCameraSource;
-    int64 StreamCameraRevision = 0;
-    bool bSearchedForStreamSource = false;
+
+    FFXCameraLatchChannel CameraLatch;
+    FFXMirrorFence MirrorFence;
+
+    struct FLatchSample
+    {
+        uint32 FrameId = 0;
+        FFXStreamCamera Camera;
+    };
+    TArray<FLatchSample> LatchHistory;
+
+    FFXStreamCamera SelectedLatchCamera;
+    uint32 SelectedLatchFrameId = 0;
 };

@@ -2,10 +2,8 @@
 
 #include "FFXBridgeCameraComponent.h"
 #include "UiCapture/FFXBridgeHud.h"
-#include "SceneCapture/FFXSceneGeometryComponent.h"
-#include "SceneCapture/FFXWorldTransform.h"
+#include "SceneCapture/FFXCameraPose.h"
 #include "Camera/CameraComponent.h"
-#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -119,58 +117,39 @@ void UFFXBridgeComponent::ActivateCamera()
 
 void UFFXBridgeComponent::DriveCamera()
 {
-    if (!bSearchedForStreamSource)
+    float Block[FFXCameraLatchChannel::BlockFloats];
+    if (CameraLatch.TryReadNewer(Block))
     {
-        bSearchedForStreamSource = true;
-        for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+        FFXStreamCamera Published;
+        Published.Read(Block);
+        if (Published.HasInverseViewProjection())
         {
-            if (UFFXSceneGeometryComponent* Found = It->FindComponentByClass<UFFXSceneGeometryComponent>())
+            constexpr int32 MaxHistory = 8;
+            LatchHistory.Add({ CameraLatch.GetLastFrameId(), Published });
+            if (LatchHistory.Num() > MaxHistory)
             {
-                StreamCameraSource = Found;
-
-                PrimaryComponentTick.AddPrerequisite(Found, Found->PrimaryComponentTick);
-                break;
+                LatchHistory.RemoveAt(0, LatchHistory.Num() - MaxHistory, EAllowShrinking::No);
             }
         }
     }
 
-    if (UFFXSceneGeometryComponent* Source = StreamCameraSource.Get())
+    const uint64 Completed = MirrorFence.CompletedValue();
+    for (int32 i = LatchHistory.Num() - 1; i >= 0; --i)
     {
-        const FFXStreamCamera& Camera = Source->GetStreamCamera();
-        if (Camera.GetRevision() > StreamCameraRevision)
+        const FLatchSample& Candidate = LatchHistory[i];
+        if (Candidate.FrameId > Completed) continue;
+
+        if (Candidate.FrameId != SelectedLatchFrameId)
         {
-            StreamCameraRevision = Camera.GetRevision();
-            ApplyCameraSample(ConvertCameraSample(
-                Camera.GetViewForward(), Camera.GetViewUp(), Camera.GetEyePosition(),
-                Camera.GetProjectionM00(), Camera.GetProjectionOffset()));
+            SelectedLatchFrameId = Candidate.FrameId;
+            SelectedLatchCamera  = Candidate.Camera;
+            ApplyCameraSample(FFXCameraPose::From(SelectedLatchCamera));
         }
+        break;
     }
 }
 
-UFFXBridgeComponent::FCameraSample UFFXBridgeComponent::ConvertCameraSample(
-    const FVector& ViewForward, const FVector& ViewUp, const FVector& EyePosition,
-    double ProjectionM00, const FVector2D& ProjectionOffset) const
-{
-    constexpr float DirectionSign = FFXWorldTransform::DirectionSign;
-
-    const FQuat World = FFXWorldTransform::Rotation();
-    const FVector FwdUe = World.RotateVector(ViewForward * DirectionSign);
-    const FVector UpUe  = World.RotateVector(ViewUp * DirectionSign);
-
-    FCameraSample Sample;
-    Sample.Position = World.RotateVector(EyePosition * FFXWorldTransform::PositionScale);
-    Sample.Rotation = FRotationMatrix::MakeFromXZ(FwdUe, UpUe).ToQuat();
-
-    Sample.FieldOfView = ProjectionM00 > KINDA_SMALL_NUMBER
-        ? static_cast<float>(2.0 * FMath::RadiansToDegrees(FMath::Atan(1.0 / ProjectionM00)))
-        : 0.0f;
-
-    Sample.ProjectionOffset = ProjectionOffset;
-
-    return Sample;
-}
-
-void UFFXBridgeComponent::ApplyCameraSample(const FCameraSample& Sample)
+void UFFXBridgeComponent::ApplyCameraSample(const FFXCameraPose& Sample)
 {
     TargetCamera->SetWorldLocation(Sample.Position);
     TargetCamera->SetWorldRotation(Sample.Rotation);

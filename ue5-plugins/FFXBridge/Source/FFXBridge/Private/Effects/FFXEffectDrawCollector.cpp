@@ -96,6 +96,25 @@ namespace
         OutCorner = FVector(Unprojected) / Unprojected.W;
         return !OutCorner.ContainsNaN();
     }
+
+    // Bot: A vertex shader emitting NDC writes a literal w of 1, so a draw whose every written vertex
+    // carries it never had a projection to undo. Dropped triangles arrive as w = 0 and say nothing.
+    bool WritesNormalisedDeviceCoordinates(
+        const FFXSceneGeometryStream::FFrame& Frame, const FDrawRange& Draw, int32 UsableVertices)
+    {
+        constexpr float Tolerance = 1.0e-4f;
+
+        bool bAnyWritten = false;
+        for (int32 Offset = 0; Offset < UsableVertices; ++Offset)
+        {
+            const float ClipW = Frame.Colors[static_cast<int32>(Draw.FirstVertex) + Offset].X;
+            if (!(FMath::Abs(ClipW) > 0.0f)) continue;
+
+            if (FMath::Abs(ClipW - 1.0f) > Tolerance) return false;
+            bAnyWritten = true;
+        }
+        return bAnyWritten;
+    }
 }
 
 FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
@@ -150,19 +169,23 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
         const FFXEffectDraw& Effect = Draw.Effect;
 
         if (!Effect.IsEffect()) continue;
-        if (!Effect.bScreenSpace && !Camera.HasInverseViewProjection()) continue;
 
         const int32 Usable = (static_cast<int32>(Draw.VertexCount) / 3) * 3;
         if (Usable < 3) continue;
+
+        const bool bScreenSpace = Effect.bScreenSpace
+                               || WritesNormalisedDeviceCoordinates(Frame, Draw, Usable);
+
+        if (!bScreenSpace && !Camera.HasInverseViewProjection()) continue;
 
         FFXEffectRenderer::FBatch Batch;
         Batch.FirstVertex  = Data.Vertices.Num();
         Batch.Blend        = Effect.Blend;
         Batch.Variant      = Effect.Variant;
-        Batch.bScreenSpace = Effect.bScreenSpace;
+        Batch.bScreenSpace = bScreenSpace;
 
         Batch.bSoftParticleEnabled = Effect.bSoftParticleEnabled
-                                  && !Effect.bScreenSpace
+                                  && !bScreenSpace
                                   && Data.DepthUnitScale > 0.0f;
         Batch.SoftParticleScale    = Effect.SoftParticleScale;
         Batch.SoftParticleContrast = Effect.SoftParticleContrast;
@@ -175,7 +198,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
             const int32 Base = static_cast<int32>(Draw.FirstVertex) + Triangle * 3;
 
             // Bot: Already NDC, and the vertex shader wrote a literal w of 1 - nothing to unproject.
-            if (Effect.bScreenSpace)
+            if (bScreenSpace)
             {
                 for (int32 Corner = 0; Corner < 3; ++Corner)
                 {

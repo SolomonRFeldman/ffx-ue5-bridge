@@ -17,6 +17,7 @@ float    FFXSoftParticleContrast;
 float    FFXSoftParticleEnabled;
 float    FFXDepthUnitScale;   // Bot: UE centimetres -> FFX near-plane units
 float4   FFXInvDeviceZToWorldZ;
+float    FFXApplyPreExposure;
 
 // Bot: View depth from device depth by the view's InvDeviceZToWorldZTransform, whose xy serve an orthographic
 // view and zw a perspective one. This pass binds no View uniform buffer to ask instead.
@@ -164,5 +165,5 @@ float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
     // Bot: Alpha only. FFX composited into an 8-bit UNORM target, so the hardware clamped its alpha
     // before the blender saw it; the vertex shaders that double COLOR0 push it past 1, which drives
     // INV_SRC_ALPHA negative and makes the draw subtract the background.
-    return float4(Shaded.rgb * View.PreExposure, saturate(Shaded.a));
+    return float4(Shaded.rgb * lerp(1.0f, View.PreExposure, FFXApplyPreExposure), saturate(Shaded.a));
 }

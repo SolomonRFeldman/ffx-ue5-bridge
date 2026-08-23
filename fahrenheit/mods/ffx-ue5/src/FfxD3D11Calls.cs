@@ -73,6 +73,37 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_unknown)->lpVtbl[2]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device5_CreateFence(
+        nint         pDevice5,
+        ulong        InitialValue,
+        uint         Flags,
+        System.Guid* riid,
+        void**       ppFence);
+    public static FhMethodHandle<d_D3D11_ID3D11Device5_CreateFence> D3D11_ID3D11Device5_CreateFence
+        (nint ptr_device5)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device5)->lpVtbl[68]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Fence_CreateSharedHandle(
+        nint  pFence,
+        void* pAttributes,
+        uint  dwAccess,
+        char* lpName,
+        nint* pHandle);
+    public static FhMethodHandle<d_D3D11_ID3D11Fence_CreateSharedHandle> D3D11_ID3D11Fence_CreateSharedHandle
+        (nint ptr_fence)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_fence)->lpVtbl[7]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11DeviceContext4_Signal(
+        nint  pDeviceContext4,
+        nint  pFence,
+        ulong Value);
+    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext4_Signal> D3D11_ID3D11DeviceContext4_Signal
+        (nint ptr_device_context4)
+        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context4)->lpVtbl[147]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate HRESULT d_D3D11_ID3D11DeviceChild_GetPrivateData(
         nint         pDeviceChild,
         System.Guid* guid,

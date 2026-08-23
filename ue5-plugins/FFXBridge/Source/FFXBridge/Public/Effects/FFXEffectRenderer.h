@@ -78,7 +78,20 @@ public:
         const FSceneView& View,
         const FPostProcessingInputs& Inputs) override;
 
+    virtual void SubscribeToPostProcessingPass(
+        EPostProcessingPass Pass,
+        const FSceneView& View,
+        FAfterPassCallbackDelegateArray& InOutPassCallbacks,
+        bool bIsPassEnabled) override;
+
 private:
+    void TakeLatestFrameData();
+
+    FScreenPassTexture ComposeScreenSpace_RenderThread(
+        FRDGBuilder& GraphBuilder,
+        const FSceneView& View,
+        const FPostProcessMaterialInputs& Inputs);
+
     FFrameData GameThreadData;
     FFrameData RenderThreadData;
     FCriticalSection DataLock;
