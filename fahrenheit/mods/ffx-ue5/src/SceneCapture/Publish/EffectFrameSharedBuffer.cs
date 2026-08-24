@@ -32,8 +32,6 @@ internal sealed unsafe class EffectFrameSharedBuffer
 
     public EffectFrameSharedBuffer(FhLogger logger) => _resources = new SceneShareResources(logger);
 
-    public BackdropDepth BackdropDepth { private get; set; }
-
     public bool EnsureCreated(ID3D11Device* device) => _resources.EnsureCreated(device);
 
     public void Publish(
@@ -63,7 +61,7 @@ internal sealed unsafe class EffectFrameSharedBuffer
             UpdateParams(deviceContext, clampedCount, drawCount, cameraConstantBuffer != 0);
 
             _encoder.EncodeRowZero(
-                deviceContext, _resources.PackTexture, draws, clampedCount, _frameSerial, BackdropDepth);
+                deviceContext, _resources.PackTexture, draws, clampedCount, _frameSerial);
             _encoder.UploadMaterialSlots(deviceContext, materialColours, draws);
 
             // Bot: Enough threads for the draw table and the camera thread even when the frame has no

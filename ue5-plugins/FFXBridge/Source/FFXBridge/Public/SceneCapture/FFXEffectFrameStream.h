@@ -47,17 +47,6 @@ public:
 
         TArray<FDrawRange>   Draws;
 
-        // Bot: The backdrop layers' clip z back to view distance, ndc = B - A/d, off FFX's
-        // scene.ViewProjection2; absent in a frame that drew no layers.
-        struct FBackdropDepth
-        {
-            float A = 0.0f;
-            float B = 0.0f;
-            bool  bHasValues = false;
-        };
-
-        FBackdropDepth BackdropDepth;
-
         // The camera that rendered THIS frame's geometry: cb0's eye at [12..14], view matrix at
         // [16..31], projection at [32..47]. Carried inside the texture so camera and geometry
         // always arrive together.

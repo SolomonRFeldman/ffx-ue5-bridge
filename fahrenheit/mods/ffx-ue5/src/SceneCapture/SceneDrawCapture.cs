@@ -9,10 +9,10 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Bot: Routes each of the game's draws: world geometry replays into the pixel mirror, effect, backdrop
-// and shadow draws are captured in clip space via stream output - one buffer, explicit per-draw
-// offsets - and published to UE5 at Present. Never issues draws of its own; a pseudo-GS/SO target is
-// bound and the game's own draw produces the data.
+// Bot: Routes each of the game's draws: world geometry replays into the pixel mirror, effect draws
+// are captured in clip space via stream output - one buffer, explicit per-draw offsets - and
+// published to UE5 at Present. Never issues draws of its own; a pseudo-GS/SO target is bound and the
+// game's own draw produces the data.
 internal sealed unsafe class SceneDrawCapture
 {
     private const uint TopologyTriangleList  = 4;
@@ -39,12 +39,10 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneCameraCapture _camera;
     private readonly SceneDrawRecordBuilder _recordBuilder;
     private readonly BackdropDepthCapture _backdropDepth;
+    private readonly BackdropCamera _backdropCamera;
     private readonly SceneMirrorRenderer _mirror;
     private readonly SceneFramePublisher _publisher;
     private readonly CameraLatchChannel _cameraLatch;
-
-    // Bot: Latched per scene: the first shadow of a scene can precede its first backdrop layer.
-    private int _backdropSceneGeneration = -1;
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
@@ -77,6 +75,7 @@ internal sealed unsafe class SceneDrawCapture
         _recordBuilder = new SceneDrawRecordBuilder(
             _pipeline, _mainResolver, _materialParameters, _materialSlots, _materialProbe, _textureShare);
         _backdropDepth = new BackdropDepthCapture(_shadow);
+        _backdropCamera = new BackdropCamera();
         _mirror = new SceneMirrorRenderer(logger);
         _publisher = new SceneFramePublisher(
             _sharedBuffer, _buffers, _materialColourCapture, _camera);
@@ -149,7 +148,6 @@ internal sealed unsafe class SceneDrawCapture
 
         FfxUiRooms.OnFrame(_sceneGeneration.Current);
 
-        _sharedBuffer.BackdropDepth = _backdropDepth.Current;
         _records.Clear();
         _appendOffset  = 0;
         _camera.BeginFrame();
@@ -189,11 +187,16 @@ internal sealed unsafe class SceneDrawCapture
 
         FfxMainShader main = _mainResolver.Resolve(pixelShader);
 
+        // Bot: A UI room's prerendered layers are interface, replayed by the UI mirror.
+        if (main == FfxMainShader.Prerendered && FfxUiRooms.UiScreenActive) return;
+
         if (SceneMirrorRenderer.ShouldMirror(main))
         {
             if (ownGeometryShaderStillBound) ClearOwnStreamOutBindings(deviceContext);
 
             _geometryIdentity.NoteBoundVertexBuffer(_pipeline.VertexBuffer);
+
+            if (main == FfxMainShader.Prerendered) CaptureBackdropDepth();
 
             if (!_geometryIdentity.IsSuppressed(_pipeline.VertexBuffer))
             {
@@ -206,7 +209,7 @@ internal sealed unsafe class SceneDrawCapture
         }
 
         if (!TryAppendDrawAndLeaveBindingsSet(
-                deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader, main)
+                deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader)
             && ownGeometryShaderStillBound)
         {
             ClearOwnStreamOutBindings(deviceContext);
@@ -219,27 +222,15 @@ internal sealed unsafe class SceneDrawCapture
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext).fnptr!(deviceContext, 0, 0, 0);
     }
 
-    // Bot: A backdrop layer's TEXCOORD1 is a 512x448 card-space position, not a world one, so it and
-    // the shadow replayed over it are captured in clip space like an effect - hence main is needed
-    // before the capture layout is chosen.
     private bool TryAppendDrawAndLeaveBindingsSet(
         ID3D11DeviceContext* deviceContext, uint indexCount, uint startIndexLocation, int baseVertexLocation,
-        nint pixelShader, FfxMainShader main)
+        nint pixelShader)
     {
         if (!TryGetStreamedVertexCount(_pipeline.PrimitiveTopology, indexCount, out uint vertexCount))
             return false;
 
         SceneDrawState state = SceneDrawState.From(_pipeline, pixelShader);
         if (state.VertexShader == 0) return false;
-
-        // Bot: A UI room's prerendered layers are interface, replayed by the UI mirror.
-        if (main == FfxMainShader.Prerendered && FfxUiRooms.UiScreenActive) return false;
-
-        bool backdrop = main == FfxMainShader.Prerendered;
-        if (backdrop) _backdropSceneGeneration = _sceneGeneration.Current;
-
-        bool shadow = main == FfxMainShader.Chry0shadow
-                   && _sceneGeneration.Current == _backdropSceneGeneration;
 
         // Bot: A suppressed identity stops being captured; the game still draws it natively.
         if (_geometryIdentity.IsSuppressed(_pipeline.VertexBuffer)) return false;
@@ -254,21 +245,13 @@ internal sealed unsafe class SceneDrawCapture
             // register, so the capture declaration depends on the answer.
             SceneEffectDraw effect = _effectClassifier.Classify(state, _pipeline.DepthStencilState);
 
-            // Bot: Only clip-space draws reach a consumer - FFXEffectRenderer composites effects,
-            // backdrops and shadows, and world geometry is mirrored as pixels rather than streamed.
-            if (!effect.IsEffect && !backdrop && !shadow) return false;
+            if (!effect.IsEffect) return false;
 
             _bytecodeByVertexShader.TryGetValue(state.VertexShader, out byte[]? bytecode);
 
-            if (backdrop) _backdropDepth.CaptureFrom(_pipeline.PixelConstantBuffer, bytecode);
-
-            SoCaptureKind captureKind = backdrop ? SoCaptureKind.Backdrop
-                                       : shadow ? SoCaptureKind.Shadow
-                                       : SoCaptureKind.Effect;
-
             if (!_shaderCache.TryGetOrCreate(
                     device, state.VertexShader, bytecode ?? Array.Empty<byte>(),
-                    captureKind, out SoCaptureLayout layout))
+                    out SoCaptureLayout layout))
                 return false;
 
             if (!_buffers.EnsureStreamOutBuffer(device)) return false;
@@ -285,8 +268,7 @@ internal sealed unsafe class SceneDrawCapture
             // Bot: The capture shader drops whole triangles, so its reserved tail goes unwritten.
             _buffers.ZeroFillStreamRegion(deviceContext, appendAt, requiredBytes);
 
-            // Bot: scene.ViewProjection is orthographic while a backdrop layer is being drawn.
-            if (!backdrop && !shadow) CaptureCamera(deviceContext);
+            CaptureCamera(deviceContext);
 
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext)
                 .fnptr!(deviceContext, layout.GeometryShader, 0, 0);
@@ -318,6 +300,12 @@ internal sealed unsafe class SceneDrawCapture
         FinalizeCapture(_captureContext);
     }
 
+    private void CaptureBackdropDepth()
+    {
+        _bytecodeByVertexShader.TryGetValue(_pipeline.VertexShader, out byte[]? bytecode);
+        _backdropDepth.CaptureFrom(_pipeline.PixelConstantBuffer, bytecode);
+    }
+
     private void CaptureCamera(ID3D11DeviceContext* deviceContext)
     {
         if (_camera.CaptureFrom(deviceContext))
@@ -330,10 +318,19 @@ internal sealed unsafe class SceneDrawCapture
     {
         ClearOwnStreamOutBindings(deviceContext);
 
+        PublishBackdropCamera();
         _cameraLatch.PublishAtPresent();
         _mirror.Publish(deviceContext, _cameraLatch.CurrentFrameId);
         _publisher.Publish(deviceContext, _records, _appendOffset);
         _state = CaptureState.Idle;
+    }
+
+    private void PublishBackdropCamera()
+    {
+        if (_camera.HasCameraThisFrame || !_backdropDepth.CapturedThisFrame) return;
+        if (!_backdropCamera.TryBuild(_backdropDepth.Current)) return;
+
+        _cameraLatch.CaptureBlock(_backdropCamera.Block);
     }
 
     private static bool TryGetStreamedVertexCount(uint topology, uint indexCount, out uint vertexCount)

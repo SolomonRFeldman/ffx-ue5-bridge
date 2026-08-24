@@ -16,7 +16,6 @@
 #include "SystemTextures.h"
 #include "CommonRenderResources.h"
 #include "DataDrivenShaderPlatformInfo.h"
-#include "SceneCapture/FFXWorldTransform.h"
 
 namespace
 {
@@ -158,23 +157,11 @@ void FFXEffectRenderer::PrePostProcessPass_RenderThread(
     Parameters->FFXApplyPreExposure     = 1.0f;
     Parameters->View                    = View.ViewUniformBuffer;
 
-    // Bot: Only a backdrop layer writes depth; a frame of pure effects keeps read-only depth.
-    const bool bWritesDepth = Batches.ContainsByPredicate(
-        [](const FBatch& Batch) { return Batch.bBackdrop; });
-
     // Bot: Load, never clear: effects composite over what is already there.
     Parameters->RenderTargets[0] = FRenderTargetBinding(SceneColour, ERenderTargetLoadAction::ELoad);
     Parameters->RenderTargets.DepthStencil = FDepthStencilBinding(
         SceneDepth, ERenderTargetLoadAction::ELoad, ERenderTargetLoadAction::ELoad,
-        bWritesDepth ? FExclusiveDepthStencil::DepthWrite_StencilNop
-                     : FExclusiveDepthStencil::DepthRead_StencilNop);
-
-    // Bot: UE's own projection as (M[2][2], M[3][2]), so deviceZ = x + y / viewDistance.
-    const FMatrix44f BackdropProjection = FMatrix44f(View.ViewMatrices.GetViewToClip());
-    const FVector2f  BackdropDeviceZ(BackdropProjection.M[2][2], BackdropProjection.M[3][2]);
-    constexpr float BackdropDistanceScale = FFXWorldTransform::PositionScale < 0.0f
-                                          ? -FFXWorldTransform::PositionScale
-                                          :  FFXWorldTransform::PositionScale;
+        FExclusiveDepthStencil::DepthRead_StencilNop);
 
     const ERHIFeatureLevel::Type FeatureLevel = View.GetFeatureLevel();
 
@@ -182,8 +169,7 @@ void FFXEffectRenderer::PrePostProcessPass_RenderThread(
         RDG_EVENT_NAME("FFXEffects(%d batches, %d verts)", Batches.Num(), Vertices.Num()),
         Parameters,
         ERDGPassFlags::Raster,
-        [Batches = MoveTemp(Batches), Vertices = MoveTemp(Vertices), Parameters, FeatureLevel,
-         BackdropDeviceZ, BackdropDistanceScale, ViewUniformBuffer = View.ViewUniformBuffer]
+        [Batches = MoveTemp(Batches), Vertices = MoveTemp(Vertices), Parameters, FeatureLevel]
         (FRHICommandList& RHICmdList)
         {
             FBufferRHIRef VertexBufferRHI =
@@ -193,76 +179,32 @@ void FFXEffectRenderer::PrePostProcessPass_RenderThread(
             TShaderMapRef<FFFXEffectVS> VertexShader(GetGlobalShaderMap(FeatureLevel));
             TShaderMapRef<FFFXEffectPS> PixelShader(GetGlobalShaderMap(FeatureLevel));
 
-            TShaderMapRef<FFFXBackdropVS> BackdropVertexShader(GetGlobalShaderMap(FeatureLevel));
-            TShaderMapRef<FFFXBackdropPS> BackdropPixelShader(GetGlobalShaderMap(FeatureLevel));
-
             FGraphicsPipelineStateInitializer Initializer = MakeBatchPipelineInitializer(RHICmdList);
+            Initializer.DepthStencilState = TStaticDepthStencilState<false, CF_DepthNearOrEqual>::GetRHI();
+            Initializer.BoundShaderState.VertexShaderRHI = VertexShader.GetVertexShader();
+            Initializer.BoundShaderState.PixelShaderRHI  = PixelShader.GetPixelShader();
 
             FFFXEffectParameters BatchParameters = *Parameters;
 
-            FFFXBackdropParameters BackdropParameters{};
-            BackdropParameters.FFXBackdropDeviceZ       = BackdropDeviceZ;
-            BackdropParameters.FFXBackdropDistanceScale = BackdropDistanceScale;
-            BackdropParameters.View                     = ViewUniformBuffer;
-            BackdropParameters.FFXBackdropSampler =
-                TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-
             FRHIBlendState* CurrentBlend = nullptr;
-            int32 PipelineKind           = -1;
 
             // Bot: Capture order, which is FFX's own draw order - the only ordering these have.
             for (const FBatch& Batch : Batches)
             {
                 if (Batch.VertexCount < 3) continue;
 
-                // Bot: 0 effect, 1 backdrop, 2 shadow; a kind change changes depth state or shaders.
-                const int32 BatchKind = Batch.bBackdrop ? 1 : Batch.bShadow ? 2 : 0;
-
                 FRHIBlendState* Blend = FFXEffectBlendState(Batch.Blend);
-                if (Blend != CurrentBlend || BatchKind != PipelineKind)
+                if (Blend != CurrentBlend)
                 {
-                    Initializer.DepthStencilState = Batch.bBackdrop
-                        ? TStaticDepthStencilState<true,  CF_DepthNearOrEqual>::GetRHI()
-                        : TStaticDepthStencilState<false, CF_DepthNearOrEqual>::GetRHI();
-
-                    const bool bClipSpace = Batch.bBackdrop || Batch.bShadow;
-
-                    Initializer.BoundShaderState.VertexShaderRHI = bClipSpace
-                        ? BackdropVertexShader.GetVertexShader() : VertexShader.GetVertexShader();
-                    Initializer.BoundShaderState.PixelShaderRHI = bClipSpace
-                        ? BackdropPixelShader.GetPixelShader() : PixelShader.GetPixelShader();
-
                     Initializer.BlendState = Blend;
                     SetGraphicsPipelineState(RHICmdList, Initializer, 0);
 
                     CurrentBlend = Blend;
-                    PipelineKind = BatchKind;
 
                     // Bot: After the pipeline state, never before: SetStreamSource takes no stride, it
                     // reads one from the bound PSO's vertex declaration. Bound first, the stream
                     // gets whatever stride the previous pass left behind.
                     RHICmdList.SetStreamSource(0, VertexBufferRHI, 0);
-                }
-
-                if (Batch.bBackdrop || Batch.bShadow)
-                {
-                    BackdropParameters.FFXBackdropDepthMapping   = Batch.DepthMapping;
-                    BackdropParameters.FFXBackdropAlphaThreshold = Batch.AlphaThreshold;
-                    BackdropParameters.FFXBackdropIsShadow       = Batch.bShadow ? 1.0f : 0.0f;
-                    BackdropParameters.FFXBackdropColour = FVector4f(
-                        Batch.Colour.R, Batch.Colour.G, Batch.Colour.B, Batch.Colour.A);
-                    BackdropParameters.FFXBackdropTexture =
-                        Batch.Texture.IsValid() ? Batch.Texture : GWhiteTexture->TextureRHI;
-
-                    SetShaderParameters(
-                        RHICmdList, BackdropVertexShader, BackdropVertexShader.GetVertexShader(),
-                        BackdropParameters);
-                    SetShaderParameters(
-                        RHICmdList, BackdropPixelShader, BackdropPixelShader.GetPixelShader(),
-                        BackdropParameters);
-
-                    RHICmdList.DrawPrimitive(Batch.FirstVertex, Batch.VertexCount / 3, 1);
-                    continue;
                 }
 
                 DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Batch);

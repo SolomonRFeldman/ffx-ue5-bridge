@@ -17,8 +17,6 @@ namespace
     constexpr uint32 kMaxDraws         = 4096;
     constexpr uint32 kEffectsPerTexel  = 4;
     constexpr uint32 kEffectTableTexel = 1 + kMaxDraws * kTexelsPerDraw;
-
-    constexpr uint32 kBackdropDepthTexel = kEffectTableTexel + kMaxDraws / kEffectsPerTexel;
 }
 
 bool FFXSceneFrameParser::Parse(
@@ -72,10 +70,6 @@ bool FFXSceneFrameParser::Parse(
 
     FFrame& Target = OutFrame;
 
-    const FLinearColor& BackdropTexel = Texels[kBackdropDepthTexel];
-    Target.BackdropDepth.A = BackdropTexel.R;
-    Target.BackdropDepth.B = BackdropTexel.G;
-    Target.BackdropDepth.bHasValues = BackdropTexel.B != 0.0f;
     Target.Draws.Reset(DrawCount);
 
     uint32 RejectedRanges = 0;

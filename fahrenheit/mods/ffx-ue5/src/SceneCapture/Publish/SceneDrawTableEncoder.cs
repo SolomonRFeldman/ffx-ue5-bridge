@@ -7,7 +7,7 @@ namespace FfxUe5;
 
 // Bot: Encodes the frame's draw records into row 0 of the pack texture - the wire format UE5 parses.
 // Texel 0 = [vertexCount, strideBytes, frameSerial, drawCount], then three texels per draw, then the
-// effect table and the backdrop depth mapping in the row's slack.
+// effect table in the row's slack.
 internal sealed unsafe class SceneDrawTableEncoder
 {
     private const uint TexelsPerDraw = 3;
@@ -18,8 +18,6 @@ internal sealed unsafe class SceneDrawTableEncoder
 
     private const uint EffectTableTexel = 1 + EffectFrameSharedBuffer.MaxDraws * TexelsPerDraw;
 
-    private const uint BackdropDepthTexel = EffectTableTexel + EffectFrameSharedBuffer.MaxDraws / EffectsPerTexel;
-
     private int[]? _materialSlots;
     private float[]? _effectTable;
 
@@ -28,8 +26,7 @@ internal sealed unsafe class SceneDrawTableEncoder
         ID3D11Texture2D* packTexture,
         IReadOnlyList<SceneDrawRecord> draws,
         uint vertexCount,
-        uint frameSerial,
-        BackdropDepth backdropDepth)
+        uint frameSerial)
     {
         int drawCount = Math.Min(draws.Count, (int)EffectFrameSharedBuffer.MaxDraws);
         int texelCount = 1 + drawCount * (int)TexelsPerDraw;
@@ -65,7 +62,7 @@ internal sealed unsafe class SceneDrawTableEncoder
             rowZero[texel + 4] = draw.MaterialSlot;
 
             // Bot: Blend bits 0-2, shading model 3-8, screen-space 9, soft-particle present 10,
-            // the draw's own blend equation 11-13 (read separately - a backdrop has no model).
+            // the draw's own blend equation 11-13.
             effectTable[i] = (int)draw.Effect.Blend
                            | ((int)draw.Effect.Variant << 3)
                            | (draw.Effect.IsScreenSpace ? 1 << 9 : 0)
@@ -82,10 +79,6 @@ internal sealed unsafe class SceneDrawTableEncoder
         {
             UploadRowZeroRegion(deviceContext, packTexture, (int)EffectTableTexel, effectTexels, effectTable);
         }
-
-        UploadRowZeroRegion(
-            deviceContext, packTexture, (int)BackdropDepthTexel, 1,
-            [ backdropDepth.A, backdropDepth.B, backdropDepth.HasValues ? 1.0f : 0.0f, 0.0f ]);
     }
 
     public void UploadMaterialSlots(

@@ -27,12 +27,8 @@
          depending on d3dcompiler at runtime or a loose file next to the DLL. The .cso is a build
          artifact compiled from the .hlsl below and is not source-controlled - the .hlsl is the only
          source of truth, so the two cannot drift. -->
-    <!-- Bot: One pass-through per vertex-output layout: stage linkage is positional, so a family
-         whose registers are ordered differently needs its own shader. -->
     <ItemGroup>
         <CaptureShader Include="shaders\EffectCapture.hlsl" />
-        <CaptureShader Include="shaders\BackdropCapture.hlsl" />
-        <CaptureShader Include="shaders\ShadowCapture.hlsl" />
     </ItemGroup>
 
     <!-- Bot: Enumerated via the item list, not a glob - the .cso files do not exist yet when a

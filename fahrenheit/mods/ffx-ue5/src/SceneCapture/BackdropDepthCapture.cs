@@ -17,17 +17,17 @@ internal sealed unsafe class BackdropDepthCapture
 
     private readonly ConstantBufferShadow _shadow;
 
-    private bool _capturedThisFrame;
-
     public BackdropDepthCapture(ConstantBufferShadow shadow) => _shadow = shadow;
 
     public BackdropDepth Current { get; private set; }
 
-    public void BeginFrame() => _capturedThisFrame = false;
+    public bool CapturedThisFrame { get; private set; }
+
+    public void BeginFrame() => CapturedThisFrame = false;
 
     public void CaptureFrom(nint constantBuffer, byte[]? vertexShaderBytecode)
     {
-        if (_capturedThisFrame || constantBuffer == 0) return;
+        if (CapturedThisFrame || constantBuffer == 0) return;
         if (vertexShaderBytecode == null || vertexShaderBytecode.Length == 0) return;
 
         if (!DxbcConstantBuffer.TryFindVariableOffset(
@@ -56,6 +56,6 @@ internal sealed unsafe class BackdropDepthCapture
         double a = -m[11];
 
         Current = new BackdropDepth((float)(a * 0.5), (float)((b + 1.0) * 0.5), HasValues: true);
-        _capturedThisFrame = true;
+        CapturedThisFrame = true;
     }
 }

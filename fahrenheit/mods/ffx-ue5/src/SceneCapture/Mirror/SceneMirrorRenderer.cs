@@ -24,6 +24,8 @@ internal sealed unsafe class SceneMirrorRenderer
         FfxMainShader.Water       => true,
         FfxMainShader.Ice         => true,
         FfxMainShader.UvAnimation => true,
+        FfxMainShader.Prerendered => true,
+        FfxMainShader.Chry0shadow => true,
         _                         => false,
     };
 

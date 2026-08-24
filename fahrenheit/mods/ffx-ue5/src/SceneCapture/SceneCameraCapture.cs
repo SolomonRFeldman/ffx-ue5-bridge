@@ -24,6 +24,8 @@ internal sealed unsafe class SceneCameraCapture
 
     public uint ConstantBufferByteWidth => _cb0ByteWidth;
 
+    public bool HasCameraThisFrame => _capturedThisFrame;
+
     public void BeginFrame() => _capturedThisFrame = false;
 
     public bool CaptureFrom(ID3D11DeviceContext* deviceContext)

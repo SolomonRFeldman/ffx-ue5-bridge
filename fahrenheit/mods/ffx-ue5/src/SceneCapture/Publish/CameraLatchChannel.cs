@@ -1,4 +1,6 @@
+using System;
 using System.IO.MemoryMappedFiles;
+using System.Runtime.InteropServices;
 
 using Fahrenheit;
 
@@ -44,6 +46,14 @@ internal sealed unsafe class CameraLatchChannel
         {
             _blockPending = _shadow.TryRead(cameraConstantBuffer, 0, BlockBytes, block);
         }
+    }
+
+    public void CaptureBlock(ReadOnlySpan<float> block)
+    {
+        if (!_channel.IsOpen || block.Length * sizeof(float) != BlockBytes) return;
+
+        MemoryMarshal.AsBytes(block).CopyTo(_block);
+        _blockPending = true;
     }
 
     public void PublishAtPresent()

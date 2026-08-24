@@ -37,15 +37,6 @@ internal static class CanonicalVertex
     public const uint   ClipWSemanticIndex = 4;
 }
 
-// Bot: Which pass-through the draw needs; stage linkage is positional, so each vertex-output
-// ordering needs its own shader.
-internal enum SoCaptureKind
-{
-    Effect,
-    Backdrop,
-    Shadow,
-}
-
 internal sealed class SoCaptureLayout
 {
     public required nint GeometryShader { get; init; }
@@ -57,18 +48,14 @@ internal sealed unsafe class SoGeometryShaderCache
 {
     private const uint RasterizedStreamNormalRender = 0;
 
-    private const string EffectCaptureResourceName   = "EffectCapture.cso";
-    private const string BackdropCaptureResourceName = "BackdropCapture.cso";
-    private const string ShadowCaptureResourceName   = "ShadowCapture.cso";
-
-    private readonly Dictionary<SoCaptureKind, nint> _sharedGeometryShaders = new();
+    private const string EffectCaptureResourceName = "EffectCapture.cso";
 
     private readonly HashSet<nint> _warnedSignatures = new();
 
     private readonly FhLogger _logger;
-    // Bot: Keyed by shader and by which layout the draw needs: the same program can in principle be bound
-    // for both, and the two capture different registers.
-    private readonly Dictionary<(nint VertexShader, SoCaptureKind Kind), SoCaptureLayout?> _layoutByVertexShader = new();
+    private readonly Dictionary<nint, SoCaptureLayout?> _layoutByVertexShader = new();
+
+    private nint _sharedGeometryShader;
 
     private readonly HashSet<nint> _createdGeometryShaders = new();
 
@@ -77,28 +64,27 @@ internal sealed unsafe class SoGeometryShaderCache
     public bool IsOwnGeometryShader(nint geometryShader) => _createdGeometryShaders.Contains(geometryShader);
 
     public bool TryGetOrCreate(
-        ID3D11Device* device, nint vertexShader, byte[] bytecode, SoCaptureKind kind, out SoCaptureLayout layout)
+        ID3D11Device* device, nint vertexShader, byte[] bytecode, out SoCaptureLayout layout)
     {
         layout = null!;
         if (vertexShader == 0 || device == null) return false;
 
-        var key = (vertexShader, kind);
-        if (_layoutByVertexShader.TryGetValue(key, out SoCaptureLayout? cached))
+        if (_layoutByVertexShader.TryGetValue(vertexShader, out SoCaptureLayout? cached))
         {
             if (cached == null) return false;
             layout = cached;
             return true;
         }
 
-        SoCaptureLayout? created = Create(device, vertexShader, bytecode, kind);
-        _layoutByVertexShader[key] = created;
+        SoCaptureLayout? created = Create(device, vertexShader, bytecode);
+        _layoutByVertexShader[vertexShader] = created;
         if (created == null) return false;
 
         layout = created;
         return true;
     }
 
-    private SoCaptureLayout? Create(ID3D11Device* device, nint vertexShader, byte[] bytecode, SoCaptureKind kind)
+    private SoCaptureLayout? Create(ID3D11Device* device, nint vertexShader, byte[] bytecode)
     {
         if (bytecode == null || bytecode.Length == 0)
         {
@@ -112,29 +98,25 @@ internal sealed unsafe class SoGeometryShaderCache
             return null;
         }
 
-        return CreateClipSpaceLayout(device, vertexShader, signature, kind);
+        return CreateClipSpaceLayout(device, vertexShader, signature);
     }
 
     private SoCaptureLayout? CreateClipSpaceLayout(
-        ID3D11Device* device, nint vertexShader, List<DxbcOutputElement> vertexSignature, SoCaptureKind kind)
+        ID3D11Device* device, nint vertexShader, List<DxbcOutputElement> vertexSignature)
     {
-        string resourceName = kind switch
-        {
-            SoCaptureKind.Backdrop => BackdropCaptureResourceName,
-            SoCaptureKind.Shadow   => ShadowCaptureResourceName,
-            _                      => EffectCaptureResourceName,
-        };
+        const string resourceName = EffectCaptureResourceName;
 
-        if (!MatchesCaptureSignature(vertexSignature, kind))
+        if (!MatchesCaptureSignature(vertexSignature))
         {
             if (_warnedSignatures.Add(vertexShader))
                 _logger.Warning(
-                    $"[so-cache] VS 0x{vertexShader:X8}: {kind} draw whose outputs do not sit in the " +
-                    $"registers {resourceName} was compiled against; it is not captured.");
+                    $"[so-cache] VS 0x{vertexShader:X8}: outputs do not sit in the registers " +
+                    $"{resourceName} was compiled against; it is not captured.");
             return null;
         }
 
-        if (!_sharedGeometryShaders.TryGetValue(kind, out nint sharedShader) || sharedShader == 0)
+        nint sharedShader = _sharedGeometryShader;
+        if (sharedShader == 0)
         {
             byte[]? gs = LoadCaptureShader(resourceName);
             if (gs == null) return null;
@@ -166,29 +148,18 @@ internal sealed unsafe class SoGeometryShaderCache
             if (sharedShader == 0) return null;
 
             _createdGeometryShaders.Add(sharedShader);
-            _sharedGeometryShaders[kind] = sharedShader;
+            _sharedGeometryShader = sharedShader;
         }
 
         return new SoCaptureLayout { GeometryShader = sharedShader };
     }
 
     // Bot: By register, not by semantic - a mismatched order delivers the wrong attribute silently.
-    private static bool MatchesCaptureSignature(List<DxbcOutputElement> signature, SoCaptureKind kind)
+    private static bool MatchesCaptureSignature(List<DxbcOutputElement> signature)
     {
-        (uint Register, string Semantic, uint Index, uint Components)[] expected = kind switch
-        {
-            SoCaptureKind.Shadow =>
-                [ (0u, "SV_POSITION", 0u, 4u), (1u, "COLOR", 0u, 4u),
-                  (2u, "TEXCOORD", 0u, 2u),    (3u, "TEXCOORD", 2u, 3u) ],
-
-            SoCaptureKind.Backdrop =>
-                [ (0u, "SV_POSITION", 0u, 4u), (1u, "TEXCOORD", 0u, 2u),
-                  (2u, "TEXCOORD", 1u, 4u),    (3u, "TEXCOORD", 2u, 3u) ],
-
-            _ =>
-                [ (0u, "SV_POSITION", 0u, 4u), (1u, "TEXCOORD", 1u, 4u),
-                  (2u, "TEXCOORD", 0u, 2u),    (3u, "TEXCOORD", 2u, 3u) ],
-        };
+        (uint Register, string Semantic, uint Index, uint Components)[] expected =
+            [ (0u, "SV_POSITION", 0u, 4u), (1u, "TEXCOORD", 1u, 4u),
+              (2u, "TEXCOORD", 0u, 2u),    (3u, "TEXCOORD", 2u, 3u) ];
 
         foreach ((uint register, string semantic, uint index, uint components) in expected)
         {
