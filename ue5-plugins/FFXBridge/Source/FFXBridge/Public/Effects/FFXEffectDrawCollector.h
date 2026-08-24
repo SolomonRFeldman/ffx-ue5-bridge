@@ -3,10 +3,10 @@
 #include "CoreMinimal.h"
 
 #include "Effects/FFXEffectRenderer.h"
-#include "SceneCapture/FFXSceneGeometryStream.h"
+#include "SceneCapture/FFXEffectFrameStream.h"
 
 class FFXStreamCamera;
-class UFFXSceneMaterialBinder;
+class UFFXEffectTextureCache;
 
 // Bot: Turns the effect draws in a streamed frame into what FFXEffectRenderer draws. Effect vertices
 // arrive in clip space, because their FFX shaders emit no world position at all - only SV_POSITION -
@@ -15,7 +15,7 @@ class FFXBRIDGE_API FFXEffectDrawCollector
 {
 public:
     static FFXEffectRenderer::FFrameData Collect(
-        const FFXSceneGeometryStream::FFrame& Frame,
+        const FFXEffectFrameStream::FFrame& Frame,
         const FFXStreamCamera& Camera,
-        UFFXSceneMaterialBinder* MaterialBinder);
+        UFFXEffectTextureCache* TextureCache);
 };

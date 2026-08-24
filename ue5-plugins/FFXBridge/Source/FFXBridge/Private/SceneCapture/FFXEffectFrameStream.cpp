@@ -1,4 +1,4 @@
-#include "SceneCapture/FFXSceneGeometryStream.h"
+#include "SceneCapture/FFXEffectFrameStream.h"
 
 #include "Async/Async.h"
 #include "HAL/PlatformProcess.h"
@@ -19,14 +19,14 @@ namespace
     constexpr uint32 kBytesPerTexel     = 16;
 }
 
-const TCHAR* FFXSceneGeometryStream::DefaultSharedName()
+const TCHAR* FFXEffectFrameStream::DefaultSharedName()
 {
-    return TEXT("FFX_GPU_SceneGeometry");
+    return TEXT("FFX_GPU_EffectFrame");
 }
 
 // Bot: The D3D12 transport: opens the shared texture, copies rows into a readback buffer on its own
 // copy queue, and hands the mapped texels to FFXSceneFrameParser.
-struct FFXSceneGeometryStream::FImpl
+struct FFXEffectFrameStream::FImpl
 {
     FFXSceneFrameParser Parser;
 
@@ -173,14 +173,6 @@ struct FFXSceneGeometryStream::FImpl
                 break;
             }
 
-            // Bot: Reads the draw table the copy just landed, so Parse below indexes rows that are
-            // actually present.
-            CopyStaticRows();
-            if (bStopRequested.load())
-            {
-                break;
-            }
-
             if (ParseReadback())
             {
                 FScopeLock Lock(&FrameLock);
@@ -312,34 +304,6 @@ struct FFXSceneGeometryStream::FImpl
             static_cast<uint64>(ReadbackFootprint.Footprint.RowPitch) * SourceBox.bottom);
     }
 
-    // Bot: The frame copy never reaches the static region's rows; they are copied here once each, as
-    // the draw table starts pointing at them.
-    void CopyStaticRows()
-    {
-        void* Mapped = nullptr;
-        const D3D12_RANGE ReadRange = { 0, static_cast<SIZE_T>(ReadbackFootprint.Footprint.RowPitch) };
-        if (FAILED(ReadbackBuffer->Map(0, &ReadRange, &Mapped)) || !Mapped)
-        {
-            return;
-        }
-
-        uint32 FirstRow = 0;
-        uint32 EndRow   = 0;
-        const bool bFetch = Parser.PlanStaticFetch(
-            static_cast<const FLinearColor*>(Mapped), TextureWidth, MaxVertices, FirstRow, EndRow);
-
-        const D3D12_RANGE WrittenRange = { 0, 0 };
-        ReadbackBuffer->Unmap(0, &WrittenRange);
-
-        if (!bFetch)
-        {
-            return;
-        }
-
-        KickCopyRows(FirstRow, EndRow);
-        WaitCopyFence();
-    }
-
     bool ParseReadback()
     {
         void* Mapped = nullptr;
@@ -361,17 +325,17 @@ struct FFXSceneGeometryStream::FImpl
 #endif
 };
 
-FFXSceneGeometryStream::FFXSceneGeometryStream()
+FFXEffectFrameStream::FFXEffectFrameStream()
     : Impl(MakeUnique<FImpl>())
 {
 }
 
-FFXSceneGeometryStream::~FFXSceneGeometryStream()
+FFXEffectFrameStream::~FFXEffectFrameStream()
 {
     Reset();
 }
 
-void FFXSceneGeometryStream::Reset()
+void FFXEffectFrameStream::Reset()
 {
 #if PLATFORM_WINDOWS
     FImpl* State = Impl.Get();
@@ -394,7 +358,7 @@ void FFXSceneGeometryStream::Reset()
 #endif
 }
 
-bool FFXSceneGeometryStream::Poll(FFrame& OutFrame)
+bool FFXEffectFrameStream::Poll(FFrame& OutFrame)
 {
 #if PLATFORM_WINDOWS
     FImpl* State = Impl.Get();

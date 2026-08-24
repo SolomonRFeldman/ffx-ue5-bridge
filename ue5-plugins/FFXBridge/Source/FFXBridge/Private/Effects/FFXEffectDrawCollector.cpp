@@ -1,13 +1,13 @@
 #include "Effects/FFXEffectDrawCollector.h"
 
+#include "Effects/FFXEffectTextureCache.h"
 #include "FFXMirrorTexture.h"
-#include "SceneCapture/FFXSceneMaterialBinder.h"
 #include "SceneCapture/FFXStreamCamera.h"
 #include "SceneCapture/FFXWorldTransform.h"
 
 namespace
 {
-    using FDrawRange = FFXSceneGeometryStream::FDrawRange;
+    using FDrawRange = FFXEffectFrameStream::FDrawRange;
 
     // Bot: Tint rgb is quantised beside clip w: r + g*256 + b*65536 over 8-bit channels, halved on the
     // way in so COLOR0's overbright range survives. Alpha rides uncompressed in the third component.
@@ -22,18 +22,18 @@ namespace
         return FLinearColor(R * Decode, G * Decode, B * Decode, Colour.Z);
     }
 
-    FTextureRHIRef ResolveBatchTexture(UFFXSceneMaterialBinder* MaterialBinder, int32 TextureId)
+    FTextureRHIRef ResolveBatchTexture(UFFXEffectTextureCache* TextureCache, int32 TextureId)
     {
-        UFFXMirrorTexture* Mirror = MaterialBinder ? MaterialBinder->TouchEffectTexture(TextureId) : nullptr;
+        UFFXMirrorTexture* Mirror = TextureCache ? TextureCache->Touch(TextureId) : nullptr;
         return Mirror ? Mirror->GetExternalTextureRHI() : FTextureRHIRef();
     }
 
     // Bot: Batches an NDC card for FFXBackdrop.usf. Clip w rides in the colour slot's first
     // component (1 for a backdrop); a zero w is the unwritten stream-output tail and truncates.
     void CollectClipSpaceCard(
-        const FFXSceneGeometryStream::FFrame& Frame, const FDrawRange& Draw,
+        const FFXEffectFrameStream::FFrame& Frame, const FDrawRange& Draw,
         const FVector2f& DepthMapping, bool bShadow,
-        UFFXSceneMaterialBinder* MaterialBinder, FFXEffectRenderer::FFrameData& Data)
+        UFFXEffectTextureCache* TextureCache, FFXEffectRenderer::FFrameData& Data)
     {
         const int32 Usable = (static_cast<int32>(Draw.VertexCount) / 3) * 3;
         if (Usable < 3) return;
@@ -46,7 +46,7 @@ namespace
         Batch.Blend          = Draw.BlendEquation;
         Batch.AlphaThreshold = Draw.AlphaThreshold;
         Batch.Colour         = Draw.MaterialColour;
-        Batch.Texture        = ResolveBatchTexture(MaterialBinder, Draw.TextureId);
+        Batch.Texture        = ResolveBatchTexture(TextureCache, Draw.TextureId);
 
         for (int32 Index = 0; Index < Usable; ++Index)
         {
@@ -73,7 +73,7 @@ namespace
     // Bot: A draw reserves stream-output room for every vertex it indexes, but the capture shader
     // drops whole triangles, and the mod zeroes the unwritten tail - which arrives here as w = 0.
     bool TryUnprojectCorner(
-        const FFXSceneGeometryStream::FFrame& Frame, const FMatrix& InverseViewProjection, int32 Index,
+        const FFXEffectFrameStream::FFrame& Frame, const FMatrix& InverseViewProjection, int32 Index,
         FVector& OutCorner)
     {
         // Bot: Clip w rides in the colour slot's first component; the tint is packed in the second.
@@ -100,7 +100,7 @@ namespace
     // Bot: A vertex shader emitting NDC writes a literal w of 1, so a draw whose every written vertex
     // carries it never had a projection to undo. Dropped triangles arrive as w = 0 and say nothing.
     bool WritesNormalisedDeviceCoordinates(
-        const FFXSceneGeometryStream::FFrame& Frame, const FDrawRange& Draw, int32 UsableVertices)
+        const FFXEffectFrameStream::FFrame& Frame, const FDrawRange& Draw, int32 UsableVertices)
     {
         constexpr float Tolerance = 1.0e-4f;
 
@@ -118,9 +118,9 @@ namespace
 }
 
 FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
-    const FFXSceneGeometryStream::FFrame& Frame,
+    const FFXEffectFrameStream::FFrame& Frame,
     const FFXStreamCamera& Camera,
-    UFFXSceneMaterialBinder* MaterialBinder)
+    UFFXEffectTextureCache* TextureCache)
 {
     FFXEffectRenderer::FFrameData Data;
     Data.DepthUnitScale = Camera.GetDepthUnitScale();
@@ -151,7 +151,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
             if (Frame.BackdropDepth.bHasValues)
             {
                 CollectClipSpaceCard(
-                    Frame, Draw, BackdropDepthMapping, /*bShadow*/ false, MaterialBinder, Data);
+                    Frame, Draw, BackdropDepthMapping, /*bShadow*/ false, TextureCache, Data);
             }
             continue;
         }
@@ -161,7 +161,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
             if (bSceneHasBackdrop)
             {
                 CollectClipSpaceCard(
-                    Frame, Draw, Camera.GetDepthMapping(), /*bShadow*/ true, MaterialBinder, Data);
+                    Frame, Draw, Camera.GetDepthMapping(), /*bShadow*/ true, TextureCache, Data);
             }
             continue;
         }
@@ -189,7 +189,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
                                   && Data.DepthUnitScale > 0.0f;
         Batch.SoftParticleScale    = Effect.SoftParticleScale;
         Batch.SoftParticleContrast = Effect.SoftParticleContrast;
-        Batch.Texture              = ResolveBatchTexture(MaterialBinder, Draw.TextureId);
+        Batch.Texture              = ResolveBatchTexture(TextureCache, Draw.TextureId);
 
         // Bot: A triangle at a time, never a vertex at a time: dropping one vertex would shift every
         // vertex after it into the wrong triangle.

@@ -4,7 +4,7 @@
 
 #include "LevelExtract/FFXLevelPayload.h"
 #include "SceneCapture/FFXWorldTransform.h"
-#include "SceneCapture/StaticMesh/FFXStaticSectionFactory.h"
+#include "LevelExtract/FFXStaticSectionFactory.h"
 
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 using Fahrenheit;
 
@@ -15,17 +14,13 @@ internal readonly record struct MeshAsset(string Cluster, string Shape)
     public override string ToString() => $"{Cluster[(Cluster.LastIndexOf('/') + 1)..]}#{Shape}";
 }
 
-// Bot: Unknown means identity has not resolved yet; the caller holds those draws rather than guessing.
-internal enum GeometryVerdict { Unknown, Dynamic, Static }
-
-// Bot: Resolves a bound vertex buffer to the PMesh segment whose data blocks name it, and rules on
-// whether that geometry is static. Identity, not correlation: nothing depends on what was rendering
-// when. The segment is Phyre's material unit, so it is the identity draws carry.
+// Bot: Resolves a bound vertex buffer to the PMesh segment whose data blocks name it. Identity, not
+// correlation: nothing depends on what was rendering when. The segment is Phyre's material unit, so
+// it is the identity draws carry.
 internal sealed unsafe class MeshGeometryIdentity
 {
-    // Bot: Segment ids pack (mesh id << 6) | segment index; 0 means unidentified.
-    public const int SegmentIndexBits = 6;
-    public const int MaxSegmentIndex  = (1 << SegmentIndexBits) - 1;
+    // Bot: How many segments of one mesh a claim can tell apart; the tail shares the last index.
+    private const int MaxSegmentIndex = (1 << 6) - 1;
 
     // Bot: PMesh and PMeshSegmentD3D11 field offsets, from petypes.g.cs.
     private const int MeshSegmentsOffset      = 0x00;
@@ -36,12 +31,6 @@ internal sealed unsafe class MeshGeometryIdentity
 
     private readonly FhLogger _logger;
     private readonly PhyreLayout _layout;
-    private readonly MeshDeformability _deformability;
-
-    private readonly Dictionary<nint, MeshDeformation> _deformationByMesh = new();
-
-    // Bot: Union of every instance class seen per mesh: one animated or cloned instance makes it non-static.
-    private readonly Dictionary<nint, MeshInstanceClass> _classByMesh = new();
 
     private readonly Dictionary<nint, MeshAsset> _assetByMesh = new();
 
@@ -52,10 +41,6 @@ internal sealed unsafe class MeshGeometryIdentity
 
     private readonly HashSet<nint> _walkedMeshes = new();
 
-    // Bot: Per PMesh, not per buffer - a UE5 static mesh is the whole asset, one slot per segment.
-    private readonly Dictionary<nint, int> _idByMesh = new();
-    private int _nextMeshId = 1;   // 0 means unidentified
-
     private nint _vertexBufferVftable;
     private long _vftableMismatches;
     private long _unreadableMeshes;
@@ -63,9 +48,8 @@ internal sealed unsafe class MeshGeometryIdentity
 
     public MeshGeometryIdentity(FhLogger logger)
     {
-        _logger        = logger;
-        _layout        = new PhyreLayout(logger);
-        _deformability = new MeshDeformability(_layout);
+        _logger = logger;
+        _layout = new PhyreLayout(logger);
     }
 
     public void Describe(nint mesh, string clusterPath, string shapeName)
@@ -78,9 +62,6 @@ internal sealed unsafe class MeshGeometryIdentity
 
             // Bot: A recycled address: everything learned about it belonged to a different object.
             _walkedMeshes.Remove(mesh);
-            _classByMesh.Remove(mesh);
-            _deformationByMesh.Remove(mesh);
-            _idByMesh.Remove(mesh);
         }
 
         _assetByMesh[mesh] = new MeshAsset(clusterPath, shapeName);
@@ -131,18 +112,9 @@ internal sealed unsafe class MeshGeometryIdentity
         return false;
     }
 
-    public void Observe(nint mesh, MeshInstanceClass instance)
+    public void Observe(nint mesh)
     {
-        if (!IsPlausible(mesh) || !instance.IsKnown) return;
-
-        if (_classByMesh.TryGetValue(mesh, out MeshInstanceClass existing))
-        {
-            _classByMesh[mesh] = existing.MergedWith(instance);
-        }
-        else
-        {
-            _classByMesh[mesh] = instance;
-        }
+        if (!IsPlausible(mesh)) return;
 
         if (_walkedMeshes.Add(mesh)) Walk(mesh);
     }
@@ -151,32 +123,10 @@ internal sealed unsafe class MeshGeometryIdentity
     /// entries survive - recycled mesh addresses re-match as they re-describe.</summary>
     public void Reset()
     {
-        _classByMesh.Clear();
         _assetByMesh.Clear();
-        _deformationByMesh.Clear();
         _claimsByBuffer.Clear();
         _walkedMeshes.Clear();
-        _idByMesh.Clear();
         _suppressedMeshes.Clear();
-    }
-
-    /// <summary>
-    ///     Bot: A stable id per PMesh segment - (mesh id << 6) | segment index - zero until the
-    ///     buffer resolves to exactly one segment.
-    /// </summary>
-    public int SegmentIdFor(nint vertexBuffer)
-    {
-        if (!_claimsByBuffer.TryGetValue(vertexBuffer, out HashSet<(nint Mesh, int Segment)>? claims)) return 0;
-        if (claims.Count != 1) return 0;
-
-        (nint mesh, int segment) = claims.First();
-
-        if (!_idByMesh.TryGetValue(mesh, out int id))
-        {
-            _idByMesh[mesh] = id = _nextMeshId++;
-        }
-
-        return (id << SegmentIndexBits) | segment;
     }
 
     /// <summary>Bot: Teaches the type check what an ID3D11Buffer looks like in this process.</summary>
@@ -187,39 +137,9 @@ internal sealed unsafe class MeshGeometryIdentity
         _vertexBufferVftable = *(nint*)buffer;
     }
 
-    /// <summary>
-    ///     Bot: Static: every mesh claiming this buffer cannot deform and has only static instances.
-    ///     Dynamic: some claiming mesh deforms, animates or is an actor clone.
-    /// </summary>
-    public GeometryVerdict VerdictFor(nint vertexBuffer)
-    {
-        if (!_claimsByBuffer.TryGetValue(vertexBuffer, out HashSet<(nint Mesh, int Segment)>? claims) || claims.Count == 0)
-        {
-            return GeometryVerdict.Unknown;
-        }
-
-        foreach ((nint mesh, int _) in claims)
-        {
-            if (!_deformationByMesh.TryGetValue(mesh, out MeshDeformation deformation)
-                || !_classByMesh.TryGetValue(mesh, out MeshInstanceClass instance))
-            {
-                return GeometryVerdict.Unknown;
-            }
-
-            if (deformation.CanDeform || !instance.IsStatic)
-            {
-                return GeometryVerdict.Dynamic;
-            }
-        }
-
-        return GeometryVerdict.Static;
-    }
-
     // Bot: PMesh -> segments -> vertex data blocks -> the D3D buffer each block sits in.
     private void Walk(nint mesh)
     {
-        _deformationByMesh[mesh] = _deformability.Read(mesh);
-
         int segmentStride = _layout.MeshSegmentStride;
         int blockStride   = _layout.DataBlockStride;
         if (segmentStride <= 0 || blockStride <= 0) return;

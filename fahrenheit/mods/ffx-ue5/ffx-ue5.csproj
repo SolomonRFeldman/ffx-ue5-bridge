@@ -38,8 +38,8 @@
     <!-- Bot: Enumerated via the item list, not a glob - the .cso files do not exist yet when a
          clean build evaluates this group. -->
     <ItemGroup>
-        <EmbeddedResource Include="shaders\SceneGeometryPack.cso">
-            <LogicalName>SceneGeometryPack.cso</LogicalName>
+        <EmbeddedResource Include="shaders\EffectFramePack.cso">
+            <LogicalName>EffectFramePack.cso</LogicalName>
         </EmbeddedResource>
         <EmbeddedResource Include="@(CaptureShader->'shaders\%(Filename).cso')">
             <LogicalName>%(Filename).cso</LogicalName>
@@ -62,13 +62,13 @@
     <Target Name="CompilePackShader"
             BeforeTargets="PrepareForBuild"
             DependsOnTargets="LocatePackShaderCompiler"
-            Inputs="shaders\SceneGeometryPack.hlsl"
-            Outputs="shaders\SceneGeometryPack.cso">
+            Inputs="shaders\EffectFramePack.hlsl"
+            Outputs="shaders\EffectFramePack.cso">
         <Error Condition="'$(PackShaderCompiler)' == ''"
-               Text="fxc.exe not found under 'Windows Kits\10\bin\*\x64'. Install the Windows SDK, or compile it manually: fxc /T cs_5_0 /E main /O3 /Fo shaders\SceneGeometryPack.cso shaders\SceneGeometryPack.hlsl" />
-        <Message Importance="high" Text="  Compiling SceneGeometryPack.hlsl with $(PackShaderCompiler)" />
+               Text="fxc.exe not found under 'Windows Kits\10\bin\*\x64'. Install the Windows SDK, or compile it manually: fxc /T cs_5_0 /E main /O3 /Fo shaders\EffectFramePack.cso shaders\EffectFramePack.hlsl" />
+        <Message Importance="high" Text="  Compiling EffectFramePack.hlsl with $(PackShaderCompiler)" />
         <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
-              Command="&quot;$(PackShaderCompiler)&quot; /nologo /T cs_5_0 /E main /O3 /Fo shaders\SceneGeometryPack.cso shaders\SceneGeometryPack.hlsl" />
+              Command="&quot;$(PackShaderCompiler)&quot; /nologo /T cs_5_0 /E main /O3 /Fo shaders\EffectFramePack.cso shaders\EffectFramePack.hlsl" />
     </Target>
 
     <!-- Bot: gs_4_0, not 5_0 - they are linked against the game's own SM4 vertex shaders. -->

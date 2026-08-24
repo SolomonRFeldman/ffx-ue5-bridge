@@ -12,23 +12,15 @@ internal sealed class SceneMaterialParameters
     private const string GlobalsBufferName = "$Globals";
     private const string MaterialColourName = "MaterialColour";
     private const string AlphaThresholdName = "AlphaThreshold";
-    private const string AnimRectsName = "AnimTranslate_GAME";
-    private const string AnimLayersName = "layer1";
 
     private const string SoftParticleScaleName = "softParticleScale";
     private const string SoftParticleContrastName = "softParticleContrast";
     private const string SoftParticleEnabledName = "softParticleEnabled";
 
-    // Six interleaved translate/scale pairs, then AlphaThreshold, then six layer weights - one
-    // copy covers all of it.
-    public const uint AnimBlockBytes = 128;
-    private const int AnimLayersRelativeOffset = 100;
-
     private const int NotPresent = -1;
 
     private readonly Dictionary<nint, int> _materialColourOffsetByPixelShader = new();
     private readonly Dictionary<nint, int> _alphaThresholdOffsetByPixelShader = new();
-    private readonly Dictionary<nint, int> _animBlockOffsetByPixelShader = new();
     private readonly Dictionary<nint, int> _softParticleOffsetByPixelShader = new();
 
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e)
@@ -37,7 +29,6 @@ internal sealed class SceneMaterialParameters
 
         _materialColourOffsetByPixelShader[e.PixelShader] = FindOffset(e.Bytecode, MaterialColourName);
         _alphaThresholdOffsetByPixelShader[e.PixelShader]  = FindOffset(e.Bytecode, AlphaThresholdName);
-        _animBlockOffsetByPixelShader[e.PixelShader]        = FindAnimBlockOffset(e.Bytecode);
         _softParticleOffsetByPixelShader[e.PixelShader]     = FindSoftParticleOffset(e.Bytecode);
     }
 
@@ -55,22 +46,6 @@ internal sealed class SceneMaterialParameters
 
     public bool TryGetSoftParticleOffset(nint pixelShader, out uint byteOffset) =>
         TryGetOffset(_softParticleOffsetByPixelShader, pixelShader, out byteOffset);
-
-    // Rejects the block unless the weights sit where the layout says, so a permutation arranging
-    // them differently is skipped rather than read as garbage.
-    private static int FindAnimBlockOffset(ReadOnlySpan<byte> bytecode)
-    {
-        int rects = FindOffset(bytecode, AnimRectsName);
-        int layers = FindOffset(bytecode, AnimLayersName);
-
-        if (rects == NotPresent || layers == NotPresent) return NotPresent;
-        if (rects % 16 != 0 || layers - rects != AnimLayersRelativeOffset) return NotPresent;
-
-        return rects;
-    }
-
-    public bool TryGetAnimBlockOffset(nint pixelShader, out uint byteOffset) =>
-        TryGetOffset(_animBlockOffsetByPixelShader, pixelShader, out byteOffset);
 
     private static int FindOffset(ReadOnlySpan<byte> bytecode, string name) =>
         DxbcConstantBuffer.TryFindVariableOffset(bytecode, GlobalsBufferName, name, out uint offset)

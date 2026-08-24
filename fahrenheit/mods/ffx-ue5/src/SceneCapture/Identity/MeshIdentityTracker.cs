@@ -22,7 +22,6 @@ internal sealed unsafe class MeshIdentityTracker
         nint ptrThis, nint ptrInstance, nint ptrMaterialSet, int instanceSegment, int passId);
 
     private readonly FhLogger _logger;
-    private readonly MeshInstanceClassifier _classifier = new();
     private readonly MeshGeometryIdentity _geometry;
 
     public MeshIdentityTracker(FhLogger logger, MeshGeometryIdentity geometry)
@@ -66,7 +65,7 @@ internal sealed unsafe class MeshIdentityTracker
         string cluster = FhApi.Clusters.try_get_source(mesh, out string? path) ? path : "<unresolved>";
 
         _geometry.Describe(mesh, cluster, ReadName(instance));
-        _geometry.Observe(mesh, _classifier.Classify(instance));
+        _geometry.Observe(mesh);
     }
 
     // Bot: Names read back missing their leading byte ('olySurfaceShape30'); do not match on a literal.

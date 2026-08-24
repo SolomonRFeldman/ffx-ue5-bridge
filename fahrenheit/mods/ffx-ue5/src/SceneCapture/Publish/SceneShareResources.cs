@@ -13,8 +13,8 @@ namespace FfxUe5;
 // writes, the shared texture UE5 opens, and the shader/views/params that connect them.
 internal sealed unsafe class SceneShareResources
 {
-    private const string SharedName         = "FFX_GPU_SceneGeometry";
-    private const string ShaderResourceName = "SceneGeometryPack.cso";
+    private const string SharedName         = "FFX_GPU_EffectFrame";
+    private const string ShaderResourceName = "EffectFramePack.cso";
 
     private const uint SrvDimensionBufferEx  = 11;
     private const uint BufferExSrvFlagRaw    = 1;
@@ -137,8 +137,8 @@ internal sealed unsafe class SceneShareResources
     {
         var desc = new D3D11_TEXTURE2D_DESC
         {
-            Width          = SceneGeometrySharedBuffer.TextureWidth,
-            Height         = SceneGeometrySharedBuffer.TextureHeight,
+            Width          = EffectFrameSharedBuffer.TextureWidth,
+            Height         = EffectFrameSharedBuffer.TextureHeight,
             MipLevels      = 1,
             ArraySize      = 1,
             Format         = DXGI_FORMAT.DXGI_FORMAT_R32G32B32A32_FLOAT,
@@ -155,7 +155,7 @@ internal sealed unsafe class SceneShareResources
         {
             _logger.Warning(
                 $"[scene-share] CreateTexture2D ({purpose}) failed: 0x{(uint)hr:X8} " +
-                $"({SceneGeometrySharedBuffer.TextureWidth}x{SceneGeometrySharedBuffer.TextureHeight})");
+                $"({EffectFrameSharedBuffer.TextureWidth}x{EffectFrameSharedBuffer.TextureHeight})");
             return null;
         }
         return texture;

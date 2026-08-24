@@ -9,9 +9,10 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Captures every draw's post-transform vertex stream for a frame via stream output - one buffer,
-// explicit per-draw offsets - and publishes it to UE5 at Present. Never issues draws itself; a
-// pseudo-GS/SO target is bound and the game's own draw produces the data.
+// Bot: Routes each of the game's draws: world geometry replays into the pixel mirror, effect, backdrop
+// and shadow draws are captured in clip space via stream output - one buffer, explicit per-draw
+// offsets - and published to UE5 at Present. Never issues draws of its own; a pseudo-GS/SO target is
+// bound and the game's own draw produces the data.
 internal sealed unsafe class SceneDrawCapture
 {
     private const uint TopologyTriangleList  = 4;
@@ -21,11 +22,9 @@ internal sealed unsafe class SceneDrawCapture
 
     private readonly FhLogger _logger;
     private readonly SoGeometryShaderCache _shaderCache;
-    private readonly SceneGeometrySharedBuffer _sharedBuffer;
+    private readonly EffectFrameSharedBuffer _sharedBuffer;
     private readonly SceneMaterialProbe _materialProbe;
     private readonly SceneTextureShare _textureShare;
-    private readonly SceneBlendClassifier _blendClassifier;
-    private readonly SceneCullClassifier _cullClassifier;
     private readonly SceneEffectClassifier _effectClassifier;
     private readonly MainShaderResolver _mainResolver;
     private readonly SceneMaterialParameters _materialParameters;
@@ -37,8 +36,6 @@ internal sealed unsafe class SceneDrawCapture
     private readonly MeshGeometryIdentity _geometryIdentity;
     private readonly SceneGeneration _sceneGeneration;
     private readonly MeshIdentityTracker _identity;
-    private readonly StaticGeometryLedger _staticLedger;
-    private readonly GeometryVerdictGate _verdictGate;
     private readonly SceneCameraCapture _camera;
     private readonly SceneDrawRecordBuilder _recordBuilder;
     private readonly BackdropDepthCapture _backdropDepth;
@@ -58,41 +55,31 @@ internal sealed unsafe class SceneDrawCapture
     private CaptureState _state = CaptureState.Idle;
     private uint _appendOffset;
 
-    private readonly Dictionary<(nint VertexBuffer, uint Start, uint Count, int BaseVertex), SceneBlendMode>
-        _capturedRangesThisFrame = new();
-
     public SceneDrawCapture(FhLogger logger)
     {
         _logger       = logger;
         _shaderCache   = new SoGeometryShaderCache(logger);
-        _sharedBuffer  = new SceneGeometrySharedBuffer(logger);
+        _sharedBuffer  = new EffectFrameSharedBuffer(logger);
         _materialProbe = new SceneMaterialProbe();
         _textureShare  = new SceneTextureShare(logger);
-        _blendClassifier = new SceneBlendClassifier(logger);
-        _cullClassifier = new SceneCullClassifier();
         _effectClassifier = new SceneEffectClassifier();
         _mainResolver  = new MainShaderResolver();
         _materialParameters = new SceneMaterialParameters();
-        _materialColourCapture = new SceneMaterialColourCapture(SceneGeometrySharedBuffer.MaxDraws);
+        _materialColourCapture = new SceneMaterialColourCapture(EffectFrameSharedBuffer.MaxDraws);
         _shadow = new ConstantBufferShadow(logger);
         _camera = new SceneCameraCapture(_shadow);
         _pipeline = new PipelineStateShadow(logger);
         _buffers = new SceneCaptureBuffers(logger);
-        _materialSlots = new SceneMaterialSlotCapture(
-            _pipeline, _shadow, _materialParameters, _materialColourCapture, _materialProbe, _textureShare);
+        _materialSlots = new SceneMaterialSlotCapture(_pipeline, _shadow, _materialColourCapture);
         _geometryIdentity = new MeshGeometryIdentity(logger);
         _sceneGeneration = new SceneGeneration(logger);
         _identity = new MeshIdentityTracker(logger, _geometryIdentity);
-        _staticLedger = new StaticGeometryLedger(logger);
-        _verdictGate = new GeometryVerdictGate(logger, _geometryIdentity);
-        _shadow.ResourceWritten = _verdictGate.NoteWrite;
         _recordBuilder = new SceneDrawRecordBuilder(
-            _pipeline, _blendClassifier, _cullClassifier, _mainResolver, _materialParameters,
-            _materialSlots, _materialProbe, _textureShare, _geometryIdentity);
+            _pipeline, _mainResolver, _materialParameters, _materialSlots, _materialProbe, _textureShare);
         _backdropDepth = new BackdropDepthCapture(_shadow);
         _mirror = new SceneMirrorRenderer(logger);
         _publisher = new SceneFramePublisher(
-            _sharedBuffer, _buffers, _materialColourCapture, _camera, _staticLedger);
+            _sharedBuffer, _buffers, _materialColourCapture, _camera);
         _cameraLatch = new CameraLatchChannel(_shadow, logger);
     }
 
@@ -112,7 +99,6 @@ internal sealed unsafe class SceneDrawCapture
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e)
     {
         _effectClassifier.OnPixelShaderCreated(e);
-        _blendClassifier.OnPixelShaderCreated(e);
         _mainResolver.OnPixelShaderCreated(e);
         _materialParameters.OnPixelShaderCreated(e);
     }
@@ -157,23 +143,14 @@ internal sealed unsafe class SceneDrawCapture
         int previousGeneration = _sceneGeneration.Current;
         _sceneGeneration.OnFrame();
 
-        // Bot: A released scene takes its static region and identity with it: mesh and buffer
-        // addresses recycle, so everything re-resolves from live observations.
-        if (_sceneGeneration.Current != previousGeneration)
-        {
-            _staticLedger.Reset();
-            _geometryIdentity.Reset();
-            _verdictGate.Reset();
-        }
+        // Bot: A released scene takes its identity with it: mesh and buffer addresses recycle, so
+        // everything re-resolves from live observations.
+        if (_sceneGeneration.Current != previousGeneration) _geometryIdentity.Reset();
 
-        _verdictGate.OnFrame();
-        _staticLedger.BeginFrame();
         FfxUiRooms.OnFrame(_sceneGeneration.Current);
 
-        _sharedBuffer.SceneGeneration = _sceneGeneration.Current;
         _sharedBuffer.BackdropDepth = _backdropDepth.Current;
         _records.Clear();
-        _capturedRangesThisFrame.Clear();
         _appendOffset  = 0;
         _camera.BeginFrame();
         _backdropDepth.BeginFrame();
@@ -267,19 +244,6 @@ internal sealed unsafe class SceneDrawCapture
         // Bot: A suppressed identity stops being captured; the game still draws it natively.
         if (_geometryIdentity.IsSuppressed(_pipeline.VertexBuffer)) return false;
 
-        // Bot: Settled: replay the record. The camera still comes from this draw's cb0 - a frame of
-        // only settled draws must not freeze it.
-        var settledKey = (_pipeline.VertexBuffer, startIndexLocation, indexCount, baseVertexLocation);
-        if (!backdrop && !shadow && _staticLedger.TryGetSettled(settledKey, out SceneDrawRecord? settled))
-        {
-            _records.Add(settled with
-            {
-                MaterialSlot = _materialSlots.Recapture(deviceContext, state, settled, _records.Count),
-            });
-            CaptureCamera(deviceContext);
-            return false;
-        }
-
         ID3D11Device* device = null;
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
         if (device == null) return false;
@@ -290,10 +254,9 @@ internal sealed unsafe class SceneDrawCapture
             // register, so the capture declaration depends on the answer.
             SceneEffectDraw effect = _effectClassifier.Classify(state, _pipeline.DepthStencilState);
 
-            if (!effect.IsEffect && !backdrop && !shadow && _effectClassifier.IsEffectPixelShader(pixelShader))
-                return false;
-
-            bool clipSpaceCapture = effect.IsEffect || backdrop || shadow;
+            // Bot: Only clip-space draws reach a consumer - FFXEffectRenderer composites effects,
+            // backdrops and shadows, and world geometry is mirrored as pixels rather than streamed.
+            if (!effect.IsEffect && !backdrop && !shadow) return false;
 
             _bytecodeByVertexShader.TryGetValue(state.VertexShader, out byte[]? bytecode);
 
@@ -301,8 +264,7 @@ internal sealed unsafe class SceneDrawCapture
 
             SoCaptureKind captureKind = backdrop ? SoCaptureKind.Backdrop
                                        : shadow ? SoCaptureKind.Shadow
-                                       : effect.IsEffect ? SoCaptureKind.Effect
-                                       : SoCaptureKind.Scene;
+                                       : SoCaptureKind.Effect;
 
             if (!_shaderCache.TryGetOrCreate(
                     device, state.VertexShader, bytecode ?? Array.Empty<byte>(),
@@ -310,38 +272,18 @@ internal sealed unsafe class SceneDrawCapture
                 return false;
 
             if (!_buffers.EnsureStreamOutBuffer(device)) return false;
-            if (clipSpaceCapture && !_buffers.EnsureZeroBuffer(device)) return false;
+            if (!_buffers.EnsureZeroBuffer(device)) return false;
 
             _geometryIdentity.NoteBoundVertexBuffer(_pipeline.VertexBuffer);
 
-            // Bot: Effects never resolve to a PMesh and are never static; only scene draws take a verdict.
-            bool staticGeometry = false;
-            if (!clipSpaceCapture)
-            {
-                switch (_verdictGate.Decide(_pipeline.VertexBuffer))
-                {
-                    case GateDecision.CaptureStatic: staticGeometry = true; break;
-                    case GateDecision.Hold:          return false;
-                }
-            }
-
             uint requiredBytes = vertexCount * CanonicalVertex.StrideBytes;
-            const uint dynamicRegionEnd = SceneGeometrySharedBuffer.StaticVertexBase * CanonicalVertex.StrideBytes;
+            const uint regionEnd = EffectFrameSharedBuffer.MaxVertices * CanonicalVertex.StrideBytes;
 
-            uint appendAt = 0;
-            if (staticGeometry && !_staticLedger.TryReserve(requiredBytes, out appendAt))
-            {
-                staticGeometry = false;
-            }
-            if (!staticGeometry)
-            {
-                appendAt = _appendOffset;
-                if (appendAt + requiredBytes > dynamicRegionEnd) return false;
-            }
+            uint appendAt = _appendOffset;
+            if (appendAt + requiredBytes > regionEnd) return false;
 
-            // Bot: The effect capture shader drops whole triangles, so its reserved tail goes
-            // unwritten; the scene path's pass-through emits every vertex and needs no fill.
-            if (clipSpaceCapture) _buffers.ZeroFillStreamRegion(deviceContext, appendAt, requiredBytes);
+            // Bot: The capture shader drops whole triangles, so its reserved tail goes unwritten.
+            _buffers.ZeroFillStreamRegion(deviceContext, appendAt, requiredBytes);
 
             // Bot: scene.ViewProjection is orthographic while a backdrop layer is being drawn.
             if (!backdrop && !shadow) CaptureCamera(deviceContext);
@@ -354,29 +296,10 @@ internal sealed unsafe class SceneDrawCapture
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext)
                 .fnptr!(deviceContext, 1, &soTarget, &soOffset);
 
-            nint boundVertexBuffer = _pipeline.VertexBuffer;
-            SceneBlendMode blendMode = _blendClassifier.Classify(state);
-
-            if (!clipSpaceCapture)
-            {
-                var drawIdentity = (boundVertexBuffer, startIndexLocation, indexCount, baseVertexLocation);
-                if (_capturedRangesThisFrame.TryGetValue(drawIdentity, out SceneBlendMode existingMode))
-                {
-                    if (blendMode == SceneBlendMode.Translucent && existingMode != SceneBlendMode.Translucent)
-                        return true;
-                }
-                else
-                {
-                    _capturedRangesThisFrame[drawIdentity] = blendMode;
-                }
-            }
-
             _records.Add(_recordBuilder.Build(
-                device, deviceContext, state, effect, blendMode, layout.HasColor,
-                vertexCount, appendAt, staticGeometry, _records.Count));
+                device, deviceContext, state, effect, vertexCount, appendAt, _records.Count));
 
-            if (staticGeometry) _staticLedger.Commit(settledKey, _records[^1], requiredBytes);
-            else                _appendOffset += requiredBytes;
+            _appendOffset += requiredBytes;
 
             _captureContext = deviceContext;
             return true;
@@ -410,7 +333,6 @@ internal sealed unsafe class SceneDrawCapture
         _cameraLatch.PublishAtPresent();
         _mirror.Publish(deviceContext, _cameraLatch.CurrentFrameId);
         _publisher.Publish(deviceContext, _records, _appendOffset);
-        _blendClassifier.EndFrame(_records.Count);
         _state = CaptureState.Idle;
     }
 

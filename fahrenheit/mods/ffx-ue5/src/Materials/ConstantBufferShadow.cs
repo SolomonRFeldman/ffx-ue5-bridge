@@ -28,10 +28,6 @@ internal sealed unsafe class ConstantBufferShadow
 
     private bool _installed;
 
-    // Bot: Fires for every CPU write to any resource (unmap-after-write and UpdateSubresource), so a
-    // consumer can tell CPU-written geometry from authored buffers uploaded once at load.
-    public System.Action<nint>? ResourceWritten;
-
     public ConstantBufferShadow(FhLogger logger) => _logger = logger;
 
     public void Install(FhModule owner, ID3D11DeviceContext* deviceContext)
@@ -78,8 +74,6 @@ internal sealed unsafe class ConstantBufferShadow
     {
         if (subresource == 0)
         {
-            ResourceWritten?.Invoke((nint)resource);
-
             for (int i = 0; i < MappedSlots; i++)
             {
                 if (_mappedResource[i] != (nint)resource) continue;
@@ -112,8 +106,6 @@ internal sealed unsafe class ConstantBufferShadow
     {
         if (subresource == 0 && source != null)
         {
-            ResourceWritten?.Invoke((nint)destination);
-
             uint* edges  = (uint*)box;
             uint  offset = edges == null ? 0 : edges[0];
             uint  bytes  = edges == null ? 0 : edges[3] - edges[0];

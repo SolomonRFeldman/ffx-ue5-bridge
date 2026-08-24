@@ -5,29 +5,26 @@ using Windows.Win32.Graphics.Direct3D11;
 namespace FfxUe5;
 
 // Bot: Publishes a finished frame's records and captured vertex stream to the shared buffer:
-// static region first, then materials, then the dynamic run with the frame camera.
+// materials first, then the captured run with the frame camera.
 internal sealed unsafe class SceneFramePublisher
 {
-    private readonly SceneGeometrySharedBuffer _sharedBuffer;
+    private readonly EffectFrameSharedBuffer _sharedBuffer;
     private readonly SceneCaptureBuffers _buffers;
     private readonly SceneMaterialColourCapture _materialColourCapture;
     private readonly SceneCameraCapture _camera;
-    private readonly StaticGeometryLedger _staticLedger;
 
     private readonly Dictionary<nint, int> _renderTargetCounts = new();
 
     public SceneFramePublisher(
-        SceneGeometrySharedBuffer sharedBuffer,
+        EffectFrameSharedBuffer sharedBuffer,
         SceneCaptureBuffers buffers,
         SceneMaterialColourCapture materialColourCapture,
-        SceneCameraCapture camera,
-        StaticGeometryLedger staticLedger)
+        SceneCameraCapture camera)
     {
         _sharedBuffer          = sharedBuffer;
         _buffers               = buffers;
         _materialColourCapture = materialColourCapture;
         _camera                = camera;
-        _staticLedger          = staticLedger;
     }
 
     public void Publish(ID3D11DeviceContext* deviceContext, List<SceneDrawRecord> records, uint appendOffsetBytes)
@@ -41,14 +38,6 @@ internal sealed unsafe class SceneFramePublisher
         try
         {
             if (!_sharedBuffer.EnsureCreated(device)) return;
-
-            // Bot: Only the run captured this frame; static texels keep their positions afterwards.
-            if (_staticLedger.PackVertexCount > 0)
-            {
-                _sharedBuffer.PublishStaticVertices(
-                    deviceContext, _buffers.StreamOut,
-                    _staticLedger.PackFirstVertex, _staticLedger.PackVertexCount, _materialColourCapture);
-            }
 
             _materialColourCapture.Upload(deviceContext, (uint)records.Count);
 

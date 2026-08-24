@@ -1,4 +1,4 @@
-#include "SceneCapture/StaticMesh/FFXStaticSectionFactory.h"
+#include "LevelExtract/FFXStaticSectionFactory.h"
 
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"

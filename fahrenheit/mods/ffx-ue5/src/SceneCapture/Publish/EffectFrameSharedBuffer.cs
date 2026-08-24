@@ -7,18 +7,13 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Publishes captured geometry to UE5 through a cross-process shared texture, packed straight from
-// the stream-output buffer by a compute shader - see SceneGeometryPack.hlsl for the texel layout.
-internal sealed unsafe class SceneGeometrySharedBuffer
+// Bot: Publishes a frame's captured effect, backdrop and shadow cards to UE5 through a cross-process
+// shared texture, packed straight from the stream-output buffer by a compute shader - see
+// EffectFramePack.hlsl for the texel layout.
+internal sealed unsafe class EffectFrameSharedBuffer
 {
     public const uint MaxVertices = 1048576;
 
-    // Bot: The top of the vertex space belongs to static geometry, written once per scene; the consumer
-    // reads it with the same arithmetic.
-    public const uint MaxStaticVertices = 262144;
-    public const uint StaticVertexBase  = MaxVertices - MaxStaticVertices;
-
-    public const uint AnimLayerCount = 6;
     public const uint MaxDraws = 4096;
 
     public const uint TextureWidth = 16384;
@@ -35,9 +30,7 @@ internal sealed unsafe class SceneGeometrySharedBuffer
 
     private uint _frameSerial;
 
-    public SceneGeometrySharedBuffer(FhLogger logger) => _resources = new SceneShareResources(logger);
-
-    public int SceneGeneration { private get; set; } = 1;
+    public EffectFrameSharedBuffer(FhLogger logger) => _resources = new SceneShareResources(logger);
 
     public BackdropDepth BackdropDepth { private get; set; }
 
@@ -55,7 +48,6 @@ internal sealed unsafe class SceneGeometrySharedBuffer
 
         uint clampedCount = Math.Min(vertexCount, MaxVertices);
 
-        // Bot: A settled frame can have draws but no vertices of its own; the table still goes out.
         if (clampedCount == 0 && draws.Count == 0) return;
 
         ID3D11Device* device = null;
@@ -68,11 +60,10 @@ internal sealed unsafe class SceneGeometrySharedBuffer
 
             _frameSerial++;
             uint drawCount = Math.Min((uint)draws.Count, MaxDraws);
-            UpdateParams(deviceContext, clampedCount, drawCount, cameraConstantBuffer != 0, firstVertex: 0);
+            UpdateParams(deviceContext, clampedCount, drawCount, cameraConstantBuffer != 0);
 
             _encoder.EncodeRowZero(
-                deviceContext, _resources.PackTexture, draws, clampedCount, _frameSerial, SceneGeneration,
-                BackdropDepth);
+                deviceContext, _resources.PackTexture, draws, clampedCount, _frameSerial, BackdropDepth);
             _encoder.UploadMaterialSlots(deviceContext, materialColours, draws);
 
             // Bot: Enough threads for the draw table and the camera thread even when the frame has no
@@ -86,46 +77,6 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             if (vertexRows > 0) CopyRows(deviceContext, HeaderRows, HeaderRows + vertexRows);
 
             CopyRows(deviceContext, 0, HeaderRows);
-        }
-        finally
-        {
-            FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
-        }
-    }
-
-    /// <summary>
-    ///     Bot: Packs a run of static vertices into their permanent place in the texture. Called only
-    ///     when static geometry is first captured, never per frame.
-    /// </summary>
-    public void PublishStaticVertices(
-        ID3D11DeviceContext* deviceContext,
-        ID3D11Buffer* streamOutBuffer,
-        uint firstVertex,
-        uint vertexCount,
-        SceneMaterialColourCapture materialColours)
-    {
-        if (deviceContext == null || streamOutBuffer == null || vertexCount == 0) return;
-        if (!_resources.IsCreated) return;
-
-        ID3D11Device* device = null;
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
-        if (device == null) return;
-
-        try
-        {
-            if (!_resources.EnsureSourceShaderResourceView(device, streamOutBuffer)) return;
-
-            // Bot: DrawCount 0 and no camera: this dispatch only moves vertices. The draw table and
-            // camera tail belong to the frame publish.
-            UpdateParams(deviceContext, vertexCount, drawCount: 0, cameraPresent: false, firstVertex);
-            DispatchPack(deviceContext, materialColours, cameraConstantBuffer: 0, vertexCount);
-
-            // Bot: The frame copy is sized to the frame's own vertices, so the static rows are copied
-            // here or they never reach the consumer at all.
-            uint firstRow = firstVertex * TexelsPerVertex / TextureWidth;
-            uint lastRow  = ((firstVertex + vertexCount) * TexelsPerVertex - 1) / TextureWidth;
-
-            CopyRows(deviceContext, HeaderRows + firstRow, HeaderRows + lastRow + 1);
         }
         finally
         {
@@ -147,17 +98,15 @@ internal sealed unsafe class SceneGeometrySharedBuffer
             constants[0] = _resources.ParamsBuffer;
             constants[1] = cameraConstantBuffer;
 
-            nint* views = stackalloc nint[6];
+            nint* views = stackalloc nint[4];
             views[0] = _resources.SourceShaderResourceView;
             views[1] = materialColours.ShaderResourceView;
             views[2] = materialColours.SlotShaderResourceView;
             views[3] = materialColours.ScalarShaderResourceView;
-            views[4] = materialColours.AnimSlotShaderResourceView;
-            views[5] = materialColours.AnimShaderResourceView;
 
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShader(deviceContext)
                 .fnptr!(deviceContext, _resources.ComputeShader, 0, 0);
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 6, views);
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 4, views);
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetUnorderedAccessViews(deviceContext)
                 .fnptr!(deviceContext, 0, 1, &uav, &uavInitialCount);
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_CSSetConstantBuffers(deviceContext).fnptr!(deviceContext, 0, 2, constants);
@@ -177,7 +126,7 @@ internal sealed unsafe class SceneGeometrySharedBuffer
     }
 
     private void UpdateParams(
-        ID3D11DeviceContext* deviceContext, uint vertexCount, uint drawCount, bool cameraPresent, uint firstVertex)
+        ID3D11DeviceContext* deviceContext, uint vertexCount, uint drawCount, bool cameraPresent)
     {
         uint* parameters = stackalloc uint[8];
         parameters[0] = vertexCount;
@@ -186,8 +135,10 @@ internal sealed unsafe class SceneGeometrySharedBuffer
         parameters[3] = cameraPresent ? 1u : 0u;
         parameters[4] = _frameSerial;
         parameters[5] = drawCount;
-        parameters[6] = SceneDrawTableEncoder.AnimTableTexel;
-        parameters[7] = firstVertex;
+
+        // Bot: PackParams declares six uints; the buffer is 32 bytes for cbuffer alignment.
+        parameters[6] = 0;
+        parameters[7] = 0;
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
             .fnptr!(deviceContext, (ID3D11Resource*)_resources.ParamsBuffer, 0, null, parameters, 32, 32);

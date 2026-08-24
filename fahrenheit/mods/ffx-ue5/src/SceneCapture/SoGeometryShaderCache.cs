@@ -22,12 +22,8 @@ internal static class CanonicalVertex
     public const uint UvComponents       = 2;
     public const uint ColorComponents    = 3;
 
-    public const string PositionSemantic      = "TEXCOORD";
-    public const uint   PositionSemanticIndex = 1;
     public const string UvSemantic            = "TEXCOORD";
     public const uint   UvSemanticIndex       = 0;
-    public const string ColorSemantic         = "COLOR";
-    public const uint   ColorSemanticIndex    = 0;
 
     // Bot: Effect shaders emit no world position - SV_POSITION is the only position there is, and it is
     // a system value stream-output never receives, so EffectCapture.hlsl republishes it here. Clip
@@ -45,7 +41,6 @@ internal static class CanonicalVertex
 // ordering needs its own shader.
 internal enum SoCaptureKind
 {
-    Scene,
     Effect,
     Backdrop,
     Shadow,
@@ -54,7 +49,6 @@ internal enum SoCaptureKind
 internal sealed class SoCaptureLayout
 {
     public required nint GeometryShader { get; init; }
-    public required bool HasColor       { get; init; }
 }
 
 // One stream-output pseudo-GS per vertex shader, normalising its output to CanonicalVertex with
@@ -118,34 +112,7 @@ internal sealed unsafe class SoGeometryShaderCache
             return null;
         }
 
-        if (kind != SoCaptureKind.Scene) return CreateClipSpaceLayout(device, vertexShader, signature, kind);
-
-        DxbcOutputElement? position = FindElement(
-            signature, CanonicalVertex.PositionSemantic, CanonicalVertex.PositionSemanticIndex,
-            CanonicalVertex.PositionComponents);
-
-        if (position == null)
-        {
-            return null;
-        }
-
-        DxbcOutputElement? uv = FindElement(
-            signature, CanonicalVertex.UvSemantic, CanonicalVertex.UvSemanticIndex, CanonicalVertex.UvComponents);
-
-        DxbcOutputElement? color = FindElement(
-            signature, CanonicalVertex.ColorSemantic, CanonicalVertex.ColorSemanticIndex,
-            CanonicalVertex.ColorComponents);
-
-        nint geometryShader = CreateStreamOutShader(device, bytecode, position, uv, color);
-        if (geometryShader == 0) return null;
-
-        _createdGeometryShaders.Add(geometryShader);
-
-        return new SoCaptureLayout
-        {
-            GeometryShader = geometryShader,
-            HasColor       = color != null,
-        };
+        return CreateClipSpaceLayout(device, vertexShader, signature, kind);
     }
 
     private SoCaptureLayout? CreateClipSpaceLayout(
@@ -202,11 +169,7 @@ internal sealed unsafe class SoGeometryShaderCache
             _sharedGeometryShaders[kind] = sharedShader;
         }
 
-        return new SoCaptureLayout
-        {
-            GeometryShader = sharedShader,
-            HasColor       = false,
-        };
+        return new SoCaptureLayout { GeometryShader = sharedShader };
     }
 
     // Bot: By register, not by semantic - a mismatched order delivers the wrong attribute silently.

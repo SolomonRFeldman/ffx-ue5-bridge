@@ -18,7 +18,6 @@ internal sealed unsafe class PipelineStateShadow
 
     public nint BlendState;
     public nint DepthStencilState;
-    public nint RasterizerState;
 
     public nint RenderTargetView;
     public nint VertexBuffer;
@@ -45,7 +44,6 @@ internal sealed unsafe class PipelineStateShadow
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_IASetPrimitiveTopology(deviceContext).hook(owner, h_ia_set_primitive_topology)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetBlendState(deviceContext).hook(owner, h_om_set_blend_state)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetDepthStencilState(deviceContext).hook(owner, h_om_set_depth_stencil_state)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_RSSetState(deviceContext).hook(owner, h_rs_set_state)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargets(deviceContext).hook(owner, h_om_set_render_targets)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews(deviceContext).hook(owner, h_om_set_render_targets_and_uavs)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_IASetVertexBuffers(deviceContext).hook(owner, h_ia_set_vertex_buffers)
@@ -102,15 +100,6 @@ internal sealed unsafe class PipelineStateShadow
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetDepthStencilState(deviceContext)
             .chain_from(h_om_set_depth_stencil_state).fnptr!(deviceContext, depthStencilState, stencilRef);
-    }
-
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
-    private void h_rs_set_state(ID3D11DeviceContext* deviceContext, nint rasterizerState)
-    {
-        RasterizerState = rasterizerState;
-
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_RSSetState(deviceContext)
-            .chain_from(h_rs_set_state).fnptr!(deviceContext, rasterizerState);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]

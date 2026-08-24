@@ -7,35 +7,26 @@ namespace FfxUe5;
 internal sealed unsafe class SceneDrawRecordBuilder
 {
     private readonly PipelineStateShadow _pipeline;
-    private readonly SceneBlendClassifier _blendClassifier;
-    private readonly SceneCullClassifier _cullClassifier;
     private readonly MainShaderResolver _mainResolver;
     private readonly SceneMaterialParameters _materialParameters;
     private readonly SceneMaterialSlotCapture _materialSlots;
     private readonly SceneMaterialProbe _materialProbe;
     private readonly SceneTextureShare _textureShare;
-    private readonly MeshGeometryIdentity _geometryIdentity;
 
     public SceneDrawRecordBuilder(
         PipelineStateShadow pipeline,
-        SceneBlendClassifier blendClassifier,
-        SceneCullClassifier cullClassifier,
         MainShaderResolver mainResolver,
         SceneMaterialParameters materialParameters,
         SceneMaterialSlotCapture materialSlots,
         SceneMaterialProbe materialProbe,
-        SceneTextureShare textureShare,
-        MeshGeometryIdentity geometryIdentity)
+        SceneTextureShare textureShare)
     {
         _pipeline           = pipeline;
-        _blendClassifier    = blendClassifier;
-        _cullClassifier     = cullClassifier;
         _mainResolver       = mainResolver;
         _materialParameters = materialParameters;
         _materialSlots      = materialSlots;
         _materialProbe      = materialProbe;
         _textureShare       = textureShare;
-        _geometryIdentity   = geometryIdentity;
     }
 
     public SceneDrawRecord Build(
@@ -43,11 +34,8 @@ internal sealed unsafe class SceneDrawRecordBuilder
         ID3D11DeviceContext* deviceContext,
         SceneDrawState state,
         SceneEffectDraw effect,
-        SceneBlendMode blendMode,
-        bool hasColor,
         uint vertexCount,
         uint byteOffset,
-        bool staticGeometry,
         int slot)
     {
         FfxMainShader mainShader = _mainResolver.Resolve(state.PixelShader);
@@ -55,8 +43,6 @@ internal sealed unsafe class SceneDrawRecordBuilder
             _materialParameters.TryGetMaterialColourOffset(state.PixelShader, out uint materialColourOffset);
         bool hasAlphaThreshold =
             _materialParameters.TryGetAlphaThresholdOffset(state.PixelShader, out uint alphaThresholdOffset);
-        bool hasAnimLayers =
-            _materialParameters.TryGetAnimBlockOffset(state.PixelShader, out uint animBlockOffset);
         bool hasSoftParticleConstants =
             _materialParameters.TryGetSoftParticleOffset(state.PixelShader, out uint softParticleOffset);
 
@@ -74,26 +60,20 @@ internal sealed unsafe class SceneDrawRecordBuilder
                 ? _materialProbe.ResolveTextureId(
                       _pipeline.PixelShaderResource(effect.ArtworkRegister), device, deviceContext, _textureShare)
                 : -1;
-        int[]? animTextureIds = hasAnimLayers ? _materialSlots.ResolveAnimTextureIds(deviceContext, device) : null;
 
         // Per draw, not per group: materials sharing a texture atlas differ only in cb0.
         int materialSlot = hasMaterialColour
             ? _materialSlots.CaptureMaterial(device, slot, materialColourOffset,
-                                             hasAlphaThreshold ? (int)alphaThresholdOffset : -1,
-                                             hasAnimLayers ? (int)animBlockOffset : -1)
+                                             hasAlphaThreshold ? (int)alphaThresholdOffset : -1)
             : hasSoftParticle
                 ? _materialSlots.CaptureSoftParticleBlock(device, slot, softParticleOffset)
                 : -1;
-
-        // The anim block travels in the material slot, so layers need one to have been taken.
-        if (materialSlot < 0) animTextureIds = null;
 
         return new SceneDrawRecord
         {
             VertexCount  = vertexCount,
             ByteOffset   = byteOffset,
             TextureId    = textureId,
-            BlendMode    = blendMode,
             MainShader   = mainShader,
             Effect       = effect,
             BlendEquation = state.IsBlending
@@ -103,15 +83,8 @@ internal sealed unsafe class SceneDrawRecordBuilder
             MaterialSlot = materialSlot,
             HasAlphaThreshold = hasAlphaThreshold,
             HasSoftParticle = hasSoftParticle && materialSlot >= 0,
-            AlphaBlending = _blendClassifier.IsAlphaBlending(state),
             AlphaThresholdComponent = (int)(alphaThresholdOffset & 15u) / 4,
-            DoubleSided  = _cullClassifier.IsDoubleSided(_pipeline.RasterizerState),
-            Discards     = _blendClassifier.DoesPixelShaderDiscard(state.PixelShader),
-            HasColor     = hasColor,
-            StaticGeometry = staticGeometry,
-            SegmentId    = _geometryIdentity.SegmentIdFor(_pipeline.VertexBuffer),
             RenderTarget = _pipeline.RenderTargetView,
-            AnimTextureIds = animTextureIds,
         };
     }
 }

@@ -374,14 +374,6 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[41]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11DeviceContext_RSSetState(
-        ID3D11DeviceContext* pDeviceContext,
-        nint                 pRasterizerState);
-    public static FhMethodHandle<d_D3D11_ID3D11DeviceContext_RSSetState> D3D11_ID3D11DeviceContext_RSSetState
-        (ID3D11DeviceContext* ptr_device_context)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[43]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11DeviceContext_CopySubresourceRegion(
         ID3D11DeviceContext* pDeviceContext,
         ID3D11Resource*      pDstResource,
@@ -604,12 +596,6 @@ internal static unsafe class FfxD3D11Calls
     public static FhMethodHandle<d_D3D11_ID3D11DepthStencilState_GetDesc> D3D11_ID3D11DepthStencilState_GetDesc
         (nint ptr_depth_stencil_state)
         => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_depth_stencil_state)->lpVtbl[7]));
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void d_D3D11_ID3D11RasterizerState_GetDesc(nint pRasterizerState, D3D11_RASTERIZER_DESC* pDesc);
-    public static FhMethodHandle<d_D3D11_ID3D11RasterizerState_GetDesc> D3D11_ID3D11RasterizerState_GetDesc
-        (nint ptr_rasterizer_state)
-        => new(new FhMethodLocation(((FhComVtblAccessor*)ptr_rasterizer_state)->lpVtbl[7]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11Buffer_GetDesc(

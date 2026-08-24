@@ -36,7 +36,6 @@ internal sealed unsafe class SceneEffectClassifier
     private readonly HashSet<nint> _worldSpaceVertexShaders = new();
     private readonly HashSet<nint> _screenSpaceVertexShaders = new();
 
-    public bool IsEffectPixelShader(nint pixelShader) => _pixelShaders.ContainsKey(pixelShader);
 
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e)
     {
