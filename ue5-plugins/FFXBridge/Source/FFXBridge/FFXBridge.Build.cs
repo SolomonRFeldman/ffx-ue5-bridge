@@ -41,12 +41,6 @@ public class FFXBridge : ModuleRules
             });
         }
 
-        // Bot: FPostProcessingInputs lives in Renderer/Internal, not Private.
-        PrivateIncludePaths.AddRange(new string[]
-        {
-            System.IO.Path.Combine(GetModuleDirectory("Renderer"), "Internal"),
-        });
-
         // Bot: ID3D12DynamicRHI opens the mod's shared D3D11 textures on UE5's D3D12 device.
         if (Target.Platform == UnrealTargetPlatform.Win64)
         {

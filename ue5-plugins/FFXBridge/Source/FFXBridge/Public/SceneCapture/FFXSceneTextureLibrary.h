@@ -9,7 +9,17 @@ class UFFXMirrorTexture;
 // yet; retry rather than give up.
 namespace FFXSceneTextureLibrary
 {
-    FFXBRIDGE_API UFFXMirrorTexture* OpenSharedTexture(int32 TextureId, UObject* Outer);
+    // Gamma opens FFX's bytes as-is, for consumers that composite in FFX's own gamma space. Linear
+    // takes an sRGB view, for consumers that feed UE5's linear pipeline.
+    enum class EColourSpace
+    {
+        Linear,
+        Gamma,
+    };
 
-    FFXBRIDGE_API UFFXMirrorTexture* OpenSharedTextureByName(const FString& SharedName, UObject* Outer);
+    FFXBRIDGE_API UFFXMirrorTexture* OpenSharedTexture(
+        int32 TextureId, UObject* Outer, EColourSpace ColourSpace = EColourSpace::Linear);
+
+    FFXBRIDGE_API UFFXMirrorTexture* OpenSharedTextureByName(
+        const FString& SharedName, UObject* Outer, EColourSpace ColourSpace = EColourSpace::Linear);
 }

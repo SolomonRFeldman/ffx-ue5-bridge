@@ -10,7 +10,6 @@
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "SceneTexturesConfig.h"
-#include "PostProcess/PostProcessInputs.h"   // Bot: Renderer/Internal
 #include "PostProcess/PostProcessMaterialInputs.h"
 #include "ScreenPass.h"
 #include "SystemTextures.h"
@@ -64,11 +63,24 @@ namespace
         return Initializer;
     }
 
+    struct FFFXEffectSpaces
+    {
+        FMatrix44f WorldToClip;
+        FMatrix44f ScreenToClip;
+        FVector3f  PreViewTranslation;
+    };
+
     void DrawEffectBatch(
         FRHICommandList& RHICmdList,
         const TShaderMapRef<FFFXEffectVS>& VertexShader, const TShaderMapRef<FFFXEffectPS>& PixelShader,
-        FFFXEffectParameters& BatchParameters, const FFXEffectRenderer::FBatch& Batch)
+        FFFXEffectParameters& BatchParameters, const FFFXEffectSpaces& Spaces,
+        const FFXEffectRenderer::FBatch& Batch)
     {
+        BatchParameters.FFXViewProjection     = Batch.bScreenSpace ? Spaces.ScreenToClip : Spaces.WorldToClip;
+        BatchParameters.FFXPreViewTranslation = Batch.bScreenSpace ? FVector3f::ZeroVector
+                                                                   : Spaces.PreViewTranslation;
+        BatchParameters.FFXDepthTestEnabled   = Batch.bScreenSpace ? 0.0f : 1.0f;
+
         // Bot: An unresolved texture reads white, which the tint-only models want anyway.
         BatchParameters.FFXEffectVariant = static_cast<uint32>(Batch.Variant);
         BatchParameters.FFXEffectTexture = Batch.Texture.IsValid() ? Batch.Texture : GWhiteTexture->TextureRHI;
@@ -108,112 +120,6 @@ void FFXEffectRenderer::TakeLatestFrameData()
     }
 }
 
-void FFXEffectRenderer::PrePostProcessPass_RenderThread(
-    FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessingInputs& Inputs)
-{
-    TakeLatestFrameData();
-
-    if (!Inputs.SceneTextures) return;
-
-    // Bot: FPostProcessingInputs carries the scene textures as a uniform buffer, not an FSceneTextures.
-    const FSceneTextureUniformParameters* SceneTextures = Inputs.SceneTextures->GetContents();
-    if (!SceneTextures) return;
-
-    FRDGTextureRef SceneColour = SceneTextures->SceneColorTexture;
-    FRDGTextureRef SceneDepth  = SceneTextures->SceneDepthTexture;
-    if (!SceneColour || !SceneDepth) return;
-
-    if (RenderThreadData.IsEmpty()) return;
-
-    // Bot: Copied, not referenced: the pass body runs after every view extension has had its turn,
-    // and another view swapping in the next frame's data would pull these out from under it.
-    TArray<FBatch> Batches = RenderThreadData.Batches.FilterByPredicate(
-        [](const FBatch& Batch) { return !Batch.bScreenSpace; });
-    if (Batches.Num() == 0) return;
-
-    TArray<FFFXEffectVertex> Vertices = RenderThreadData.Vertices;
-
-    // Bot: Translated world, not absolute: this pass has no primitive, so an absolute world-to-clip
-    // matrix carries the camera position in float32 and multiplies it against float32 positions.
-    // That precision loss displaces vertices far enough to hang the GPU.
-    const FVector3f PreViewTranslation = FVector3f(View.ViewMatrices.GetPreViewTranslation());
-    const FMatrix44f WorldToClip = FMatrix44f(View.ViewMatrices.GetTranslatedWorldToClip());
-
-    // Bot: One pass for every batch, not one each: only the render targets and the RDG-tracked depth
-    // texture have to be declared up front and those are shared. A spell can reach 300 batches in a
-    // frame, and an RDG pass apiece is graph overhead for nothing.
-    FFFXEffectParameters* Parameters = GraphBuilder.AllocParameters<FFFXEffectParameters>();
-    Parameters->FFXViewProjection       = WorldToClip;
-    Parameters->FFXPreViewTranslation   = PreViewTranslation;
-    Parameters->FFXSoftParticleScale    = 0.0f;
-    Parameters->FFXSoftParticleContrast = 1.0f;
-    Parameters->FFXSoftParticleEnabled  = 0.0f;
-    Parameters->FFXDepthUnitScale       = RenderThreadData.DepthUnitScale;
-    Parameters->FFXInvDeviceZToWorldZ   = FVector4f(View.InvDeviceZToWorldZTransform);
-    Parameters->FFXEffectVariant        = 0;
-    Parameters->FFXEffectTexture        = GWhiteTexture->TextureRHI;
-    Parameters->FFXEffectSampler        = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
-    Parameters->FFXSceneDepth           = SceneDepth;
-    Parameters->FFXApplyPreExposure     = 1.0f;
-    Parameters->FFXInverseEyeAdaptation = 1.0f
-                                        / FMath::Max(View.GetLastEyeAdaptationExposure(), UE_SMALL_NUMBER);
-    Parameters->View                    = View.ViewUniformBuffer;
-
-    // Bot: Load, never clear: effects composite over what is already there.
-    Parameters->RenderTargets[0] = FRenderTargetBinding(SceneColour, ERenderTargetLoadAction::ELoad);
-    Parameters->RenderTargets.DepthStencil = FDepthStencilBinding(
-        SceneDepth, ERenderTargetLoadAction::ELoad, ERenderTargetLoadAction::ELoad,
-        FExclusiveDepthStencil::DepthRead_StencilNop);
-
-    const ERHIFeatureLevel::Type FeatureLevel = View.GetFeatureLevel();
-
-    GraphBuilder.AddPass(
-        RDG_EVENT_NAME("FFXEffects(%d batches, %d verts)", Batches.Num(), Vertices.Num()),
-        Parameters,
-        ERDGPassFlags::Raster,
-        [Batches = MoveTemp(Batches), Vertices = MoveTemp(Vertices), Parameters, FeatureLevel]
-        (FRHICommandList& RHICmdList)
-        {
-            FBufferRHIRef VertexBufferRHI =
-                CreateBatchVertexBuffer(RHICmdList, TEXT("FFXEffectVertices"), Vertices);
-            if (!VertexBufferRHI.IsValid()) return;
-
-            TShaderMapRef<FFFXEffectVS> VertexShader(GetGlobalShaderMap(FeatureLevel));
-            TShaderMapRef<FFFXEffectPS> PixelShader(GetGlobalShaderMap(FeatureLevel));
-
-            FGraphicsPipelineStateInitializer Initializer = MakeBatchPipelineInitializer(RHICmdList);
-            Initializer.DepthStencilState = TStaticDepthStencilState<false, CF_DepthNearOrEqual>::GetRHI();
-            Initializer.BoundShaderState.VertexShaderRHI = VertexShader.GetVertexShader();
-            Initializer.BoundShaderState.PixelShaderRHI  = PixelShader.GetPixelShader();
-
-            FFFXEffectParameters BatchParameters = *Parameters;
-
-            FRHIBlendState* CurrentBlend = nullptr;
-
-            // Bot: Capture order, which is FFX's own draw order - the only ordering these have.
-            for (const FBatch& Batch : Batches)
-            {
-                if (Batch.VertexCount < 3) continue;
-
-                FRHIBlendState* Blend = FFXEffectBlendState(Batch.Blend);
-                if (Blend != CurrentBlend)
-                {
-                    Initializer.BlendState = Blend;
-                    SetGraphicsPipelineState(RHICmdList, Initializer, 0);
-
-                    CurrentBlend = Blend;
-
-                    // Bot: After the pipeline state, never before: SetStreamSource takes no stride, it
-                    // reads one from the bound PSO's vertex declaration. Bound first, the stream
-                    // gets whatever stride the previous pass left behind.
-                    RHICmdList.SetStreamSource(0, VertexBufferRHI, 0);
-                }
-
-                DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Batch);
-            }
-        });
-}
-
 void FFXEffectRenderer::SubscribeToPostProcessingPass(
     EPostProcessingPass Pass, const FSceneView& View,
     FAfterPassCallbackDelegateArray& InOutPassCallbacks, bool bIsPassEnabled)
@@ -221,19 +127,26 @@ void FFXEffectRenderer::SubscribeToPostProcessingPass(
     if (Pass != EPostProcessingPass::Tonemap || !bIsPassEnabled) return;
 
     InOutPassCallbacks.Add(FAfterPassCallbackDelegate::CreateRaw(
-        this, &FFXEffectRenderer::ComposeScreenSpace_RenderThread));
+        this, &FFXEffectRenderer::Compose_RenderThread));
 }
 
-FScreenPassTexture FFXEffectRenderer::ComposeScreenSpace_RenderThread(
+FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
     FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs)
 {
     TakeLatestFrameData();
 
-    TArray<FBatch> Batches = RenderThreadData.Batches.FilterByPredicate(
-        [](const FBatch& Batch) { return Batch.bScreenSpace; });
-
-    if (Batches.Num() == 0 || RenderThreadData.Vertices.Num() < 3)
+    if (RenderThreadData.IsEmpty())
     {
+        return Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
+    }
+
+    const FSceneTextureUniformParameters* SceneTextures =
+        Inputs.SceneTextures.SceneTextures ? Inputs.SceneTextures.SceneTextures->GetContents() : nullptr;
+
+    FRDGTextureRef SceneDepth = SceneTextures ? SceneTextures->SceneDepthTexture : nullptr;
+    if (!SceneDepth)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [effects] no scene depth after the tonemapper; frame skipped"));
         return Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
     }
 
@@ -253,43 +166,51 @@ FScreenPassTexture FFXEffectRenderer::ComposeScreenSpace_RenderThread(
         Output = FScreenPassRenderTarget(SceneColour, ERenderTargetLoadAction::ELoad);
     }
 
-    const FMatrix44f ScreenToClip(
+    const FIntRect TargetRect = Output.ViewRect;
+
+    FFFXEffectSpaces Spaces;
+    Spaces.WorldToClip = FMatrix44f(
+        View.ViewMatrices.GetTranslatedViewMatrix() * View.ViewMatrices.GetViewToClipNoAA());
+    Spaces.ScreenToClip = FMatrix44f(
         FPlane4f(1.0f, 0.0f, 0.0f, 0.0f),
         FPlane4f(0.0f, 1.0f, 0.0f, 0.0f),
         FPlane4f(0.0f, 0.0f, 0.0f, 0.0f),
         FPlane4f(0.0f, 0.0f, 1.0f, 1.0f));
+    Spaces.PreViewTranslation = FVector3f(View.ViewMatrices.GetPreViewTranslation());
 
     FFFXEffectParameters* Parameters = GraphBuilder.AllocParameters<FFFXEffectParameters>();
-    Parameters->FFXViewProjection       = ScreenToClip;
+    Parameters->FFXViewProjection       = Spaces.ScreenToClip;
     Parameters->FFXPreViewTranslation   = FVector3f::ZeroVector;
     Parameters->FFXSoftParticleScale    = 0.0f;
     Parameters->FFXSoftParticleContrast = 1.0f;
     Parameters->FFXSoftParticleEnabled  = 0.0f;
-    Parameters->FFXDepthUnitScale       = 0.0f;
+    Parameters->FFXDepthUnitScale       = RenderThreadData.DepthUnitScale;
     Parameters->FFXInvDeviceZToWorldZ   = FVector4f(View.InvDeviceZToWorldZTransform);
+    Parameters->FFXDepthTestEnabled     = 0.0f;
+    Parameters->FFXTargetRectMinAndInvSize = FVector4f(
+        static_cast<float>(TargetRect.Min.X), static_cast<float>(TargetRect.Min.Y),
+        1.0f / FMath::Max(TargetRect.Width(), 1), 1.0f / FMath::Max(TargetRect.Height(), 1));
     Parameters->FFXEffectVariant        = 0;
     Parameters->FFXEffectTexture        = GWhiteTexture->TextureRHI;
     Parameters->FFXEffectSampler        = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
-    Parameters->FFXSceneDepth           = GSystemTextures.GetDepthDummy(GraphBuilder);
-    Parameters->FFXApplyPreExposure     = 0.0f;
-    Parameters->FFXInverseEyeAdaptation = 1.0f;
+    Parameters->FFXSceneDepth           = SceneDepth;
     Parameters->View                    = View.ViewUniformBuffer;
     Parameters->RenderTargets[0]        = FRenderTargetBinding(Output.Texture, Output.LoadAction);
 
     const ERHIFeatureLevel::Type FeatureLevel = View.GetFeatureLevel();
-    const FIntRect TargetRect = Output.ViewRect;
 
+    TArray<FBatch> Batches  = RenderThreadData.Batches;
     TArray<FFFXEffectVertex> Vertices = RenderThreadData.Vertices;
 
     GraphBuilder.AddPass(
-        RDG_EVENT_NAME("FFXScreenSpaceEffects(%d batches)", Batches.Num()),
+        RDG_EVENT_NAME("FFXEffects(%d batches, %d verts)", Batches.Num(), Vertices.Num()),
         Parameters,
         ERDGPassFlags::Raster,
-        [Batches = MoveTemp(Batches), Vertices = MoveTemp(Vertices), Parameters, FeatureLevel, TargetRect]
+        [Batches = MoveTemp(Batches), Vertices = MoveTemp(Vertices), Parameters, Spaces, FeatureLevel, TargetRect]
         (FRHICommandList& RHICmdList)
         {
             FBufferRHIRef VertexBufferRHI =
-                CreateBatchVertexBuffer(RHICmdList, TEXT("FFXScreenSpaceVertices"), Vertices);
+                CreateBatchVertexBuffer(RHICmdList, TEXT("FFXEffectVertices"), Vertices);
             if (!VertexBufferRHI.IsValid()) return;
 
             RHICmdList.SetViewport(
@@ -321,7 +242,7 @@ FScreenPassTexture FFXEffectRenderer::ComposeScreenSpace_RenderThread(
                     RHICmdList.SetStreamSource(0, VertexBufferRHI, 0);
                 }
 
-                DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Batch);
+                DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Spaces, Batch);
             }
         });
 

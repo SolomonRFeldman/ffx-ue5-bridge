@@ -75,7 +75,9 @@ namespace
 namespace
 {
 
-FTextureRHIRef OpenSharedTextureRHI(const FString& SharedName, uint32& OutSizeX, uint32& OutSizeY)
+FTextureRHIRef OpenSharedTextureRHI(
+    const FString& SharedName, FFXSceneTextureLibrary::EColourSpace ColourSpace,
+    uint32& OutSizeX, uint32& OutSizeY)
 {
     OutSizeX = 0;
     OutSizeY = 0;
@@ -125,8 +127,10 @@ FTextureRHIRef OpenSharedTextureRHI(const FString& SharedName, uint32& OutSizeX,
         return FTextureRHIRef();
     }
 
-    const ETextureCreateFlags ColorSpaceFlag =
-        IsGammaEncodedColor(PixelFormat) ? TexCreate_SRGB : TexCreate_None;
+    const bool bDecodeToLinear = ColourSpace == FFXSceneTextureLibrary::EColourSpace::Linear
+                              && IsGammaEncodedColor(PixelFormat);
+
+    const ETextureCreateFlags ColorSpaceFlag = bDecodeToLinear ? TexCreate_SRGB : TexCreate_None;
 
     FTextureRHIRef WrappedRHI = DynamicRHI->RHICreateTexture2DFromResource(
         PixelFormat, TexCreate_ShaderResource | ColorSpaceFlag, FClearValueBinding::None, SharedResource.GetReference());
@@ -148,20 +152,23 @@ FTextureRHIRef OpenSharedTextureRHI(const FString& SharedName, uint32& OutSizeX,
 
 }
 
-UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(int32 TextureId, UObject* Outer)
+UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(
+    int32 TextureId, UObject* Outer, EColourSpace ColourSpace)
 {
     if (TextureId < 0)
     {
         return nullptr;
     }
-    return OpenSharedTextureByName(FString::Printf(TEXT("FFX_GPU_Texture_%d"), TextureId), Outer);
+    return OpenSharedTextureByName(
+        FString::Printf(TEXT("FFX_GPU_Texture_%d"), TextureId), Outer, ColourSpace);
 }
 
-UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTextureByName(const FString& SharedName, UObject* Outer)
+UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTextureByName(
+    const FString& SharedName, UObject* Outer, EColourSpace ColourSpace)
 {
     uint32 SizeX = 0;
     uint32 SizeY = 0;
-    FTextureRHIRef WrappedRHI = OpenSharedTextureRHI(SharedName, SizeX, SizeY);
+    FTextureRHIRef WrappedRHI = OpenSharedTextureRHI(SharedName, ColourSpace, SizeX, SizeY);
     if (!WrappedRHI.IsValid())
     {
         return nullptr;

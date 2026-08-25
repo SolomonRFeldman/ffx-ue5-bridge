@@ -31,7 +31,8 @@ UFFXMirrorTexture* UFFXEffectTextureCache::Resolve(int32 TextureId)
         return Held->Get();
     }
 
-    UFFXMirrorTexture* Opened = FFXSceneTextureLibrary::OpenSharedTexture(TextureId, this);
+    UFFXMirrorTexture* Opened = FFXSceneTextureLibrary::OpenSharedTexture(
+        TextureId, this, FFXSceneTextureLibrary::EColourSpace::Gamma);
     if (Opened)
     {
         TexturesByTextureId.Add(TextureId, Opened);

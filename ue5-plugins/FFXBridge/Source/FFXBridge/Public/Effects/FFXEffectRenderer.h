@@ -61,13 +61,6 @@ public:
     virtual void SetupView(FSceneViewFamily& InViewFamily, FSceneView& InView) override {}
     virtual void BeginRenderViewFamily(FSceneViewFamily& InViewFamily) override {}
 
-    // Bot: After translucency, before post: scene colour is final HDR and depth is still readable.
-    // Drawing at PostRenderBasePass instead would put effects under deferred lighting.
-    virtual void PrePostProcessPass_RenderThread(
-        FRDGBuilder& GraphBuilder,
-        const FSceneView& View,
-        const FPostProcessingInputs& Inputs) override;
-
     virtual void SubscribeToPostProcessingPass(
         EPostProcessingPass Pass,
         const FSceneView& View,
@@ -77,7 +70,7 @@ public:
 private:
     void TakeLatestFrameData();
 
-    FScreenPassTexture ComposeScreenSpace_RenderThread(
+    FScreenPassTexture Compose_RenderThread(
         FRDGBuilder& GraphBuilder,
         const FSceneView& View,
         const FPostProcessMaterialInputs& Inputs);

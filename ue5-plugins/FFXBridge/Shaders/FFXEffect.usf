@@ -17,8 +17,8 @@ float    FFXSoftParticleContrast;
 float    FFXSoftParticleEnabled;
 float    FFXDepthUnitScale;   // Bot: UE centimetres -> FFX near-plane units
 float4   FFXInvDeviceZToWorldZ;
-float    FFXApplyPreExposure;
-float    FFXInverseEyeAdaptation;
+float    FFXDepthTestEnabled;
+float4   FFXTargetRectMinAndInvSize;
 
 // Bot: View depth from device depth by the view's InvDeviceZToWorldZTransform, whose xy serve an orthographic
 // view and zw a perspective one. This pass binds no View uniform buffer to ask instead.
@@ -33,6 +33,12 @@ Texture2D    FFXEffectTexture;
 SamplerState FFXEffectSampler;
 
 Texture2D FFXSceneDepth;
+
+int2 FFXSceneDepthTexel(float2 TargetPixel)
+{
+    const float2 Uv = (TargetPixel - FFXTargetRectMinAndInvSize.xy) * FFXTargetRectMinAndInvSize.zw;
+    return (int2)(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy);
+}
 
 struct FFXEffectInterpolants
 {
@@ -136,12 +142,22 @@ float4 ShadeVariant(uint Variant, float4 Texel, float4 Tint, float SoftFade)
 
 float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
 {
+    float SceneDeviceZ = 0.0f;
+
+    if (FFXDepthTestEnabled != 0.0f || FFXSoftParticleEnabled != 0.0f)
+    {
+        SceneDeviceZ = FFXSceneDepth.Load(int3(FFXSceneDepthTexel(Input.Position.xy), 0)).x;
+    }
+
+    if (FFXDepthTestEnabled != 0.0f)
+    {
+        clip(Input.Position.z - SceneDeviceZ);
+    }
+
     float Fade = 1.0f;
 
     if (FFXSoftParticleEnabled != 0.0f)
     {
-        const float SceneDeviceZ = FFXSceneDepth.Load(int3((int2)Input.Position.xy, 0)).x;
-
         const float SceneLinear = FFXLinearDepth(SceneDeviceZ)     * FFXDepthUnitScale;
         const float PixelLinear = FFXLinearDepth(Input.Position.z) * FFXDepthUnitScale;
 
@@ -166,7 +182,5 @@ float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
     // Bot: Alpha only. FFX composited into an 8-bit UNORM target, so the hardware clamped its alpha
     // before the blender saw it; the vertex shaders that double COLOR0 push it past 1, which drives
     // INV_SRC_ALPHA negative and makes the draw subtract the background.
-    return float4(
-        Shaded.rgb * lerp(1.0f, View.PreExposure, FFXApplyPreExposure) * FFXInverseEyeAdaptation,
-        saturate(Shaded.a));
+    return float4(Shaded.rgb, saturate(Shaded.a));
 }
