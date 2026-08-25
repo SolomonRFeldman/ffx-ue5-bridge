@@ -60,7 +60,10 @@ internal sealed unsafe class SceneTextureShare
         {
             entry.LastSeenFrame = _frameIndex;
 
-            if (entry.Dynamic || _frameIndex - entry.LastCopyFrame >= RefreshIntervalFrames)
+            bool copiedThisFrame = entry.LastCopyFrame == _frameIndex;
+
+            if ((entry.Dynamic && !copiedThisFrame)
+             || _frameIndex - entry.LastCopyFrame >= RefreshIntervalFrames)
             {
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext)
                     .fnptr!(deviceContext, (ID3D11Resource*)entry.Clone, 0, 0, 0, 0, (ID3D11Resource*)sourceTexture, 0, null);

@@ -20,6 +20,8 @@ internal sealed unsafe class SceneCaptureBuffers
     private ID3D11Buffer* _streamOutBuffer;
     private ID3D11Buffer* _zeroBuffer;
 
+    private uint _zeroedThrough;
+
     public SceneCaptureBuffers(FhLogger logger) => _logger = logger;
 
     public ID3D11Buffer* StreamOut => _streamOutBuffer;
@@ -64,17 +66,28 @@ internal sealed unsafe class SceneCaptureBuffers
         return _zeroBuffer != null;
     }
 
+    public void BeginFrame() => _zeroedThrough = 0;
+
     public void ZeroFillStreamRegion(ID3D11DeviceContext* deviceContext, uint byteOffset, uint byteCount)
     {
-        for (uint written = 0; written < byteCount; written += ZeroBufferBytes)
+        uint required = byteOffset + byteCount;
+        if (required <= _zeroedThrough) return;
+
+        uint from = Math.Max(byteOffset, _zeroedThrough);
+
+        for (uint written = from; written < required; written += ZeroBufferBytes)
         {
-            uint chunk = Math.Min(ZeroBufferBytes, byteCount - written);
+            uint chunk = Math.Min(ZeroBufferBytes, StreamOutBufferBytes - written);
+            if (chunk == 0) break;
+
             var box = new D3D11_BOX { left = 0, right = chunk, top = 0, bottom = 1, front = 0, back = 1 };
 
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext).fnptr!(
                 deviceContext,
-                (ID3D11Resource*)_streamOutBuffer, 0, byteOffset + written, 0, 0,
+                (ID3D11Resource*)_streamOutBuffer, 0, written, 0, 0,
                 (ID3D11Resource*)_zeroBuffer, 0, &box);
+
+            _zeroedThrough = written + chunk;
         }
     }
 

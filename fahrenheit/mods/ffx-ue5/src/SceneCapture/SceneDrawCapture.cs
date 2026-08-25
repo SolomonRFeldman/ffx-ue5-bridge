@@ -150,6 +150,7 @@ internal sealed unsafe class SceneDrawCapture
 
         _records.Clear();
         _appendOffset  = 0;
+        _buffers.BeginFrame();
         _camera.BeginFrame();
         _backdropDepth.BeginFrame();
         _state = CaptureState.Capturing;
