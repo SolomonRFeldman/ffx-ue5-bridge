@@ -45,8 +45,6 @@ void FFXStreamCamera::Read(const float* CameraBlock)
         static_cast<float>(-Projection.M[3][2]), static_cast<float>(-Projection.M[2][2]));
 
     ReadDepthUnitScale(Projection);
-
-    ++Revision;
 }
 
 // Bot: Row-vector perspective, so near = -M[3][2]/M[2][2]. Measured: 1.0 FFX unit, far/near = 65536.

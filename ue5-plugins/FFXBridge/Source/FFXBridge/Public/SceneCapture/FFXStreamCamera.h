@@ -27,9 +27,6 @@ public:
     // Bot: (a, b) of ndc = b - a/distance for the scene projection.
     const FVector2f& GetDepthMapping() const { return DepthMapping; }
 
-    // Bot: Bumped on every read, so a consumer can tell a new camera from a repeat.
-    int64 GetRevision() const { return Revision; }
-
 private:
     void ReadDepthUnitScale(const FMatrix& Projection);
 
@@ -45,5 +42,4 @@ private:
 
     float DepthUnitScale = 0.0f;
 
-    int64 Revision = 0;
 };

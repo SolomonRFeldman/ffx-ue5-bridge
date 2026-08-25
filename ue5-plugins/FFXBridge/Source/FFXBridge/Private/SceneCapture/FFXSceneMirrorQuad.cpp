@@ -12,6 +12,7 @@
 #include "Materials/MaterialInterface.h"
 #include "SceneCapture/FFXExposureMask.h"
 #include "SceneViewExtension.h"
+#include "StaticMeshSceneProxy.h"
 #include "SceneCapture/FFXSceneTextureLibrary.h"
 #include "SceneCapture/FFXWorldTransform.h"
 #include "SceneCapture/FFXStreamCamera.h"
@@ -31,6 +32,29 @@ namespace
     constexpr float FrustumSlack = 2.0f;
 
     constexpr float UnboundedExtent = 1.0e7f;
+
+    // Removes the quad from velocity calculations for things like AA.
+    class FFFXSceneMirrorQuadProxy final : public FStaticMeshSceneProxy
+    {
+    public:
+        explicit FFFXSceneMirrorQuadProxy(UStaticMeshComponent* Component)
+            : FStaticMeshSceneProxy(Component, false)
+        {
+        }
+
+        virtual SIZE_T GetTypeHash() const override
+        {
+            static SIZE_T UniquePointer;
+            return reinterpret_cast<SIZE_T>(&UniquePointer);
+        }
+
+        virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View) const override
+        {
+            FPrimitiveViewRelevance Relevance = FStaticMeshSceneProxy::GetViewRelevance(View);
+            Relevance.bVelocityRelevance = false;
+            return Relevance;
+        }
+    };
 }
 
 UFFXSceneMirrorQuad::UFFXSceneMirrorQuad()
@@ -56,6 +80,12 @@ FBoxSphereBounds UFFXSceneMirrorQuad::CalcBounds(const FTransform& LocalToWorld)
 {
     const FVector Origin = LocalToWorld.GetLocation();
     return FBoxSphereBounds(Origin, FVector(UnboundedExtent), UnboundedExtent);
+}
+
+FPrimitiveSceneProxy* UFFXSceneMirrorQuad::CreateStaticMeshSceneProxy(
+    Nanite::FMaterialAudit& NaniteMaterials, bool bCreateNanite)
+{
+    return ::new FFFXSceneMirrorQuadProxy(this);
 }
 
 bool UFFXSceneMirrorQuad::EnsureMaterial()
