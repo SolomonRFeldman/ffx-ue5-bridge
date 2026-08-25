@@ -10,6 +10,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SceneCapture/FFXExposureMask.h"
+#include "SceneViewExtension.h"
 #include "SceneCapture/FFXSceneTextureLibrary.h"
 #include "SceneCapture/FFXWorldTransform.h"
 #include "SceneCapture/FFXStreamCamera.h"
@@ -111,6 +113,14 @@ bool UFFXSceneMirrorQuad::EnsureTextures()
     return true;
 }
 
+FFXExposureMask* UFFXSceneMirrorQuad::ResolveExposureMask() const
+{
+    UFFXSceneMirrorSubsystem* Subsystem =
+        GetWorld() ? GetWorld()->GetSubsystem<UFFXSceneMirrorSubsystem>() : nullptr;
+
+    return Subsystem ? Subsystem->GetExposureMask().Get() : nullptr;
+}
+
 UFFXBridgeComponent* UFFXSceneMirrorQuad::ResolveBridge()
 {
     if (UFFXBridgeComponent* Cached = Bridge.Get())
@@ -161,6 +171,7 @@ void UFFXSceneMirrorQuad::TickComponent(
     UFFXBridgeComponent* BridgeComponent = ResolveBridge();
     if (!BridgeComponent || !BridgeComponent->HasLatchCamera() || !EnsureTextures())
     {
+        if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();
         SetVisibility(false);
         return;
     }
@@ -169,6 +180,7 @@ void UFFXSceneMirrorQuad::TickComponent(
     const FVector2f DepthMapping = Camera.GetDepthMapping();
     if (DepthMapping.X == 0.0f && DepthMapping.Y == 0.0f)
     {
+        if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();
         SetVisibility(false);
         return;
     }
@@ -185,6 +197,11 @@ void UFFXSceneMirrorQuad::TickComponent(
     MirrorMaterial->SetScalarParameterValue(TEXT("DepthMappingB"), DepthMapping.Y);
     MirrorMaterial->SetScalarParameterValue(TEXT("DistanceScale"), DistanceScale);
     MirrorMaterial->SetScalarParameterValue(TEXT("ColourScale"), Brightness);
+
+    if (FFXExposureMask* Mask = ResolveExposureMask())
+    {
+        Mask->SetMirror(DepthTextures[Slot], DepthMapping, DistanceScale);
+    }
 
     SetVisibility(true);
     FaceCamera();
@@ -209,4 +226,16 @@ void UFFXSceneMirrorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     UFFXSceneMirrorQuad* Quad = NewObject<UFFXSceneMirrorQuad>(QuadActor);
     QuadActor->SetRootComponent(Quad);
     Quad->RegisterComponent();
+
+    if (!ExposureMask.IsValid())
+    {
+        ExposureMask = FSceneViewExtensions::NewExtension<FFXExposureMask>();
+    }
+}
+
+void UFFXSceneMirrorSubsystem::Deinitialize()
+{
+    ExposureMask.Reset();
+
+    Super::Deinitialize();
 }

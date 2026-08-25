@@ -1,0 +1,40 @@
+// Bot: Writes the auto-exposure metering mask for the mirror layer. Weight 0 drops a pixel from
+// the histogram entirely (Histogram.usf, ScatterWeightsToLDS).
+
+#include "/Engine/Private/Common.ush"
+
+Texture2D    FFXMirrorDepth;
+SamplerState FFXMirrorDepthSampler;
+Texture2D    FFXSceneDepth;
+float2       FFXMaskInvSize;
+float        FFXDepthMappingA;
+float        FFXDepthMappingB;
+float        FFXDistanceScale;
+
+static const float FFXPlateDepthTolerance = 0.01f;
+
+void MainPS(float4 SvPosition : SV_POSITION, out float OutWeight : SV_Target0)
+{
+    const float2 Uv    = SvPosition.xy * FFXMaskInvSize;
+    const float  Depth = FFXMirrorDepth.SampleLevel(FFXMirrorDepthSampler, Uv, 0).r;
+
+    // Bot: M_FFXSceneMirror's FFXMirrorCoverage test.
+    if (Depth >= 0.999999f)
+    {
+        OutWeight = 1.0f;
+        return;
+    }
+
+    // Bot: The view-axis depth M_FFXSceneMirror gives the plate through Pixel Depth Offset.
+    const float PlateDistance =
+        max(FFXDepthMappingA / (FFXDepthMappingB - Depth), 0.0f) * FFXDistanceScale;
+
+    const int2  SceneTexel    = int2(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy);
+    const float SceneDistance = ConvertFromDeviceZ(FFXSceneDepth.Load(int3(SceneTexel, 0)).r);
+
+    // Bot: Only the plate itself is dropped - anything UE5 drew in front of it still sets exposure.
+    const bool bPlateIsVisible =
+        abs(SceneDistance - PlateDistance) <= FFXPlateDepthTolerance * PlateDistance;
+
+    OutWeight = bPlateIsVisible ? 0.0f : 1.0f;
+}

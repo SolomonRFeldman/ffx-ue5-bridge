@@ -5,6 +5,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXSceneMirrorQuad.generated.h"
 
+class FFXExposureMask;
 class UFFXMirrorTexture;
 class UMaterialInstanceDynamic;
 
@@ -33,6 +34,8 @@ private:
     bool EnsureMaterial();
     bool EnsureTextures();
 
+    class FFXExposureMask* ResolveExposureMask() const;
+
     class UFFXBridgeComponent* ResolveBridge();
 
     void FaceCamera();
@@ -51,7 +54,8 @@ private:
     bool bWarnedMaterialMissing = false;
 };
 
-// Bot: Spawns the quad: it is plugin machinery rather than level content, so a level cannot forget it.
+// Bot: Owns the mirror layer's plugin machinery - the quad and the exposure mask - so that a level
+// cannot forget it.
 UCLASS()
 class FFXBRIDGE_API UFFXSceneMirrorSubsystem : public UWorldSubsystem
 {
@@ -64,8 +68,13 @@ public:
     }
 
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+    virtual void Deinitialize() override;
+
+    TSharedPtr<FFXExposureMask, ESPMode::ThreadSafe> GetExposureMask() const { return ExposureMask; }
 
 private:
     UPROPERTY(Transient)
     TObjectPtr<AActor> QuadActor;
+
+    TSharedPtr<FFXExposureMask, ESPMode::ThreadSafe> ExposureMask;
 };
