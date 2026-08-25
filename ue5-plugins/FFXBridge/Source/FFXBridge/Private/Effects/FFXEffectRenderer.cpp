@@ -155,6 +155,8 @@ void FFXEffectRenderer::PrePostProcessPass_RenderThread(
     Parameters->FFXEffectSampler        = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
     Parameters->FFXSceneDepth           = SceneDepth;
     Parameters->FFXApplyPreExposure     = 1.0f;
+    Parameters->FFXInverseEyeAdaptation = 1.0f
+                                        / FMath::Max(View.GetLastEyeAdaptationExposure(), UE_SMALL_NUMBER);
     Parameters->View                    = View.ViewUniformBuffer;
 
     // Bot: Load, never clear: effects composite over what is already there.
@@ -270,6 +272,7 @@ FScreenPassTexture FFXEffectRenderer::ComposeScreenSpace_RenderThread(
     Parameters->FFXEffectSampler        = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
     Parameters->FFXSceneDepth           = GSystemTextures.GetDepthDummy(GraphBuilder);
     Parameters->FFXApplyPreExposure     = 0.0f;
+    Parameters->FFXInverseEyeAdaptation = 1.0f;
     Parameters->View                    = View.ViewUniformBuffer;
     Parameters->RenderTargets[0]        = FRenderTargetBinding(Output.Texture, Output.LoadAction);
 
