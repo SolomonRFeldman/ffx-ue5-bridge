@@ -39,8 +39,8 @@ OUTPUT_BLEND_H = os.path.join(UE5_PUBLIC, "Effects", "FFXEffectBlend.g.h")
 OUTPUT_BLEND_STATE_H = os.path.join(UE5_PUBLIC, "Effects", "FFXEffectBlendState.g.h")
 OUTPUT_USH = os.path.join(UE5_SHADERS, "FFXEffectVariant.ush")
 
-# Bot: Shading models. 1-21 and 33 are shaded in FFXBridge/Shaders/FFXEffect.ush; 22-32 are recognised
-# on the wire and dropped rather than approximated. Values are wire format; never renumber.
+# Bot: Shading models. SHADED_VARIANTS below names the ones FFXEffect.ush shades; the rest are
+# recognised on the wire and dropped rather than approximated. Values are wire format; never renumber.
 VARIANT_IDS = {
     "Modulate":                 1,
     "ModulateOpaqueTexture":    2,
@@ -77,7 +77,18 @@ VARIANT_IDS = {
     "PremultipliedSlotZero":    33,
 }
 
-LAST_SHADED_VALUE = 21  # Bot: ...plus PremultipliedSlotZero below.
+# Bot: Must match the cases in FFXEffect.usf's ShadeVariant switch.
+SHADED_VARIANTS = frozenset(VARIANT_IDS[name] for name in (
+    "Modulate", "ModulateOpaqueTexture", "ModulateFlipV",
+    "Premultiplied", "PremultipliedCameraFade", "PremultipliedDoubled", "PremultipliedTintAlpha",
+    "PremultipliedCutout30", "PremultipliedCutout10", "PremultipliedCutout03",
+    "PremultipliedSlotZero",
+    "StraightAlpha", "StraightAlphaCameraFade", "Grayscale",
+    "ExtendedAlphaLower", "ExtendedAlphaUpper",
+    "DttSpecialLower", "DttSpecialUpper",
+    "TintOnly", "TintPremultiplied", "TintPremultipliedClamped", "TintStraight",
+    "TintExtendedAlphaLower", "TintExtendedAlphaUpper",
+))
 
 # Bot: The blend equations a capture has actually shown, named after what they do rather than after
 # the shader that used them - one main issues draws under several. Never renumber.
@@ -314,8 +325,7 @@ def main() -> int:
     write_table_cs(pixel_rows, world_rows, screen_rows, len(files))
     write_variant_h(len(files))
 
-    shaded = sum(1 for _, v, _, _ in pixel_rows
-                 if v <= LAST_SHADED_VALUE or v == VARIANT_IDS["PremultipliedSlotZero"])
+    shaded = sum(1 for _, v, _, _ in pixel_rows if v in SHADED_VARIANTS)
     print(f"{len(files)} vfx files -> {len(pixel)} pixel blobs "
           f"({len(pixel_rows)} in table, {shaded} shaded), "
           f"{len(vertex)} vertex blobs "

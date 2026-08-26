@@ -6,7 +6,7 @@
 enum class EFFXScreenFilterMode : uint8
 {
     CrossFade             = 0,
-    Blur                  = 1,
+    BlendFrame            = 1,
     FadeInFromBlack       = 2,
     FadeOutToBlack        = 3,
     FadeInFromWhite       = 4,

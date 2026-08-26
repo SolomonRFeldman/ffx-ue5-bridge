@@ -9,7 +9,7 @@ from disassembly or measurement.
 Effects render in UE5 through **our own effect shaders**, drawn by a custom render pass — the
 only path now, the mesh/material path no longer carries them.
 
-32 of the 44 tabled pixel blobs are drawn. The models still dropped by `FFXEffect.usf`'s `default:`
+34 of the 44 tabled pixel blobs are drawn. The models still dropped by `FFXEffect.usf`'s `default:`
 split three ways, and only the first group is a porting job:
 
 - **Clut, ClutReversed, Yiq** need nothing but per-draw cb0 floats on the wire, and no palette texture. The

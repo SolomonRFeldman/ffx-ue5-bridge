@@ -5,7 +5,7 @@ namespace FfxUe5;
 internal enum ScreenFilterMode : byte
 {
     CrossFade             = 0,
-    Blur                  = 1,
+    BlendFrame            = 1,
     FadeInFromBlack       = 2,
     FadeOutToBlack        = 3,
     FadeInFromWhite       = 4,
@@ -15,13 +15,13 @@ internal enum ScreenFilterMode : byte
     ColourOverlayAdditive = 8,
 }
 
-// Duration is mode-dependent: fade frames, blur amount, overlay alpha, or cross-fade weight.
+// Bot: Duration is mode-dependent: fade frames, overlay alpha, or BlendFrame's 0-128 blend weight.
 internal readonly record struct ScreenFilterSlot(
     ScreenFilterMode Mode,
     short FramesLeft,
     short Duration);
 
-// FFX's post-process stack: five slots Sg_DrawFilter (0x42C140) walks every frame, each running
+// Bot: FFX's post-process stack: five slots Sg_DrawFilter (0x42C140) walks every frame, each running
 // while its bit is set in the active mask. Slot bytes are mode 0, rgb 1-3, frames left 4,
 // duration 6, cross-fade target 8, step 10; only the published fields are read.
 internal static class ScreenFilterTable
