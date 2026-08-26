@@ -15,11 +15,13 @@ internal enum ScreenFilterMode : byte
     ColourOverlayAdditive = 8,
 }
 
-// Bot: Duration is mode-dependent: fade frames, overlay alpha, or BlendFrame's 0-128 blend weight.
 internal readonly record struct ScreenFilterSlot(
     ScreenFilterMode Mode,
     short FramesLeft,
-    short Duration);
+    short Duration,
+    byte R,
+    byte G,
+    byte B);
 
 // Bot: FFX's post-process stack: five slots Sg_DrawFilter (0x42C140) walks every frame, each running
 // while its bit is set in the active mask. Slot bytes are mode 0, rgb 1-3, frames left 4,
@@ -43,6 +45,9 @@ internal static class ScreenFilterTable
         return new ScreenFilterSlot(
             (ScreenFilterMode)fields[0],
             *(short*)(fields + 4),
-            *(short*)(fields + 6));
+            *(short*)(fields + 6),
+            fields[1],
+            fields[2],
+            fields[3]);
     }
 }

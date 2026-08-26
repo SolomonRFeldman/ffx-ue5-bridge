@@ -17,9 +17,13 @@ void AFFXBridgeHud::DrawHUD()
 
     DrawFullScreen(UnderFadeTexture);
 
-    if (FadeCover.A > 0.0f)
+    // Bot: Slot order is FFX's own composite order for simultaneous covers.
+    for (const FLinearColor& Cover : Covers)
     {
-        DrawRect(FadeCover, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+        if (Cover.A > 0.0f)
+        {
+            DrawRect(Cover, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+        }
     }
 
     DrawFullScreen(OverFadeTexture);

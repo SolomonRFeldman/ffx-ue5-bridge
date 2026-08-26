@@ -7,6 +7,7 @@
 #include "FFXEffectStreamSubsystem.generated.h"
 
 class UFFXEffectTextureCache;
+class FFXCrossFade;
 
 // Bot: Polls FFX's captured draw stream and hands each frame to FFXEffectRenderer, which composites
 // the effect, backdrop and shadow batches. Plugin machinery rather than level content, so a level
@@ -27,6 +28,7 @@ public:
     virtual void Deinitialize() override;
 
     virtual void Tick(float DeltaTime) override;
+    FFXCrossFade* GetCrossFade() const;
 
     virtual TStatId GetStatId() const override
     {

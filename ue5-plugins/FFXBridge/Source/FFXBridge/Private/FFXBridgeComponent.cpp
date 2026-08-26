@@ -2,6 +2,9 @@
 
 #include "FFXBridgeCameraComponent.h"
 #include "UiCapture/FFXBridgeHud.h"
+#include "Effects/FFXEffectStreamSubsystem.h"
+#include "PostProcess/FFXCrossFade.h"
+#include "PostProcess/FFXFilterCover.h"
 #include "SceneCapture/FFXCameraPose.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -18,7 +21,7 @@ void UFFXBridgeComponent::BeginPlay()
     Super::BeginPlay();
 
     InputForwarder.Open();
-    ScreenFilters.Open();
+    FilterState.Open();
 
     EnsureCamera();
     ActivateCamera();
@@ -43,27 +46,13 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
         InputForwarder.Update(GetPlayerController());
     }
 
-    ScreenFilters.Poll(PolledFilters);
-    for (const FFXScreenFilter& Filter : PolledFilters)
-    {
-        ScreenFade.Handle(Filter);
-    }
-
-    ScreenFade.Tick(DeltaTime);
-
-    if (APlayerController* PC = GetPlayerController())
-    {
-        if (AFFXBridgeHud* Hud = PC->GetHUD<AFFXBridgeHud>())
-        {
-            Hud->SetFadeCover(ScreenFade.Cover());
-        }
-    }
+    DriveFrameAccurateFilters();
 }
 
 void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     InputForwarder.Close();
-    ScreenFilters.Close();
+    FilterState.Close();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -187,6 +176,37 @@ void UFFXBridgeComponent::SpawnHUD()
                 PC->MyHUD = Hud;
                 UE_LOG(LogTemp, Log, TEXT("FFXBridge: HUD spawned"));
             }
+        }
+    }
+}
+
+void UFFXBridgeComponent::DriveFrameAccurateFilters()
+{
+    UWorld* World = GetWorld();
+    UFFXEffectStreamSubsystem* Effects = World ? World->GetSubsystem<UFFXEffectStreamSubsystem>() : nullptr;
+    FFXCrossFade* CrossFade = Effects ? Effects->GetCrossFade() : nullptr;
+
+    APlayerController* PC = GetPlayerController();
+    AFFXBridgeHud* Hud = PC ? PC->GetHUD<AFFXBridgeHud>() : nullptr;
+
+    FFXScreenFilterFrame Frame;
+    if (!FilterState.TryGet(GetLatchFrameId(), Frame))
+    {
+        if (CrossFade) CrossFade->SetFrame(0.0f, false);
+        return;
+    }
+
+    if (CrossFade)
+    {
+        const FFXScreenFilterSlotState* Slot = Frame.FindActive(EFFXScreenFilterMode::CrossFade);
+        CrossFade->SetFrame(Slot ? Slot->Duration / 128.0f : 0.0f, Frame.bComposited);
+    }
+
+    if (Hud)
+    {
+        for (int32 Slot = 0; Slot < FFXScreenFilterFrame::SlotCount; ++Slot)
+        {
+            Hud->SetCover(Slot, FFXFilterCover::Of(Frame.Slots[Slot]));
         }
     }
 }

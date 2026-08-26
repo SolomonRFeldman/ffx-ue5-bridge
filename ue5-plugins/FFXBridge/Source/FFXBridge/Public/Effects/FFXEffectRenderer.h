@@ -4,6 +4,7 @@
 #include "SceneViewExtension.h"
 #include "Effects/FFXEffectBlend.g.h"
 #include "Effects/FFXEffectVariant.g.h"
+#include "PostProcess/FFXCrossFade.h"
 
 // Bot: Positions are absolute FFX-mapped world; the vertex shader adds UE's pre-view translation.
 struct FFFXEffectVertex
@@ -55,6 +56,7 @@ public:
     // Bot: Called from the game thread once per published frame; swapped under a lock because the render
     // thread consumes it a frame later.
     void SetFrameData(FFrameData&& InFrameData);
+    FFXCrossFade& GetCrossFade() { return CrossFade; }
 
     // Bot: ~ FSceneViewExtensionBase
     virtual void SetupViewFamily(FSceneViewFamily& InViewFamily) override {}
@@ -74,6 +76,14 @@ private:
         FRDGBuilder& GraphBuilder,
         const FSceneView& View,
         const FPostProcessMaterialInputs& Inputs);
+
+    void DrawEffects_RenderThread(
+        FRDGBuilder& GraphBuilder,
+        const FSceneView& View,
+        FRDGTextureRef SceneDepth,
+        const FScreenPassRenderTarget& Output);
+
+    FFXCrossFade CrossFade;
 
     FFrameData GameThreadData;
     FFrameData RenderThreadData;

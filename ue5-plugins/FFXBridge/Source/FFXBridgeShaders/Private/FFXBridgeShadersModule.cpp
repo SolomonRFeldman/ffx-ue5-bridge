@@ -1,3 +1,4 @@
+#include "FFXCrossFadeShaders.h"
 #include "FFXEffectShaders.h"
 #include "FFXExposureMaskShaders.h"
 
@@ -9,6 +10,7 @@
 IMPLEMENT_GLOBAL_SHADER(FFFXEffectVS, "/FFXBridge/FFXEffect.usf", "MainVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FFFXEffectPS, "/FFXBridge/FFXEffect.usf", "MainPS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FFFXExposureMaskPS, "/FFXBridge/FFXExposureMask.usf", "MainPS", SF_Pixel);
+IMPLEMENT_GLOBAL_SHADER(FFFXCrossFadePS, "/FFXBridge/FFXCrossFade.usf", "MainPS", SF_Pixel);
 
 // Bot: Maps the virtual shader path the IMPLEMENT_GLOBAL_SHADER calls above refer to. It has to happen
 // in this module, at PostConfigInit, because the mapping must exist before shaders are compiled.

@@ -29,6 +29,7 @@ void UFFXEffectStreamSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     {
         EffectRenderer = FSceneViewExtensions::NewExtension<FFXEffectRenderer>();
     }
+
 }
 
 void UFFXEffectStreamSubsystem::Deinitialize()
@@ -71,4 +72,9 @@ void UFFXEffectStreamSubsystem::Tick(float DeltaTime)
         TicksSinceTexturePrune = 0;
         TextureCache->PruneUnreferenced();
     }
+}
+
+FFXCrossFade* UFFXEffectStreamSubsystem::GetCrossFade() const
+{
+    return EffectRenderer.IsValid() ? &EffectRenderer->GetCrossFade() : nullptr;
 }

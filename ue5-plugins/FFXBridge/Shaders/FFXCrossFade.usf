@@ -1,0 +1,19 @@
+// FFX's CrossFade screen filter: a frozen copy of the frame fades out over the live scene.
+
+#include "/Engine/Public/Platform.ush"
+
+float     FFXFrozenOpacity;
+float2    FFXColourInvSize;
+Texture2D FFXLiveColour;
+Texture2D FFXFrozenColour;
+SamplerState FFXBlendSampler;
+
+void MainPS(float4 SvPosition : SV_POSITION, out float4 OutColour : SV_Target0)
+{
+    const float2 Uv = SvPosition.xy * FFXColourInvSize;
+
+    const float4 Live   = FFXLiveColour.SampleLevel(FFXBlendSampler, Uv, 0);
+    const float4 Frozen = FFXFrozenColour.SampleLevel(FFXBlendSampler, Uv, 0);
+
+    OutColour = lerp(Live, Frozen, FFXFrozenOpacity);
+}

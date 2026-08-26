@@ -4,6 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "Engine/Texture2D.h"
 #include "FFXMirrorTexture.h"
+#include "PostProcess/FFXScreenFilterState.h"
 #include "UiCapture/FFXMirrorTextureImporter.h"
 #include "FFXBridgeHud.generated.h"
 
@@ -16,10 +17,10 @@ class FFXBRIDGE_API AFFXBridgeHud : public AHUD
 public:
     virtual void DrawHUD() override;
 
-    void SetFadeCover(const FLinearColor& InCover) { FadeCover = InCover; }
+    void SetCover(int32 Slot, const FLinearColor& InCover) { Covers[Slot] = InCover; }
 
 private:
-    FLinearColor FadeCover = FLinearColor::Transparent;
+    FLinearColor Covers[FFXScreenFilterFrame::SlotCount] = { FLinearColor::Transparent };
 
     UPROPERTY()
     TObjectPtr<UFFXMirrorTexture> UnderFadeTexture;

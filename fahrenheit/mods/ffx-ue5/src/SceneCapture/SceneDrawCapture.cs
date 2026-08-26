@@ -43,6 +43,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneMirrorRenderer _mirror;
     private readonly SceneFramePublisher _publisher;
     private readonly CameraLatchChannel _cameraLatch;
+    private readonly ScreenFilterStateChannel _filterState = new();
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
@@ -80,6 +81,7 @@ internal sealed unsafe class SceneDrawCapture
         _publisher = new SceneFramePublisher(
             _sharedBuffer, _buffers, _materialColourCapture, _camera);
         _cameraLatch = new CameraLatchChannel(_shadow, logger);
+        _filterState.Open(logger);
     }
 
     // Bot: Game-function hooks install at load rather than when the device appears.
@@ -172,6 +174,13 @@ internal sealed unsafe class SceneDrawCapture
 
         if (_state == CaptureState.Capturing)
             AppendDraw(deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader);
+    }
+
+    public void OnDraw(nint pixelShader)
+    {
+        if (_mainResolver.Resolve(pixelShader) != FfxMainShader.Blendframe) return;
+
+        _filterState.NoteBlendFrameDraw();
     }
 
     private void AppendDraw(
@@ -321,6 +330,8 @@ internal sealed unsafe class SceneDrawCapture
 
         PublishBackdropCamera();
         _cameraLatch.PublishAtPresent();
+        _filterState.Publish(_cameraLatch.CurrentFrameId);
+
         _mirror.Publish(deviceContext, _cameraLatch.CurrentFrameId);
         _publisher.Publish(deviceContext, _records, _appendOffset);
         _state = CaptureState.Idle;

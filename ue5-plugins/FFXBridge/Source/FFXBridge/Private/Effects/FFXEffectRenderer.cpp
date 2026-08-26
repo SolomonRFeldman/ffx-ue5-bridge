@@ -135,7 +135,9 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
 {
     TakeLatestFrameData();
 
-    if (RenderThreadData.IsEmpty())
+    const bool bHasEffects = !RenderThreadData.IsEmpty();
+
+    if (!bHasEffects && !CrossFade.IsActive())
     {
         return Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
     }
@@ -144,7 +146,7 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
         Inputs.SceneTextures.SceneTextures ? Inputs.SceneTextures.SceneTextures->GetContents() : nullptr;
 
     FRDGTextureRef SceneDepth = SceneTextures ? SceneTextures->SceneDepthTexture : nullptr;
-    if (!SceneDepth)
+    if (bHasEffects && !SceneDepth)
     {
         UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [effects] no scene depth after the tonemapper; frame skipped"));
         return Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
@@ -166,6 +168,28 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
         Output = FScreenPassRenderTarget(SceneColour, ERenderTargetLoadAction::ELoad);
     }
 
+    if (bHasEffects)
+    {
+        DrawEffects_RenderThread(GraphBuilder, View, SceneDepth, Output);
+    }
+
+    FScreenPassTexture Blended = CrossFade.Compose_RenderThread(
+        GraphBuilder, View, FScreenPassTexture(Output.Texture, Output.ViewRect));
+    if (Blended.Texture != Output.Texture && Inputs.OverrideOutput.IsValid())
+    {
+        AddDrawTexturePass(
+            GraphBuilder, View, Blended,
+            FScreenPassRenderTarget(Output.Texture, Output.ViewRect, ERenderTargetLoadAction::ENoAction));
+        return MoveTemp(Output);
+    }
+
+    return Blended;
+}
+
+void FFXEffectRenderer::DrawEffects_RenderThread(
+    FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth,
+    const FScreenPassRenderTarget& Output)
+{
     const FIntRect TargetRect = Output.ViewRect;
 
     FFFXEffectSpaces Spaces;
@@ -245,6 +269,4 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
                 DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Spaces, Batch);
             }
         });
-
-    return MoveTemp(Output);
 }

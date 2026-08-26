@@ -4,8 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/ActorComponent.h"
 #include "Input/FFXInputForwarder.h"
-#include "PostProcess/FFXScreenFilterChannel.h"
-#include "PostProcess/FFXScreenFade.h"
+#include "PostProcess/FFXScreenFilterStateChannel.h"
 #include "SceneCapture/FFXCameraLatchChannel.h"
 #include "SceneCapture/FFXMirrorFence.h"
 #include "SceneCapture/FFXStreamCamera.h"
@@ -44,15 +43,14 @@ public:
 private:
     FFXInputForwarder InputForwarder;
 
-    FFXScreenFilterChannel ScreenFilters;
-    TArray<FFXScreenFilter> PolledFilters;
-
-    FFXScreenFade ScreenFade;
+    FFXScreenFilterStateChannel FilterState;
 
     UPROPERTY()
     TObjectPtr<UCameraComponent> TargetCamera;
 
     bool bWarnedProjectionOffsetUnsupported = false;
+
+    void DriveFrameAccurateFilters();
 
     APlayerController* GetPlayerController() const;
 
