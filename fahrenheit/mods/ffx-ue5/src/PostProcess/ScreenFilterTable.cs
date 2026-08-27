@@ -19,6 +19,8 @@ internal readonly record struct ScreenFilterSlot(
     ScreenFilterMode Mode,
     short FramesLeft,
     short Duration,
+    short Target,
+    short Step,
     byte R,
     byte G,
     byte B);
@@ -46,6 +48,8 @@ internal static class ScreenFilterTable
             (ScreenFilterMode)fields[0],
             *(short*)(fields + 4),
             *(short*)(fields + 6),
+            *(short*)(fields + 8),
+            *(short*)(fields + 10),
             fields[1],
             fields[2],
             fields[3]);

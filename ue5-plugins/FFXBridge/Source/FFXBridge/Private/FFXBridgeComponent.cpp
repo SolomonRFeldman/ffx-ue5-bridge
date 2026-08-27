@@ -5,6 +5,7 @@
 #include "Effects/FFXEffectStreamSubsystem.h"
 #include "PostProcess/FFXCrossFade.h"
 #include "PostProcess/FFXFilterCover.h"
+#include "PostProcess/FFXFilterRamp.h"
 #include "SceneCapture/FFXCameraPose.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -46,7 +47,7 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
         InputForwarder.Update(GetPlayerController());
     }
 
-    DriveFrameAccurateFilters();
+    DriveFrameAccurateFilters(DeltaTime);
 }
 
 void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -180,7 +181,19 @@ void UFFXBridgeComponent::SpawnHUD()
     }
 }
 
-void UFFXBridgeComponent::DriveFrameAccurateFilters()
+namespace
+{
+    float CrossFadeOpacity(const FFXScreenFilterSlotState& Slot, float SecondsSinceFrame)
+    {
+        const float Value = Slot.Duration / 128.0f;
+        const float Limit = Slot.Target / 128.0f;
+        const float Rate  = (Limit >= Value ? 30.0f : -30.0f) * Slot.Step / 128.0f;
+
+        return FMath::Clamp(FFXFilterRamp{ Value, Rate, Limit }.At(SecondsSinceFrame), 0.0f, 1.0f);
+    }
+}
+
+void UFFXBridgeComponent::DriveFrameAccurateFilters(float DeltaTime)
 {
     UWorld* World = GetWorld();
     UFFXEffectStreamSubsystem* Effects = World ? World->GetSubsystem<UFFXEffectStreamSubsystem>() : nullptr;
@@ -189,8 +202,13 @@ void UFFXBridgeComponent::DriveFrameAccurateFilters()
     APlayerController* PC = GetPlayerController();
     AFFXBridgeHud* Hud = PC ? PC->GetHUD<AFFXBridgeHud>() : nullptr;
 
+    const uint32 FrameId = GetLatchFrameId();
+
+    SecondsSinceFrame = FrameId == LastFilterFrameId ? SecondsSinceFrame + DeltaTime : 0.0f;
+    LastFilterFrameId = FrameId;
+
     FFXScreenFilterFrame Frame;
-    if (!FilterState.TryGet(GetLatchFrameId(), Frame))
+    if (!FilterState.TryGet(FrameId, Frame))
     {
         if (CrossFade) CrossFade->SetFrame(0.0f, false);
         return;
@@ -199,14 +217,14 @@ void UFFXBridgeComponent::DriveFrameAccurateFilters()
     if (CrossFade)
     {
         const FFXScreenFilterSlotState* Slot = Frame.FindActive(EFFXScreenFilterMode::CrossFade);
-        CrossFade->SetFrame(Slot ? Slot->Duration / 128.0f : 0.0f, Frame.bComposited);
+        CrossFade->SetFrame(Slot ? CrossFadeOpacity(*Slot, SecondsSinceFrame) : 0.0f, Frame.bComposited);
     }
 
     if (Hud)
     {
         for (int32 Slot = 0; Slot < FFXScreenFilterFrame::SlotCount; ++Slot)
         {
-            Hud->SetCover(Slot, FFXFilterCover::Of(Frame.Slots[Slot]));
+            Hud->SetCover(Slot, FFXFilterCover::Of(Frame.Slots[Slot], SecondsSinceFrame));
         }
     }
 }

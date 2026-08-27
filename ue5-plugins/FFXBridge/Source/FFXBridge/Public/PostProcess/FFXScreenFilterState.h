@@ -10,6 +10,8 @@ struct FFXScreenFilterSlotState
     FLinearColor Colour = FLinearColor::White;
     int16 Duration = 0;
     int16 FramesLeft = 0;
+    int16 Target = 0;
+    int16 Step = 0;
 };
 
 // Bot: Every filter slot as it stood on one FFX frame, stamped with the frameId the mirror stamps

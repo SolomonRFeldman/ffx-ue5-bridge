@@ -28,6 +28,8 @@ FFXScreenFilterFrame FFXScreenFilterStateChannel::ReadRecord(uint32 Index) const
         Out.bActive  = Channel.ReadByte(SlotAt + 1) != 0;
         Out.Duration   = Channel.ReadInt16(SlotAt + 6);
         Out.FramesLeft = Channel.ReadInt16(SlotAt + 8);
+        Out.Target     = Channel.ReadInt16(SlotAt + 10);
+        Out.Step       = Channel.ReadInt16(SlotAt + 12);
         Out.Colour = FLinearColor(
             Channel.ReadByte(SlotAt + 2) / 128.0f,
             Channel.ReadByte(SlotAt + 3) / 128.0f,

@@ -13,11 +13,11 @@ internal sealed class ScreenFilterStateChannel
 
     private const int  OffsetWriteCount = 0;
     private const int  OffsetRecords    = 16;
-    private const int  RecordStride     = 64;
+    private const int  RecordStride     = 96;
     private const uint RecordCapacity   = 16;
 
-    private const int SlotStride       = 10;
-    private const int OffsetComposited = 54;
+    private const int SlotStride       = 16;
+    private const int OffsetComposited = 84;
 
     private readonly SharedMemoryChannel _channel = new();
 
@@ -51,7 +51,9 @@ internal sealed class ScreenFilterStateChannel
             _channel.WriteByte (slot_at + 3, current.G);
             _channel.WriteByte (slot_at + 4, current.B);
             _channel.WriteInt16(slot_at + 6, current.Duration);
-            _channel.WriteInt16(slot_at + 8, current.FramesLeft);
+            _channel.WriteInt16(slot_at + 8,  current.FramesLeft);
+            _channel.WriteInt16(slot_at + 10, current.Target);
+            _channel.WriteInt16(slot_at + 12, current.Step);
         }
 
         _channel.WriteByte(at + OffsetComposited, _composited_this_frame ? (byte)1 : (byte)0);

@@ -44,13 +44,15 @@ private:
     FFXInputForwarder InputForwarder;
 
     FFXScreenFilterStateChannel FilterState;
+    uint32 LastFilterFrameId = 0;
+    float SecondsSinceFrame = 0.0f;
 
     UPROPERTY()
     TObjectPtr<UCameraComponent> TargetCamera;
 
     bool bWarnedProjectionOffsetUnsupported = false;
 
-    void DriveFrameAccurateFilters();
+    void DriveFrameAccurateFilters(float DeltaTime);
 
     APlayerController* GetPlayerController() const;
 

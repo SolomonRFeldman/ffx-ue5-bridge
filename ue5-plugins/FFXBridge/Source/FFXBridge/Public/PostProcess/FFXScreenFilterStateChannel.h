@@ -27,8 +27,8 @@ namespace FFXFilterStateOffsets
 {
     constexpr int32 WriteCount   = 0;
     constexpr int32 Records      = 16;
-    constexpr int32 RecordStride = 64;
-    constexpr int32 SlotStride   = 10;
+    constexpr int32 RecordStride = 96;
+    constexpr int32 SlotStride   = 16;
     constexpr int32 Slots        = 4;
-    constexpr int32 Composited   = 54;
+    constexpr int32 Composited   = 84;
 }
