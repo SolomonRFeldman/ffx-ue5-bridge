@@ -8,6 +8,8 @@
 
 class UFFXEffectTextureCache;
 class FFXCrossFade;
+class FFXFrozenFrame;
+class FFXScreenCover;
 
 // Bot: Polls FFX's captured draw stream and hands each frame to FFXEffectRenderer, which composites
 // the effect, backdrop and shadow batches. Plugin machinery rather than level content, so a level
@@ -29,6 +31,8 @@ public:
 
     virtual void Tick(float DeltaTime) override;
     FFXCrossFade* GetCrossFade() const;
+    FFXFrozenFrame* GetFrozenFrame() const;
+    FFXScreenCover* GetScreenCover() const;
 
     virtual TStatId GetStatId() const override
     {

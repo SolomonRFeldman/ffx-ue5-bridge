@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO.MemoryMappedFiles;
 
 using Fahrenheit;
@@ -41,6 +41,8 @@ internal sealed class SharedMemoryChannel
     public void WriteInt16(int offset, short value) => _accessor?.Write(offset, value);
 
     public void WriteUInt32(int offset, uint value) => _accessor?.Write(offset, value);
+
+    public void WriteSingle(int offset, float value) => _accessor?.Write(offset, value);
 
     public void WriteBytes(int offset, byte[] data, int count) => _accessor?.WriteArray(offset, data, 0, count);
 }

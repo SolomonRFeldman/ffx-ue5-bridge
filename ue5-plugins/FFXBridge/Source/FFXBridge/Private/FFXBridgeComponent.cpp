@@ -4,6 +4,8 @@
 #include "UiCapture/FFXBridgeHud.h"
 #include "Effects/FFXEffectStreamSubsystem.h"
 #include "PostProcess/FFXCrossFade.h"
+#include "PostProcess/FFXFrozenFrame.h"
+#include "PostProcess/FFXScreenCover.h"
 #include "PostProcess/FFXFilterCover.h"
 #include "PostProcess/FFXFilterRamp.h"
 #include "SceneCapture/FFXCameraPose.h"
@@ -198,6 +200,8 @@ void UFFXBridgeComponent::DriveFrameAccurateFilters(float DeltaTime)
     UWorld* World = GetWorld();
     UFFXEffectStreamSubsystem* Effects = World ? World->GetSubsystem<UFFXEffectStreamSubsystem>() : nullptr;
     FFXCrossFade* CrossFade = Effects ? Effects->GetCrossFade() : nullptr;
+    FFXFrozenFrame* FrozenFrame = Effects ? Effects->GetFrozenFrame() : nullptr;
+    FFXScreenCover* ScreenCover = Effects ? Effects->GetScreenCover() : nullptr;
 
     APlayerController* PC = GetPlayerController();
     AFFXBridgeHud* Hud = PC ? PC->GetHUD<AFFXBridgeHud>() : nullptr;
@@ -210,14 +214,29 @@ void UFFXBridgeComponent::DriveFrameAccurateFilters(float DeltaTime)
     FFXScreenFilterFrame Frame;
     if (!FilterState.TryGet(FrameId, Frame))
     {
-        if (CrossFade) CrossFade->SetFrame(0.0f, false);
+        if (CrossFade) CrossFade->SetOpacity(0.0f);
+        if (FrozenFrame) FrozenFrame->SetHeld(false);
+        if (ScreenCover) ScreenCover->SetColour(FLinearColor::Transparent);
         return;
+    }
+
+    // Bot: Both of FFX's freeze-and-draw filters work off the one snapshot, so either one holds it.
+    if (FrozenFrame)
+    {
+        FrozenFrame->SetHeld(
+            Frame.Drew(EFFXFilterDraw::BlendFrame) || Frame.Drew(EFFXFilterDraw::BrokenScreen));
     }
 
     if (CrossFade)
     {
         const FFXScreenFilterSlotState* Slot = Frame.FindActive(EFFXScreenFilterMode::CrossFade);
-        CrossFade->SetFrame(Slot ? CrossFadeOpacity(*Slot, SecondsSinceFrame) : 0.0f, Frame.bComposited);
+        CrossFade->SetOpacity(Slot ? CrossFadeOpacity(*Slot, SecondsSinceFrame) : 0.0f);
+    }
+
+    if (ScreenCover)
+    {
+        ScreenCover->SetColour(
+            Frame.Drew(EFFXFilterDraw::ScreenCover) ? Frame.CoverColour : FLinearColor::Transparent);
     }
 
     if (Hud)

@@ -22,6 +22,31 @@ namespace
         return FLinearColor(R * Decode, G * Decode, B * Decode, Colour.Z);
     }
 
+    // Bot: Consecutive draws differing in nothing but their vertex range are one draw.
+    bool CanMerge(const FFXEffectRenderer::FBatch& Last, const FFXEffectRenderer::FBatch& Next)
+    {
+        return Last.FirstVertex + Last.VertexCount == Next.FirstVertex
+            && Last.Blend                == Next.Blend
+            && Last.Variant              == Next.Variant
+            && Last.bScreenSpace         == Next.bScreenSpace
+            && Last.bFrozenFrame         == Next.bFrozenFrame
+            && Last.Texture              == Next.Texture
+            && Last.bSoftParticleEnabled == Next.bSoftParticleEnabled
+            && Last.SoftParticleScale    == Next.SoftParticleScale
+            && Last.SoftParticleContrast == Next.SoftParticleContrast;
+    }
+
+    void AppendBatch(TArray<FFXEffectRenderer::FBatch>& Batches, const FFXEffectRenderer::FBatch& Batch)
+    {
+        if (!Batches.IsEmpty() && CanMerge(Batches.Last(), Batch))
+        {
+            Batches.Last().VertexCount += Batch.VertexCount;
+            return;
+        }
+
+        Batches.Add(Batch);
+    }
+
     FTextureRHIRef ResolveBatchTexture(UFFXEffectTextureCache* TextureCache, int32 TextureId)
     {
         UFFXMirrorTexture* Mirror = TextureCache ? TextureCache->Touch(TextureId) : nullptr;
@@ -121,7 +146,10 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
                                   && Data.DepthUnitScale > 0.0f;
         Batch.SoftParticleScale    = Effect.SoftParticleScale;
         Batch.SoftParticleContrast = Effect.SoftParticleContrast;
-        Batch.Texture              = ResolveBatchTexture(TextureCache, Draw.TextureId);
+        Batch.bFrozenFrame         = Effect.bFrozenFrame;
+        Batch.Texture              = Effect.bFrozenFrame
+                                   ? FTextureRHIRef()
+                                   : ResolveBatchTexture(TextureCache, Draw.TextureId);
 
         // Bot: A triangle at a time, never a vertex at a time: dropping one vertex would shift every
         // vertex after it into the wrong triangle.
@@ -164,7 +192,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
         Batch.VertexCount = Data.Vertices.Num() - Batch.FirstVertex;
         if (Batch.VertexCount >= 3)
         {
-            Data.Batches.Add(Batch);
+            AppendBatch(Effect.bTransitionLayer ? Data.TransitionBatches : Data.Batches, Batch);
         }
     }
 

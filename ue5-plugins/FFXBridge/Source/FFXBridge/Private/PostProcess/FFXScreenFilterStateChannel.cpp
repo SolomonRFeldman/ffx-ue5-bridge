@@ -17,7 +17,12 @@ FFXScreenFilterFrame FFXScreenFilterStateChannel::ReadRecord(uint32 Index) const
     FFXScreenFilterFrame Frame;
     Frame.bValid      = true;
     Frame.FrameId     = Channel.ReadUInt32(At);
-    Frame.bComposited = Channel.ReadByte(At + FFXFilterStateOffsets::Composited) != 0;
+    Frame.FilterDraws = Channel.ReadByte(At + FFXFilterStateOffsets::FilterDraws);
+    Frame.CoverColour = FLinearColor(
+        Channel.ReadFloat(At + FFXFilterStateOffsets::CoverColour + 0),
+        Channel.ReadFloat(At + FFXFilterStateOffsets::CoverColour + 4),
+        Channel.ReadFloat(At + FFXFilterStateOffsets::CoverColour + 8),
+        Channel.ReadFloat(At + FFXFilterStateOffsets::CoverColour + 12));
 
     for (int32 Slot = 0; Slot < FFXScreenFilterFrame::SlotCount; ++Slot)
     {

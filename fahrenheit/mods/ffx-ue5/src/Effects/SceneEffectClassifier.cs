@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 using Windows.Win32.Graphics.Direct3D11;
 
@@ -64,7 +64,7 @@ internal sealed unsafe class SceneEffectClassifier
         }
     }
 
-    public SceneEffectDraw Classify(in SceneDrawState state, nint depthStencilState)
+    public SceneEffectDraw Classify(in SceneDrawState state, nint depthStencilState, FfxMainShader main)
     {
         if (!_pixelShaders.TryGetValue(
                 state.PixelShader, out (FfxEffectVariant Variant, int ArtworkRegister) pixel))
@@ -74,7 +74,10 @@ internal sealed unsafe class SceneEffectClassifier
         if (!screenSpace && !_worldSpaceVertexShaders.Contains(state.VertexShader))
             return SceneEffectDraw.None;
 
-        if (!TestsWithoutWriting(depthStencilState)) return SceneEffectDraw.None;
+        // Bot: The transition's shards depth-sort against each other, so they write where no other
+        // effect does; the gate still stands for the rest.
+        bool writesDepthByDesign = main == FfxMainShader.Brokenscreen;
+        if (!writesDepthByDesign && !TestsWithoutWriting(depthStencilState)) return SceneEffectDraw.None;
 
         if (!state.IsBlending) return SceneEffectDraw.None;
 
@@ -92,7 +95,7 @@ internal sealed unsafe class SceneEffectClassifier
     }
 
     // Bot: FFX writes depth even for blended character surfaces, so the absent depth write is what
-    // separates effects from ordinary translucency.
+    // separates world-space effects from ordinary translucency.
     private static bool TestsWithoutWriting(nint depthStencilState)
     {
         // Bot: Null is the D3D default state, which both tests and writes.

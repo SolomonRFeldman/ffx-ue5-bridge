@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -42,20 +42,41 @@ internal sealed class SoCaptureLayout
     public required nint GeometryShader { get; init; }
 }
 
+// Bot: One capture geometry shader and the vertex-shader output signature it links behind. D3D
+// matches these stages by semantic, so a family naming its tint COLOR0 needs its own.
+internal sealed record CaptureProfile
+{
+    public required string ResourceName { get; init; }
+    public required (uint Register, string Semantic, uint Index, uint Components)[] Expected { get; init; }
+}
+
 // One stream-output pseudo-GS per vertex shader, normalising its output to CanonicalVertex with
 // gap entries for missing attributes; shaders with no position interpolant are negative-cached.
 internal sealed unsafe class SoGeometryShaderCache
 {
     private const uint RasterizedStreamNormalRender = 0;
 
-    private const string EffectCaptureResourceName = "EffectCapture.cso";
+    private static readonly CaptureProfile[] Profiles =
+    [
+        new CaptureProfile
+        {
+            ResourceName = "EffectCapture.cso",
+            Expected = [ (0u, "SV_POSITION", 0u, 4u), (1u, "TEXCOORD", 1u, 4u),
+                         (2u, "TEXCOORD", 0u, 2u),    (3u, "TEXCOORD", 2u, 3u) ],
+        },
+        new CaptureProfile
+        {
+            ResourceName = "BrokenScreenCapture.cso",
+            Expected = [ (0u, "SV_POSITION", 0u, 4u), (1u, "COLOR", 0u, 4u), (2u, "TEXCOORD", 0u, 2u) ],
+        },
+    ];
 
     private readonly HashSet<nint> _warnedSignatures = new();
 
     private readonly FhLogger _logger;
     private readonly Dictionary<nint, SoCaptureLayout?> _layoutByVertexShader = new();
 
-    private nint _sharedGeometryShader;
+    private readonly Dictionary<string, nint> _sharedByResource = new();
 
     private readonly HashSet<nint> _createdGeometryShaders = new();
 
@@ -104,19 +125,19 @@ internal sealed unsafe class SoGeometryShaderCache
     private SoCaptureLayout? CreateClipSpaceLayout(
         ID3D11Device* device, nint vertexShader, List<DxbcOutputElement> vertexSignature)
     {
-        const string resourceName = EffectCaptureResourceName;
-
-        if (!MatchesCaptureSignature(vertexSignature))
+        CaptureProfile? profile = FindProfile(vertexSignature);
+        if (profile == null)
         {
             if (_warnedSignatures.Add(vertexShader))
                 _logger.Warning(
-                    $"[so-cache] VS 0x{vertexShader:X8}: outputs do not sit in the registers " +
-                    $"{resourceName} was compiled against; it is not captured.");
+                    $"[so-cache] VS 0x{vertexShader:X8}: outputs do not sit in the registers any " +
+                    $"capture shader was compiled against; it is not captured.");
             return null;
         }
 
-        nint sharedShader = _sharedGeometryShader;
-        if (sharedShader == 0)
+        string resourceName = profile.ResourceName;
+
+        if (!_sharedByResource.TryGetValue(resourceName, out nint sharedShader))
         {
             byte[]? gs = LoadCaptureShader(resourceName);
             if (gs == null) return null;
@@ -148,20 +169,26 @@ internal sealed unsafe class SoGeometryShaderCache
             if (sharedShader == 0) return null;
 
             _createdGeometryShaders.Add(sharedShader);
-            _sharedGeometryShader = sharedShader;
+            _sharedByResource[resourceName] = sharedShader;
+            _logger.Warning($"[so-cache] {resourceName} bound behind VS 0x{vertexShader:X8}");
         }
 
         return new SoCaptureLayout { GeometryShader = sharedShader };
     }
 
     // Bot: By register, not by semantic - a mismatched order delivers the wrong attribute silently.
-    private static bool MatchesCaptureSignature(List<DxbcOutputElement> signature)
+    private static CaptureProfile? FindProfile(List<DxbcOutputElement> signature)
     {
-        (uint Register, string Semantic, uint Index, uint Components)[] expected =
-            [ (0u, "SV_POSITION", 0u, 4u), (1u, "TEXCOORD", 1u, 4u),
-              (2u, "TEXCOORD", 0u, 2u),    (3u, "TEXCOORD", 2u, 3u) ];
+        foreach (CaptureProfile profile in Profiles)
+        {
+            if (Matches(signature, profile)) return profile;
+        }
+        return null;
+    }
 
-        foreach ((uint register, string semantic, uint index, uint components) in expected)
+    private static bool Matches(List<DxbcOutputElement> signature, CaptureProfile profile)
+    {
+        foreach ((uint register, string semantic, uint index, uint components) in profile.Expected)
         {
             DxbcOutputElement? element = FindElement(signature, semantic, index, components);
             if (element == null || element.Register != register) return false;

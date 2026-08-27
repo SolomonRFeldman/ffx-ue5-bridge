@@ -44,6 +44,7 @@ enum class EFFXEffectVariant : uint8
     Video = 31,
     Logo = 32,
     PremultipliedSlotZero = 33,
+    ModulateOpaqueTextureFlipV = 34,
 };
 
-inline constexpr uint8 FFXEffectVariantMax = 33;
+inline constexpr uint8 FFXEffectVariantMax = 34;

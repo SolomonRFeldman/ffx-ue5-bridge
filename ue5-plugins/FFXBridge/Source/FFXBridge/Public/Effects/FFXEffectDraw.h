@@ -18,11 +18,17 @@ struct FFXEffectDraw
     float SoftParticleContrast = 1.0f;
     bool  bSoftParticleEnabled = false;
 
+    // Bot: Samples the held snapshot of the composited scene instead of FFX artwork.
+    bool  bFrozenFrame = false;
+
+    // Bot: Drawn over the painted-out screen rather than into the frame that was frozen.
+    bool  bTransitionLayer = false;
+
     bool IsEffect() const { return Blend != EFFXEffectBlend::None; }
 
     // Bot: One float per draw in the effect table: blend bits 0-2, shading model 3-8, screen-space 9,
-    // soft-particle present 10. One of blend/model without the other is a torn entry, and stays
-    // not-an-effect. Soft-particle constants ride the draw's material scalars.
+    // soft-particle present 10, frozen-frame source 14, transition layer 15. One of blend/model without the other is a
+    // torn entry, and stays not-an-effect. Soft-particle constants ride the draw's material scalars.
     static FFXEffectDraw FromWireBits(uint32 Bits, const FLinearColor& Scalars)
     {
         const uint32 Blend   = Bits & 0x7u;
@@ -37,6 +43,8 @@ struct FFXEffectDraw
         Draw.Blend        = static_cast<EFFXEffectBlend>(Blend);
         Draw.Variant      = static_cast<EFFXEffectVariant>(Variant);
         Draw.bScreenSpace = (Bits & (1u << 9)) != 0;
+        Draw.bFrozenFrame = (Bits & (1u << 14)) != 0;
+        Draw.bTransitionLayer = (Bits & (1u << 15)) != 0;
 
         if ((Bits & (1u << 10)) != 0)
         {

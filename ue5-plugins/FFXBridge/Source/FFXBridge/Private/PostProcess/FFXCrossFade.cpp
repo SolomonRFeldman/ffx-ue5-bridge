@@ -8,44 +8,19 @@
 #include "RenderGraphUtils.h"
 #include "SceneView.h"
 
-void FFXCrossFade::SetFrame(float InFrozenOpacity, bool bInComposited)
+void FFXCrossFade::SetOpacity(float InFrozenOpacity)
 {
     Weight.store(FMath::Clamp(InFrozenOpacity, 0.0f, 1.0f), std::memory_order_relaxed);
-    bComposited.store(bInComposited, std::memory_order_relaxed);
-}
-
-void FFXCrossFade::Freeze(FRDGBuilder& GraphBuilder, const FScreenPassTexture& Composited)
-{
-    const FRDGTextureDesc Desc = FRDGTextureDesc::Create2D(
-        Composited.Texture->Desc.Extent, Composited.Texture->Desc.Format,
-        FClearValueBinding::Black, TexCreate_ShaderResource | TexCreate_RenderTargetable);
-
-    FRDGTextureRef Copy = GraphBuilder.CreateTexture(Desc, TEXT("FFXCrossFadeFrozen"));
-    AddCopyTexturePass(GraphBuilder, Composited.Texture, Copy);
-    GraphBuilder.QueueTextureExtraction(Copy, &Frozen);
 }
 
 FScreenPassTexture FFXCrossFade::Compose_RenderThread(
-    FRDGBuilder& GraphBuilder, const FSceneView& View, const FScreenPassTexture& Composited)
+    FRDGBuilder& GraphBuilder, const FSceneView& View,
+    const FScreenPassTexture& Composited, FRDGTextureRef FrozenTexture)
 {
-    const float FrozenOpacity = Weight.load(std::memory_order_relaxed);
-    const bool  bRunning      = bComposited.load(std::memory_order_relaxed);
-    if (!bRunning || !Composited.IsValid())
-    {
-        Frozen.SafeRelease();
-        return Composited;
-    }
-    if (Frozen.IsValid() && Frozen->GetDesc().Extent != Composited.Texture->Desc.Extent)
-    {
-        Frozen.SafeRelease();
-    }
-    if (!Frozen.IsValid())
-    {
-        Freeze(GraphBuilder, Composited);
-        return Composited;
-    }
+    if (!FrozenTexture || !Composited.IsValid()) return Composited;
 
-    FRDGTextureRef FrozenTexture = GraphBuilder.RegisterExternalTexture(Frozen, TEXT("FFXCrossFadeFrozen"));
+    const float FrozenOpacity = Weight.load(std::memory_order_relaxed);
+
     const FRDGTextureDesc OutputDesc = FRDGTextureDesc::Create2D(
         Composited.Texture->Desc.Extent, Composited.Texture->Desc.Format,
         FClearValueBinding::Black, TexCreate_ShaderResource | TexCreate_RenderTargetable);
@@ -55,10 +30,10 @@ FScreenPassTexture FFXCrossFade::Compose_RenderThread(
     const FIntRect Rect = Composited.ViewRect;
 
     FFFXCrossFadeParameters* Parameters = GraphBuilder.AllocParameters<FFFXCrossFadeParameters>();
-    Parameters->FFXFrozenOpacity  = FrozenOpacity;
-    Parameters->FFXLiveColour   = Composited.Texture;
-    Parameters->FFXFrozenColour = FrozenTexture;
-    Parameters->FFXBlendSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+    Parameters->FFXFrozenOpacity = FrozenOpacity;
+    Parameters->FFXLiveColour    = Composited.Texture;
+    Parameters->FFXFrozenColour  = FrozenTexture;
+    Parameters->FFXBlendSampler  = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
     Parameters->FFXColourInvSize = FVector2f(
         1.0f / FMath::Max(Composited.Texture->Desc.Extent.X, 1),
         1.0f / FMath::Max(Composited.Texture->Desc.Extent.Y, 1));

@@ -1,34 +1,34 @@
-using System.IO.MemoryMappedFiles;
+﻿using System.IO.MemoryMappedFiles;
 
 using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Publishes every filter slot's state once per frame, stamped with the frameId the mirror
-// stamps its pixels with, so UE5 can apply a filter to the frame it belongs to.
+// Bot: Publishes every filter slot's state and the screen shaders that ran, once per frame, stamped
+// with the frameId the mirror stamps its pixels with, so UE5 can apply a filter to the frame it
+// belongs to.
 internal sealed class ScreenFilterStateChannel
 {
     public const string MmfName = "FFX_UE5_ScreenFilterState";
-    public const int    MmfSize = 2048;
+    public const int    MmfSize = 4096;
 
     private const int  OffsetWriteCount = 0;
     private const int  OffsetRecords    = 16;
-    private const int  RecordStride     = 96;
+    private const int  RecordStride     = 128;
     private const uint RecordCapacity   = 16;
 
     private const int SlotStride       = 16;
-    private const int OffsetComposited = 84;
+    private const int OffsetFilterDraws     = 84;
+    private const int OffsetCoverColour      = 88;
 
     private readonly SharedMemoryChannel _channel = new();
 
     private uint _writeCount;
-    private bool _composited_this_frame;
-    public void NoteBlendFrameDraw() => _composited_this_frame = true;
 
     public void Open(FhLogger logger) =>
         _channel.Open(MmfName, MmfSize, MemoryMappedFileAccess.ReadWrite, logger);
 
-    public void Publish(uint frameId)
+    public void Publish(uint frameId, in ScreenShaderFrame shaders)
     {
         if (!_channel.IsOpen) return;
 
@@ -56,8 +56,11 @@ internal sealed class ScreenFilterStateChannel
             _channel.WriteInt16(slot_at + 12, current.Step);
         }
 
-        _channel.WriteByte(at + OffsetComposited, _composited_this_frame ? (byte)1 : (byte)0);
-        _composited_this_frame = false;
+        _channel.WriteByte  (at + OffsetFilterDraws,     shaders.Draws);
+        _channel.WriteSingle(at + OffsetCoverColour + 0,  shaders.CoverR);
+        _channel.WriteSingle(at + OffsetCoverColour + 4,  shaders.CoverG);
+        _channel.WriteSingle(at + OffsetCoverColour + 8,  shaders.CoverB);
+        _channel.WriteSingle(at + OffsetCoverColour + 12, shaders.CoverA);
 
         _channel.WriteUInt32(OffsetWriteCount, ++_writeCount);
     }

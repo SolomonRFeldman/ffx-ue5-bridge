@@ -1,4 +1,4 @@
-namespace FfxUe5;
+﻿namespace FfxUe5;
 
 // Bot: Everything one captured draw tells UE5: where its vertices sit in the stream-output buffer
 // and the material identity they render with.
@@ -13,6 +13,12 @@ internal sealed record SceneDrawRecord
     // Bot: The draw's own D3D blend equation; Effect.Blend is meaningless without a shading model.
     public required FfxEffectBlend   BlendEquation { get; init; }
     public required bool             HasSoftParticle { get; init; }
+
+    // Bot: Samples UE5's snapshot of the frame in place of FFX's own frozen backbuffer.
+    public required bool             SamplesFrozenFrame { get; init; }
+
+    // Bot: Drawn over the painted-out screen rather than into the frame that was frozen.
+    public required bool             IsTransitionLayer { get; init; }
 
     public required int              MaterialSlot { get; init; }
     public required bool             HasAlphaThreshold { get; init; }

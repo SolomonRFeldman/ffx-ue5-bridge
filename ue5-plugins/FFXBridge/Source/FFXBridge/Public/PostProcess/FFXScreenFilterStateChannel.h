@@ -20,15 +20,16 @@ private:
 };
 
 constexpr TCHAR FFX_FILTER_STATE_MEMORY_NAME[] = TEXT("FFX_UE5_ScreenFilterState");
-constexpr int32 FFX_FILTER_STATE_MEMORY_SIZE = 2048;
+constexpr int32 FFX_FILTER_STATE_MEMORY_SIZE = 4096;
 constexpr uint32 FFX_FILTER_STATE_CAPACITY = 16;
 
 namespace FFXFilterStateOffsets
 {
     constexpr int32 WriteCount   = 0;
     constexpr int32 Records      = 16;
-    constexpr int32 RecordStride = 96;
+    constexpr int32 RecordStride = 128;
     constexpr int32 SlotStride   = 16;
     constexpr int32 Slots        = 4;
-    constexpr int32 Composited   = 84;
+    constexpr int32 FilterDraws  = 84;
+    constexpr int32 CoverColour      = 88;
 }

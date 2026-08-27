@@ -1,4 +1,4 @@
-using Windows.Win32.Graphics.Direct3D11;
+﻿using Windows.Win32.Graphics.Direct3D11;
 
 namespace FfxUe5;
 
@@ -53,7 +53,12 @@ internal sealed unsafe class SceneDrawRecordBuilder
         // Bot: An effect's artwork register comes from its own blob's RDEF: permutations that sample
         // depth bind ZBufferSampler at t0 and artwork at t1, the rest bind artwork at t0, and
         // the tint-only models sample none.
-        int textureId = !effect.IsEffect
+        bool isTransitionLayer = mainShader == FfxMainShader.Brokenscreen && effect.IsEffect;
+        bool samplesFrozenFrame = isTransitionLayer && effect.ArtworkRegister >= 0;
+
+        int textureId = samplesFrozenFrame
+            ? -1
+            : !effect.IsEffect
             ? _materialProbe.ResolveTextureId(
                   _pipeline.PixelShaderResource(0), device, deviceContext, _textureShare)
             : effect.ArtworkRegister >= 0
@@ -83,6 +88,8 @@ internal sealed unsafe class SceneDrawRecordBuilder
             MaterialSlot = materialSlot,
             HasAlphaThreshold = hasAlphaThreshold,
             HasSoftParticle = hasSoftParticle && materialSlot >= 0,
+            SamplesFrozenFrame = samplesFrozenFrame,
+            IsTransitionLayer = isTransitionLayer,
             AlphaThresholdComponent = (int)(alphaThresholdOffset & 15u) / 4,
             RenderTarget = _pipeline.RenderTargetView,
         };

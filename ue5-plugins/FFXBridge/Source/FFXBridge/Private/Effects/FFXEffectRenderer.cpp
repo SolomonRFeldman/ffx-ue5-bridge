@@ -40,6 +40,7 @@ namespace
 
     TGlobalResource<FFFXEffectVertexDeclaration> GFFXEffectVertexDeclaration;
 
+
     // Bot: Created, bound and drawn in one scope. A volatile buffer is a per-frame ring allocation,
     // so filling one at pass-setup and drawing it later leaves a window where the allocation is
     // reused and the draw reads whatever took its place.
@@ -74,7 +75,7 @@ namespace
         FRHICommandList& RHICmdList,
         const TShaderMapRef<FFFXEffectVS>& VertexShader, const TShaderMapRef<FFFXEffectPS>& PixelShader,
         FFFXEffectParameters& BatchParameters, const FFFXEffectSpaces& Spaces,
-        const FFXEffectRenderer::FBatch& Batch)
+        const FFXEffectRenderer::FBatch& Batch, FRHITexture* FrozenTexture)
     {
         BatchParameters.FFXViewProjection     = Batch.bScreenSpace ? Spaces.ScreenToClip : Spaces.WorldToClip;
         BatchParameters.FFXPreViewTranslation = Batch.bScreenSpace ? FVector3f::ZeroVector
@@ -83,7 +84,15 @@ namespace
 
         // Bot: An unresolved texture reads white, which the tint-only models want anyway.
         BatchParameters.FFXEffectVariant = static_cast<uint32>(Batch.Variant);
-        BatchParameters.FFXEffectTexture = Batch.Texture.IsValid() ? Batch.Texture : GWhiteTexture->TextureRHI;
+        FRHITexture* Artwork = Batch.Texture.IsValid()
+                             ? Batch.Texture.GetReference()
+                             : GWhiteTexture->TextureRHI.GetReference();
+        BatchParameters.FFXEffectTexture = Batch.bFrozenFrame ? FrozenTexture : Artwork;
+
+        // Bot: Artwork tiles; the snapshot is the screen, so a tap past its edge holds instead.
+        BatchParameters.FFXEffectSampler = Batch.bFrozenFrame
+            ? TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI()
+            : TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
 
         BatchParameters.FFXSoftParticleEnabled  = Batch.bSoftParticleEnabled ? 1.0f : 0.0f;
         BatchParameters.FFXSoftParticleScale    = Batch.SoftParticleScale;
@@ -137,7 +146,7 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
 
     const bool bHasEffects = !RenderThreadData.IsEmpty();
 
-    if (!bHasEffects && !CrossFade.IsActive())
+    if (!bHasEffects && !FrozenFrame.IsHeld() && !ScreenCover.IsActive())
     {
         return Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
     }
@@ -168,13 +177,32 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
         Output = FScreenPassRenderTarget(SceneColour, ERenderTargetLoadAction::ELoad);
     }
 
+    // Bot: FFX's order, and every step depends on the last: effects join the frame, the snapshot
+    // catches them, the cover paints that frame out, and the transition breaks over what is left.
+    TSharedPtr<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe> Vertices;
     if (bHasEffects)
     {
-        DrawEffects_RenderThread(GraphBuilder, View, SceneDepth, Output);
+        Vertices = MakeShared<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>(RenderThreadData.Vertices);
+
+        DrawBatches_RenderThread(
+            GraphBuilder, View, SceneDepth, Output, nullptr, RenderThreadData.Batches, Vertices);
+    }
+
+    FRDGTextureRef FrozenTexture = FrozenFrame.Resolve_RenderThread(
+        GraphBuilder, FScreenPassTexture(Output.Texture, Output.ViewRect));
+
+    ScreenCover.Draw_RenderThread(GraphBuilder, View, Output);
+
+    if (bHasEffects)
+    {
+        DrawBatches_RenderThread(
+            GraphBuilder, View, SceneDepth, Output, FrozenFrame.GetRHITexture(),
+            RenderThreadData.TransitionBatches, Vertices);
     }
 
     FScreenPassTexture Blended = CrossFade.Compose_RenderThread(
-        GraphBuilder, View, FScreenPassTexture(Output.Texture, Output.ViewRect));
+        GraphBuilder, View, FScreenPassTexture(Output.Texture, Output.ViewRect), FrozenTexture);
+
     if (Blended.Texture != Output.Texture && Inputs.OverrideOutput.IsValid())
     {
         AddDrawTexturePass(
@@ -186,10 +214,13 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
     return Blended;
 }
 
-void FFXEffectRenderer::DrawEffects_RenderThread(
+void FFXEffectRenderer::DrawBatches_RenderThread(
     FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth,
-    const FScreenPassRenderTarget& Output)
+    const FScreenPassRenderTarget& Output, FRHITexture* FrozenTexture,
+    const TArray<FBatch>& Batches, const TSharedPtr<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>& Vertices)
 {
+    if (Batches.IsEmpty() || !Vertices.IsValid()) return;
+
     const FIntRect TargetRect = Output.ViewRect;
 
     FFFXEffectSpaces Spaces;
@@ -223,18 +254,15 @@ void FFXEffectRenderer::DrawEffects_RenderThread(
 
     const ERHIFeatureLevel::Type FeatureLevel = View.GetFeatureLevel();
 
-    TArray<FBatch> Batches  = RenderThreadData.Batches;
-    TArray<FFFXEffectVertex> Vertices = RenderThreadData.Vertices;
-
     GraphBuilder.AddPass(
-        RDG_EVENT_NAME("FFXEffects(%d batches, %d verts)", Batches.Num(), Vertices.Num()),
+        RDG_EVENT_NAME("FFXEffects(%d batches, %d verts)", Batches.Num(), Vertices->Num()),
         Parameters,
         ERDGPassFlags::Raster,
-        [Batches = MoveTemp(Batches), Vertices = MoveTemp(Vertices), Parameters, Spaces, FeatureLevel, TargetRect]
+        [Batches, Vertices, Parameters, Spaces, FeatureLevel, TargetRect, FrozenTexture]
         (FRHICommandList& RHICmdList)
         {
             FBufferRHIRef VertexBufferRHI =
-                CreateBatchVertexBuffer(RHICmdList, TEXT("FFXEffectVertices"), Vertices);
+                CreateBatchVertexBuffer(RHICmdList, TEXT("FFXEffectVertices"), *Vertices);
             if (!VertexBufferRHI.IsValid()) return;
 
             RHICmdList.SetViewport(
@@ -255,6 +283,7 @@ void FFXEffectRenderer::DrawEffects_RenderThread(
             for (const FBatch& Batch : Batches)
             {
                 if (Batch.VertexCount < 3) continue;
+                if (Batch.bFrozenFrame && !FrozenTexture) continue;
 
                 FRHIBlendState* Blend = FFXEffectBlendState(Batch.Blend);
                 if (Blend != CurrentBlend)
@@ -266,7 +295,8 @@ void FFXEffectRenderer::DrawEffects_RenderThread(
                     RHICmdList.SetStreamSource(0, VertexBufferRHI, 0);
                 }
 
-                DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Spaces, Batch);
+                DrawEffectBatch(
+                    RHICmdList, VertexShader, PixelShader, BatchParameters, Spaces, Batch, FrozenTexture);
             }
         });
 }

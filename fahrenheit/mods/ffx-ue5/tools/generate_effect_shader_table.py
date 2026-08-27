@@ -39,6 +39,10 @@ OUTPUT_BLEND_H = os.path.join(UE5_PUBLIC, "Effects", "FFXEffectBlend.g.h")
 OUTPUT_BLEND_STATE_H = os.path.join(UE5_PUBLIC, "Effects", "FFXEffectBlendState.g.h")
 OUTPUT_USH = os.path.join(UE5_SHADERS, "FFXEffectVariant.ush")
 
+# Bot: phyrebrokenscreen joins the vfx mains because its battle-transition shards are ordinary
+# screen-space effect draws - NDC geometry, per-vertex tint - just not authored under a vfx name.
+SOURCE_PREFIXES = ("vfx", "phyrebrokenscreen")
+
 # Bot: Shading models. SHADED_VARIANTS below names the ones FFXEffect.ush shades; the rest are
 # recognised on the wire and dropped rather than approximated. Values are wire format; never renumber.
 VARIANT_IDS = {
@@ -75,11 +79,12 @@ VARIANT_IDS = {
     "Video":                    31,
     "Logo":                     32,
     "PremultipliedSlotZero":    33,
+    "ModulateOpaqueTextureFlipV": 34,
 }
 
 # Bot: Must match the cases in FFXEffect.usf's ShadeVariant switch.
 SHADED_VARIANTS = frozenset(VARIANT_IDS[name] for name in (
-    "Modulate", "ModulateOpaqueTexture", "ModulateFlipV",
+    "Modulate", "ModulateOpaqueTexture", "ModulateFlipV", "ModulateOpaqueTextureFlipV",
     "Premultiplied", "PremultipliedCameraFade", "PremultipliedDoubled", "PremultipliedTintAlpha",
     "PremultipliedCutout30", "PremultipliedCutout10", "PremultipliedCutout03",
     "PremultipliedSlotZero",
@@ -117,6 +122,7 @@ RHI_OPERATION = {
 
 # Bot: Pixel blob (md5 prefix) -> the shading model UE5 draws it with.
 VARIANTS = {
+    "053467a6": "TintOnly",
     "0f0df0ca": "Premultiplied",
     "1206adec": "StraightAlpha",
     "1354851b": "StraightAlphaCameraFade",
@@ -140,6 +146,7 @@ VARIANTS = {
     "90493dcb": "Premultiplied",
     "936682fc": "GroundSpecial",
     "9857a082": "Premultiplied",
+    "9b1eb76a": "ModulateOpaqueTextureFlipV",
     "98dacea7": "Video",
     "a3026b2d": "Modulate",
     "acf7bc4e": "TintExtendedAlphaLower",
@@ -165,7 +172,10 @@ VARIANTS = {
 
 # Bot: vfxzclearshader/vfxperszclearshader's blob, which passes the vertex colour on, shared with chreasyshadow. Both vfx
 # mains are excluded through their vertex shaders, so it has no world-space user left to serve.
-EXCLUDED_PIXEL_SHADERS = {"738bf816"}
+# Bot: phyrebrokenscreen's fullscreen quads. They shade from a constant buffer rather than from a
+# vertex colour, which the effect pass has no way to express, so the screen cover and frozen blit are
+# driven from the filter state channel instead.
+EXCLUDED_PIXEL_SHADERS = {"738bf816", "e161c00c", "71db1c32", "77c9c392"}
 
 # Bot: These pass POSITION on with a w of 1 - it is already NDC, so nothing needs
 # unprojecting and the effect pass hands these an identity transform.
@@ -173,6 +183,7 @@ SCREEN_SPACE_VERTEX_SHADERS = {
     "f4796bd5",  # Bot: vfxscreenfiltershader          tint is COLOR0 undoubled
     "d2a6b8e4",  # Bot: vfxnoiseblurshader(+additive)  tint is COLOR0 * 2
     "97deffc4",  # Bot: vfxfflogo                      UV arrives u-flipped
+    "c1bf6440",  # Bot: phyrebrokenscreen              battle-transition shards, tint is COLOR0 undoubled
 }
 
 # Bot: Depth clears. Their pixel blob is in EXCLUDED_PIXEL_SHADERS too, so the pixel gate would drop
@@ -180,6 +191,7 @@ SCREEN_SPACE_VERTEX_SHADERS = {
 REJECTED_VERTEX_SHADERS = {
     "54b8d738",  # Bot: vfxzclearshader                far-plane depth clear
     "16deddc1",  # Bot: vfxperszclearshader            transforms, but writes z into w
+    "17aff6cf",  # Bot: phyrebrokenscreen              fullscreen cover quad, no per-vertex colour
 }
 
 
@@ -219,8 +231,13 @@ WORLD_SPACE_VERTEX_SHADERS = {
 }
 
 
+# Bot: What a blob calls the texture it shades with. The vfx mains authored one name; the ones that
+# shade from a copy of the screen authored another.
+ARTWORK_TEXTURE_NAMES = ("TextureSampler", "ColorBuffer")
+
+
 def artwork_register(blob: bytes) -> int:
-    """The t register 'TextureSampler' binds, from the blob's RDEF; -1 when it samples none."""
+    """The t register the artwork texture binds, from the blob's RDEF; -1 when it samples none."""
     for fourcc, offset in iter_chunks(blob):
         if fourcc != b"RDEF":
             continue
@@ -232,7 +249,7 @@ def artwork_register(blob: bytes) -> int:
             name = read_string(blob, rdef + struct.unpack_from("<I", blob, entry)[0])
             input_type = struct.unpack_from("<I", blob, entry + 4)[0]
             bind_point = struct.unpack_from("<I", blob, entry + 20)[0]
-            if input_type == 2 and name == "TextureSampler":  # Bot: D3D_SIT_TEXTURE
+            if input_type == 2 and name in ARTWORK_TEXTURE_NAMES:  # Bot: D3D_SIT_TEXTURE
                 return bind_point
         return -1
     return -1
@@ -254,7 +271,7 @@ def main() -> int:
 
     files = sorted(
         f for f in os.listdir(SHADER_DIR)
-        if f.endswith(".phyre") and f.split("#")[0].lower().startswith("vfx"))
+        if f.endswith(".phyre") and f.split("#")[0].lower().startswith(SOURCE_PREFIXES))
 
     blobs = {}
     mains_by_md5 = collections.defaultdict(set)

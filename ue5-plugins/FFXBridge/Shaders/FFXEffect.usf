@@ -72,6 +72,7 @@ float4 ShadeVariant(uint Variant, float4 Texel, float4 Tint, float SoftFade)
         return FFXEffectModulate(Texel, Tint);
 
     case EFFECT_VARIANT_MODULATE_OPAQUE_TEXTURE:
+    case EFFECT_VARIANT_MODULATE_OPAQUE_TEXTURE_FLIP_V:
         return FFXEffectModulate(float4(Texel.xyz, 1.0f), Tint);
 
     // Bot: Same equation; separate values only so a filter can target the proven set alone.
@@ -168,6 +169,7 @@ float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
     // Bot: Three permutations sample with V flipped; the flip is in their vertex-to-pixel path, not in
     // their shading, so it belongs here rather than in the model.
     const bool bFlipV = FFXEffectVariant == EFFECT_VARIANT_MODULATE_FLIP_V
+                     || FFXEffectVariant == EFFECT_VARIANT_MODULATE_OPAQUE_TEXTURE_FLIP_V
                      || FFXEffectVariant == EFFECT_VARIANT_DTT_SPECIAL_LOWER
                      || FFXEffectVariant == EFFECT_VARIANT_DTT_SPECIAL_UPPER;
 

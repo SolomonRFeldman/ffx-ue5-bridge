@@ -5,6 +5,8 @@
 #include "Effects/FFXEffectBlend.g.h"
 #include "Effects/FFXEffectVariant.g.h"
 #include "PostProcess/FFXCrossFade.h"
+#include "PostProcess/FFXFrozenFrame.h"
+#include "PostProcess/FFXScreenCover.h"
 
 // Bot: Positions are absolute FFX-mapped world; the vertex shader adds UE's pre-view translation.
 struct FFFXEffectVertex
@@ -38,6 +40,10 @@ public:
         // Bot: Null until the shared texture resolves; the shader reads white in the meantime.
         FTextureRHIRef Texture;
 
+        // Bot: Samples the held snapshot rather than FFX artwork; skipped until one exists.
+        bool bFrozenFrame = false;
+
+
         float SoftParticleScale    = 0.0f;
         float SoftParticleContrast = 1.0f;
         bool  bSoftParticleEnabled = false;
@@ -48,15 +54,24 @@ public:
         TArray<FFFXEffectVertex> Vertices;
         TArray<FBatch>           Batches;
 
+        // Bot: The battle transition, kept apart because it is drawn over the screen FFX has already
+        // painted out rather than into the frame it froze.
+        TArray<FBatch>           TransitionBatches;
+
         float DepthUnitScale = 0.0f;
 
-        bool IsEmpty() const { return Batches.Num() == 0 || Vertices.Num() < 3; }
+        bool IsEmpty() const
+        {
+            return (Batches.IsEmpty() && TransitionBatches.IsEmpty()) || Vertices.Num() < 3;
+        }
     };
 
     // Bot: Called from the game thread once per published frame; swapped under a lock because the render
     // thread consumes it a frame later.
     void SetFrameData(FFrameData&& InFrameData);
     FFXCrossFade& GetCrossFade() { return CrossFade; }
+    FFXFrozenFrame& GetFrozenFrame() { return FrozenFrame; }
+    FFXScreenCover& GetScreenCover() { return ScreenCover; }
 
     // Bot: ~ FSceneViewExtensionBase
     virtual void SetupViewFamily(FSceneViewFamily& InViewFamily) override {}
@@ -77,13 +92,18 @@ private:
         const FSceneView& View,
         const FPostProcessMaterialInputs& Inputs);
 
-    void DrawEffects_RenderThread(
+    void DrawBatches_RenderThread(
         FRDGBuilder& GraphBuilder,
         const FSceneView& View,
         FRDGTextureRef SceneDepth,
-        const FScreenPassRenderTarget& Output);
+        const FScreenPassRenderTarget& Output,
+        FRHITexture* FrozenTexture,
+        const TArray<FBatch>& Batches,
+        const TSharedPtr<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>& Vertices);
 
     FFXCrossFade CrossFade;
+    FFXFrozenFrame FrozenFrame;
+    FFXScreenCover ScreenCover;
 
     FFrameData GameThreadData;
     FFrameData RenderThreadData;

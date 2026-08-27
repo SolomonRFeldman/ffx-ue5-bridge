@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 using Windows.Win32.Foundation;
@@ -44,12 +44,17 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneFramePublisher _publisher;
     private readonly CameraLatchChannel _cameraLatch;
     private readonly ScreenFilterStateChannel _filterState = new();
+    private readonly ScreenShaderCapture _screenShaders;
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
     private readonly List<SceneDrawRecord> _records = new();
 
     private ID3D11DeviceContext* _captureContext;
+
+    // Bot: The context's device never changes, and asking for it costs an addref and a release on
+    // every captured draw. Held for the process; the device outlives the capture either way.
+    private ID3D11Device* _device;
 
     private CaptureState _state = CaptureState.Idle;
     private uint _appendOffset;
@@ -81,6 +86,7 @@ internal sealed unsafe class SceneDrawCapture
         _publisher = new SceneFramePublisher(
             _sharedBuffer, _buffers, _materialColourCapture, _camera);
         _cameraLatch = new CameraLatchChannel(_shadow, logger);
+        _screenShaders = new ScreenShaderCapture(_pipeline, _shadow);
         _filterState.Open(logger);
     }
 
@@ -102,6 +108,7 @@ internal sealed unsafe class SceneDrawCapture
         _effectClassifier.OnPixelShaderCreated(e);
         _mainResolver.OnPixelShaderCreated(e);
         _materialParameters.OnPixelShaderCreated(e);
+        _screenShaders.OnPixelShaderCreated(e);
     }
 
     public void OnTextureCreated(TextureCreatedEventArgs e)
@@ -178,9 +185,9 @@ internal sealed unsafe class SceneDrawCapture
 
     public void OnDraw(nint pixelShader)
     {
-        if (_mainResolver.Resolve(pixelShader) != FfxMainShader.Blendframe) return;
+        FfxMainShader main = _mainResolver.Resolve(pixelShader);
 
-        _filterState.NoteBlendFrameDraw();
+        _screenShaders.NoteDraw(main, pixelShader);
     }
 
     private void AppendDraw(
@@ -245,15 +252,14 @@ internal sealed unsafe class SceneDrawCapture
         // Bot: A suppressed identity stops being captured; the game still draws it natively.
         if (_geometryIdentity.IsSuppressed(_pipeline.VertexBuffer)) return false;
 
-        ID3D11Device* device = null;
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
+        ID3D11Device* device = ResolveDevice(deviceContext);
         if (device == null) return false;
 
-        try
         {
             // Bot: Classified before the layout is chosen: an effect's position lives in a different
             // register, so the capture declaration depends on the answer.
-            SceneEffectDraw effect = _effectClassifier.Classify(state, _pipeline.DepthStencilState);
+            SceneEffectDraw effect = _effectClassifier.Classify(
+                state, _pipeline.DepthStencilState, _mainResolver.Resolve(state.PixelShader));
 
             if (!effect.IsEffect) return false;
 
@@ -280,8 +286,13 @@ internal sealed unsafe class SceneDrawCapture
 
             CaptureCamera(deviceContext);
 
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext)
-                .fnptr!(deviceContext, layout.GeometryShader, 0, 0);
+            // Bot: The shadow knows what is bound, and a run of captured draws shares one capture
+            // shader; only the stream-output offset has to move between them.
+            if (_pipeline.GeometryShader != layout.GeometryShader)
+            {
+                FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext)
+                    .fnptr!(deviceContext, layout.GeometryShader, 0, 0);
+            }
 
             nint soTarget = (nint)_buffers.StreamOut;
             uint soOffset = appendAt;
@@ -296,10 +307,17 @@ internal sealed unsafe class SceneDrawCapture
             _captureContext = deviceContext;
             return true;
         }
-        finally
-        {
-            FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
-        }
+    }
+
+    private ID3D11Device* ResolveDevice(ID3D11DeviceContext* deviceContext)
+    {
+        if (_device != null) return _device;
+
+        ID3D11Device* device = null;
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
+
+        _device = device;
+        return _device;
     }
 
     public void FinalizeAtPresent()
@@ -330,7 +348,7 @@ internal sealed unsafe class SceneDrawCapture
 
         PublishBackdropCamera();
         _cameraLatch.PublishAtPresent();
-        _filterState.Publish(_cameraLatch.CurrentFrameId);
+        _filterState.Publish(_cameraLatch.CurrentFrameId, _screenShaders.Take());
 
         _mirror.Publish(deviceContext, _cameraLatch.CurrentFrameId);
         _publisher.Publish(deviceContext, _records, _appendOffset);

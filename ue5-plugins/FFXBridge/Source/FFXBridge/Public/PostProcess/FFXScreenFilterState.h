@@ -3,6 +3,14 @@
 #include "CoreMinimal.h"
 #include "PostProcess/FFXScreenFilter.h"
 
+// Bot: Values must match ScreenFilterDraw in the mod (PostProcess/ScreenFilterDraw.cs).
+namespace EFFXFilterDraw
+{
+    constexpr uint8 BlendFrame   = 1 << 0;
+    constexpr uint8 BrokenScreen = 1 << 1;
+    constexpr uint8 ScreenCover  = 1 << 2;
+}
+
 struct FFXScreenFilterSlotState
 {
     EFFXScreenFilterMode Mode = EFFXScreenFilterMode::CrossFade;
@@ -22,7 +30,13 @@ struct FFXScreenFilterFrame
 
     uint32 FrameId = 0;
     bool bValid = false;
-    bool bComposited = false;
+    // Bot: Which post-process effects drew on this frame; see EFFXFilterDraw.
+    uint8 FilterDraws = 0;
+
+    // Bot: The flat colour FFX paints the screen out with; its alpha rides the blend.
+    FLinearColor CoverColour = FLinearColor::Transparent;
+
+    bool Drew(uint8 Which) const { return (FilterDraws & Which) != 0; }
 
     FFXScreenFilterSlotState Slots[SlotCount];
     const FFXScreenFilterSlotState* FindActive(EFFXScreenFilterMode Mode) const

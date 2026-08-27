@@ -78,3 +78,13 @@ FFXCrossFade* UFFXEffectStreamSubsystem::GetCrossFade() const
 {
     return EffectRenderer.IsValid() ? &EffectRenderer->GetCrossFade() : nullptr;
 }
+
+FFXFrozenFrame* UFFXEffectStreamSubsystem::GetFrozenFrame() const
+{
+    return EffectRenderer.IsValid() ? &EffectRenderer->GetFrozenFrame() : nullptr;
+}
+
+FFXScreenCover* UFFXEffectStreamSubsystem::GetScreenCover() const
+{
+    return EffectRenderer.IsValid() ? &EffectRenderer->GetScreenCover() : nullptr;
+}

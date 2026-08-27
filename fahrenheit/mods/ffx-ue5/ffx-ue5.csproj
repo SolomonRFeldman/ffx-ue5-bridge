@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
@@ -29,6 +29,7 @@
          source of truth, so the two cannot drift. -->
     <ItemGroup>
         <CaptureShader Include="shaders\EffectCapture.hlsl" />
+        <CaptureShader Include="shaders\BrokenScreenCapture.hlsl" />
     </ItemGroup>
 
     <!-- Bot: Enumerated via the item list, not a glob - the .cso files do not exist yet when a
