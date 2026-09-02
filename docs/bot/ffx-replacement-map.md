@@ -174,14 +174,17 @@ draw list keyed by texture path, not clickable proxies.
    and `UFFXLevelDirectorSubsystem` (auto-create by duplicating the UDS-seeded
    `/Game/FFX/Levels/SceneTemplate`, additive streaming, field-kept-through-battle) exist; the
    ReplacementMap itself and mod-side suppression are still open.*
-2. **The actor tier stays schema-only until animation state exists.** A replaced actor without
-   animation is a statue — strictly worse than the mirror. Animation later rides the same actor
-   channel as events (`MsSetMotion` 0x7AB380 family, already mapped).
+2. **The actor tier** (built 2026-10-19, once clip playback existed): `ActorReplacements` (model →
+   class, or empty to delete), consumed by the actor hub. See "Actor hub" in `ffx-character-animation.md`.
 3. Out of scope and unaffected: effects (keyed by magic id, own pipeline), UI mirror, screen
    filters.
 
 ## Known holes and pending verifications
 
+- Mod-side matching (`MeshGeometryIdentity.MatchesSuppression`) scans every entry with string
+  allocations, per newly identified mesh and per known mesh on each snapshot. Fine at tens of entries;
+  at hundreds it would hitch scene loads. The fix is a segment-keyed dictionary built per snapshot.
+  Not done until a pack that size exists or a load hitch is measured.
 - CPU-written `PDynamicMesh` foliage has no identity (its buffers are never named by any PMesh
   walk) — it cannot be replaced until an identity for it exists.
 - Ambient world VFX (measured 2026-08-19: the Besaid waterfall) render through the **effects pass**,

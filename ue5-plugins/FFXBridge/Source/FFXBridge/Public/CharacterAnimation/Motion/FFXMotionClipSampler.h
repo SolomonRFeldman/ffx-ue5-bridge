@@ -1,0 +1,32 @@
+#pragma once
+
+#include "CharacterAnimation/Motion/FFXMotionClip.h"
+#include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
+
+// Bot: Samples a decoded clip as FFX poses its model: a component-space transform per FFX joint, Unreal
+// basis. Joints the clip doesn't drive keep their rest or the given held pose. Immutable, any thread.
+class FFXBRIDGE_API FFFXMotionClipSampler
+{
+public:
+    FFFXMotionClipSampler(FFFXMotionClip InClip, TArray<int32> InClipBoneByJoint, const FFFXModelSkeleton& Model);
+
+    int32 GetFrameCount() const { return Clip.FrameCount; }
+
+    // Bot: Blends two clip frames by Alpha, each joint relative to its FFX parent; callers choose the wrap.
+    // Held is, per FFX joint, the parent-local matrix each joint the clip leaves alone keeps; null keeps rest.
+    void SampleJointPose(int32 FrameA, int32 FrameB, float Alpha, TArray<FTransform>& OutComponentPose, const TArray<FMatrix>* Held = nullptr) const;
+
+    // Bot: Writes the joints this clip drives into Held as they stand at Frame: what FFX leaves in them
+    // for the next clip.
+    void WriteDriven(int32 Frame, TArray<FMatrix>& Held) const;
+
+private:
+    void JointPoseAtFrame(int32 Frame, const TArray<FMatrix>& Held, TArray<FTransform>& OutComponentPose) const;
+
+    FFFXMotionClip Clip;
+    double TranslationFactor;
+
+    TArray<int32>   FfxParents;
+    TArray<int32>   ClipBoneByFfxJoint;
+    TArray<FMatrix> RestLocal;
+};

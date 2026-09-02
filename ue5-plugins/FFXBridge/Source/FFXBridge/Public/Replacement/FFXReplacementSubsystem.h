@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/EngineSubsystem.h"
+#include "UObject/SoftObjectPtr.h"
 #include "Replacement/FFXSuppressionChannel.h"
 #include "FFXReplacementSubsystem.generated.h"
 
+class AActor;
 class UFFXReplacementMap;
 
 // Bot: Owns the ReplacementMap asset and keeps the mod's suppression snapshot in sync with it:
@@ -31,9 +33,24 @@ public:
     void RemoveShapes(const FString& LevelName, const TArray<FString>& ShapeNames);
 
     TArray<FString> ReplacementNames(const FString& LevelName = FString());
+
+    // Bot: Turns every actor replacement of the model on or off, keeping their ReplacedBy. Turning on a
+    // model with none adds one with no ReplacedBy: FFX stops drawing it and nothing spawns.
+    void SetActorReplacementsEnabled(const FString& Model, bool bEnabled);
+
+    // Bot: Gives the model an actor replacement spawning ReplacedBy: fills one with no ReplacedBy, else adds one,
+    // enabled unless the model's replacements are all off.
+    void AddActorReplacedBy(const FString& Model, const TSoftClassPtr<AActor>& ReplacedBy);
+
+    // Bot: Drops the model's actor replacements spawning ReplacedBy. The model's last one stays with no
+    // ReplacedBy, so FFX still stops drawing it.
+    void RemoveActorReplacedBy(const FString& Model, const TSoftClassPtr<AActor>& ReplacedBy);
 #endif
 
     void Publish();
+
+    // Bot: Bumped on every Publish, so readers can tell the map changed.
+    uint32 GetRevision() const { return Revision; }
 
 private:
 #if WITH_EDITOR
@@ -45,4 +62,5 @@ private:
     TObjectPtr<UFFXReplacementMap> Map;
 
     FFXSuppressionChannel Channel;
+    uint32 Revision = 0;
 };

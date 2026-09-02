@@ -13,6 +13,9 @@ public:
     FFXSharedMemoryChannel& operator=(const FFXSharedMemoryChannel&) = delete;
 
     bool Open(const TCHAR* Name, int32 Size, bool bWritable);
+
+    // Bot: Read-only, and only a section that already exists; false, silently, when it does not.
+    bool OpenExisting(const TCHAR* Name, int32 Size);
     void Close();
 
     bool IsOpen() const { return MappedPtr != nullptr; }

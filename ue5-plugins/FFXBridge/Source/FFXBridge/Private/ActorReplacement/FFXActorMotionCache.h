@@ -1,0 +1,41 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/GCObject.h"
+#include "UObject/ObjectKey.h"
+
+class FFFXMotionClipLibrary;
+class FFXActorSkeletonMirror;
+class FFXMotionBankMirror;
+class UFFXSkeletonProfile;
+class USkeletalMesh;
+struct FFFXCharacterSource;
+
+// Bot: Each model's FFX motion and character sources, built from the mod's skeleton and motion bank mirrors
+// once per model (and profile), and dropped when FFX releases them.
+class FFFXActorMotionCache : public FGCObject
+{
+public:
+    bool Open();
+
+    // Bot: Drops cached clips of banks FFX unloaded and the motion of models it released.
+    void ForgetUnloaded();
+
+    TSharedPtr<FFFXMotionClipLibrary> GetMotionLibrary(uint16 ModelId);
+    TSharedPtr<const FFFXCharacterSource> GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile);
+
+    virtual void AddReferencedObjects(FReferenceCollector& Collector) override;
+    virtual FString GetReferencerName() const override { return TEXT("FFFXActorMotionCache"); }
+
+private:
+    void Fail(const FString& Reason);
+
+    TSharedPtr<FFXActorSkeletonMirror> Skeletons;
+    TSharedPtr<FFXMotionBankMirror>    Banks;
+
+    TMap<uint16, TSharedPtr<FFFXMotionClipLibrary>> MotionLibraries;
+    TMap<TPair<uint16, FObjectKey>, TSharedPtr<const FFFXCharacterSource>> CharacterSources;
+    TArray<TObjectPtr<USkeletalMesh>> SourceMeshes;
+
+    TSet<FString> ReportedFailures;
+};

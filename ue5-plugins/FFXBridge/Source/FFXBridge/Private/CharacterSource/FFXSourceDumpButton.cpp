@@ -1,0 +1,88 @@
+#include "CharacterSource/FFXSourceDumpButton.h"
+
+#if WITH_EDITOR
+
+#include "CharacterSource/FFXSourceDumpClient.h"
+#include "Framework/Notifications/NotificationManager.h"
+#include "Styling/AppStyle.h"
+#include "ToolMenus.h"
+#include "Widgets/Notifications/SNotificationList.h"
+
+namespace
+{
+    const FName OwnerName(TEXT("FFXSourceDump"));
+
+    TUniquePtr<FFXSourceDumpClient> Client;
+    FDelegateHandle StartupHandle;
+
+    FText DescribeProgress(const FFXSourceDumpClient::FProgress& Progress)
+    {
+        return FText::FromString(FString::Printf(TEXT("Dumping actors: %d / %d files"), Progress.Done, Progress.Total));
+    }
+
+    void OnDumpClicked()
+    {
+        FNotificationInfo Info(INVTEXT("Asking FFX to dump..."));
+        Info.bFireAndForget = false;
+        Info.ExpireDuration = 8.0f;
+
+        TSharedPtr<SNotificationItem> Toast = FSlateNotificationManager::Get().AddNotification(Info);
+        if (Toast) Toast->SetCompletionState(SNotificationItem::CS_Pending);
+
+        Client->Request(
+            [Toast](const FFXSourceDumpClient::FProgress& Progress)
+            {
+                if (Toast) Toast->SetText(DescribeProgress(Progress));
+            },
+            [Toast](FFXSourceDumpClient::EResult Result, const FFXSourceDumpClient::FProgress& Progress)
+            {
+                const bool bSuccess = Result == FFXSourceDumpClient::EResult::Success;
+                const FString Message = !bSuccess
+                    ? FString::Printf(TEXT("Dump failed: %s"), FFXSourceDumpClient::ResultToString(Result))
+                    : Progress.Errors > 0
+                    ? FString::Printf(TEXT("Dump done with %d errors; see FfxUe5.DevDumpModule.log."), Progress.Errors)
+                    : FString::Printf(TEXT("Dump done: %d animations, %d skeletons."), Progress.Clips, Progress.Skeletons);
+
+                UE_LOG(LogTemp, Display, TEXT("[ffx-source] %s"), *Message);
+                if (!Toast) return;
+
+                Toast->SetText(FText::FromString(Message));
+                Toast->SetCompletionState(bSuccess && Progress.Errors == 0 ? SNotificationItem::CS_Success : SNotificationItem::CS_Fail);
+                Toast->ExpireAndFadeout();
+            });
+    }
+}
+
+void FFXSourceDumpButton::Register()
+{
+    Client = MakeUnique<FFXSourceDumpClient>();
+
+    StartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateLambda([]()
+    {
+        const FToolMenuOwnerScoped OwnerScoped(OwnerName);
+
+        UToolMenu* Toolbar = UToolMenus::Get()->ExtendMenu("LevelEditor.LevelEditorToolBar.User");
+        FToolMenuSection& Section = Toolbar->FindOrAddSection("FFXBridge");
+
+        Section.AddEntry(FToolMenuEntry::InitToolBarButton(
+            "DumpFFXSource",
+            FUIAction(FExecuteAction::CreateStatic(&OnDumpClicked)),
+            INVTEXT("Dump Actors"),
+            INVTEXT("Saves every FFX model's mesh, skeleton and animations from the running game, so they can be mounted."),
+            FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.Download")));
+    }));
+}
+
+void FFXSourceDumpButton::Unregister()
+{
+    UToolMenus::UnRegisterStartupCallback(StartupHandle);
+
+    if (UToolMenus* Menus = UToolMenus::TryGet())
+    {
+        Menus->UnregisterOwner(OwnerName);
+    }
+
+    Client.Reset();
+}
+
+#endif

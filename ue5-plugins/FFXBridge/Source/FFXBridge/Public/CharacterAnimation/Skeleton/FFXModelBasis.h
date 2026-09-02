@@ -1,0 +1,48 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+// Bot: FFX character model space -> Unreal component space: Unreal (X, Y, Z) = FFX (X, -Z, -Y), x10.
+namespace FFXModelBasis
+{
+    inline constexpr double UnitsToCentimetres = 10.0;
+
+    // Bot: Unreal axis i reads FFX axis AxisSource[i] with sign AxisSign[i].
+    inline constexpr int32  AxisSource[3] = { 0, 2, 1 };
+    inline constexpr double AxisSign[3]   = { 1.0, -1.0, -1.0 };
+
+    // Bot: Row-vector map of a model-space point to component space, units included.
+    inline FMatrix PointMatrix()
+    {
+        FMatrix Result(EForceInit::ForceInitToZero);
+        for (int32 Axis = 0; Axis < 3; ++Axis) Result.M[AxisSource[Axis]][Axis] = AxisSign[Axis] * UnitsToCentimetres;
+        Result.M[3][3] = 1.0;
+        return Result;
+    }
+
+    // Bot: An FFX model-space joint matrix as a component-space transform: basis conjugated by the
+    // axis map, translation mapped and scaled.
+    inline FTransform ToUnreal(const FMatrix& FfxMatrix)
+    {
+        FMatrix Result = FMatrix::Identity;
+
+        for (int32 Row = 0; Row < 3; ++Row)
+        {
+            for (int32 Column = 0; Column < 3; ++Column)
+            {
+                Result.M[Row][Column] = AxisSign[Row] * AxisSign[Column] * FfxMatrix.M[AxisSource[Row]][AxisSource[Column]];
+            }
+            Result.M[3][Row] = AxisSign[Row] * FfxMatrix.M[3][AxisSource[Row]] * UnitsToCentimetres;
+        }
+
+        return FTransform(Result);
+    }
+
+    inline TArray<FTransform> ToUnreal(TConstArrayView<FMatrix> FfxMatrices)
+    {
+        TArray<FTransform> Result;
+        Result.Reserve(FfxMatrices.Num());
+        for (const FMatrix& Matrix : FfxMatrices) Result.Add(ToUnreal(Matrix));
+        return Result;
+    }
+}

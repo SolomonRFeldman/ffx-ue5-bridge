@@ -17,4 +17,10 @@ namespace FFXWorldTransform
         static const FQuat R = FRotator(0.0f, 0.0f, 90.0f).Quaternion();
         return R;
     }
+
+    // Bot: The same map as a row-vector matrix, for composing with FFX's own matrices.
+    inline FMatrix PointMatrix()
+    {
+        return FScaleMatrix(FVector(PositionScale)) * FQuatRotationMatrix(Rotation());
+    }
 }

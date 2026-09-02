@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 
 using Fahrenheit;
 
@@ -16,7 +19,8 @@ internal readonly record struct MeshAsset(string Cluster, string Shape)
 
 // Bot: Resolves a bound vertex buffer to the PMesh segment whose data blocks name it. Identity, not
 // correlation: nothing depends on what was rendering when. The segment is Phyre's material unit, so
-// it is the identity draws carry.
+// it is the identity draws carry. The game thread owns all of it; draws, on FFX's D3D thread, read only
+// the published set of suppressed buffers, which is replaced whole and never changed.
 internal sealed unsafe class MeshGeometryIdentity
 {
     // Bot: How many segments of one mesh a claim can tell apart; the tail shares the last index.
@@ -41,6 +45,9 @@ internal sealed unsafe class MeshGeometryIdentity
 
     private readonly HashSet<nint> _walkedMeshes = new();
 
+    private FrozenSet<nint> _suppressedBuffers = FrozenSet<nint>.Empty;
+
+    // Bot: Written once from the D3D thread, read by walks on the game thread.
     private nint _vertexBufferVftable;
     private long _vftableMismatches;
     private long _unreadableMeshes;
@@ -56,17 +63,21 @@ internal sealed unsafe class MeshGeometryIdentity
     {
         if (!IsPlausible(mesh)) return;
 
+        bool wasSuppressed = false;
         if (_assetByMesh.TryGetValue(mesh, out MeshAsset previous))
         {
             if (previous.Cluster == clusterPath) return;
 
             // Bot: A recycled address: everything learned about it belonged to a different object.
             _walkedMeshes.Remove(mesh);
+            wasSuppressed = _suppressedMeshes.Remove(mesh);
         }
 
         _assetByMesh[mesh] = new MeshAsset(clusterPath, shapeName);
 
-        if (MatchesSuppression(clusterPath, shapeName)) _suppressedMeshes.Add(mesh);
+        bool suppressed = MatchesSuppression(clusterPath, shapeName);
+        if (suppressed) _suppressedMeshes.Add(mesh);
+        if (suppressed || wasSuppressed) PublishSuppressedBuffers();
     }
 
     public void SetSuppression(IReadOnlyList<(string Cluster, string Shape)> entries)
@@ -79,29 +90,34 @@ internal sealed unsafe class MeshGeometryIdentity
         {
             if (MatchesSuppression(asset.Cluster, asset.Shape)) _suppressedMeshes.Add(mesh);
         }
+
+        PublishSuppressedBuffers();
     }
 
-    public bool IsSuppressed(nint vertexBuffer)
+    // Bot: D3D thread.
+    public bool IsSuppressed(nint vertexBuffer) => Volatile.Read(ref _suppressedBuffers).Contains(vertexBuffer);
+
+    private void PublishSuppressedBuffers()
     {
-        if (_suppressedMeshes.Count == 0) return false;
-        if (!_claimsByBuffer.TryGetValue(vertexBuffer, out HashSet<(nint Mesh, int Segment)>? claims)) return false;
+        FrozenSet<nint> buffers = _suppressedMeshes.Count == 0
+            ? FrozenSet<nint>.Empty
+            : _claimsByBuffer.Where(entry => entry.Value.Any(claim => _suppressedMeshes.Contains(claim.Mesh)))
+                             .Select(entry => entry.Key)
+                             .ToFrozenSet();
 
-        foreach ((nint mesh, int _) in claims)
-        {
-            if (_suppressedMeshes.Contains(mesh)) return true;
-        }
-
-        return false;
+        Volatile.Write(ref _suppressedBuffers, buffers);
     }
 
     // Bot: Render-time name reads drop the leading character, so the truncated form matches too.
-    // Entry rooms are level-name keys ('map/bsil/bsil05'), embedded as a path segment in the
-    // room's cluster paths under every address scheme the game uses.
+    // Entry paths are level-name keys ('map/bsil/bsil05') or character models ('chr/pc/c001'),
+    // embedded as a path segment in cluster paths under every address scheme the game uses. An
+    // empty entry shape matches every shape under its path.
     private bool MatchesSuppression(string clusterPath, string shapeName)
     {
         foreach ((string level, string shape) in _suppressionEntries)
         {
-            if (shape != shapeName && (shape.Length < 2 || shape[1..] != shapeName)) continue;
+            bool wholePath = shape.Length == 0;
+            if (!wholePath && shape != shapeName && (shape.Length < 2 || shape[1..] != shapeName)) continue;
 
             if (($"/{clusterPath}").Contains($"/{level}/", StringComparison.OrdinalIgnoreCase))
             {
@@ -114,9 +130,10 @@ internal sealed unsafe class MeshGeometryIdentity
 
     public void Observe(nint mesh)
     {
-        if (!IsPlausible(mesh)) return;
+        if (!IsPlausible(mesh) || !_walkedMeshes.Add(mesh)) return;
 
-        if (_walkedMeshes.Add(mesh)) Walk(mesh);
+        Walk(mesh);
+        if (_suppressedMeshes.Contains(mesh)) PublishSuppressedBuffers();
     }
 
     /// <summary>Bot: Drops everything learned; called when FFX releases a cluster. Suppression
@@ -127,14 +144,15 @@ internal sealed unsafe class MeshGeometryIdentity
         _claimsByBuffer.Clear();
         _walkedMeshes.Clear();
         _suppressedMeshes.Clear();
+        PublishSuppressedBuffers();
     }
 
-    /// <summary>Bot: Teaches the type check what an ID3D11Buffer looks like in this process.</summary>
+    /// <summary>Bot: Teaches the type check what an ID3D11Buffer looks like in this process. D3D thread.</summary>
     public void NoteBoundVertexBuffer(nint buffer)
     {
-        if (_vertexBufferVftable != 0 || !IsPlausible(buffer)) return;
+        if (Volatile.Read(ref _vertexBufferVftable) != 0 || !IsPlausible(buffer)) return;
 
-        _vertexBufferVftable = *(nint*)buffer;
+        Volatile.Write(ref _vertexBufferVftable, *(nint*)buffer);
     }
 
     // Bot: PMesh -> segments -> vertex data blocks -> the D3D buffer each block sits in.
@@ -196,15 +214,17 @@ internal sealed unsafe class MeshGeometryIdentity
     private bool IsVertexBuffer(nint candidate)
     {
         if (!IsPlausible(candidate)) return false;
-        if (_vertexBufferVftable == 0) return true;
 
-        if (*(nint*)candidate == _vertexBufferVftable) return true;
+        nint vftable = Volatile.Read(ref _vertexBufferVftable);
+        if (vftable == 0) return true;
+
+        if (*(nint*)candidate == vftable) return true;
 
         if (_vftableMismatches++ < MaxReportsPerKind)
         {
             _logger.Warning(
                 $"[mesh-identity] 0x{candidate:X8} has vftable 0x{*(nint*)candidate:X8}, " +
-                $"expected 0x{_vertexBufferVftable:X8}; not mapped.");
+                $"expected 0x{vftable:X8}; not mapped.");
         }
         return false;
     }

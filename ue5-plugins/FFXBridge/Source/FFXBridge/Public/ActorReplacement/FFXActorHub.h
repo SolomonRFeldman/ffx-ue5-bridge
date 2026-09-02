@@ -1,0 +1,112 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ActorReplacement/FFXActorTypes.h"
+#include "ActorReplacement/FFXCharacterSource.h"
+#include "CharacterAnimation/Transport/FFXActorAnimationChannel.h"
+#include "CharacterAnimation/Transport/FFXActorPlacementChannel.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "UObject/SoftObjectPtr.h"
+#include "FFXActorHub.generated.h"
+
+class FFFXActorClipFeed;
+class FFFXActorMotionCache;
+class FFFXActorPoseSource;
+class FFFXMotionClipLibrary;
+class UActorComponent;
+class UFFXBridgeComponent;
+class UFFXSkeletonProfile;
+
+// Reads FFX's actor state in a play world, spawns the ReplacementMap's Replaced By classes on replaced
+// models' actors, and answers queries by handle. A spawned actor that destroys itself isn't respawned.
+UCLASS()
+class FFXBRIDGE_API UFFXActorHub : public UTickableWorldSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+    virtual void Tick(float DeltaTime) override;
+    virtual TStatId GetStatId() const override;
+
+    // Bot: The FFX actor the hub spawned Actor for; unset for anything it did not spawn.
+    FFFXActorHandle GetBoundActor(const AActor* Actor) const;
+
+    // Bot: Every FFX actor currently of Model, e.g. "chr/pc/c001", replaced or not.
+    TArray<FFFXActorHandle> GetActorsWithModel(const FString& Model);
+
+    // Bot: FFX's game tick, once per 30 Hz update.
+    int64 GetTick() const;
+
+    // Bot: The placement in the frame the bridge camera shows. Read it from a component set up with
+    // TickAfterBridge, or it is the previous frame's and lags the camera by one.
+    enum class EPlacementResult { Found, NoFrame, FrameMissing, ActorGone };
+    EPlacementResult GetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPlacementState& Placement);
+
+    // Bot: Makes Component tick after the bridge picks the frame it shows. Logged once without a bridge.
+    void TickAfterBridge(UActorComponent& Component);
+
+    bool TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const;
+
+    // Bot: The model's FFX motion, no skeleton profile involved: its joints and every clip it plays,
+    // for an FFFXActorClipPlayer fed TryGetClipStart and GetTick each tick. Built once per model and
+    // shared until FFX releases it; null, logged once, for a model with no mirrored skeleton.
+    TSharedPtr<FFFXMotionClipLibrary> GetMotionLibrary(uint16 ModelId);
+
+    // Bot: GetMotionLibrary's motion on a skeleton profile's skeleton, built once per model and profile;
+    // null, logged once, for a model with none or one the profile does not serve.
+    TSharedPtr<const FFFXCharacterSource> GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile);
+
+    // Bot: A new pose source on the FFX actor's clips, on Profile's skeleton, for one consumer such as an anim
+    // instance or node. Every source on one actor shares its clip player. Game thread. Null, logged once, for
+    // a gone actor or a model the profile does not serve.
+    TSharedPtr<FFFXActorPoseSource> MakePoseSource(const FFFXActorHandle& FfxActor, const UFFXSkeletonProfile& Profile);
+
+private:
+    struct FSlotOccupant
+    {
+        int32  ModelId = INDEX_NONE;
+        uint32 Generation = 0;
+        TArray<TWeakObjectPtr<AActor>> Spawned;
+        TSharedPtr<FFFXActorClipFeed> ClipFeed;
+    };
+
+    UFFXBridgeComponent* GetBridge();
+    bool IsActorValid(const FFFXActorHandle& FfxActor) const;
+    bool EnsureChannels();
+    // Bot: Maps the channels' new generations. After a game restart every FFX actor is new, so every occupancy ends.
+    void FollowChannels();
+    // Bot: False, logged once, until the actor channels are open.
+    bool HasMotion(uint16 ModelId);
+    void UpdateOccupant(int32 Slot, int32 ModelId, const FFFXActorPlacement& Placement);
+    void EndOccupancy(int32 Slot);
+    // Bot: Rebuilds ReplacedByModel when the ReplacementMap has changed, reporting bad model paths once.
+    void RefreshReplacementIndex();
+    void SpawnReplacements(int32 Slot, const FFFXActorPlacement& Placement);
+    FFFXActorHandle HandleFor(int32 Slot) const;
+    bool ResolveModel(const FString& Model, uint16& OutModelId);
+    void Fail(const FString& Reason);
+
+    // Bot: Component-to-world for a root whose space is FFXModelBasis, from FFX's render matrix.
+    static FTransform ToUnreal(const FMatrix& RenderMatrix);
+
+    FFXActorPlacementChannel PlacementChannel;
+    FFXActorAnimationChannel AnimationChannel;
+    TSharedPtr<FFFXActorMotionCache> Motion;
+    bool bChannelsOpen = false;
+    bool bChannelsFailed = false;
+
+    TWeakObjectPtr<UFFXBridgeComponent> Bridge;
+    uint32 LastFrameId = 0;
+
+    uint32 IndexedRevision = 0;
+    TMap<uint16, TArray<TSoftClassPtr<AActor>>> ReplacedByModel;
+
+    // Bot: One per slot of FFX's actor array, which FFX reallocates on each event jump.
+    TArray<FSlotOccupant> Slots;
+    TArray<FFFXActorPlacement> FramePlacements;
+    uint32 LastGeneration = 0;
+    TMap<TWeakObjectPtr<const AActor>, FFFXActorHandle> Bindings;
+
+    TSet<FString> ReportedFailures;
+};

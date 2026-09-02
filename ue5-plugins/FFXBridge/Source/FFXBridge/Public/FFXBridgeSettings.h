@@ -1,0 +1,44 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXSkeletonProfile.h"
+#include "Engine/DeveloperSettings.h"
+#include "Templates/SubclassOf.h"
+#include "FFXBridgeSettings.generated.h"
+
+USTRUCT()
+struct FFFXLibraryMount
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "Mounted FFX Actors")
+    FString Model;
+
+    UPROPERTY(EditAnywhere, NoClear, Category = "Mounted FFX Actors")
+    TSubclassOf<UFFXSkeletonProfile> Profile;
+
+    UPROPERTY(EditAnywhere, Category = "Mounted FFX Actors")
+    bool bMounted = false;
+};
+
+// Editor preferences for the FFX Bridge plugin.
+UCLASS(config = EditorPerProjectUserSettings, meta = (DisplayName = "FFX Bridge"))
+class FFXBRIDGE_API UFFXBridgeSettings : public UDeveloperSettings
+{
+    GENERATED_BODY()
+
+public:
+    UFFXBridgeSettings();
+
+    UPROPERTY(config, EditAnywhere, Category = "FFX")
+    FDirectoryPath GameDirectory;
+
+    UPROPERTY(config, EditAnywhere, Category = "Mounted FFX Actors")
+    TArray<FFFXLibraryMount> LibraryMounts;
+
+    // Bot: Where the mod writes skeleton and motion dumps.
+    FString ExtractDirectory() const;
+
+    virtual FName GetContainerName() const override { return TEXT("Editor"); }
+    virtual FName GetCategoryName() const override { return TEXT("Plugins"); }
+};

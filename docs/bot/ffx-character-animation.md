@@ -1,0 +1,473 @@
+# FFX Character Animation
+
+Replaced FFX actors play FFX's own clips, retargeted live onto any skeletal mesh (a MetaHuman, say).
+Everything comes from the user's install at runtime; no FFX data ships.
+
+## Design
+
+Event-driven clip playback with a live retarget, **not** pose streaming:
+
+- The mod publishes each clip the moment FFX starts it, and mirrors the motion banks and skeletons FFX
+  holds into shared memory.
+- UE5 decodes the clips itself, plays them on its own clock with its own blending, and runs the IK
+  retarget processor every frame.
+
+Ruled out:
+
+- **Pose streaming** of FFX's per-frame palette: inherits FFX's frame timing, no UE5-side blending.
+- **Retarget-at-load** into target-space pose arrays: a library per target body, and the retargeter's
+  live ops and edits are lost.
+- **Hidden source `USkeletalMeshComponent`** (GASP pattern): a geometry-free mesh evaluates no bones.
+- **`ERetargetSourceMode::SourcePosePin`**: source and target skeletons must match
+  (`AnimNode_RetargetPoseFromMesh.cpp:138`).
+- **Phyre animation clusters**: FFX characters load none.
+
+## Engine facts
+
+Verified against UE 5.8 source. These decide the design; re-check on engine upgrade.
+
+- **The retarget processor takes skeletal meshes as parameters.** `FRetargetSkeleton::Initialize`
+  (`IKRetargetProcessor.cpp:162`) builds bone names and parents from the passed mesh's
+  `GetRefSkeleton()`, not the rig's cached copy.
+- **It runs per frame, outside any component.** `ScaleSourcePose`, then `RunRetargeter` with a
+  global-space source pose (`IKRetargetProcessor.h:393-395`). `FAnimNode_RetargetPoseFromMesh` is a thin
+  wrapper around it.
+- **A geometry-free mesh on a component evaluates no bones** (`SkeletalMeshComponent.cpp:2210-2216`).
+- **Swapping the skeleton is supported** (`IKRigSkeleton.h:15-25`) if it has every bone the rig names
+  with matching parents; ref pose and proportions may differ.
+- **Chains come from `RetargetDefinition`**, not the cached skeleton (`IKRetargetProcessor.cpp:965`). The
+  source rig's `FIKRigSkeleton` is never read on the source path.
+- **The rig hard-references its preview mesh** (`IKRigSkeleton.h:52`) and serializes `BoneNames`,
+  `ParentIndices` and `RefPoseGlobal`, so a rig authored on FFX's skeleton carries FFX's bind pose.
+- **No sanctioned runtime rig construction**: `UIKRigController` is editor-only.
+- **Retarget poses are name-keyed deltas** (`FIKRetargetPose`), portable across meshes with the same bone
+  names.
+- **The runtime mesh needs a `USkeleton`**: `PelvisMotionOp.cpp:111` and `IKRetargetProcessor.cpp:1131`
+  dereference it unchecked.
+- **Scale is discarded** before retargeting; bake it into translations.
+- **Runtime `UAnimSequence` authoring is editor-only**, so live clips stay raw pose arrays.
+- **`FTransform` asserts fatally on NaN / unnormalized input in editor builds**; `FFFXPoseValidator`
+  checks each stage first.
+
+## FFX's motion system
+
+VAs are the October 2026 exe, image base `0x400000`.
+
+### Evaluator
+
+Per frame, `Ch_CalcMain` (`0x832E10`) walks the actor table (`DAT_023c44e4`, stride `0x880`) and calls
+`FUN_00838c90(actor, …)`:
+
+- **Clock**: `actor+0x740`, 8.8 fixed-point frames, advanced by `(+0x754 × +0x750 >> 8) × +0x7E0 / 0x1E00`.
+  `+0x71C` end frame, `+0x720` loop offset, `+0x724` loop mode.
+- **Decode**: `FUN_008393c0` steps every channel stream to the current frame (`FUN_008394d0`), rewinding
+  via `FUN_008398f0`. Fractional frames interpolate (`FUN_00839e00` linear, `FUN_00839e80` angles).
+- **Blend**: `FUN_008395b0(actor, n)` moves each channel toward its decoded target by `1/n`; `n` is
+  `actor+0x752`, decremented per frame down to 1. **FFX crossfades motions itself.**
+- **Apply**: `FUN_00838f70` → `FUN_00838280` writes each bone (`actor+0x328`, stride `0x160`): Euler XYZ
+  `+0xE4`, translation `+0xF4`, scale `+0x104`.
+- **Palette**: `FUN_00832760` builds parent-local matrices and calls `SetSkeletonMatrices` (`0x63BE60`).
+  Local = `S · Rx · Ry · Rz`, translation in row 3 (row vectors); world = `local · parentWorld`. Bones with
+  a constraint (`bone+0xCC` non-zero, `FUN_00833960`) get `world · inverse(parentWorld)` after adjustment.
+  Angles are `value / 4096` turns; translation `value × chr factor`; scale `value / 4096`.
+
+Verified 2026-10-17 against `SetSkeletonMatrices` captures of c001: frames outside a motion change match
+a decoded clip frame to < 1e-3; one clip frame advances per game frame; palette slot N is clip bone N
+(`SkeletonNode_N`).
+
+Channel state is at `actor+0x748`: per bone 9 channels × `0x2C` (rx ry rz tx ty tz sx sy sz):
+
+| Offset | Meaning |
+|---|---|
+| `+0x00` | next channel |
+| `+0x05` | angle flag |
+| `+0x06` | remaining run length |
+| `+0x08` / `+0x0C` | stream start / cursor |
+| `+0x14` / `+0x16` / `+0x18` | delta, value, previous value (s16) |
+| `+0x1C` / `+0x20` | decoded target, blended current (float) |
+| `+0x28` | dirty flag |
+
+**Stream encoding** (`FUN_008394d0`), an s16 integrated from per-frame deltas:
+
+- `0xxxxxxx`: delta = sign-extended 7 bits
+- `10nnnnnn`: keep the current delta for `n` more frames
+- `11xxxxxx yyyyyyyy`: delta = sign-extended 14 bits, `(y << 6) | x`
+- each frame `value += delta`
+
+### Motion data
+
+Verified live 2026-10-17 (39 MSEQs, every play range ends on its clip's frame count, rate `0x1E00`).
+
+`CharacterMotionId` is `model << 16 | sequence id`. `MsSetMotion` (`0x7AB360`) only queues a request to
+an event-script worker; the actor side starts at `FUN_00837ac0(actor, motionId)`.
+
+**Registration**: motion files load per `(model, group)` (`FUN_00836870` → `FUN_008406f0(2, group << 16 | model)`):
+
+- `FUN_00836c90` "SG:Add MGRP": 50-slot table at `0x13011E0`, relocates the file.
+- `FUN_00836d30` "SG:AddMseq": 100-slot table at `0x1300A08`, stride `0x14`: `+0x00` MSEQ, `+0x04` model
+  id, `+0x08` next MSEQ of the model, `+0x0C` next model, `+0x10` owning MGRP. Walking it lists every
+  loaded motion.
+
+**MGRP** (self-relocating; `+0x00` holds its original base): `+0x04` MSEQ count, `+0x0C` MSEQ array
+(stride `0x14`).
+
+**MSEQ**: `+0x04` model id, `+0x08` sequence count, `+0x0A` clip count, `+0x0C` sequence entries (`0x10`
+each: `+0x00` motion id, `+0x0C` script), `+0x10` clip entries (`0x10` each: `+0x08` frame-marker table,
+`+0x0C` clip record).
+
+**Motion id** (`FUN_00837ac0`): high 16 bits model, low 16 the sequence. Another model's id resolves
+through a borrowed-motion table (`actor+0x1C4` → `+0x10C`/`+0x114`). MSEQ → `actor+0x710`, script →
+`+0x714`.
+
+**Sequence script** (`FUN_00837900`):
+
+| Op | Size | Meaning |
+|---|---|---|
+| 0 | 1 | end |
+| 1 | 9 | play clip `s16@+1`, loop mode `s16@+3`, marker `s16@+5` to marker `s16@+7` |
+| 2 | 1 | wait for clip end |
+| 3 | 3 | wait `s16@+1` frames |
+| 4 | 3 | jump to sequence entry `s16@+1` |
+| 5 | 1 | stop |
+| 6 | 3 | wait until `actor+0x737 >= s16@+1` |
+
+When the loop mode is not 1, the end marker is extended by one frame.
+
+**Clip record** (`FUN_00839b80`, `FUN_00839980`), self-contained, decodable whole from offset 0:
+
+| Offset | Meaning |
+|---|---|
+| `+0x00` | frame count (s16) |
+| `+0x02` | bone count (s16), clamped to the skeleton's |
+| `+0x04` | rate (s16), `0x1E00` nominal |
+| `+0x06` | extra track count, data at `+0x10`; meaning unknown |
+| `+0x08` | offset to channel-type bits: u32 pairs, 2 bits per channel |
+| `+0x0C` | offset to s16 data, consumed in channel order |
+
+Channels run bone-major, 9 per bone. Types: `0` constant 0, `1` constant 1.0, `2` one s16 constant, `3`
+stream (an s16 byte length, then the delta stream; value and delta start at 0). m4001's `g1` clip 0 has
+no channel bits (offset 0).
+
+### Motion events
+
+Verified live 2026-10-19. The actor array has its count at `0x23C44E0`, its base at `0x23C44E4`, `0x880`
+bytes per actor, enabled byte at `+0x02`. Set-motion writes:
+
+| Actor offset | Meaning |
+|---|---|
+| `+0x72C` | global motion id |
+| `+0x70C` / `+0x710` / `+0x714` | sequence entry, MSEQ, script |
+| `+0x73A` | blend frames: 4 by default; a pending `+0x73C` overrides it |
+| `+0x7ED` | 1 when the motion id is not in a loaded MSEQ |
+
+Blend frames vary per call: 4 runs, 3 attacks, 6 turns, 0 (hard cut) for a motion chained from the
+previous one. At battle start party members briefly show `cNNN_stand` until the battle bank loads.
+
+### Clip starts
+
+Verified live 2026-10-19 with a hook on `FUN_00839b80(actor, record, loopMode, start << 8, end << 8)`
+(cdecl, plain `RET`; called by script op 1 and four direct callers). It writes:
+
+| Actor offset | Meaning |
+|---|---|
+| `+0x718` / `+0x71C` / `+0x720` | start, end − 1, length (frame << 8) |
+| `+0x724` | loop mode; a pending `+0x726` overrides the caller's |
+| `+0x740` | position, reset to start |
+| `+0x752` | blend countdown: `+0x73A`, or 1 when that is 0 |
+| `+0x728` | 1 while playing |
+
+An end of `-0x100` means the clip's frame count. This is the event UE5 consumes: it fires a tick before a
+motion poll would, and also catches restarts. **Loop mode 0 is cyclic, 1 is play-once.** **Clip indices are
+per MSEQ**, so the event must name the bank.
+
+### Bank identity
+
+`SG:Add MGRP` is `FUN_00836c90(mgrp, kind, group, owner)` (cdecl):
+
+| Kind | Loader | Group | Owner |
+|---|---|---|---|
+| 0 | `FUN_00836870`: resource `(2, group << 16 \| model)` | 0 field, 1 battle | model |
+| 1 | `FUN_00837650(n)`, `[EventMotionGroup n]`, multi-model | `n` | 0 |
+| 2 | `FUN_0079ccf0` `"regmot"`, loaded once | 0 | 0 |
+
+The event group's file index is `room * 0x12 + 3 + n` with the room from `SaveData.current_room_id`
+(`0x112CA90`), so a kind 1 bank is only unique with its room. The registration hook records
+`(kind, model, group, room)`. MGRP addresses are reused across loads, so identity is recorded at every
+registration. One motion can come from two banks (battle start plays `m0002_regmot` until `m0002_g1` loads).
+
+### Motion files on disk
+
+Verified live 2026-10-20: 17 banks read from disk matched FFX's copies byte for byte. Every bank is a CD
+file `(module, index)`, e.g. `chr/pc/c001/mot/resident0.mgrp`.
+
+- **Models**: `FUN_0082a5f0` loads module `0x14` files 0–6 at boot into `DAT_012ffab8[kind]`: an s16 count,
+  then each model's number. FFX's list of every model.
+- **Kind 0 banks**: module `s16 DAT_00c49660[kind]` (`0x1C..0x22`); each model owns 5 files from its table
+  position × 5. File +0 is CHRDATA, files +1.. its MGRPs (base + 1 + group).
+- **Kind 1**: module `0xC`, index `room * 0x12 + 3 + n`; size 0 or `0x10` means empty.
+- **Kind 2**: module `0x2E`, file 0.
+- **Reading**: the CD table at `0x2310C40` (`FUN_0076d0d0`); a module's base is `s16 [DAT_02310c6c + module * 2]`;
+  `FUN_00a42c00(base + index)` builds the path. `sceOpen`/`sceClose` go through Phyre's PStreamFile, so
+  modded files apply; `sceRead` returns 0, the stream read `FUN_00679800(handle, dst, bytes)` returns the
+  count, `FUN_0062f760(handle)` the size.
+- **Relocation** (`FUN_00836f70`): every pointer moves by `buffer - base`: `+0x0C`; per MSEQ `+0x0C`,
+  `+0x10`; per entry `+0x08`, `+0x0C`.
+
+### Translation factor
+
+`FUN_00838f70` passes `*(*(actor+0x1C4)+0x38) × 0.001` to `FUN_00838280`, which multiplies translation
+channels by it × 4096. `FUN_00825ee0` sets `+0x38` from the float at `+0x20` of CHRDATA section 9, or 1.0
+without one. 2026-10-22 dump: 837 models 0.01, one 0.1, four 0 (clips never translate).
+
+### Clip relations and held channels
+
+- **Clip start** (`FUN_00839980`) writes `min(clip bones, model bones) × 9` channels and sets each dirty
+  flag; later steps write channels only.
+- **Apply** copies a channel into its bone only while dirty, so a bone with no channel in the clip keeps
+  its last value: rest, or the last clip that drove it. Tidus's field banks carry 118-bone clips, battle
+  banks 136.
+- **Relations** (`FUN_00837ac0`): a clip's owner is its motion id >> 16. When it isn't the playing model,
+  FFX looks the owner up in the model's CHRDATA section 4 and keeps the hit at `actor+0x758`; with no hit
+  it doesn't play the clip. Section 4 is a pointer array, one table per source model: s16 source model
+  `+0x00`, u16 channel count `+0x02`, u16 bone per clip bone from `+0x08` (`0xFFFF` none). NPCs mostly play
+  the 46 shared-skeleton banks (`m6xxx`) this way; n299 plays `m600F`.
+- **Rest scale** is an integer divide, so any scale field below 4096 rests at 0, hiding the bone until a
+  clip scales it (c101 playing c001's clips leaves bones 105-117 at 0). Held poses keep the zero; the bind
+  pose takes such an axis as 1 so it stays invertible (`FChrData::BindableRestLocal`).
+
+Unverified: with `actor+0x196 & 1` clear, `FUN_008395b0` flags every channel, including never-written
+zeros.
+
+UE5 mirrors this: `FFFXModelSkeleton::BindClip` gives each joint the clip bone that drives it (one to one
+for the model's own clips, through the relation otherwise), and the sampler takes every other joint from a
+held pose: rest in the editor, the actor's held pose at runtime.
+
+## Actor placement
+
+Each actor carries its render matrix at `actor+0x1D0`. `FUN_0082ed50` / `FUN_0082fe00` pass
+`actor+0x1D0 · diag(1000,1000,1000,1)` to `FUN_0063c3e0`, whose callee `FUN_0066d810` negates x and y (a
+180° turn about Z from Y-down gameplay space into Y-up render space). Its translation equals
+`chr_pos_vec`, including battle lunges; its basis is a 0.001-scaled yaw (`chr_rotation_rad` + π/2).
+
+### Per-part placement
+
+Verified live 2026-10-22 (16 models): every instance matrix matches the prediction, `m_modeIndex` equals
+the part index, every model is version `0x1521`.
+
+**CHRDATA container** (CD file +0, kept whole by `FUN_00825760`): `+0x00` pointer base, `+0x04` section
+count, from `+0x10` one `{pointer, count}` per section. `FUN_00825ee0` copies it into the model data at
+`actor+0x1C4`: `+0x04` section 0, `+0x38` translation factor, `+0x6C` the container, `+0x110`/`+0x114`
+section 4. Some containers have no section 0 (k201, k303, k403).
+
+**Skeleton header** (section 0, `actor+0x1C0`):
+
+| Offset | Meaning |
+|---|---|
+| `+0x04` | u16 version: part stride `0x18` when `0x830 < v < 0x1314`, else `0x28` |
+| `+0x06` | u16 part count |
+| `+0x08` | u16 skin record count; records at `+0x14`, `0x0C` each, u16 part index at `+0x02` |
+| `+0x0A` | u16 bone count |
+| `+0x10` | part table; each part opens with its u16 bone index |
+| `+0x1C` | bones, `0x14` each: u16 parent (itself = root), s16 rot xyz (centidegrees), s16 translation xyz (/1000), s16 scale xyz (/4096) |
+
+Bone N is palette slot N. `FUN_00832760` writes each bone's model matrix at `+0x88` = local · parent `+0x88`.
+
+**Placement** (`FUN_0082fe00`): a part is skinned when a skin record names it. If all are, every instance
+gets the root. Otherwise each part places, by `FUN_0063c430`, every instance whose PMesh has a segment
+with its index as `m_modeIndex`, or else the instance at its list index: skinned parts at the root, rigid
+ones at `bone+0x88 · root`. The last part to place an instance wins. So rigid vertices are bone-local.
+s031's meshes 1 and 2 are placed by no part.
+
+**Attachment**: `actor+0x19C` (an actor) and `+0x1A0` (a bone) set the root to that bone's `+0x88`, scaled
+by `+0x1B4`, offset by `+0x1A4..+0x1AC`. Tidus's w007 rides his bone 50. Weapons are rigid or skinned.
+
+## Transport
+
+All shared memory; the layouts are internal and versioned, and the actor hub is the public API. Nothing has
+a fixed capacity: memory is sized to what FFX holds and freed when FFX frees it.
+
+**Generational sections** (`GenerationalSection.cs` / `FFXGenerationalSection`): a section is replaced, never
+resized. A fixed 16-byte anchor `{name}` (layout, session, generation) names the current section
+`{name}_{session}_{generation}`; the mod frees the one it replaces, and the plugin keeps the previous one
+mapped for readers finishing with it. The session is random per game run, so the plugin sees a restart as
+`NewSession` and drops everything of the last run.
+
+**`FFX_UE5_ActorAnimation`** (layout 4), written from the clip-start hook: a generation per actor array FFX
+allocates (`ActorArray.Shape`: base and count, which change on each event jump), holding the tick, the actor
+count and one seqlocked 64-byte record per actor slot (start tick, model, clip index, start/end frame, loop
+mode, blend frames, motion id, bank key). A new generation starts with no clips; versions count on across
+generations so none repeats. The tick increments once per game update. State, not events, so UE5 can join
+any time.
+
+**Mirror stores** (`MirrorStore.cs` / `FFXMirrorStore`, layout 2): each payload its own section
+`{store}_{session}_p{id}`, listed by key in a directory that is a generational section, replaced whole on
+each `Commit` and read without a seqlock. A withdrawn payload is freed once a directory no longer lists it.
+
+- `FFX_UE5_MotionBanks` (`MotionBankMirror.cs` / `FFXMotionBankMirror`): the banks in FFX's 100-slot MSEQ
+  table, each bank's clip records ('FXMB') under its bank key while any slot holds it, synced every update
+  and before each clip start is published.
+- `FFX_UE5_Skeletons` (`ActorSkeletonMirror.cs` / `FFXActorSkeletonMirror`): a model's FXSK without vertex
+  data, from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its
+  asset (polled every 30 updates).
+
+**`FFX_UE5_ActorPlacement`** (layout 2): at Present, a generation per actor array like the animation
+channel, holding a ring of 16 records stamped with the camera latch's frameId, each with every slot's model,
+enabled and drawn flags and render matrix. A record's stamp is 0 while it is rewritten. The hub reads the
+frame the bridge camera shows, from the current generation or the one before, with no fallback.
+
+FFX sizes its actor array per event: `max(36, chunk[0x36] − chunk[0x14] − chunk[0x16] − chunk[0x1C] +
+area[+4] + 8)` from the event's script chunk (`FUN_00875510` → `FUN_0083b460` → `FUN_00825670`). Across the
+397 extracted events, 341 sit at 36 and the most is 80 (`nagi0000`); `znkd0801`, `nagi0500` and `sins0300`
+also exceed 64.
+
+**Playback**: frames into a clip = `tick − start tick`, plus the time since the last tick × 30, clamped to
+one tick. Cyclic clips wrap; play-once clips hold their last frame. On a switch the pose source blends from
+a snapshot of the last pose over the record's blend frames (≤ 1 cuts). FFX blends Euler channels, UE5
+quaternions, so large rotations can differ.
+
+## UE5 runtime
+
+Three public layers:
+
+1. **FFX motion**, profile-free: `UFFXActorHub::GetMotionLibrary` (one `FFFXMotionClipLibrary` per model),
+   `FFFXActorClipPlayer`, `FFFXMotionClipSampler::SampleJointPose` (component space per FFX joint,
+   Unreal basis; frames blended parent-relative, then recomposed).
+2. **Skeleton profiles**: `FFFXSourcePoseMapper` maps that pose onto a profile's source skeleton.
+3. **Poses**: `UFFXActorHub::MakePoseSource(Handle, Profile)` gives an `FFFXActorPoseSource`; every source
+   on one actor shares the hub's `FFFXActorClipFeed`, which catches up once a frame. `FFFXTargetPoseWriter`
+   puts a source pose on a target mesh, retargeted or copied by bone name. `UFFXClipAnimInstance` holds the
+   pair.
+
+### Actor hub
+
+`ActorReplacements` on the ReplacementMap: model (`chr/pc/c001`) → `ReplacedBy` class. Every listed model
+is suppressed game-wide; for every FFX actor of it the hub spawns each `ReplacedBy` (none = just delete).
+Model paths are `kind << 12 | number` (`FFXModelPath`), kinds from `FUN_00829c90` / `FUN_00829d80`:
+0 `pc/c`, 1 `mon/m`, 2 `npc/n`, 3 `sum/s`, 4 `wep/w`, 5 `obj/f`, 6 `skl/k`.
+
+`UFFXActorHub` (world subsystem) is the one reader of the actor channels. It keeps one occupant per slot
+of FFX's actor array, ending those past it when FFX shrinks it, and every occupant on a game restart. When a
+slot's occupant changes it destroys what it spawned, gives the slot a new generation and spawns deferred, so
+the actor is bound before BeginPlay. A self-destroyed instance isn't respawned until the occupant changes. Queries take an
+`FFFXActorHandle` (slot + generation + model): `GetBoundActor`, `GetActorsWithModel`, `GetPlacement`,
+`TryGetClipStart`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
+character source (profile skeleton, source mesh, pose mapper) per profile.
+
+Components built on that API:
+
+- `UFFXActorPlacementComponent`: moves the root to the FFX actor in the shown frame, hidden while FFX
+  doesn't draw it.
+- `UFFXActorAnimationComponent`: plays the clips on `TargetMesh` through `SourceSkeleton` (default FFX) and
+  `Retargeter` (empty copies by bone name). `FFXRetargetSourceCheck` first checks the retargeter's root and
+  chain bones exist on the built skeleton, or it logs every miss and plays nothing. In the editor the same
+  check runs on the Blueprint's template and in data validation, against the dump of every model the
+  ReplacementMap replaces with it (`FFXActorAnimationValidation`).
+
+### Skeleton profiles
+
+`UFFXSkeletonProfile` (C++ subclass, run on its CDO) turns an `FFFXModelSkeleton` into an
+`FFFXSourceSkeleton` once per model: per bone a name, parent, rest and the joint it follows, optionally
+positioned on one joint and turned as another (fused bones); a bone following no joint holds its parent's
+pose (pads). `FFFXSourceSkeleton::Build` validates the result (one root, parents first, unique names, joints
+in range) and stands the rest on the floor: NPC rigs put the hips at the origin with the legs through the
+floor and their clips lift the root, which floated retargeted targets. Shipped: **FFX** (every joint as
+`SkeletonNode_N`, any model), **Humanoid**, **Doll** (Lulu's dolls w051-053/056 under humanoid names; fails
+on w054/w055).
+
+### Humanoid labelling
+
+All humanoids share one core, but joint numbering and branch order differ, so labels come from structure.
+FFX was rigged in Softimage: chains are root → bones → effector, the next root under the effector. No file
+keeps the roles, but CHRDATA rest does: a chain's first bone has rest translation 0, later bones lie along
+their parent's x, an effector has zero rotation at (length, 0, 0). NPC rigs are chains throughout, the HD
+party rigs only in places.
+
+`FFFXHumanoidLabels` tries `FFXChainHumanoidLabeller`, then `FFXJointHumanoidLabeller` (the joint walk,
+for Lulu c006/c106/c906 and HD Kimahri c104/c904). Prototype measurement on the 2026-10-22 dump: 222/224
+NPCs, 32/32 party; where both label, every label agrees. n250 (one-bone arms) and n297 (unskinned head)
+fail.
+
+- Pelvis = deepest joint above every weighted joint; its upper limb reaches highest (Y-down).
+- Spine up to the split three limbs leave; neck = the limb reaching highest; head = last weighted joint
+  before hair or a collar splits off.
+- Arms = clavicle, upper, fore, hand chains; the hand continues the arm's direction (props branch at an
+  angle). Robed NPC arms end at the forearm.
+- NPC hands end in one tip chain (`ffx_mitten_*`, the whole hand's curl). Party fingers: of three roots
+  the thumb is the most forward (-z); of five, the root farthest from its nearest neighbour. A finger's
+  segments are every joint down its line.
+- Legs = two-bone chains a foot chain or tip hangs from (skirts and coat panels are leaf chains).
+- Left is +x for a body facing -z; every real foot points -z, and the toe is checked.
+
+The Humanoid profile's canonical skeleton: labelled joints plus every unlabelled skinned joint under its
+FFX name (Tidus's forearm-twist helpers turn 32-58° in his clips). Pads fill what a rig lacks (`ffx_neck_01`
+above the head, robed hands, finger segments, toes; two identity pads above `ffx_spine_02` keep the spine
+chain one-to-one with the MetaHuman's).
+
+- **Pelvis fuse**: FFX's pelvis (SkeletonNode_1) only translates; the body's turn is on a hips joint
+  (c001 SN75) at the same spot. `ffx_pelvis` sits on the leg split, follows the pelvis and turns with the
+  hips, because the MetaHuman pelvis parents spine and thighs. FFX pelvises sit 14-18 cm above the leg
+  split, which made a proportion-matched MetaHuman cover ~0.86 of the hip travel.
+- **Hand roll**: every party member binds the index straight forward of the middle except Wakka (90° off,
+  his clips roll it back), so the profile rolls each fingered hand's rest until index-from-middle points
+  forward.
+- **Mitten fingers** start at the knuckle line: `ffx_index_01`/`ffx_middle_01` follow the mitten at the
+  hand's end, `_02` its effector, resting straight with only the mitten's twist.
+- **Pose taste is not the profile's job** (settled): joint lines are not the visible pose, and
+  straightening NPC elbows and wrists by them bent the MetaHuman's wrists. Hand flare and mitten curl belong
+  in a per-family retargeter (`IK_FFX_NPC_Retargeter`).
+
+One IK rig on the canonical names (`/Game/FFX/Retargeting/IK_FFX_Humanoid`, hand-edited) serves every
+humanoid: the source side only resolves chain start and end bones (`FRetargeterBoneChains::Initialize`).
+
+## Editor
+
+### FFX source library
+
+Editor only (`Private/CharacterSource/`). After the asset registry's initial scan, and two seconds after the
+extract folder last changed, it generates in memory under `/Game/FFXSource/<kind>/<model>/`, per mounted
+model:
+
+- `SKM_<model>` + `SK_<model>`: the profile's skeleton wearing FFX's mesh, untextured. Vertex blocks are
+  recognised by shape (five layouts across the dump: position and normal first, weights then skin-bone slots
+  last). Each FFX joint's weights move to the bone that carries it (`FFFXSourcePoseMapper::GetBoneByFfxJoint`).
+  FFX's index order is already UE's front-facing winding.
+- Every dumped clip it or a related model owns, as `<Bank>/AS_<model>_<motion>`, keyed one per FFX frame
+  plus a looping copy of frame 0. Names come from `motion/motion_names.tsv`; others are `AS_<model>_clip<i>`.
+  Clips are rebuilt only when a dump file's CRC changes.
+
+Nothing is saved: `/Game/FFXSource` is on AssetTools' writable-folder deny list and every package stays
+clean; commandlets skip generation. The deny list hides a mesh's **Create** submenu, so right-click a source
+mesh > **Create IK Rig...** (`FFXSourceMeshActions`) makes a rig outside the library with the profile's
+retarget chains (`UFFXSkeletonProfile::GetRigChains`).
+
+**Mounting**: Editor Preferences > Plugins > FFX Bridge > Library Mounts (per user, empty by default), edited
+from the **FFX Actors** tab (`SFFXSourceCatalog`): every dumped model by kind, a mount checkbox with a profile
+picker (default from `FFXSourceDefaultProfile`'s manual table), and an actor-replacement checkbox with a
+Blueprint checklist (`FFXReplacedByMenu`). Unchecking keeps the entry, disabled.
+
+**One skeleton per model** (`FFFXModelSkeleton`, read by `FFFXSkeletonFile`): its joints are the CHRDATA bones,
+every bone the clips drive (c001: 136, its mesh carries 79). Each joint has `RestLocal` (CHRDATA rest,
+`FFXBoneLocal`) and `BindLocal` (the skinned mesh's bind where one carries it, else rest; m009's differ by up
+to 11 units). A rigid mesh rides the bone of the last part placing it, 100% weighted, so props and weapons
+play clips like skinned meshes. Editor and runtime parse the same FXSK. Refused: m130 (a second mesh skinned
+to `SkeletonNode2_N`), c999 (mesh and CHRDATA parents disagree), s031 (meshes no part places).
+
+**IK rigs on source meshes** (`FFXSourceRigs`): a rig saves its preview mesh's names, parents, poses and a hard
+pointer, none editor-only, so a rig on a library mesh would ship FFX's bind pose. Before saving, a rig previewing
+`/Game/FFXSource` gets identity poses and no pointer; the copy is refilled on load, after saving and after each
+library refresh. Writes go straight to the copy, because `UIKRigController::SetSkeletalMesh` `check()`s solver
+and goal bones against it. Retargeting never reads a source rig's copy.
+
+### Dump
+
+The **Dump Actors** toolbar button asks the running game over `FFX_UE5_DevDump` (layout 1, `FFXSourceDumpClient` ↔
+`DevDumpChannel`):
+
+- Every model-owned bank of every model, read from disk into `motion/` with `motion_names.tsv`.
+- Every model's cluster loaded with the vertex capture armed (`ModelSkeletonDump`, one model per update) into
+  `skeletons/chr_<kind>_<model>.fxsk` (FXSK v4: model id, CHRDATA from disk, meshes with each segment's
+  `m_modeIndex`; skinned meshes first).
+- `loadPCluster` returns null for a cluster FFX already holds, so its geometry is read back from the GPU
+  (`GpuBufferReadback`): the game thread AddRefs the buffers, and the copies run inside FFX's next
+  `DrawIndexed`, where FFX already owns the immediate context.
+- Each half writes `<folder>.partial/`, then replaces the folder. Room event groups and `regmot` aren't dumped.

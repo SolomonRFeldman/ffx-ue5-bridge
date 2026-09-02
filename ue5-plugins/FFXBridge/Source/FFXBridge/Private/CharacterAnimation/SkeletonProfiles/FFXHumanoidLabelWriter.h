@@ -1,0 +1,44 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class FFFXHumanoidShape;
+
+// Bot: One labelling attempt's canonical labels (name -> FFX joint) and the reason it failed, with the
+// parts every humanoid rig labels the same way.
+class FFFXHumanoidLabelWriter
+{
+public:
+    // Bot: Fingers are the first split on an arm where every branch is at most this many weighted joints,
+    // and a finger has at most this many segments.
+    static constexpr int32 MaxFingerJoints = 3;
+
+    FFFXHumanoidLabelWriter(const FFFXHumanoidShape& InShape, TMap<FName, int32>& InLabels, FString& InError)
+        : Shape(InShape), Labels(InLabels), Error(InError) {}
+
+    void Add(const FString& Label, int32 Joint) { Labels.Add(FName(*Label), Joint); }
+    void AddNumbered(const TCHAR* Prefix, const TArray<int32>& Joints, const TCHAR* Side);
+
+    bool Expect(int32 Count, int32 Found, const TCHAR* What);
+    bool AtLeast(int32 Count, int32 Found, const TCHAR* What);
+    bool Fail(const FString& Reason);
+
+    // Bot: ffx_root, the one root of the skinned body, and ffx_pelvis, the deepest joint above every
+    // weighted joint, which carries hip height.
+    bool RootAndPelvis(int32& OutPelvis);
+
+    // Bot: Three roots are a thumb, an index and one mitten for the other three (ffx_middle), as the party
+    // binds them; five are a thumb to a pinky, the rest ordered by distance from the thumb. A finger's
+    // segments are every joint down its line, weighted or not, so both hands label the same bones.
+    bool Fingers(TArray<int32> Roots, const TCHAR* Side);
+
+    const FFFXHumanoidShape& Shape;
+
+private:
+    // Bot: Of five, the root standing farthest from its nearest neighbour (holds for a hand bound rolled,
+    // as Auron's coat arm is); of three, which space evenly, the most forward (-z).
+    int32 FindThumb(const TArray<int32>& Roots) const;
+
+    TMap<FName, int32>& Labels;
+    FString& Error;
+};

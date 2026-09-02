@@ -31,6 +31,26 @@ bool FFXSharedMemoryChannel::Open(const TCHAR* Name, int32 Size, bool bWritable)
 #endif
 }
 
+bool FFXSharedMemoryChannel::OpenExisting(const TCHAR* Name, int32 Size)
+{
+#if PLATFORM_WINDOWS
+    Handle = OpenFileMappingW(FILE_MAP_READ, false, Name);
+    if (!Handle) return false;
+
+    MappedPtr = MapViewOfFile(Handle, FILE_MAP_READ, 0, 0, Size);
+    if (!MappedPtr)
+    {
+        CloseHandle(Handle);
+        Handle = nullptr;
+        return false;
+    }
+
+    return true;
+#else
+    return false;
+#endif
+}
+
 void FFXSharedMemoryChannel::Close()
 {
 #if PLATFORM_WINDOWS

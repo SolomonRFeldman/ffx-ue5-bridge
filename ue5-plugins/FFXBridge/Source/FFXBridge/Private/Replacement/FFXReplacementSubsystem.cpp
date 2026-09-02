@@ -3,6 +3,7 @@
 #include "Replacement/FFXReplacementMap.h"
 
 #if WITH_EDITOR
+#include "Algo/Count.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
@@ -43,9 +44,16 @@ void UFFXReplacementSubsystem::Publish()
                 Union.AddUnique(TPair<FString, FString>(Replacement.LevelName, ShapeName));
             }
         }
+
+        // Bot: An empty shape name tells the mod to match every shape in the model.
+        for (const FFFXActorReplacement& Replacement : Current->ActorReplacements)
+        {
+            if (Replacement.bEnabled) Union.AddUnique(TPair<FString, FString>(Replacement.Model, FString()));
+        }
     }
 
     Channel.Publish(Union);
+    ++Revision;
 }
 
 #if WITH_EDITOR
@@ -135,6 +143,76 @@ TArray<FString> UFFXReplacementSubsystem::ReplacementNames(const FString& LevelN
         }
     }
     return Names;
+}
+
+void UFFXReplacementSubsystem::SetActorReplacementsEnabled(const FString& Model, bool bEnabled)
+{
+    UFFXReplacementMap* Target = bEnabled ? GetOrCreateMap() : GetMap();
+    if (!Target) return;
+
+    bool bChanged = false;
+    for (FFFXActorReplacement& Entry : Target->ActorReplacements)
+    {
+        if (Entry.Model != Model || Entry.bEnabled == bEnabled) continue;
+        Entry.bEnabled = bEnabled;
+        bChanged = true;
+    }
+    if (bEnabled && !Target->ActorReplacements.ContainsByPredicate([&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model; }))
+    {
+        Target->ActorReplacements.AddDefaulted_GetRef().Model = Model;
+        bChanged = true;
+    }
+    if (!bChanged) return;
+
+    SaveMap();
+    Publish();
+}
+
+void UFFXReplacementSubsystem::AddActorReplacedBy(const FString& Model, const TSoftClassPtr<AActor>& ReplacedBy)
+{
+    UFFXReplacementMap* Target = GetOrCreateMap();
+    if (!Target) return;
+
+    TArray<FFFXActorReplacement>& Entries = Target->ActorReplacements;
+    if (Entries.ContainsByPredicate([&](const FFFXActorReplacement& Entry) { return Entry.Model == Model && Entry.ReplacedBy == ReplacedBy; })) return;
+
+    if (FFFXActorReplacement* Empty = Entries.FindByPredicate([&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model && Entry.ReplacedBy.IsNull(); }))
+    {
+        Empty->ReplacedBy = ReplacedBy;
+    }
+    else
+    {
+        const bool bAnyOfModel = Entries.ContainsByPredicate([&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model; });
+        const bool bAnyEnabled = Entries.ContainsByPredicate([&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model && Entry.bEnabled; });
+        FFFXActorReplacement& Added = Entries.AddDefaulted_GetRef();
+        Added.Model      = Model;
+        Added.ReplacedBy = ReplacedBy;
+        Added.bEnabled   = !bAnyOfModel || bAnyEnabled;
+    }
+
+    SaveMap();
+    Publish();
+}
+
+void UFFXReplacementSubsystem::RemoveActorReplacedBy(const FString& Model, const TSoftClassPtr<AActor>& ReplacedBy)
+{
+    UFFXReplacementMap* Target = GetMap();
+    if (!Target) return;
+
+    TArray<FFFXActorReplacement>& Entries = Target->ActorReplacements;
+    bool bChanged = false;
+    for (int32 Index = Entries.Num() - 1; Index >= 0; --Index)
+    {
+        if (Entries[Index].Model != Model || Entries[Index].ReplacedBy != ReplacedBy) continue;
+        const int32 OfModel = Algo::CountIf(Entries, [&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model; });
+        if (OfModel > 1) Entries.RemoveAt(Index);
+        else             Entries[Index].ReplacedBy.Reset();
+        bChanged = true;
+    }
+    if (!bChanged) return;
+
+    SaveMap();
+    Publish();
 }
 
 UFFXReplacementMap* UFFXReplacementSubsystem::GetOrCreateMap()

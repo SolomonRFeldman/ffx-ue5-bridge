@@ -1,14 +1,6 @@
-using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-
-using Windows.Win32.Foundation;
-using Windows.Win32.Graphics.Direct3D11;
 
 using Fahrenheit;
-
-using static FfxUe5.NativePointer;
 
 namespace FfxUe5;
 
@@ -49,8 +41,6 @@ internal sealed unsafe class ClusterGeometryExtractor
     private const int BlockAttrStride       = 0x00; // PDataBlockBase.m_stride
     private const int BlockElemCount        = 0x04; // PDataBlockBase.m_elementCount
     private const int BlockBuffersMu        = 0x1C; // &m_buffers.m_u
-    private const int InstanceMeshOffset    = 0x00; // PMeshInstance.m_mesh
-    private const int InstanceNameOffset    = 0x2C; // PMeshInstance.m_name
 
     private const int PositionStride = 12;
     private const int NormalStride   = 12;
@@ -58,64 +48,37 @@ internal sealed unsafe class ClusterGeometryExtractor
     private const int UvStride       = 8;
     private const int IndexStride    = 2;
 
-    private readonly FhLogger      _logger;
-    private readonly PhyreLayout   _layout;
-    private readonly ClusterLoader _loader;
-
-    private readonly object _captureLock = new();
-    private bool _captureArmed;
-    private readonly List<(byte[] Data, nint OutSlot)> _captured = new();
-
-    private ID3D11Device* _device;
-    private bool _hookInstalled;
+    private readonly FhLogger            _logger;
+    private readonly PhyreLayout         _layout;
+    private readonly ClusterLoader       _loader;
+    private readonly VertexBufferCapture _capture;
 
     public ClusterGeometryExtractor(FhLogger logger)
     {
-        _logger = logger;
-        _layout = new PhyreLayout(logger);
-        _loader = new ClusterLoader(logger);
+        _logger  = logger;
+        _layout  = new PhyreLayout(logger);
+        _loader  = new ClusterLoader(logger);
+        _capture = new VertexBufferCapture(logger);
     }
 
-    public void OnPlatformBound(FhModule owner, nint device)
-    {
-        _device = (ID3D11Device*)device;
-
-        _hookInstalled = FfxD3D11Calls.D3D11_ID3D11Device_CreateBuffer(_device).hook(owner, h_create_buffer);
-
-        if (!_hookInstalled) _logger.Warning("[level-extract] CreateBuffer hook failed; extraction unavailable.");
-    }
+    public void OnPlatformBound(FhModule owner, nint device) => _capture.OnPlatformBound(owner, device);
 
     public LevelExtractResult Extract(string clusterPath, out List<ExtractedObject> objects)
     {
         objects = new List<ExtractedObject>();
 
-        if (_device == null || !_hookInstalled) return LevelExtractResult.NotReady;
+        if (!_capture.IsReady) return LevelExtractResult.NotReady;
 
-        lock (_captureLock)
-        {
-            _captured.Clear();
-            _captureArmed = true;
-        }
-
+        _capture.Arm();
         nint cluster = _loader.Load(clusterPath);
-
-        Dictionary<nint, byte[]> bufferBySlot = new();
-        lock (_captureLock)
-        {
-            _captureArmed = false;
-            foreach ((byte[] data, nint slot) in _captured)
-            {
-                if (slot != 0) bufferBySlot[slot] = data;
-            }
-            _captured.Clear();
-        }
+        Dictionary<nint, byte[]> bufferBySlot = _capture.Collect();
 
         if (cluster == 0) return LevelExtractResult.NoData;
 
         try
         {
             IReadOnlyList<nint> members = FhApi.Clusters.objects_of(clusterPath);
-            List<(nint Mesh, string Name)> instances = FindMeshInstances(members);
+            List<(nint Mesh, string Name)> instances = ClusterMeshInstances.Find(members);
 
             Dictionary<nint, List<ExtractedSegment>> segmentsByMesh = new();
             foreach ((nint mesh, string name) in instances)
@@ -137,33 +100,6 @@ internal sealed unsafe class ClusterGeometryExtractor
         {
             _loader.Release(cluster);
         }
-    }
-
-    // Bot: The cluster map registers both PMesh and PMeshInstance objects in one list. An instance is
-    // any member whose +0x00 points at another member: a PMesh's own +0x00 is a PArray count word, so
-    // it can never collide with a member pointer.
-    private List<(nint Mesh, string Name)> FindMeshInstances(IReadOnlyList<nint> members)
-    {
-        HashSet<nint> memberSet = new(members);
-        List<(nint Mesh, string Name)> instances = new();
-
-        foreach (nint member in members)
-        {
-            if (!IsPlausible(member)) continue;
-
-            nint mesh = *(nint*)(member + InstanceMeshOffset);
-            if (!memberSet.Contains(mesh)) continue;
-
-            instances.Add((mesh, ReadName(member)));
-        }
-
-        return instances;
-    }
-
-    private static string ReadName(nint instance)
-    {
-        nint buffer = *(nint*)(instance + InstanceNameOffset);
-        return buffer == 0 ? string.Empty : Marshal.PtrToStringAnsi(buffer) ?? string.Empty;
     }
 
     private List<ExtractedSegment> ExtractSegments(nint mesh, Dictionary<nint, byte[]> bufferBySlot)
@@ -241,31 +177,5 @@ internal sealed unsafe class ClusterGeometryExtractor
         }
 
         return result;
-    }
-
-    [UnmanagedCallConv(CallConvs = [ typeof(CallConvStdcall) ])]
-    private HRESULT h_create_buffer(
-        ID3D11Device*           device,
-        D3D11_BUFFER_DESC*      desc,
-        D3D11_SUBRESOURCE_DATA* initialData,
-        ID3D11Buffer**          buffer)
-    {
-        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateBuffer(device)
-            .chain_from(h_create_buffer)
-            .fnptr!(device, desc, initialData, buffer);
-
-        if (hr == HRESULT.S_OK && desc != null && initialData != null && initialData->pSysMem != null)
-        {
-            lock (_captureLock)
-            {
-                if (_captureArmed)
-                {
-                    byte[] data = new ReadOnlySpan<byte>(initialData->pSysMem, (int)desc->ByteWidth).ToArray();
-                    _captured.Add((data, (nint)buffer));
-                }
-            }
-        }
-
-        return hr;
     }
 }

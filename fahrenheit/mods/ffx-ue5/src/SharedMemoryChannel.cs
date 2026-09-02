@@ -40,9 +40,13 @@ internal sealed class SharedMemoryChannel
 
     public void WriteInt16(int offset, short value) => _accessor?.Write(offset, value);
 
+    public void WriteUInt16(int offset, ushort value) => _accessor?.Write(offset, value);
+
     public void WriteUInt32(int offset, uint value) => _accessor?.Write(offset, value);
 
     public void WriteSingle(int offset, float value) => _accessor?.Write(offset, value);
+
+    public void WriteStruct<T>(int offset, ref T value) where T : struct => _accessor?.Write(offset, ref value);
 
     public void WriteBytes(int offset, byte[] data, int count) => _accessor?.WriteArray(offset, data, 0, count);
 }

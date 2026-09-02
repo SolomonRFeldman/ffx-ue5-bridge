@@ -19,6 +19,8 @@ public class FFXBridge : ModuleRules
             "MeshDescription",
             "StaticMeshDescription",
             "PhysicsCore",
+            "IKRig",
+            "DeveloperSettings",
         });
 
         // Bot: The effect pass builds its own PSOs and reads scene textures.
@@ -28,7 +30,8 @@ public class FFXBridge : ModuleRules
             "AssetRegistry",
         });
 
-        // Bot: level creation (duplicating the SceneTemplate level) and proxy import are editor-only.
+        // Bot: level creation (duplicating the SceneTemplate level), proxy import and the FFX source
+        // library are editor-only.
         if (Target.bBuildEditor)
         {
             PrivateDependencyModuleNames.AddRange(new string[]
@@ -38,6 +41,13 @@ public class FFXBridge : ModuleRules
                 "ToolMenus",
                 "Slate",
                 "SlateCore",
+                "AnimationCore",
+                "ContentBrowser",
+                "DirectoryWatcher",
+                "IKRigEditor",
+                "PropertyEditor",
+                "SkeletalMeshDescription",
+                "SkeletalMeshUtilitiesCommon",
             });
         }
 

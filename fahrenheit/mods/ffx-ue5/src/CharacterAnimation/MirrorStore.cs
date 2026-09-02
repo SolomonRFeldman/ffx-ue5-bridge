@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.IO.MemoryMappedFiles;
+using System.Text;
+
+using Fahrenheit;
+
+namespace FfxUe5;
+
+// Bot: Keyed payloads in shared memory for the plugin's FFXMirrorStore.h. Each payload has its own section
+// {store}_{session}_p{id}; a directory of every key, replaced whole on Commit, names the current ones.
+internal sealed class MirrorStore
+{
+    private const uint LayoutVersion = 2;
+
+    private const int OffEntryCount = 0;
+    private const int OffEntries    = 16;
+
+    private const int EntryStride      = 64;
+    private const int EntryPayloadId   = 0;
+    private const int EntryLength      = 4;
+    private const int EntryKeyLength   = 8;
+    private const int EntryKey         = 9;
+    private const int EntryKeyCapacity = EntryStride - EntryKey;
+
+    private sealed record Payload(uint Id, int Length, byte[] Key, MemoryMappedFile Section);
+
+    private readonly string                      _name;
+    private readonly GenerationalSection         _directory;
+    private readonly Dictionary<string, Payload> _payloads = new();
+    private readonly List<MemoryMappedFile>      _unlisted = new();
+
+    private uint _lastPayloadId;
+    private bool _changed;
+
+    public MirrorStore(string name)
+    {
+        _name      = name;
+        _directory = new GenerationalSection(name, LayoutVersion);
+    }
+
+    public bool IsOpen => _directory.IsOpen;
+
+    // Bot: Commits the empty directory, so the plugin learns of the restart before the first payload.
+    public void Open(FhLogger logger)
+    {
+        _directory.Open(logger);
+        if (!_directory.IsOpen) return;
+
+        _changed = true;
+        Commit();
+    }
+
+    public void Publish(string key, byte[] payload)
+    {
+        byte[] keyBytes = Encoding.ASCII.GetBytes(key);
+        if (keyBytes.Length > EntryKeyCapacity) throw new ArgumentException($"{_name} key {key} exceeds {EntryKeyCapacity} bytes");
+
+        uint id = ++_lastPayloadId;
+        MemoryMappedFile section = MemoryMappedFile.CreateNew($"{_name}_{_directory.Session}_p{id}", payload.Length);
+        using (MemoryMappedViewAccessor view = section.CreateViewAccessor(0, payload.Length, MemoryMappedFileAccess.ReadWrite))
+        {
+            view.WriteArray(0, payload, 0, payload.Length);
+        }
+
+        Unlist(key);
+        _payloads[key] = new Payload(id, payload.Length, keyBytes, section);
+        _changed = true;
+    }
+
+    public void Withdraw(string key)
+    {
+        if (Unlist(key)) _changed = true;
+    }
+
+    // Bot: Lists the payloads as they now stand in a new directory, then frees those it no longer lists.
+    public void Commit()
+    {
+        if (!_changed) return;
+        _changed = false;
+
+        _directory.Replace(OffEntries + _payloads.Count * EntryStride);
+        _directory.WriteUInt32(OffEntryCount, (uint)_payloads.Count);
+
+        int at = OffEntries;
+        foreach (Payload payload in _payloads.Values)
+        {
+            _directory.WriteUInt32(at + EntryPayloadId, payload.Id);
+            _directory.WriteUInt32(at + EntryLength,    (uint)payload.Length);
+            _directory.WriteByte  (at + EntryKeyLength, (byte)payload.Key.Length);
+            _directory.WriteBytes (at + EntryKey, payload.Key, payload.Key.Length);
+            at += EntryStride;
+        }
+
+        _directory.Publish();
+
+        foreach (MemoryMappedFile section in _unlisted) section.Dispose();
+        _unlisted.Clear();
+    }
+
+    private bool Unlist(string key)
+    {
+        if (!_payloads.Remove(key, out Payload? payload)) return false;
+
+        _unlisted.Add(payload.Section);
+        return true;
+    }
+}

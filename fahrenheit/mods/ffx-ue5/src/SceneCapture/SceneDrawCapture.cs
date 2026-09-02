@@ -44,6 +44,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneFramePublisher _publisher;
     private readonly CameraLatchChannel _cameraLatch;
     private readonly ScreenFilterStateChannel _filterState = new();
+    private readonly ActorPlacementChannel _actorPlacement = new();
     private readonly ScreenShaderCapture _screenShaders;
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
@@ -88,6 +89,7 @@ internal sealed unsafe class SceneDrawCapture
         _cameraLatch = new CameraLatchChannel(_shadow, logger);
         _screenShaders = new ScreenShaderCapture(_pipeline, _shadow);
         _filterState.Open(logger);
+        _actorPlacement.Open(logger);
     }
 
     // Bot: Game-function hooks install at load rather than when the device appears.
@@ -349,6 +351,7 @@ internal sealed unsafe class SceneDrawCapture
         PublishBackdropCamera();
         _cameraLatch.PublishAtPresent();
         _filterState.Publish(_cameraLatch.CurrentFrameId, _screenShaders.Take());
+        _actorPlacement.Publish(_cameraLatch.CurrentFrameId);
 
         _mirror.Publish(deviceContext, _cameraLatch.CurrentFrameId);
         _publisher.Publish(deviceContext, _records, _appendOffset);
