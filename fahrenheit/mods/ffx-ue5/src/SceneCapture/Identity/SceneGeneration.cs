@@ -10,7 +10,7 @@ namespace FfxUe5;
 internal sealed unsafe class SceneGeneration
 {
     // Bot: Phyre::PCluster::ClusterManager::releasePCluster. __thiscall; Fahrenheit's own hook chains.
-    private const int ReleaseClusterRva = 0x29BEF0;
+    private const int ReleaseClusterRva = 0x29BDB0;
 
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
     private delegate void d_ReleaseCluster(nint ptrThis, nint ptrCluster);
@@ -43,8 +43,8 @@ internal sealed unsafe class SceneGeneration
     /// <summary>Bot: Forces a bump next frame.</summary>
     public void Bump() => _released = true;
 
-    private static FhMethodHandle<d_ReleaseCluster> Handle
-        => new(new FhMethodLocation("FFX.exe", ReleaseClusterRva));
+    private static FhCallHandle<d_ReleaseCluster> Handle
+        => new(new FhCallLocation("FFX.exe", ReleaseClusterRva));
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvThiscall) ])]
     private void h_release_cluster(nint ptrThis, nint ptrCluster)

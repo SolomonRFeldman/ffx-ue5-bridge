@@ -20,8 +20,8 @@ internal sealed unsafe class TextureAssetPaths
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
     private delegate nint d_StreamFileCtor(nint self, nint path, bool readOnly, uint p3, uint p4, bool p5);
 
-    private static FhMethodHandle<d_StreamFileCtor> StreamFileCtor
-        => new(new FhMethodLocation("FFX.exe", 0x207D80));
+    private static FhCallHandle<d_StreamFileCtor> StreamFileCtor
+        => new(new FhCallLocation("FFX.exe", 0x207BC0));
 
     // FUN_006A3CA0 binds up to four textures per element - TextureSampler, TextureSamplerState,
     // TargetTexture, CCTexture - and sets CCTexture first on one path, so an element's own art is not

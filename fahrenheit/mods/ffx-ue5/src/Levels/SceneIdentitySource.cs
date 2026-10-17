@@ -17,15 +17,15 @@ internal sealed unsafe class SceneIdentitySource
     private const nint ADDR_LEVEL_OBJECT = 0x8CB9D8;
     private const nint LEVEL_NAME        = 0xFAF0;
 
-    private const nint ADDR_ATEL_GET_SAVE_DIC_NAME = 0x46C3C0;
+    private const nint ADDR_ATEL_GET_SAVE_DIC_NAME = 0x46C430;
 
     private const int DisplayNameCapacity = 256;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate byte* d_atel_get_save_dic_name(ushort dic_index, uint mode);
 
-    private static FhMethodHandle<d_atel_get_save_dic_name> AtelGetSaveDicName
-        => new(new FhMethodLocation("FFX.exe", ADDR_ATEL_GET_SAVE_DIC_NAME));
+    private static FhCallHandle<d_atel_get_save_dic_name> AtelGetSaveDicName
+        => new(new FhCallLocation("FFX.exe", ADDR_ATEL_GET_SAVE_DIC_NAME));
 
     private readonly FhLogger _logger;
 

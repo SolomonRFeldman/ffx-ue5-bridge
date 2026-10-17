@@ -25,17 +25,17 @@ namespace FfxUe5;
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
 public sealed unsafe class FfxInputDriverModule : FhModule
 {
-    // FFX.exe+0x22D700 (__thiscall void(this) - verified via disassembly: this arrives in ECX,
+    // FFX.exe+0x22D550 (__thiscall void(this) - verified via disassembly: this arrives in ECX,
     // plain RET with no stack args).
-    private const nint OFFSET_PAD_DISPATCH = 0x22D700;
+    private const nint OFFSET_PAD_DISPATCH = 0x22D550;
 
     // Ghidra-static addresses of Phyre::PFramework::PInputDevicePadDirectInput::vftable and
     // ...PInputDevicePadXInput::vftable (found as literal immediates in FUN_006242a0's
     // disassembly), converted to RVA (static - 0x400000) and resolved to the runtime,
     // relocation-safe address via FhUtil.ptr_at (FhEnvironment.BaseAddr itself is internal to
     // Fahrenheit's own assembly, so it isn't directly usable from a mod).
-    private static readonly nint _vftableDirectInputPad = (nint)FhUtil.ptr_at<byte>(0x73FF88);
-    private static readonly nint _vftableXInputPad = (nint)FhUtil.ptr_at<byte>(0x73FFA4);
+    private static readonly nint _vftableDirectInputPad = (nint)FhUtil.ptr_at<byte>(0x73FF80);
+    private static readonly nint _vftableXInputPad = (nint)FhUtil.ptr_at<byte>(0x73FF9C);
 
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
     private delegate void d_PadDispatch(nint this_);
@@ -48,7 +48,7 @@ public sealed unsafe class FfxInputDriverModule : FhModule
             return true;
         }
 
-        var handle = new FhMethodHandle<d_PadDispatch>(new FhMethodLocation("FFX.exe", OFFSET_PAD_DISPATCH));
+        var handle = new FhCallHandle<d_PadDispatch>(new FhCallLocation("FFX.exe", OFFSET_PAD_DISPATCH));
         if (!handle.hook(this, h_pad_dispatch))
             _logger.Warning("Failed to hook pad dispatch; input driving disabled.");
 
@@ -61,7 +61,7 @@ public sealed unsafe class FfxInputDriverModule : FhModule
         if (vftable == _vftableDirectInputPad || vftable == _vftableXInputPad)
             FfxInput.Apply(this_);
 
-        var handle = new FhMethodHandle<d_PadDispatch>(new FhMethodLocation("FFX.exe", OFFSET_PAD_DISPATCH));
+        var handle = new FhCallHandle<d_PadDispatch>(new FhCallLocation("FFX.exe", OFFSET_PAD_DISPATCH));
         handle.chain_from(h_pad_dispatch).fnptr!(this_);
     }
 }

@@ -12,7 +12,7 @@ namespace FfxUe5;
 internal sealed unsafe class MeshIdentityTracker
 {
     // Bot: Phyre::PRendering::PRendererBase::renderMeshInstance. __thiscall, verified by RET 0x10.
-    private const int RenderMeshInstanceRva = 0x1B9C30;
+    private const int RenderMeshInstanceRva = 0x1B9A90;
 
     private const int MeshOffset = 0x00;   // PMeshInstance::m_mesh
     private const int NameOffset = 0x2C;   // PMeshInstance::m_name
@@ -38,8 +38,8 @@ internal sealed unsafe class MeshIdentityTracker
         return false;
     }
 
-    private static FhMethodHandle<d_RenderMeshInstance> Handle
-        => new(new FhMethodLocation("FFX.exe", RenderMeshInstanceRva));
+    private static FhCallHandle<d_RenderMeshInstance> Handle
+        => new(new FhCallLocation("FFX.exe", RenderMeshInstanceRva));
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvThiscall) ])]
     private void h_render_mesh_instance(

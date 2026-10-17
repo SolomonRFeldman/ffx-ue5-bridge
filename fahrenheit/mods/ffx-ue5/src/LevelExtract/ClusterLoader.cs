@@ -11,10 +11,10 @@ internal sealed unsafe class ClusterLoader
 {
     // Bot: ClusterManager::loadPCluster / releasePCluster (__thiscall) and PApplication::FixupClusters
     // (cdecl), plus the ClusterManager global. RVAs shared with fahrenheit-src call.cs / peloader.cs.
-    private const int  LoadClusterRva    = 0x29BA80;
-    private const int  ReleaseClusterRva = 0x29BEF0;
-    private const int  FixupClustersRva  = 0x223740;
-    private const nint AddrClusterMgr    = 0x8CCA44;
+    private const int  LoadClusterRva    = 0x29B940;
+    private const int  ReleaseClusterRva = 0x29BDB0;
+    private const int  FixupClustersRva  = 0x223580;
+    private const nint AddrClusterMgr    = 0x8CCA4C;
 
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
     private delegate nint d_LoadPCluster(nint self, byte* pathUtf8);
@@ -25,14 +25,14 @@ internal sealed unsafe class ClusterLoader
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int d_FixupClusters(nint* clusters, int count);
 
-    private static FhMethodHandle<d_LoadPCluster> LoadPCluster
-        => new(new FhMethodLocation("FFX.exe", LoadClusterRva));
+    private static FhCallHandle<d_LoadPCluster> LoadPCluster
+        => new(new FhCallLocation("FFX.exe", LoadClusterRva));
 
-    private static FhMethodHandle<d_ReleasePCluster> ReleasePCluster
-        => new(new FhMethodLocation("FFX.exe", ReleaseClusterRva));
+    private static FhCallHandle<d_ReleasePCluster> ReleasePCluster
+        => new(new FhCallLocation("FFX.exe", ReleaseClusterRva));
 
-    private static FhMethodHandle<d_FixupClusters> FixupClusters
-        => new(new FhMethodLocation("FFX.exe", FixupClustersRva));
+    private static FhCallHandle<d_FixupClusters> FixupClusters
+        => new(new FhCallLocation("FFX.exe", FixupClustersRva));
 
     private readonly FhLogger _logger;
 
