@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using Fahrenheit;
@@ -37,6 +38,12 @@ public sealed unsafe class FfxInputDriverModule : FhModule
     private static readonly nint _vftableDirectInputPad = (nint)FhUtil.ptr_at<byte>(0x73FF80);
     private static readonly nint _vftableXInputPad = (nint)FhUtil.ptr_at<byte>(0x73FF9C);
 
+    // Bot: The HWND every Phyre DirectInput device was given in SetCooperativeLevel (DAT_00cc9ce8).
+    private static readonly nint* _cooperativeWindow = (nint*)FhUtil.ptr_at<byte>(0x8C9CE8);
+
+    private const int OffsetDPadUp   = 0x3A4;
+    private const int DPadDirections = 4;
+
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
     private delegate void d_PadDispatch(nint this_);
 
@@ -58,10 +65,21 @@ public sealed unsafe class FfxInputDriverModule : FhModule
     private void h_pad_dispatch(nint this_)
     {
         nint vftable = *(nint*)this_;
+        if (vftable == _vftableDirectInputPad && GetForegroundWindow() != *_cooperativeWindow)
+            ClearDPad(this_);
+
         if (vftable == _vftableDirectInputPad || vftable == _vftableXInputPad)
             FfxInput.Apply(this_);
 
         var handle = new FhCallHandle<d_PadDispatch>(new FhCallLocation("FFX.exe", OFFSET_PAD_DISPATCH));
         handle.chain_from(h_pad_dispatch).fnptr!(this_);
     }
+
+    // Bot: Phyre's DirectInput pads are foreground-only, so their read fails while FFX is in the background, and
+    // FUN_0062d9d0 decodes the zeroed DIJOYSTATE2 anyway: POV 0 means 0 degrees, a held D-pad Up.
+    private static void ClearDPad(nint padObject)
+        => new Span<byte>((byte*)(padObject + OffsetDPadUp), DPadDirections).Clear();
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
 }
