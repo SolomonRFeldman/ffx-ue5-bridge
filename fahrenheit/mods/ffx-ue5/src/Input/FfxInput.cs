@@ -4,54 +4,43 @@ using System.Threading;
 
 namespace FfxUe5;
 
-/// <summary>
-///     Digital buttons on FFX's shared Phyre::PFramework pad object (offsets are relative to
-///     the pad object; see <see cref="FfxInputDriverModule"/> for how the object is reached).
-///     Verified against the XInput decode in FUN_0062dd50: each value is the byte offset the
-///     game writes a 0/1 press state into, cross-checked bit-for-bit against XINPUT_GAMEPAD's
-///     wButtons layout. The DirectInput path (FUN_0062db80) copies its first 16 raw button
-///     states into the same 0x398..0x3A7 range, then overwrites 0x3A4..0x3A7 with its POV-hat
-///     decode - so this layout holds regardless of which device class populated it.
-/// </summary>
-public enum FfxButton : ushort
+/// <summary>Bot: Phyre joypad button semantics.</summary>
+public enum FfxButton
 {
-    Square = 0x398,
-    Cross = 0x399,
-    Circle = 0x39A,
-    Triangle = 0x39B,
-    L1 = 0x39C,
-    R1 = 0x39D,
-    L2 = 0x39E,
-    R2 = 0x39F,
-    Select = 0x3A0,
-    Start = 0x3A1,
-    L3 = 0x3A2,
-    R3 = 0x3A3,
-    DPadUp = 0x3A4,
-    DPadRight = 0x3A5,
-    DPadDown = 0x3A6,
-    DPadLeft = 0x3A7,
+    Square = 0x0B,
+    Cross = 0x0C,
+    Circle = 0x0D,
+    Triangle = 0x0E,
+    L1 = 0x0F,
+    R1 = 0x10,
+    L2 = 0x11,
+    R2 = 0x12,
+    Select = 0x13,
+    Start = 0x14,
+    L3 = 0x15,
+    R3 = 0x16,
+    DPadUp = 0x17,
+    DPadRight = 0x18,
+    DPadDown = 0x19,
+    DPadLeft = 0x1A,
 }
 
-/// <summary>
-///     Analog stick axes on the same pad object. 0-255 range, a high Y value means "pushed down", 128 is neutral.
-///     A high X value means "pushed right".
-/// </summary>
-public enum FfxStickAxis : ushort
+/// <summary>Bot: Stick offsets on the input manager. Values are 0-255, 128 neutral, high Y is down.</summary>
+public enum FfxStickAxis
 {
-    LeftX = 0x370,
-    LeftY = 0x37C,
-    RightX = 0x374,
-    RightY = 0x380,
+    LeftX = 0x8C,
+    LeftY = 0x90,
+    RightX = 0x94,
+    RightY = 0x98,
 }
 
 /// <summary>
 ///     Public API for driving FFX's controller input, one frame at a time. Backed by
 ///     <see cref="FfxInputDriverModule"/>, which applies and clears whatever was set here the
-///     moment the game next polls its pad state - so <see cref="Press"/>/<see cref="SetAxis"/>
-///     only affect the very next poll. Call them again every frame to hold something down;
-///     simply not calling them is how you release. Safe to call from anywhere once the module
-///     has initialized.
+///     next time FFX's input manager commits a frame - so <see cref="Press"/>/<see cref="SetAxis"/>
+///     only affect that one poll. Call them again every frame to hold something down; simply not
+///     calling them is how you release. Works with or without a physical controller. Safe to call
+///     from anywhere once the module has initialized.
 /// </summary>
 public static class FfxInput
 {
@@ -84,18 +73,28 @@ public static class FfxInput
         lock (_lock) _axesThisFrame.Add((axis, value));
     }
 
-    internal static unsafe void Apply(nint padObject)
+    internal static void Apply(FfxInputManager manager)
     {
         lock (_lock)
         {
-            foreach ((FfxButton button, bool pressed) in _buttonsThisFrame)
-                *(byte*)(padObject + (nint)button) = pressed ? (byte)1 : (byte)0;
-
-            foreach ((FfxStickAxis axis, byte value) in _axesThisFrame)
-                *(int*)(padObject + (nint)axis) = value;
-
+            ApplyThisFrame(manager);
             _buttonsThisFrame.Clear();
             _axesThisFrame.Clear();
         }
+    }
+
+    private static void ApplyThisFrame(FfxInputManager manager)
+    {
+        uint pressed  = 0;
+        uint released = 0;
+        foreach ((FfxButton button, bool isPressed) in _buttonsThisFrame)
+        {
+            if (isPressed) pressed  |= manager.MaskFor(button);
+            else           released |= manager.MaskFor(button);
+        }
+        manager.Buttons = (manager.Buttons & ~released) | pressed;
+
+        foreach ((FfxStickAxis axis, byte value) in _axesThisFrame)
+            manager.SetAxis(axis, value);
     }
 }
