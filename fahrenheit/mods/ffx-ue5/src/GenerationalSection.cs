@@ -32,6 +32,7 @@ internal sealed class GenerationalSection
 
     public bool IsOpen  => _anchor.IsOpen;
     public uint Session { get; private set; }
+    public uint Generation => _generation;
 
     public void Open(FhLogger logger)
     {

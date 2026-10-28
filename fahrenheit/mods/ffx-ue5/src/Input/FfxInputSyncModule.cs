@@ -1,22 +1,17 @@
 using System.IO;
 using System.IO.MemoryMappedFiles;
-using System.Numerics;
 using Fahrenheit;
 using Fahrenheit.Events;
 
 namespace FfxUe5;
 
 /// <summary>
-///     Forwards UE5-written controller state (buttons only, see FFXInputData.h) from shared memory
-///     into FFX via <see cref="FfxInput"/> every native frame - re-applied, not frame-diffed,
-///     since UE5 and FFX tick independently. Forwarding only happens while UE5 is demonstrably
-///     live (frame counter advancing within <see cref="StaleTimeoutSeconds"/>); otherwise an
-///     all-zero block would read as "nothing pressed" and override the real controller forever.
-///     While live, every button is explicitly pressed or released each frame so a real device
-///     can't leak through.
+///     Bot: Applies UE5-written buttons (FFXInputData.h) as an <see cref="IFfxPadSource"/>, pressing or releasing
+///     every button, only while UE5's frame counter advanced within <see cref="StaleTimeoutSeconds"/>: a stale
+///     all-zero block would otherwise read as "nothing pressed" and override the real controller forever.
 /// </summary>
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
-public sealed class FfxInputSyncModule : FhModule
+public sealed class FfxInputSyncModule : FhModule, IFfxPadSource
 {
     public const string MmfName = "FFX_UE5_Input";
     public const int    MmfSize = 64;
@@ -40,12 +35,14 @@ public sealed class FfxInputSyncModule : FhModule
 
     private uint  _lastObservedFrame;
     private float _timeSinceFrameChange;
+    private uint? _liveButtonMask;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
         _channel.Open(MmfName, MmfSize, MemoryMappedFileAccess.Read, _logger);
 
         FhApi.Events.Common.GameLoop.PreUpdate.subscribe(on_pre_update);
+        FfxInput.Attach(this, priority: 0);
         return true;
     }
 
@@ -71,16 +68,18 @@ public sealed class FfxInputSyncModule : FhModule
         // block reads as all-zero, i.e. "0 frame, nothing pressed" - which is indistinguishable
         // from a real neutral snapshot except that it's never advancing).
         bool isLive = frame != 0 && _timeSinceFrameChange < StaleTimeoutSeconds;
-        if (!isLive)
+        _liveButtonMask = isLive ? _channel.ReadUInt32(OffsetButtonMask) : null;
+    }
+
+    public void Apply(FfxInputManager manager)
+    {
+        if (_liveButtonMask is not uint buttonMask)
             return;
 
-        uint buttonMask = _channel.ReadUInt32(OffsetButtonMask);
-        FfxInput.ClearAllButtons();
-        for (uint remaining = buttonMask; remaining != 0; remaining &= remaining - 1)
+        for (int i = 0; i < _buttonOrder.Length; i++)
         {
-            int i = BitOperations.TrailingZeroCount(remaining);
-            if (i < _buttonOrder.Length)
-                FfxInput.Press(_buttonOrder[i]);
+            if ((buttonMask & (1u << i)) != 0) manager.Press(_buttonOrder[i]);
+            else                                manager.Release(_buttonOrder[i]);
         }
     }
 }

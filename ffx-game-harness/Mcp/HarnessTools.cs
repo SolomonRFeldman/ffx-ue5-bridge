@@ -1,0 +1,158 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+
+namespace FfxGameHarness;
+
+// Bot: The agent's view of the harness. Each tool is one daemon call; failures come back as the daemon's message.
+[McpServerToolType]
+public sealed class HarnessTools(HarnessClient harness)
+{
+    private static readonly TimeSpan LeasePoll = TimeSpan.FromMilliseconds(500);
+
+    [McpServerTool(Name = "harness_status", ReadOnly = true)]
+    [Description("Who holds the harness (the user, an agent's lease, or nobody), which FFX/fhstage0/UnrealEditor processes run and whose they are, and FFX's state if it is ticking.")]
+    public Task<string> Status(CancellationToken ct) => Call("status", null, ct);
+
+    [McpServerTool(Name = "acquire_harness")]
+    [Description("Take the harness lease before driving FFX (input, warp, start/stop, scenarios). Returns granted=false with the holder when the user or another agent has it; then work without the harness or call wait_for_harness. The lease ends on release_harness, when this session ends, when a harness call is cancelled, or after 10 idle minutes.")]
+    public Task<string> Acquire([Description("What you are testing, shown to others who find the harness busy")] string reason, CancellationToken ct)
+        => Call("acquire", new { Reason = reason }, ct);
+
+    [McpServerTool(Name = "wait_for_harness")]
+    [Description("Block until the harness is free, then take the lease. Run it in the background and keep working.")]
+    public async Task<string> WaitForHarness(string reason, [Description("Give up after this many seconds")] int timeout_seconds = 600, CancellationToken ct = default)
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            JsonNode? reply = await CallNode("acquire", new { Reason = reason }, ct);
+            if (reply?["granted"]?.GetValue<bool>() == true) return reply.ToJsonString();
+            if (clock.Elapsed.TotalSeconds > timeout_seconds)
+                throw new McpException($"the harness didn't free up within {timeout_seconds}s; {reply?["holder"]} has it ({reply?["reason"]})");
+            await Task.Delay(LeasePoll, ct);
+        }
+    }
+
+    [McpServerTool(Name = "release_harness")]
+    [Description("Give the lease back when you are done with live runs.")]
+    public Task<string> Release(CancellationToken ct) => Call("release", null, ct);
+
+    [McpServerTool(Name = "start_ffx")]
+    [Description("Launch FFX through Fahrenheit and wait until the mod's game harness ticks (it boots into the intro credits). Fahrenheit's debugger stays off, since it stalls scene loads; with debugger true a crash leaves a core dump in fahrenheit/crash. Needs the lease. A no-op if the harness's FFX already runs.")]
+    public Task<string> StartFfx([Description("Attach Fahrenheit's debugger to catch a crash in a core dump")] bool debugger = false, CancellationToken ct = default)
+        => Call("start_ffx", new { Debugger = debugger }, ct);
+
+    [McpServerTool(Name = "stop_ffx", Destructive = true)]
+    [Description("Kill the FFX the harness started. Never touches a game the user started. Needs the lease.")]
+    public Task<string> StopFfx(CancellationToken ct) => Call("stop_ffx", null, ct);
+
+    [McpServerTool(Name = "start_ue5")]
+    [Description("Launch the UE5 editor (paths in ffx-game-harness/harness.local.json) straight into a play session, and wait until the plugin answers from the play world; can take minutes. Needs the lease. A no-op if the harness's editor is already playing.")]
+    public Task<string> StartUe5(CancellationToken ct) => Call("start_ue5", null, ct);
+
+    [McpServerTool(Name = "stop_ue5", Destructive = true)]
+    [Description("Kill the UE5 editor the harness started. Never touches an editor the user started. Needs the lease.")]
+    public Task<string> StopUe5(CancellationToken ct) => Call("stop_ue5", null, ct);
+
+    [McpServerTool(Name = "snapshot", ReadOnly = true)]
+    [Description("FFX's state now: tick, level (e.g. map/bsil/bsil05), room id, map number, story progress, event id, in_battle, scripted input ticks left, player (x, y, z in field units with y down, facing as atan2(z, x) radians, walkmesh triangle, stick_forward_yaw: the ground direction stick-up walks, from the camera), battle_state (FFX's raw Btl state byte), steer (walk_to's steering state), encounters (FFX's encounter booster: normal, tenfold or none), and menu_choice: the message-window choice being picked (title menu, dialogue choices) as a 0-based cursor into its option labels, or null. Labels FFX draws as images (the title menu's) are empty. The save list isn't a message window, so it has no menu_choice. Works while the user plays.")]
+    public Task<string> Snapshot(CancellationToken ct) => Call("snapshot", null, ct);
+
+    [McpServerTool(Name = "hold")]
+    [Description("Hold buttons and sticks for a number of game ticks (30 per second), then release; returns when done. Buttons: Square, Cross, Circle, Triangle, L1, R1, L2, R2, Select, Start, L3, R3, DPadUp, DPadRight, DPadDown, DPadLeft. Sticks are -1 to 1, 0 centred, -1 Y = pushed up. Overrides the real controller and UE5's input while held. Returns moved: how far the player walked on the ground. Prefer walk_to for getting somewhere. Needs the lease.")]
+    public Task<string> Hold(int ticks, string[]? buttons = null, float left_x = 0, float left_y = 0, float right_x = 0, float right_y = 0, CancellationToken ct = default)
+        => Call("hold", new { Ticks = ticks, Buttons = buttons ?? [], LeftX = left_x, LeftY = left_y, RightX = right_x, RightY = right_y }, ct);
+
+    [McpServerTool(Name = "walk_to")]
+    [Description("Walk the player to a ground point (x, z in FFX field units, as snapshot's player and the walkmesh map give them): plans a route over the room's walkmesh and steers there, re-aiming every tick. A point off the walkmesh snaps to the nearest walkable one (snapped_from says so). To leave the room use take_exit instead. outcome: arrived, left_room (walked into another room), battle (an encounter started; the walk stopped), interrupted (a script event took the player and handed them back in this room, e.g. a story gate turning them around), stuck (no progress; detail says where), no_player, timed_out. Needs the lease.")]
+    public Task<string> WalkTo(float x, float z, [Description("Give up after this many ticks")] int max_ticks = 900,
+                               [Description("End the walk when FFX changes room or level")] bool stop_on_room_change = true, CancellationToken ct = default)
+        => Call("walk_to", new { X = x, Z = z, MaxTicks = max_ticks, StopOnRoomChange = stop_on_room_change }, ct);
+
+    [McpServerTool(Name = "walkmesh", ReadOnly = true)]
+    [Description("The room's walkmesh as a top-down text map to pick walk_to targets from, and its exits: '.' ground the player can walk to, ':' walkable ground they can't reach from here (another floor or a cut-off area), '#' blocked, '@' the player, '^' the way stick-up walks from there, and each exit's trigger line drawn with its mark (0-9, then A-Z). Rows are labelled with z (north up), the header with x every ten columns. exits lists them as FFX's room script holds them: index (for take_exit), mark, armed (false while the script has it switched off), leads_to (FFX room id and entrance; -1 where the script computes it, and several when it picks one by story state), line (its two ends, x and z), beyond (a point past it from where the player stands). Works while the user plays.")]
+    public Task<string> Walkmesh(CancellationToken ct) => Call("walkmesh", null, ct);
+
+    [McpServerTool(Name = "take_exit")]
+    [Description("Leave the room through one of its exits (index from walkmesh's exits): walks to the exit's line over the walkmesh and straight across it, which is what makes FFX move rooms. Outcomes as walk_to; left_room is success. Needs the lease.")]
+    public Task<string> TakeExit(int exit, [Description("Give up after this many ticks")] int max_ticks = 900, CancellationToken ct = default)
+        => Call("take_exit", new { Exit = exit, MaxTicks = max_ticks }, ct);
+
+    [McpServerTool(Name = "encounters")]
+    [Description("Set FFX's random encounter rate with its own booster (the PC function-key toggle): none, normal or tenfold. Press-driven, so only on the field with the player in control; returns the snapshot. Needs the lease.")]
+    public Task<string> Encounters(string rate, CancellationToken ct = default)
+        => Call("encounters", new { Rate = rate }, ct);
+
+    [McpServerTool(Name = "press")]
+    [Description("Press one button for a few ticks, then release. Needs the lease.")]
+    public Task<string> Press(string button, int ticks = 3, CancellationToken ct = default)
+        => Call("press", new { Button = button, Ticks = ticks }, ct);
+
+    [McpServerTool(Name = "release_input")]
+    [Description("Cancel any scripted input; the real controller and UE5 take over again. Needs the lease.")]
+    public Task<string> ReleaseInput(CancellationToken ct) => Call("release_input", null, ct);
+
+    [McpServerTool(Name = "warp")]
+    [Description("Jump FFX to a room and entrance (AtelSetEventJump2). room is snapshot's room_id (not map_no), as walkmesh exits list them. Only from a loaded game, not the title screen. Follow with wait_for_level. Needs the lease.")]
+    public Task<string> Warp(int room, int entrance, bool fade = true, CancellationToken ct = default)
+        => Call("warp", new { Room = room, Entrance = entrance, Fade = fade }, ct);
+
+    [McpServerTool(Name = "wait_ticks", ReadOnly = true)]
+    [Description("Wait a number of FFX game ticks, then return the snapshot.")]
+    public Task<string> WaitTicks(int ticks, CancellationToken ct) => Call("wait_ticks", new { Ticks = ticks }, ct);
+
+    [McpServerTool(Name = "wait_for_level", ReadOnly = true)]
+    [Description("Wait until FFX is in a level, e.g. map/bsil/bsil05; fails with where FFX is instead after within_ticks.")]
+    public Task<string> WaitForLevel(string level, int within_ticks = 1800, CancellationToken ct = default)
+        => Call("wait_for_level", new { Level = level, WithinTicks = within_ticks }, ct);
+
+    [McpServerTool(Name = "run_scenario")]
+    [Description("Run a scenario file from ffx-game-harness/Scenarios (name or path): meet its start state, record FFX and UE5 while its steps run, check the recording. Returns the outcome, each check's first failing frame, and the report directory with the raw traces. Needs the lease.")]
+    public Task<string> RunScenario(string scenario, CancellationToken ct) => Call("run_scenario", new { Scenario = scenario }, ct);
+
+    [McpServerTool(Name = "observe", ReadOnly = true)]
+    [Description("Record FFX and UE5 for a number of ticks without driving anything, then run checks over it. Works while the user plays; needs the lease unless the user holds the harness. Checks: replacements_spawned, replacements_follow.")]
+    public Task<string> Observe(int ticks, string[] checks, CancellationToken ct) => Call("observe", new { Ticks = ticks, Checks = checks }, ct);
+
+    [McpServerTool(Name = "capture", ReadOnly = true)]
+    [Description("Screenshot the FFX window and the UE5 editor window together, with FFX's tick, into ffx-game-harness/run/captures. For asking the user a visual question; don't judge the images yourself. blank=true means the window couldn't be read. Works while the user plays.")]
+    public Task<string> Capture([Description("A few words for the capture folder name")] string? label = null, CancellationToken ct = default)
+        => Call("capture", new { Label = label }, ct);
+
+    [McpServerTool(Name = "check_recording", ReadOnly = true)]
+    [Description("Run checks over a recording already on disk (a report_directory from run_scenario or observe), e.g. after changing a check. Needs neither FFX nor the harness.")]
+    public string CheckRecording(string report_directory, string[] checks)
+    {
+        try
+        {
+            return JsonSerializer.Serialize(RecordingCheck.Run(report_directory, checks), HarnessProtocol.Json);
+        }
+        catch (HarnessException ex)
+        {
+            throw new McpException(ex.Message);
+        }
+    }
+
+    private async Task<string> Call(string method, object? parameters, CancellationToken ct)
+        => (await CallNode(method, parameters, ct))?.ToJsonString() ?? "null";
+
+    private async Task<JsonNode?> CallNode(string method, object? parameters, CancellationToken ct)
+    {
+        try
+        {
+            return await harness.CallAsync(method, parameters, ct);
+        }
+        catch (HarnessException ex)
+        {
+            throw new McpException(ex.Message);
+        }
+    }
+}

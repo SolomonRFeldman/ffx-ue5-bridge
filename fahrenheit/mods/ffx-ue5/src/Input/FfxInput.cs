@@ -1,5 +1,4 @@
-using System;
-using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 namespace FfxUe5;
@@ -25,7 +24,7 @@ public enum FfxButton
     DPadLeft = 0x1A,
 }
 
-/// <summary>Bot: Stick offsets on the input manager. Values are 0-255, 128 neutral, high Y is down.</summary>
+/// <summary>Bot: Stick offsets on the input manager. Each holds a float from -1 to 1; -1 Y is up.</summary>
 public enum FfxStickAxis
 {
     LeftX = 0x8C,
@@ -35,66 +34,35 @@ public enum FfxStickAxis
 }
 
 /// <summary>
-///     Public API for driving FFX's controller input, one frame at a time. Backed by
-///     <see cref="FfxInputDriverModule"/>, which applies and clears whatever was set here the
-///     next time FFX's input manager commits a frame - so <see cref="Press"/>/<see cref="SetAxis"/>
-///     only affect that one poll. Call them again every frame to hold something down; simply not
-///     calling them is how you release. Works with or without a physical controller. Safe to call
-///     from anywhere once the module has initialized.
+///     Bot: Something that decides what FFX's pad reads. Called once per input-manager commit on the game thread,
+///     after the devices have written the manager and after every lower-priority source.
+/// </summary>
+public interface IFfxPadSource
+{
+    void Apply(FfxInputManager manager);
+}
+
+/// <summary>
+///     Bot: Drives FFX's controller input through <see cref="IFfxPadSource"/>s, applied in priority order by
+///     <see cref="FfxInputDriverModule"/> each time FFX's input manager commits a frame. Works with or without a
+///     physical controller.
 /// </summary>
 public static class FfxInput
 {
-    public const byte AxisMin = 0;
-    public const byte AxisCenter = 128;
-    public const byte AxisMax = 255;
-
-    private static readonly Dictionary<FfxButton, bool> _buttonsThisFrame = new();
-    private static readonly List<(FfxStickAxis axis, byte value)> _axesThisFrame = new();
     private static readonly Lock _lock = new();
 
-    /// <summary>Marks <paramref name="button"/> as pressed for the next poll only.</summary>
-    public static void Press(FfxButton button)
-    {
-        lock (_lock) _buttonsThisFrame[button] = true;
-    }
+    private static (IFfxPadSource Source, int Priority)[] _sources = [];
 
-    public static void ClearAllButtons()
+    /// <summary>Bot: A higher <paramref name="priority"/> applies later, so it wins.</summary>
+    public static void Attach(IFfxPadSource source, int priority)
     {
         lock (_lock)
-        {
-            foreach (FfxButton button in Enum.GetValues<FfxButton>())
-                _buttonsThisFrame[button] = false;
-        }
-    }
-
-    /// <summary>Sets <paramref name="axis"/> to <paramref name="value"/> for the next poll only.</summary>
-    public static void SetAxis(FfxStickAxis axis, byte value)
-    {
-        lock (_lock) _axesThisFrame.Add((axis, value));
+            Volatile.Write(ref _sources, [.. _sources.Append((Source: source, Priority: priority)).OrderBy(s => s.Priority)]);
     }
 
     internal static void Apply(FfxInputManager manager)
     {
-        lock (_lock)
-        {
-            ApplyThisFrame(manager);
-            _buttonsThisFrame.Clear();
-            _axesThisFrame.Clear();
-        }
-    }
-
-    private static void ApplyThisFrame(FfxInputManager manager)
-    {
-        uint pressed  = 0;
-        uint released = 0;
-        foreach ((FfxButton button, bool isPressed) in _buttonsThisFrame)
-        {
-            if (isPressed) pressed  |= manager.MaskFor(button);
-            else           released |= manager.MaskFor(button);
-        }
-        manager.Buttons = (manager.Buttons & ~released) | pressed;
-
-        foreach ((FfxStickAxis axis, byte value) in _axesThisFrame)
-            manager.SetAxis(axis, value);
+        foreach ((IFfxPadSource source, _) in Volatile.Read(ref _sources))
+            source.Apply(manager);
     }
 }

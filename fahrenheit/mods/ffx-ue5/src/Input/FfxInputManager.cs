@@ -3,7 +3,7 @@ using System;
 namespace FfxUe5;
 
 /// <summary>Bot: FFX's input manager (FFX.exe+0x8CB170), rebuilt every frame with or without a controller.</summary>
-internal readonly unsafe struct FfxInputManager(nint address)
+public readonly unsafe struct FfxInputManager
 {
     private const int OffsetButtons      = 0x00;
     private const int OffsetBindingTable = 0xA4;
@@ -13,17 +13,19 @@ internal readonly unsafe struct FfxInputManager(nint address)
     private const int PadBindingsEnd   = 0xE0;
     private const int BindingSize      = 8;
 
-    private const float StickHalfRange = 127f;
+    private readonly nint _address;
+
+    internal FfxInputManager(nint address) => _address = address;
 
     public uint Buttons
     {
-        get => *(uint*)(address + OffsetButtons);
-        set => *(uint*)(address + OffsetButtons) = value;
+        get => *(uint*)(_address + OffsetButtons);
+        set => *(uint*)(_address + OffsetButtons) = value;
     }
 
     public uint MaskFor(FfxButton button)
     {
-        nint table = *(nint*)(address + OffsetBindingTable);
+        nint table = *(nint*)(_address + OffsetBindingTable);
         uint mask  = 0;
         for (int offset = PadBindingsStart; offset < PadBindingsEnd; offset += BindingSize)
         {
@@ -33,6 +35,9 @@ internal readonly unsafe struct FfxInputManager(nint address)
         return mask;
     }
 
-    public void SetAxis(FfxStickAxis axis, byte value)
-        => *(float*)(address + (nint)axis) = Math.Clamp((value - FfxInput.AxisCenter) / StickHalfRange, -1f, 1f);
+    public void Press(FfxButton button) => Buttons |= MaskFor(button);
+
+    public void Release(FfxButton button) => Buttons &= ~MaskFor(button);
+
+    public void SetAxis(FfxStickAxis axis, float value) => *(float*)(_address + (nint)axis) = value;
 }

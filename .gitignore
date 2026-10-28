@@ -18,6 +18,12 @@ hook.log
 
 # Build output
 build/
+ffx-game-harness/bin/
+ffx-game-harness/obj/
+
+# ffx-game-harness runtime state, logs and recorded runs, and machine-specific paths
+ffx-game-harness/run/
+ffx-game-harness/harness.local.json
 
 # Local machine config
 .mcp.json

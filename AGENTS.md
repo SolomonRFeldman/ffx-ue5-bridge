@@ -35,12 +35,28 @@ Location: `fahrenheit-src/build.ps1`
 - Builds `Fahrenheit.csproj` (core, Release) -> `fh.dll`, `fhr.dll`
 - Copies core binaries to `fahrenheit/bin/` (where the game loads from)
 
+## Build ffx-game-harness
+```powershell
+.\ffx-game-harness\bin\Release\net10.0-windows\ffx-game-harness.exe stop-daemon   # the daemon locks the exe
+dotnet build .\ffx-game-harness\FfxGameHarness.csproj -c Release
+```
+- A session's `ffx-game-harness mcp` process locks the exe too: stop it, build, then the user runs `/mcp reconnect ffx-game-harness`
+- `ffx-game-harness mcp` is the MCP server agents use (registered in `.mcp.json`); its procedure is `ffx-game-harness/instructions.md`
+- `ffx-game-harness status | claim | return` are the user's commands; scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
+
 ## Deploy UE5 Plugin
 `ue5-plugins/FFXBridge/` in this repo is the source of truth. Never edit the deployed copy.
 It is applied by copying to:
 `<UE5 project>\Plugins\FFXBridge`
 
-Copy `Source\`, `Shaders\` and `FFXBridge.uplugin` only. Leave `Binaries\` and `Intermediate\` alone.
+Copy `Source\`, `Shaders\` and `FFXBridge.uplugin` only. Leave `Binaries\` and `Intermediate\` alone, except: delete
+`Intermediate\` when a deploy moves or renames source files or removes a UPROPERTY.
+
+## Build UE5 Plugin
+With the editor closed (Live Coding blocks the build):
+```powershell
+& "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" FinalFantasyXEditor Win64 Development -Project="<UE5 project>\FinalFantasyX.uproject" -WaitMutex
+```
 
 ## Logs
 ```

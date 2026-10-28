@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "wait_ticks": 30 },
+    { "hold": { "left_y": -1, "ticks": 90 } },
+    { "wait_ticks": 30 },
+    { "hold": { "left_y": 1, "ticks": 90 } },
+    { "wait_ticks": 30 }
+  ],
+  "checks": [ "replacements_spawned", "replacements_follow" ]
+}

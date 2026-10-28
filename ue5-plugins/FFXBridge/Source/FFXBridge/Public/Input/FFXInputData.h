@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "FFXSharedMemoryChannel.h"
 
-// Digital buttons FFX's FfxInput API (fahrenheit/mods/ffx-ue5/src/FfxInput.cs) knows how to
+// Digital buttons FFX's input layer (fahrenheit/mods/ffx-ue5/src/Input/FfxInput.cs) knows how to
 // press. Named for the original PS2-era DualShock layout (Select/Start), matching FfxButton on
 // the mod side. Bit order in FFXInputState::ButtonMask must match FfxInputSyncModule's
 // _buttonOrder table on the mod side - both sides just walk this list positionally, there's no
@@ -44,7 +44,7 @@ struct FFXInputState
 };
 
 // Writes FFXInputState into a named shared memory section that the FFX mod's
-// FfxInputSyncModule reads every native frame and forwards to FfxInput. This is the reverse
+// FfxInputSyncModule reads every native frame and applies as an FFX pad source. This is the reverse
 // direction of the geometry stream: UE5 is the writer here, FFX is the
 // reader.
 class FFXSharedInputWriter

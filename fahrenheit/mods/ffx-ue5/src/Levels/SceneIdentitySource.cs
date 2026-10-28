@@ -54,7 +54,7 @@ internal sealed unsafe class SceneIdentitySource
             : *(ushort*)(save_data + SAVEDATA_SAVE_DIC_INDEX);
     }
 
-    private static string ReadLevelName()
+    public static string ReadLevelName()
     {
         nint ptr_level = *FhUtil.ptr_at<nint>(ADDR_LEVEL_OBJECT);
         if (ptr_level == 0)

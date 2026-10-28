@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>ffx-game-harness</AssemblyName>
+        <RootNamespace>FfxGameHarness</RootNamespace>
+    </PropertyGroup>
+
+    <!-- Bot: The wire layout is the mod's own file, so the two sides cannot drift. -->
+    <ItemGroup>
+        <Compile Include="..\fahrenheit\mods\ffx-ue5\src\GameHarness\GameHarnessLayout.cs" Link="Ffx\GameHarnessLayout.cs" />
+    </ItemGroup>
+
+    <!-- Bot: The loop procedure, sent to agents as the MCP server's instructions. -->
+    <ItemGroup>
+        <None Include="instructions.md" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+        <PackageReference Include="ModelContextProtocol" Version="2.3.0" />
+        <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
+    </ItemGroup>
+
+</Project>
