@@ -78,6 +78,6 @@ public sealed unsafe class SceneCaptureModule : FhModule
     {
         if (_suppression.TryReadSnapshot(out var entries)) _capture.ApplySuppression(entries);
 
-        _capture.AdvanceLifecycle();
+        _capture.OnGameUpdate();
     }
 }

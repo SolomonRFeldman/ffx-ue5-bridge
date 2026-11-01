@@ -18,8 +18,6 @@ internal sealed unsafe class SceneDrawCapture
     private const uint TopologyTriangleList  = 4;
     private const uint TopologyTriangleStrip = 5;
 
-    private enum CaptureState { Idle, Capturing, AwaitingFinalize }
-
     private readonly FhLogger _logger;
     private readonly SoGeometryShaderCache _shaderCache;
     private readonly EffectFrameSharedBuffer _sharedBuffer;
@@ -57,7 +55,6 @@ internal sealed unsafe class SceneDrawCapture
     // every captured draw. Held for the process; the device outlives the capture either way.
     private ID3D11Device* _device;
 
-    private CaptureState _state = CaptureState.Idle;
     private uint _appendOffset;
 
     public SceneDrawCapture(FhLogger logger)
@@ -133,23 +130,10 @@ internal sealed unsafe class SceneDrawCapture
         _pipeline.Install(owner, deviceContext);
     }
 
-    public void AdvanceLifecycle()
+    // Bot: Game thread. FFX renders each frame on its own thread while the game thread runs ahead, so
+    // a game update says nothing about where a rendered frame begins or ends.
+    public void OnGameUpdate()
     {
-        switch (_state)
-        {
-            case CaptureState.Capturing:
-                _state = CaptureState.AwaitingFinalize;
-                break;
-
-            case CaptureState.Idle:
-                BeginFrame();
-                break;
-        }
-    }
-
-    private void BeginFrame()
-    {
-        _textureShare.BeginFrame();
         int previousGeneration = _sceneGeneration.Current;
         _sceneGeneration.OnFrame();
 
@@ -158,13 +142,17 @@ internal sealed unsafe class SceneDrawCapture
         if (_sceneGeneration.Current != previousGeneration) _geometryIdentity.Reset();
 
         FfxUiRooms.OnFrame(_sceneGeneration.Current);
+    }
 
+    // Bot: Render thread. A captured frame is exactly the draws FFX presents together.
+    private void BeginFrame()
+    {
+        _textureShare.BeginFrame();
         _records.Clear();
         _appendOffset  = 0;
         _buffers.BeginFrame();
         _camera.BeginFrame();
         _backdropDepth.BeginFrame();
-        _state = CaptureState.Capturing;
     }
 
     public void OnDrawIndexed(
@@ -175,14 +163,8 @@ internal sealed unsafe class SceneDrawCapture
 
         if (_mirror.IsReplaying) return;
 
-        if (_state == CaptureState.AwaitingFinalize)
-        {
-            FinalizeCapture(deviceContext);
-            BeginFrame();
-        }
-
-        if (_state == CaptureState.Capturing)
-            AppendDraw(deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader);
+        _captureContext = deviceContext;
+        AppendDraw(deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader);
     }
 
     public void OnDraw(nint pixelShader)
@@ -306,7 +288,6 @@ internal sealed unsafe class SceneDrawCapture
 
             _appendOffset += requiredBytes;
 
-            _captureContext = deviceContext;
             return true;
         }
     }
@@ -324,10 +305,10 @@ internal sealed unsafe class SceneDrawCapture
 
     public void FinalizeAtPresent()
     {
-        if (_state != CaptureState.Capturing && _state != CaptureState.AwaitingFinalize) return;
         if (_captureContext == null) return;
 
         FinalizeCapture(_captureContext);
+        BeginFrame();
     }
 
     private void CaptureBackdropDepth()
@@ -355,7 +336,6 @@ internal sealed unsafe class SceneDrawCapture
 
         _mirror.Publish(deviceContext, _cameraLatch.CurrentFrameId);
         _publisher.Publish(deviceContext, _records, _appendOffset);
-        _state = CaptureState.Idle;
     }
 
     private void PublishBackdropCamera()
