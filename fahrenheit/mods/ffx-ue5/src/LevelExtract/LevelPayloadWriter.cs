@@ -1,23 +1,27 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Numerics;
 using System.Text;
 
 namespace FfxUe5;
 
-// Bot: Flat little-endian binary payload ('FXLV' v1) consumed by the UE5 editor's transient level
+// Bot: Flat little-endian binary payload ('FXLV' v2) consumed by the UE5 editor's transient level
 // import. Strings are u16-length-prefixed UTF-8. Per object: instance name, segment count; per
 // segment: material index, vertex/index counts, attribute flags (1 normals, 2 colours, 4 uvs), then
-// positions f32x3, [normals f32x3], [colours f32x4], [uvs f32x2], indices u16.
+// positions f32x3, [normals f32x3], [colours f32x4], [uvs f32x2], indices u16. Then the room's field
+// effect entries: count; per entry: entry index u16, definition u64, reach u16, script ID u16,
+// position, euler rotation and scale f32x3 each, kind label.
 internal static class LevelPayloadWriter
 {
     private const uint Magic   = 0x564C5846; // 'FXLV'
-    private const uint Version = 1;
+    private const uint Version = 2;
 
     private const uint FlagNormals = 1;
     private const uint FlagColours = 2;
     private const uint FlagUvs     = 4;
 
-    public static void Write(string outputPath, string clusterPath, List<ExtractedObject> objects)
+    public static void Write(
+        string outputPath, string clusterPath, List<ExtractedObject> objects, IReadOnlyList<ExtractedFieldEffect> fieldEffects)
     {
         string? directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
@@ -53,6 +57,26 @@ internal static class LevelPayloadWriter
                 writer.Write(segment.Indices, 0, segment.IndexCount * 2);
             }
         }
+
+        writer.Write(fieldEffects.Count);
+        foreach (ExtractedFieldEffect effect in fieldEffects)
+        {
+            writer.Write((ushort)effect.Entry.Index);
+            writer.Write(effect.Definition);
+            writer.Write(effect.Reach);
+            writer.Write(effect.Entry.ScriptId);
+            WriteVector(writer, effect.Entry.Position);
+            WriteVector(writer, effect.Entry.Rotation);
+            WriteVector(writer, effect.Entry.Scale);
+            WriteString(writer, effect.Kind);
+        }
+    }
+
+    private static void WriteVector(BinaryWriter writer, Vector3 value)
+    {
+        writer.Write(value.X);
+        writer.Write(value.Y);
+        writer.Write(value.Z);
     }
 
     private static void WriteString(BinaryWriter writer, string value)

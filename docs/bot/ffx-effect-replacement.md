@@ -1,7 +1,8 @@
 # Effect replacement: design shaping
 
 Written 2026-11-01. Design exploration, not a settled decision record. Every FFX fact below is marked
-**measured** (seen live through `EffectOwnershipProbeModule`, log `fahrenheit/logs/20261101_160254`),
+**measured** (seen live through the PoC probe `EffectOwnershipProbeModule`, retired in favour of the v1
+implementation; it is in git history at the commit that attributes resident battle effects),
 **decompiled** (read in Ghidra, not yet observed live) or **open**. Addresses are VAs; the mod's
 RVAs subtract 0x400000.
 
@@ -22,7 +23,7 @@ resident effects are confirmed as VFX objects but not yet attributed to an ET un
 ### 1. Field particles ("fp"): the waterfall
 
 Authored per room, in the map file (MAP1 container section 10, `FpInit` 0x72A7F0). Battle maps have
-their own table (`btlmap/bsil/bsil05_a` has 7 entries). **Measured** at `map/bsil/bsil05`: 51 entries.
+their own table (`btlmap/bsil/bsil05_a` has 9 entries, measured 2026-11-09). **Measured** at `map/bsil/bsil05`: 51 entries.
 
 - **Entry** (header at `*0xD2C258`, +4 u16 count, entries at +0x20, 0x50 each): position, euler
   rotation, scale, start delay, particle program index, cull distance, **script ID** (+0x44, 0 = none),
@@ -294,9 +295,86 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
    same magic id, effNo or fp entry hit the same merge question actor replacements deferred.
 2. Whether an actor replacement suppresses its model's own effects by default or by opt-in.
 
-## PoC status
+## Implementation status (v1: field effects, suppressed or spawned)
 
-`fahrenheit/mods/ffx-ue5/src/Effects/EffectOwnershipProbeModule.cs` (probe; delete once settled):
+Built 2026-11-01 (suppression) and 2026-11-02 (tier 1 spawning). Field effect replacement is global
+and keyed by definition. A rule either only hides the effect (stand-in art hand-placed in the room's
+level, as for static shapes) or names a Niagara system or actor class that UE5 spawns wherever a
+matching entry runs. Spells, battle effects and tier 2+ state are not built.
+
+- **Definition table** (`tools/generate_field_effect_table.py` → `src/Effects/FfxFieldEffectDefinitions.g.cs`):
+  each room's entries by FFX level name, mapped to definition keys, with each definition's kind label
+  and reach. It is generated from the extracted game files like the effect shader tables, and must
+  be regenerated whenever the key definition changes. Battle maps (`btlmap/<area>/<name>`, the same MAP1
+  format) are in it too (2026-11-09): 43 of 58 have fp data, 280 entries, 124 definitions, none shared with a
+  room (bsil05_a: 9 entries, 8 programs, all its own). `pppFpLoop` reads the same globals (`DAT_019138a0`,
+  `*0xD2C258`) whichever map loaded section 10 (`FUN_009093b0` -> `FpInit`), so the mod needs no battle case.
+  Measured (harness, bsil05 battle, mod only, a suppression snapshot of bsil05_a's 8 definitions written to the
+  channel by hand): `btlmap/bsil/bsil05_a: 9 of 9 field effects suppressed`, every entry running with a matrix at
+  its authored position and scale, and `map/bsil/bsil05: 1 of 51` again after the battle. Leaving a battle, FFX
+  loads the room's table a few updates before the level name changes back (about 200 ms, measured 2026-11-09);
+  that load is asynchronous (`FUN_00909a20`), and the CD path it writes to `0x1934EE8` names the room until the
+  level name catches up, so the mod resolves against it while it is set (`AsyncMapLoad`). The room walks and save
+  loads measured went through the synchronous loader (`FUN_009093b0`), which empties the table first and changes
+  it with the level name; `FUN_00909a20`'s field map callers (module 0x13) were not seen. A level/table mismatch is still reported only once it has lasted 30 updates. Measured with the
+  editor (harness 2026-11-09, temporary FountainLightweight rules on bsil05_a's 8 definitions, captures
+  `20261109-0418*`): all 9 stand-ins spawned on entering the battle and retired when it ended, with no mismatch
+  error.
+- **Mod**:
+  - `FieldEffectOwnership` maps VFX objects to fp entries on the game thread. Creation is always
+    tracked, because the waterfall sheets are created once and never updated; updates are tracked
+    only while rules exist.
+  - `EffectDrawScope` hooks the render-thread segment call and flags draws of suppressed entries.
+  - `SceneDrawCapture` skips flagged draws.
+  - `FieldEffectSuppression` resolves rules against the loaded room. If the live entry count does
+    not match the table, it logs an error and suppresses nothing.
+  - The suppression snapshot carries the definitions after the shapes. Level payload v2 carries the
+    room's entries (index, definition, reach, script ID, transform, kind).
+  - `FieldEffectPlacement` hooks `FUN_00728ac0`, which pppFpLoop calls per entry to compute its world
+    matrix into `g_pppWorldMtx` (bone and map-part bindings included), and keeps the matrix of each
+    suppressed entry. Run state comes from `FpPart+0` (-0x1000 stopped, >= 0 start-delay countdown,
+    other negative running) and `FpBind` flag 0x10 (hidden).
+  - `FieldEffectInstanceChannel` (`FFX_UE5_FieldEffects`, seqlock) publishes the room's suppressed
+    entries every game update: entry, definition, run state, matrix (FFX field space, y down).
+- **UE5**:
+  - `FieldEffectReplacements` (definition, name, enabled) in the ReplacementMap, published with the
+    shapes.
+  - Effect proxies (billboards tagged `FFXFieldEffect`, `fp:N`, `def:<hex>`, `kind:…`) come from the
+    FFX Proxies import.
+  - The selection context menu gains "Replace Effect Everywhere" / "Restore Effect".
+  - A rule's `Niagara` (system) or `ReplacedBy` (actor class) names its stand-in; both set is an error.
+    `UFFXFieldEffectHub` (world subsystem) spawns one per rule and (level, entry) while the entry runs and has a
+    matrix, sets its transform every tick (`FieldPointMatrix` conjugation: FFX position, rotation and
+    authored scale), and retires it when the entry stops, hides, leaves the channel (room change,
+    battle) or its rule changes. A retired Niagara stand-in deactivates and lets its particles finish.
+- **Measured** (bsil05, harness, captures `ffx-game-harness/run/captures/20261101-1809*`): adding the
+  three waterfall sheet definitions to the map published them, and the mod logged
+  `map/bsil/bsil05: 3 of 51 field effects suppressed`. The sheet left UE5's view while FFX kept
+  drawing it, and it came back when the rule was cleared.
+- **Measured, spawning** (harness, 2026-11-02, captures `20261102-0129*`/`0131*`/`0135*`): FountainLightweight
+  on the three waterfall sheets and on save sphere program 13 (`1b6a630d696d1193`):
+  - bsil05: the sheet stand-ins landed exactly where they had been hand-placed from the table's
+    positions. The far sheet (entry 16) spawned only once the camera came near, because FFX culls
+    distant anonymous entries before computing their matrix.
+  - A battle retired every stand-in; returning to the field respawned them.
+  - Leaving for bsil02 retired them; in bsil01 the same save sphere rule spawned on entry 15 beside the
+    sphere's pedestal with nothing placed by hand.
+  - The save sphere's entries are authored at scale 0.1 (0.12 for the glow), so its stand-in is a
+    tenth of its authored size. A stand-in sees FFX's per-entry scale, whose baseline differs per
+    definition; open whether rules need a scale factor.
+- **Not yet verified**:
+  - The proxy import and the context-menu actions. The FFX Proxies import fails before reaching
+    them: the mod's `ClusterLoader` gets null from `loadPCluster` for
+    `/ffx_data/gamedata/ps3data/map/bsil/bsil05/mdl/d3d11/bsil05.dae.phyre`. This affects shape
+    proxies too. The last successful extraction predates the 2026-10-17 FFX update; the cause is
+    not investigated.
+  - The waterfall mist (programs 1/2/6/9, separate definitions) is not part of the measured rule.
+- **Not structural yet**: once FFX's display is shut down, the segment hook should skip the whole
+  call for suppressed draws, not just the capture. That waits on the display shutdown.
+
+## PoC findings
+
+From the retired probe (`EffectOwnershipProbeModule`):
 
 - **Measured**: fp table dump with live state and transforms; per-owner VFX attribution on the game
   thread (fp entry / magic id / other); spell state transitions with caster, targets and magic id.

@@ -9,6 +9,7 @@
 #include "CharacterSource/FFXSourceRigs.h"
 #include "LevelExtract/FFXLevelExtractClient.h"
 #include "LevelExtract/FFXLevelProxyToolbar.h"
+#include "Replacement/FFXFieldEffectReplacementActions.h"
 #include "Replacement/FFXReplacementActions.h"
 #endif
 
@@ -22,6 +23,7 @@ void FFXBridgeModule::StartupModule()
     LevelExtractClient = MakeUnique<FFXLevelExtractClient>();
     FFXLevelProxyToolbar::Register(*LevelExtractClient);
     FFXReplacementActions::Register();
+    FFXFieldEffectReplacementActions::Register();
     FFXSourceRigs::Register();
     FFXSourceLibrary::Register();
     FFXSourceMeshActions::Register();
@@ -40,6 +42,7 @@ void FFXBridgeModule::ShutdownModule()
     FFXSourceMeshActions::Unregister();
     FFXSourceLibrary::Unregister();
     FFXSourceRigs::Unregister();
+    FFXFieldEffectReplacementActions::Unregister();
     FFXReplacementActions::Unregister();
     FFXLevelProxyToolbar::Unregister();
     LevelExtractClient.Reset();

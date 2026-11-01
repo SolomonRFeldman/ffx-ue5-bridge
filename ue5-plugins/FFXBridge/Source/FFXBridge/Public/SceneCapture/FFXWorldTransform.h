@@ -23,4 +23,11 @@ namespace FFXWorldTransform
     {
         return FScaleMatrix(FVector(PositionScale)) * FQuatRotationMatrix(Rotation());
     }
+
+    // Bot: The same map for FFX field space (y down: game logic and the fp system), which is render
+    // space with x and y negated, as the mod's ActorPlacement.ToRenderSpace applies.
+    inline FMatrix FieldPointMatrix()
+    {
+        return FScaleMatrix(FVector(-1.0, -1.0, 1.0)) * PointMatrix();
+    }
 }

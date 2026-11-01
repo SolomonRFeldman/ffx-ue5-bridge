@@ -24,6 +24,10 @@
         {
             "Name": "IKRig",
             "Enabled": true
+        },
+        {
+            "Name": "Niagara",
+            "Enabled": true
         }
     ]
 }

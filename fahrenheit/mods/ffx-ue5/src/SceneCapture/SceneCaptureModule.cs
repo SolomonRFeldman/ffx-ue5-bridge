@@ -76,7 +76,7 @@ public sealed unsafe class SceneCaptureModule : FhModule
 
     private void on_post_update(UpdateLoopEventArgs e)
     {
-        if (_suppression.TryReadSnapshot(out var entries)) _capture.ApplySuppression(entries);
+        if (_suppression.TryReadSnapshot(out SuppressionSnapshot snapshot)) _capture.ApplySuppression(snapshot);
 
         _capture.OnGameUpdate();
         _capture.PublishEarlyFrame();

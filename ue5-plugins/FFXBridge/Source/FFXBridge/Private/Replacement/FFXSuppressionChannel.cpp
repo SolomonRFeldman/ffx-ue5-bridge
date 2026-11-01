@@ -1,18 +1,38 @@
 #include "Replacement/FFXSuppressionChannel.h"
 
-bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shapes)
+namespace
+{
+    constexpr int32 SnapshotHeaderSize = 8;
+    constexpr int32 DefinitionCountSize = 4;
+    constexpr int32 DefinitionSize = 8;
+    constexpr int32 MaxFieldEffectDefinitions =
+        (FFXSuppressionChannel::ChannelSize - SnapshotHeaderSize - DefinitionCountSize) / DefinitionSize;
+}
+
+bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shapes, const TArray<uint64>& FieldEffectDefinitions)
 {
     if (!Channel.IsOpen() && !Channel.Open(ChannelName, ChannelSize, true))
     {
         return false;
     }
 
+    int32 DefinitionCount = FieldEffectDefinitions.Num();
+    if (DefinitionCount > MaxFieldEffectDefinitions)
+    {
+        UE_LOG(LogTemp, Error,
+               TEXT("FFXBridge: [suppression] %d field effect definitions overflow the %d-byte channel; truncated to %d."),
+               DefinitionCount, ChannelSize, MaxFieldEffectDefinitions);
+        DefinitionCount = MaxFieldEffectDefinitions;
+    }
+
+    const int32 ShapeLimit = ChannelSize - DefinitionCountSize - DefinitionCount * DefinitionSize;
+
     // Bot: The reader retries while the version is odd or changes under it, so writes need no lock.
     // Version stays even between publishes; odd only while a write is in progress.
     if (Version == 0) Version = (Channel.ReadUInt32(0) + 1) & ~1u;
     Channel.WriteUInt32(0, Version + 1);
 
-    int32 Offset = 8;
+    int32 Offset = SnapshotHeaderSize;
     int32 Written = 0;
 
     for (const TPair<FString, FString>& Shape : Shapes)
@@ -21,10 +41,10 @@ bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shape
         const FTCHARToUTF8 Name(*Shape.Value);
 
         const int32 Needed = 4 + Cluster.Length() + Name.Length();
-        if (Offset + Needed > ChannelSize)
+        if (Offset + Needed > ShapeLimit)
         {
             UE_LOG(LogTemp, Error,
-                   TEXT("FFXBridge: [suppression] snapshot overflows the %d-byte channel at entry %d; truncated."),
+                   TEXT("FFXBridge: [suppression] snapshot overflows the %d-byte channel at shape entry %d; truncated."),
                    ChannelSize, Written);
             break;
         }
@@ -40,6 +60,15 @@ bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shape
     }
 
     Channel.WriteUInt32(4, static_cast<uint32>(Written));
+
+    Channel.WriteUInt32(Offset, static_cast<uint32>(DefinitionCount));
+    Offset += DefinitionCountSize;
+    for (int32 Index = 0; Index < DefinitionCount; ++Index)
+    {
+        Channel.WriteUInt64(Offset, FieldEffectDefinitions[Index]);
+        Offset += DefinitionSize;
+    }
+
     Version += 2;
     Channel.WriteUInt32(0, Version);
     return true;

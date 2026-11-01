@@ -27,6 +27,7 @@ public:
     float  ReadFloat(int32 Offset) const { return IsOpen() ? *reinterpret_cast<const float*>(At(Offset)) : 0.0f; }
     void   ReadBytes(int32 Offset, uint8* Dest, int32 Count) const { if (IsOpen()) FMemory::Memcpy(Dest, At(Offset), Count); }
 
+    void WriteUInt64(int32 Offset, uint64 Value) { if (IsOpen()) *reinterpret_cast<uint64*>(At(Offset)) = Value; }
     void WriteUInt32(int32 Offset, uint32 Value) { if (IsOpen()) *reinterpret_cast<uint32*>(At(Offset)) = Value; }
     void WriteUInt16(int32 Offset, uint16 Value) { if (IsOpen()) *reinterpret_cast<uint16*>(At(Offset)) = Value; }
     void WriteBytes(int32 Offset, const uint8* Src, int32 Count) { if (IsOpen()) FMemory::Memcpy(At(Offset), Src, Count); }

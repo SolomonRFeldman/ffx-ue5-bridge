@@ -22,11 +22,29 @@ struct FFXLevelObject
     TArray<FFXLevelSegment> Segments;
 };
 
-// Bot: A parsed 'FXLV' v1 payload, the flat binary the mod's LevelPayloadWriter emits on demand.
+// Bot: One entry of the room's field effect table, in raw FFX space like the segments. Definition is
+// the content key shared by every room running the same effect; Reach counts those rooms.
+struct FFXLevelFieldEffectEntry
+{
+    uint16 EntryIndex = 0;
+    uint64 Definition = 0;
+    uint16 Reach = 0;
+    uint16 ScriptId = 0;
+
+    FVector3f Position = FVector3f::ZeroVector;
+    FVector3f Rotation = FVector3f::ZeroVector;
+    FVector3f Scale    = FVector3f::OneVector;
+
+    // Bot: What the entry's program draws, e.g. "mesh + sprites", "lens flare".
+    FString Kind;
+};
+
+// Bot: A parsed 'FXLV' v2 payload, the flat binary the mod's LevelPayloadWriter emits on demand.
 struct FFXBRIDGE_API FFXLevelPayload
 {
     FString ClusterPath;
     TArray<FFXLevelObject> Objects;
+    TArray<FFXLevelFieldEffectEntry> FieldEffectEntries;
 
     static bool Load(const FString& FilePath, FFXLevelPayload& Out, FString& Error);
 };

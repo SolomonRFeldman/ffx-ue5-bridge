@@ -21,6 +21,7 @@ public class FFXBridge : ModuleRules
             "PhysicsCore",
             "IKRig",
             "DeveloperSettings",
+            "Niagara",
         });
 
         // Bot: The effect pass builds its own PSOs and reads scene textures.

@@ -45,6 +45,13 @@ public:
     // Bot: Drops the model's actor replacements spawning ReplacedBy. The model's last one stays with no
     // ReplacedBy, so FFX still stops drawing it.
     void RemoveActorReplacedBy(const FString& Model, const TSoftClassPtr<AActor>& ReplacedBy);
+
+    // Bot: Turns on each definition's field effect replacement, adding one under the given name when the
+    // definition has none; an existing entry keeps its name.
+    void AddFieldEffectReplacements(const TMap<FString, FString>& NamesByDefinition);
+
+    // Bot: Drops every field effect replacement of the definitions; FFX's effect is mirrored again.
+    void RemoveFieldEffectReplacements(const TArray<FString>& Definitions);
 #endif
 
     void Publish();

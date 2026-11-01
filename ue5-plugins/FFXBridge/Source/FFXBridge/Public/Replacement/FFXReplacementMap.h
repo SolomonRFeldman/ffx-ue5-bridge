@@ -7,6 +7,7 @@
 #include "FFXReplacementMap.generated.h"
 
 class AActor;
+class UNiagaraSystem;
 
 // Bot: One named replacement within one room: the FFX shapes that stop being captured, and the
 // placed UE5 actors that stand in for them. Empty ReplacedBy means the FFX asset is simply deleted.
@@ -50,9 +51,38 @@ struct FFFXActorReplacement
     bool bEnabled = true;
 };
 
+// Bot: An FFX field effect to replace in every room it appears in. FFX keeps drawing it natively; UE5
+// stops mirroring it and spawns Niagara or ReplacedBy wherever FFX runs it. Neither set: it is only hidden.
+USTRUCT()
+struct FFFXFieldEffectReplacement
+{
+    GENERATED_BODY()
+
+    // Bot: The effect's definition: 16 hex digits, as the FFX Proxies import labels it.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    FString Definition;
+
+    // Bot: A human label, e.g. "Save sphere"; defaults to the kind and room it was first marked in.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    FString Name;
+
+    // Bot: Spawned at the effect while FFX runs it. Set this or ReplacedBy, not both.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    TSoftObjectPtr<UNiagaraSystem> Niagara;
+
+    // Bot: Actor spawned at the effect while FFX runs it. Set this or Niagara, not both.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    TSoftClassPtr<AActor> ReplacedBy;
+
+    // Bot: Turn off to bring FFX's effect back without losing this entry.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    bool bEnabled = true;
+};
+
 // Bot: The ReplacementMap: which FFX identities are superseded by UE5. Every shape of every
-// replacement and every actor replacement's model joins the suppression set the mod receives; what
-// stands in the asset's place is entirely UE5's business.
+// replacement, every actor replacement's model and every field effect replacement's definition
+// joins the suppression set the mod receives; what stands in the asset's place is entirely UE5's
+// business.
 UCLASS()
 class FFXBRIDGE_API UFFXReplacementMap : public UDataAsset
 {
@@ -65,6 +95,10 @@ public:
     // Replaces FFX actors with UE5 ones. An FFX actor with no replacement marked simply disappears.
     UPROPERTY(EditAnywhere, Category = "FFX|Actors")
     TArray<FFFXActorReplacement> ActorReplacements;
+
+    // Bot: Hides FFX field effects in UE5, each everywhere its definition appears, and spawns their stand-ins.
+    UPROPERTY(EditAnywhere, Category = "FFX|Effects")
+    TArray<FFFXFieldEffectReplacement> FieldEffectReplacements;
 
 #if WITH_EDITOR
     virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;

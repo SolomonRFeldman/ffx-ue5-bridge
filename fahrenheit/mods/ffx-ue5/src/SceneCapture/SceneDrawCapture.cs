@@ -46,6 +46,11 @@ internal sealed unsafe class SceneDrawCapture
     private readonly ActorPlacementChannel _actorPlacement = new();
     private readonly ScreenShaderCapture _screenShaders;
     private readonly NativeDrawGate _nativeDraws;
+    private readonly FieldEffectOwnership _fieldEffectOwnership;
+    private readonly FieldEffectSuppression _fieldEffectSuppression;
+    private readonly FieldEffectPlacement _fieldEffectPlacement;
+    private readonly FieldEffectInstanceChannel _fieldEffectInstances;
+    private readonly EffectDrawScope _effectDrawScope;
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
@@ -95,8 +100,14 @@ internal sealed unsafe class SceneDrawCapture
             _sharedBuffer, _buffers, _materialColourCapture, _camera);
         _drawnCamera = new DrawnCameraBlock(_shadow);
         _screenShaders = new ScreenShaderCapture(_pipeline, _shadow);
+        _fieldEffectOwnership = new FieldEffectOwnership(logger);
+        _fieldEffectSuppression = new FieldEffectSuppression(logger);
+        _fieldEffectPlacement = new FieldEffectPlacement(logger);
+        _fieldEffectInstances = new FieldEffectInstanceChannel(logger);
+        _effectDrawScope = new EffectDrawScope(logger, _fieldEffectOwnership, _fieldEffectSuppression);
         _filterState.Open(logger);
         _actorPlacement.Open(logger);
+        _fieldEffectInstances.Open();
     }
 
     // Bot: Game-function hooks install at load rather than when the device appears.
@@ -106,6 +117,9 @@ internal sealed unsafe class SceneDrawCapture
         _drawScope.Install(owner);
         _sceneGeneration.Install(owner);
         _nativeDraws.InstallAtLoad(owner);
+        _fieldEffectOwnership.Install(owner);
+        _fieldEffectPlacement.Install(owner);
+        _effectDrawScope.Install(owner);
     }
 
     public void OnVertexShaderCreated(VertexShaderCreatedEventArgs e)
@@ -128,9 +142,10 @@ internal sealed unsafe class SceneDrawCapture
     }
 
     // Bot: The flush makes meshes suppressed mid-scene disappear instead of lingering as stale builds.
-    public void ApplySuppression(IReadOnlyList<(string Cluster, string Shape)> entries)
+    public void ApplySuppression(SuppressionSnapshot snapshot)
     {
-        _geometryIdentity.SetSuppression(entries);
+        _geometryIdentity.SetSuppression(snapshot.Shapes);
+        _fieldEffectSuppression.SetDefinitions(snapshot.FieldEffectDefinitions);
         _sceneGeneration.Bump();
     }
 
@@ -153,6 +168,13 @@ internal sealed unsafe class SceneDrawCapture
         // Bot: A released scene takes its identity with it: mesh and buffer addresses recycle, so
         // everything re-resolves from live observations.
         if (_sceneGeneration.Current != previousGeneration) _geometryIdentity.Reset();
+
+        _fieldEffectOwnership.TrackUpdates = _fieldEffectSuppression.HasRules;
+        _fieldEffectOwnership.PublishIfChanged();
+        _fieldEffectSuppression.OnGameUpdate(SceneIdentitySource.ReadLevelName());
+        _fieldEffectPlacement.Track(_fieldEffectSuppression.SuppressedEntries);
+        _fieldEffectInstances.Publish(
+            _fieldEffectSuppression.ResolvedLevel, _fieldEffectSuppression.DefinitionBySuppressedEntry, _fieldEffectPlacement);
 
         FfxUiRooms.OnFrame(_sceneGeneration.Current);
     }
@@ -269,6 +291,7 @@ internal sealed unsafe class SceneDrawCapture
 
         // Bot: A suppressed identity stops being captured; the game still draws it natively.
         if (_geometryIdentity.IsSuppressed(_drawScope.CurrentSegment)) return false;
+        if (_effectDrawScope.CurrentDrawSuppressed) return false;
 
         ID3D11Device* device = ResolveDevice(deviceContext);
         if (device == null) return false;

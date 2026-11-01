@@ -1,5 +1,6 @@
 #include "Replacement/FFXReplacementSubsystem.h"
 
+#include "Replacement/FFXFieldEffectDefinition.h"
 #include "Replacement/FFXReplacementMap.h"
 
 #if WITH_EDITOR
@@ -34,6 +35,7 @@ UFFXReplacementMap* UFFXReplacementSubsystem::GetMap()
 void UFFXReplacementSubsystem::Publish()
 {
     TArray<TPair<FString, FString>> Union;
+    TArray<uint64> FieldEffectDefinitions;
 
     if (const UFFXReplacementMap* Current = GetMap())
     {
@@ -50,9 +52,24 @@ void UFFXReplacementSubsystem::Publish()
         {
             if (Replacement.bEnabled) Union.AddUnique(TPair<FString, FString>(Replacement.Model, FString()));
         }
+
+        for (const FFFXFieldEffectReplacement& Replacement : Current->FieldEffectReplacements)
+        {
+            if (!Replacement.bEnabled) continue;
+
+            uint64 Definition;
+            if (!FFXFieldEffectDefinition::TryParse(Replacement.Definition, Definition))
+            {
+                UE_LOG(LogTemp, Error,
+                       TEXT("FFXBridge: [replacement] field effect replacement '%s' has definition '%s', not 16 hex digits; skipped."),
+                       *Replacement.Name, *Replacement.Definition);
+                continue;
+            }
+            FieldEffectDefinitions.AddUnique(Definition);
+        }
     }
 
-    Channel.Publish(Union);
+    Channel.Publish(Union, FieldEffectDefinitions);
     ++Revision;
 }
 
@@ -210,6 +227,52 @@ void UFFXReplacementSubsystem::RemoveActorReplacedBy(const FString& Model, const
         bChanged = true;
     }
     if (!bChanged) return;
+
+    SaveMap();
+    Publish();
+}
+
+void UFFXReplacementSubsystem::AddFieldEffectReplacements(const TMap<FString, FString>& NamesByDefinition)
+{
+    UFFXReplacementMap* Target = GetOrCreateMap();
+    if (!Target) return;
+
+    TArray<FFFXFieldEffectReplacement>& Entries = Target->FieldEffectReplacements;
+    bool bChanged = false;
+    for (const TPair<FString, FString>& DefinitionName : NamesByDefinition)
+    {
+        const FString& Definition = DefinitionName.Key;
+
+        bool bFound = false;
+        for (FFFXFieldEffectReplacement& Entry : Entries)
+        {
+            if (Entry.Definition != Definition) continue;
+            bFound = true;
+            if (Entry.bEnabled) continue;
+            Entry.bEnabled = true;
+            bChanged = true;
+        }
+        if (bFound) continue;
+
+        FFFXFieldEffectReplacement& Added = Entries.AddDefaulted_GetRef();
+        Added.Definition = Definition;
+        Added.Name       = DefinitionName.Value;
+        bChanged = true;
+    }
+    if (!bChanged) return;
+
+    SaveMap();
+    Publish();
+}
+
+void UFFXReplacementSubsystem::RemoveFieldEffectReplacements(const TArray<FString>& Definitions)
+{
+    UFFXReplacementMap* Target = GetMap();
+    if (!Target) return;
+
+    const int32 Removed = Target->FieldEffectReplacements.RemoveAll(
+        [&Definitions](const FFFXFieldEffectReplacement& Entry) { return Definitions.Contains(Entry.Definition); });
+    if (Removed == 0) return;
 
     SaveMap();
     Publish();

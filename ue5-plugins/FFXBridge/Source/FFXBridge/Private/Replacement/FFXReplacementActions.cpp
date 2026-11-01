@@ -3,6 +3,7 @@
 #if WITH_EDITOR
 
 #include "FFXEditorNotify.h"
+#include "LevelExtract/FFXFieldEffectProxyTags.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
 #include "Editor.h"
@@ -25,7 +26,8 @@ namespace
     FDelegateHandle StartupHandle;
 
     // Bot: The selection splits by the proxy tag: proxies name the FFX shapes being replaced
-    // (tags are FFXProxy, level name, shape name); every other selected actor is replacement art.
+    // (tags are FFXProxy, level name, shape name); every other selected actor except a field effect
+    // proxy is replacement art.
     // A replacement pertains to one room, so proxies from two rooms make the selection invalid.
     struct FSelectionSplit
     {
@@ -43,7 +45,7 @@ namespace
         for (FSelectionIterator It(GEditor->GetSelectedActorIterator()); It; ++It)
         {
             AActor* Actor = Cast<AActor>(*It);
-            if (!Actor) continue;
+            if (!Actor || Actor->ActorHasTag(FFXFieldEffectProxyTags::Marker)) continue;
 
             if (Actor->ActorHasTag(ProxyTag))
             {
