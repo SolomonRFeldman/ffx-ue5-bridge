@@ -42,8 +42,8 @@ void FFXInputForwarder::Update(APlayerController* PC)
     SetBtn(EFFXInputButton::Triangle, EKeys::Gamepad_FaceButton_Top, {EKeys::SpaceBar, EKeys::I});
     SetBtn(EFFXInputButton::L1, EKeys::Gamepad_LeftShoulder, {EKeys::Q});
     SetBtn(EFFXInputButton::R1, EKeys::Gamepad_RightShoulder, {});
-    SetBtn(EFFXInputButton::Select, EKeys::Gamepad_Special_Left, {});
-    SetBtn(EFFXInputButton::Start, EKeys::Gamepad_Special_Right, {EKeys::Escape});
+    SetBtn(EFFXInputButton::Select, EKeys::Gamepad_Special_Left, {EKeys::X});
+    SetBtn(EFFXInputButton::Start, EKeys::Gamepad_Special_Right, {EKeys::Z});
     SetBtn(EFFXInputButton::L3, EKeys::Gamepad_LeftThumbstick, {});
     SetBtn(EFFXInputButton::R3, EKeys::Gamepad_RightThumbstick, {});
     // Keyboard movement maps to the d-pad (digital), not the stick - this is what most PS2-era
