@@ -12,7 +12,7 @@ internal static class Program
         {
             "mcp"    => McpHost.RunAsync(args[1..]),
             "daemon" => HarnessDaemon.RunAsync(),
-            _        => UserCommands.RunAsync(args[0]),
+            _        => UserCommands.RunAsync(args),
         };
 
     private static int Fail()

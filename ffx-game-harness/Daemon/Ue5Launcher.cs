@@ -7,11 +7,13 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-public sealed record Ue5Start(bool AlreadyRunning, int Pid, double BootSeconds);
+public sealed record Ue5Start(int Pid, bool AlreadyRunning, double BootSeconds, RunnerBuild Build);
 
-// Bot: Starts and stops the UE5 editor the harness owns, straight into a play session in the project's startup map.
-// It never stops an editor it didn't start. Ready means the plugin's trace channel answers from a play world.
-internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, GameHarnessTraceClient trace, DaemonLog log)
+// Bot: Starts and stops the UE5 editor the harness owns, straight into a play session in the project's startup map, after
+// deploying the caller's checkout's plugin and building it; starting leaves the harness's editor running when it is
+// playing that plugin source already, else restarts it. It never stops an editor it didn't start. Ready means the plugin's trace channel answers from a play world.
+internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, PluginDeployer deployer,
+                                  PluginBuilder builder, GameHarnessTraceClient trace, DaemonLog log)
 {
     private const string ProcessName = "UnrealEditor";
 
@@ -19,28 +21,27 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan StopTimeout  = TimeSpan.FromSeconds(60);
 
-    public async Task<Ue5Start> StartAsync(CancellationToken ct)
+    public async Task<Ue5Start> StartAsync(Checkout checkout, CancellationToken ct)
     {
-        IReadOnlyList<int> owned = ownership.OwnedPids(ProcessName);
-        if (owned.Count > 0)
-        {
-            if (await trace.IsPlayingAsync(ct)) return new Ue5Start(true, owned[0], 0);
-            throw new HarnessException($"the harness's editor (pid {owned[0]}) runs but isn't in a play session; stop_ue5 and start_ue5 again");
-        }
+        var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null);
+        if (ownership.Owned(ProcessName) is { } running && running.Build == build && await trace.IsPlayingAsync(ct))
+            return new Ue5Start(running.Pid, true, 0, build);
 
-        IReadOnlyList<int> lent = ownership.LentPids(ProcessName);
-        if (lent.Count > 0) throw new HarnessException($"the user's lent editor (pid {lent[0]}) is running; drive it, no start_ue5 needed");
+        Stop();
 
         DesktopSession.Require("the UE5 editor");
         HarnessConfig config = HarnessConfig.Load(paths);
-        string script = WriteStartPlayScript();
+        deployer.Deploy(checkout, config.Ue5PluginDir);
+        await builder.BuildAsync(config, ct);
+
         var clock = Stopwatch.StartNew();
+        string script = WriteStartPlayScript();
 
         Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{config.Ue5Project}\" -ExecCmds=\"py {script}\"")
         {
             UseShellExecute = true,
         }) ?? throw new HarnessException("the UE5 editor didn't start");
-        ownership.Adopt(editor);
+        ownership.Adopt(editor, build);
         log.Info($"started {ProcessName} pid {editor.Id}");
 
         while (!await trace.IsPlayingAsync(ct))
@@ -51,7 +52,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
             await Task.Delay(PollInterval, ct);
         }
 
-        return new Ue5Start(false, editor.Id, Math.Round(clock.Elapsed.TotalSeconds, 1));
+        return new Ue5Start(editor.Id, false, Math.Round(clock.Elapsed.TotalSeconds, 1), build);
     }
 
     public IReadOnlyList<int> Stop()

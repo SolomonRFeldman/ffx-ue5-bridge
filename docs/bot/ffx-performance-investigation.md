@@ -238,8 +238,8 @@ longer individual work units at Epic, so FFX's interleaved slices land further a
 ignores it. Log requested and applied together. If it reads back 0 while requesting 7, the run is
 void.
 
-`build.ps1` cannot overwrite `ffx-ue5.dll` while FFX is running; it retries, then leaves the *old*
-DLL in place, silently producing a run of the previous build.
+`build.ps1` builds into the mod's `bin`; the DLL FFX loads only changes when launch_fh.bat or start_ffx copies it out,
+so a run started any other way runs the previous build.
 
 # Measurement protocol - follow it exactly
 

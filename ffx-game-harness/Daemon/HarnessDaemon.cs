@@ -25,21 +25,32 @@ internal static class HarnessDaemon
         var log = new DaemonLog(paths);
         var ownership = new HarnessOwnership(new HarnessStateStore(paths));
         var stopper = new OwnedProcessStopper(ownership);
-        var lease = new HarnessLease();
         using var driver = new GameHarnessClient();
         using var trace = new GameHarnessTraceClient();
         using var walkmesh = new WalkmeshReader();
         var ffx = new FfxCommands(driver);
         using var exits = new ExitsReader();
         var walker = new Walker(driver, walkmesh, exits);
-        var handler = new HarnessRequestHandler(ownership, lease, new FfxLauncher(paths, ownership, stopper, driver, log),
-                                            new Ue5Launcher(paths, ownership, stopper, trace, log), ffx,
+        var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModDeployer(paths, log), driver, log);
+        var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, log), trace, log);
+        var lease = new HarnessLease(() =>
+        {
+            // Bot: During a claim the harness's FFX and editor are the user's to look at; the next start_* replaces them.
+            if (ownership.Claimed) return;
+            try { ffxLauncher.Stop(); }
+            finally { ue5Launcher.Stop(); }
+        });
+        var handler = new HarnessRequestHandler(ownership, lease, ffxLauncher, ue5Launcher, ffx,
                                             walker, new RoomLayout(ffx, walkmesh, exits),
-                                            new ScenarioRunner(ffx, walker, new SessionRecorder(driver, trace), paths, log),
+                                            new ScenarioRunner(ffx, walker, new SessionRecorder(driver, trace), ownership, paths, log),
                                             new CaptureService(paths, ffx), paths, log);
 
         using var shutdown = new CancellationTokenSource();
-        handler.ShutdownRequested += () => shutdown.CancelAfter(TimeSpan.FromMilliseconds(200));
+        handler.ShutdownRequested += () =>
+        {
+            lease.Close();
+            shutdown.CancelAfter(TimeSpan.FromMilliseconds(200));
+        };
 
         log.Info($"daemon started, pid {Environment.ProcessId}");
         int connections = 0;

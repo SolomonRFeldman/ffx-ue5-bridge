@@ -9,6 +9,7 @@ data/
 magicFiles/
 extraction/
 fahrenheit/mods/ffx-ue5/extract/
+fahrenheit/mods/ffx-ue5/bin/
 
 # Crash / output logs
 *.dmp

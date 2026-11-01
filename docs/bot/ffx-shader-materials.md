@@ -679,8 +679,8 @@ the HLSL.
 
 ```powershell
 .\fahrenheit-src\build.ps1                       # core → fahrenheit/bin
-.\fahrenheit\mods\ffx-ue5\build.ps1              # mod  → ffx-ue5.dll
-# then copy ue5-plugins/FFXBridge over <UE project>/Plugins and rebuild the plugin
+.\fahrenheit\mods\ffx-ue5\build.ps1              # mod  → fahrenheit/mods/ffx-ue5/bin; launch_fh.bat copies it out
+# then the harness's start_ffx and start_ue5 deploy the mod and the plugin (AGENTS.md)
 ```
 
 The mod DLL is ~105 KB with the main-shader table and ~70 KB without it, which is a quick way to
@@ -688,9 +688,9 @@ tell whether the tree you built has this work in it.
 
 Two gotchas that cost real debugging time:
 
-- **The mod build fails outright if FFX is running** - it cannot overwrite the locked `ffx-ue5.dll`.
-  Close the game first and check the build actually reported `Build succeeded`.
-- **Copying the plugin is a separate step from building it.** Editing `ue5-plugins/FFXBridge` does
-  nothing until the folder is copied to the UE project and *then* compiled there. Verify with
+- **The mod builds into its `bin`, not the DLL FFX loads** - launch_fh.bat (or the harness's start_ffx) copies it
+  out, and fails if FFX still has the loaded copy locked. Check the build actually reported `Build succeeded`.
+- **Deploying the plugin is a separate step from editing it.** Editing `ue5-plugins/FFXBridge` does
+  nothing until start_ue5 deploys it to the UE project and compiles it there. Verify with
   `diff -rq` on the two `Source/` trees before concluding a feature does not work; on 2026-08-09
   the two-sided path was debugged against a plugin binary that predated the change entirely.

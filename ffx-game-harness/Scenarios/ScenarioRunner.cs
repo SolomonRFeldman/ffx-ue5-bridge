@@ -9,12 +9,13 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-public sealed record ScenarioReport(string Scenario, string Outcome, string? StepFailure, FfxSnapshot? End,
-                                    RecordingSummary Recording, IReadOnlyList<CheckResult> Checks);
+public sealed record ScenarioReport(string Scenario, string Outcome, string? StepFailure, IReadOnlyList<HarnessProcess> Processes,
+                                    FfxSnapshot? End, RecordingSummary Recording, IReadOnlyList<CheckResult> Checks);
 
 // Bot: Runs a scenario: meets its start state, records both sides while its steps run, then checks the recording
-// and writes report.json beside it.
-internal sealed class ScenarioRunner(FfxCommands ffx, Walker walker, SessionRecorder recorder, HarnessPaths paths, DaemonLog log)
+// and writes report.json beside it, with the processes and builds it ran on.
+internal sealed class ScenarioRunner(FfxCommands ffx, Walker walker, SessionRecorder recorder, HarnessOwnership ownership,
+                                     HarnessPaths paths, DaemonLog log)
 {
     public const string ReportFile = "report.json";
 
@@ -38,6 +39,7 @@ internal sealed class ScenarioRunner(FfxCommands ffx, Walker walker, SessionReco
     {
         await ffx.CurrentAsync(ct);
         foreach (string check in scenario.Checks) ReplacementChecks.Require(check);
+        IReadOnlyList<HarnessProcess> processes = ownership.Survey();
 
         await MeetStartAsync(scenario, ct);
 
@@ -65,7 +67,7 @@ internal sealed class ScenarioRunner(FfxCommands ffx, Walker walker, SessionReco
                        : "incomplete";
 
         // Bot: Written even if the call is cancelled now: the run is over.
-        var report = new ScenarioReport(scenario.Name, outcome, stepFailure, EndSnapshot(scenario, stepFailure), summary, checks);
+        var report = new ScenarioReport(scenario.Name, outcome, stepFailure, processes, EndSnapshot(scenario, stepFailure), summary, checks);
         await File.WriteAllTextAsync(Path.Combine(directory, ReportFile),
                                      JsonSerializer.Serialize(report, new JsonSerializerOptions(HarnessProtocol.Json) { WriteIndented = true }),
                                      CancellationToken.None);

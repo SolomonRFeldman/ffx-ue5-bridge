@@ -34,7 +34,7 @@ if ($Clean) {
 Write-Host ""
 Write-Host "=== Building mod ($config, x86) ===" -ForegroundColor Cyan
 Write-Host "  Project:  $modCs"
-Write-Host "  Output:   $modDir\$modName.dll"
+Write-Host "  Output:   $modDir\bin\$modName.dll"
 
 $logDir  = Join-Path $modDir "build-logs"
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
@@ -47,7 +47,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Verify mod DLL
-$dllPath = Join-Path $modDir "$modName.dll"
+$dllPath = Join-Path $modDir "bin\$modName.dll"
 if (-not (Test-Path $dllPath)) {
     Write-Host "BUILD FAILED: $dllPath not found" -ForegroundColor Red
     exit 1
@@ -73,5 +73,5 @@ Write-Host ""
 Write-Host "=== Done ===" -ForegroundColor Green
 Write-Host "  Mod:   $dllPath ($machineName, $((Get-Item $dllPath).Length / 1KB) KB)"
 Write-Host ""
-Write-Host "Launch FFX to test. Logs:"
+Write-Host "launch_fh.bat copies it out to where Fahrenheit loads it and launches FFX. Logs:"
 Write-Host "  fahrenheit\logs\<timestamp>\FfxUe5.UiMirrorModule.log"

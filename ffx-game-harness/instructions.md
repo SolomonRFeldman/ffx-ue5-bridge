@@ -4,16 +4,23 @@ what UE5 does against what FFX did, frame by frame. Time is game ticks (30 per s
 The loop, for one feature change:
 1. Before the change, pick or write the cheapest scenario that would show the bug or the feature
    (ffx-game-harness/Scenarios/*.json). Run it once to get a baseline report.
-2. Make the change. Build the mod with fahrenheit/mods/ffx-ue5/build.ps1 (FFX must be closed: stop_ffx
-   first if the harness owns it). Deploy and build the UE5 plugin as AGENTS.md describes, with the editor closed
-   (stop_ue5 first if the harness owns it; never close an editor the user started).
+2. Make the change, in the game folder or in your own git worktree of it. Build the mod there with
+   fahrenheit/mods/ffx-ue5/build.ps1, which builds into the mod's bin folder.
+   Take the lease for that checkout (acquire_harness's checkout, its absolute path): start_ffx copies its mod build
+   out to where FFX loads it, and start_ue5 deploys its plugin to the UE5 project and builds it. Call both before each
+   test: each makes the harness's FFX or editor run the checkout's current build, and leaves it running when it
+   already does. stop_ffx or stop_ue5 first forces a restart. Reports and harness_status name the build each runs.
+   Never deploy or build the UE5 plugin by hand; never close an editor the user started.
+   A new worktree needs fahrenheit-src, which this repo's remote may not have yet; clone the game folder's:
+   git -c protocol.file.allow=always -c "submodule.fahrenheit-src.url=<game folder>/.git/modules/fahrenheit-src" submodule update --init fahrenheit-src
 3. Run the scenario again. Read the report's outcome and each check's first_failure first; open the raw
    traces in report_directory (ffx-ticks.jsonl, ue5.jsonl) only when that isn't enough.
 4. "skipped" means nothing was checked (no UE5 play session, UE5's trace not confirmed complete, or no replaced actor
    appeared; the check's note says which). It is never a pass. "incomplete" outcomes need a scenario that exercises
    the feature.
-5. Visual verdicts ("does it look right") belong to the user. Ask them a specific question instead of
-   judging a screenshot.
+5. Visual verdicts ("does it look right") belong to the user. Call hand_to_user with a specific question instead of
+   judging a screenshot, and ask the user that question; once their answer gives you what you need, call
+   resume_harness and carry on. If they say they need longer, wait for them to tell you they're done.
 6. When the user signs off a behaviour, keep its scenario in ffx-game-harness/Scenarios as a regression.
 
 start_ffx runs FFX without Fahrenheit's debugger, which stalls scene loads. When FFX crashes (it vanishes, or the
@@ -23,7 +30,11 @@ core dump in fahrenheit/crash. Go back to debugger false once you have the dump.
 The harness is shared. The user always outranks agents: if they started FFX or the UE5 editor themselves, or ran
 `ffx-game-harness claim`, driving tools are refused. snapshot, wait_*, and observe (which otherwise needs the lease)
 still work on the user's own play session if they launched FFX with FFX_UE5_GAMEHARNESS=1; without it the mod's game harness is off and FFX reads as not
-ticking. Take the lease with acquire_harness before driving, and release_harness when done.
+ticking. Take the lease with acquire_harness before driving, and release_harness when done. Ending the lease stops
+the FFX and editor the harness started. Your own calls never lose it, but after 10 minutes with none another agent's
+acquire takes it over. hand_to_user keeps your lease while the user looks: until you resume_harness or they return it,
+the harness stops nothing. `ffx-game-harness claim`, `return` and `stop-daemon` are the user's commands; never run them. When the harness
+itself needs rebuilding, ask the user.
 
 Menus: never assume where a cursor starts. Read snapshot's menu_choice (0-based cursor among options) before
 confirming, and move until it is the option you want. From boot FFX plays the intro credits (map/znkd/znkd06),

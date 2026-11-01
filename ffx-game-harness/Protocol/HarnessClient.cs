@@ -27,18 +27,26 @@ public sealed class HarnessClient(string identity) : IAsyncDisposable
         try
         {
             await EnsureConnectedAsync(ct);
-            return await SendAsync(method, parameters, ct);
+            await WriteAsync(method, parameters);
+            Task<string?> reply = _reader!.ReadLineAsync();
+            try
+            {
+                return Parse(await reply.WaitAsync(ct), method);
+            }
+            // Bot: The daemon cancels a call when the next line arrives. Reading both replies keeps the connection, and
+            // with it the lease, alive.
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                await WriteAsync("cancel", null);
+                await reply;
+                await _reader.ReadLineAsync();
+                throw;
+            }
         }
         catch (IOException ex)
         {
             await DropAsync();
             throw new HarnessException($"lost the harness daemon ({ex.Message}); any lease is gone, call again to reconnect");
-        }
-        // Bot: A cancelled call leaves its reply unread, and the daemon blocks writing it, so the pipe is dead.
-        catch (OperationCanceledException)
-        {
-            await DropAsync();
-            throw;
         }
         finally
         {
@@ -46,12 +54,15 @@ public sealed class HarnessClient(string identity) : IAsyncDisposable
         }
     }
 
-    private async Task<JsonNode?> SendAsync(string method, object? parameters, CancellationToken ct)
+    private Task WriteAsync(string method, object? parameters)
     {
         var request = new HarnessRequest(method, parameters == null ? null : JsonSerializer.SerializeToNode(parameters, HarnessProtocol.Json)!.AsObject());
-        await _writer!.WriteLineAsync(JsonSerializer.Serialize(request, HarnessProtocol.Json).AsMemory(), ct);
+        return _writer!.WriteLineAsync(JsonSerializer.Serialize(request, HarnessProtocol.Json));
+    }
 
-        string line = await _reader!.ReadLineAsync(ct) ?? throw new IOException("the daemon closed the pipe");
+    private static JsonNode? Parse(string? line, string method)
+    {
+        if (line == null) throw new IOException("the daemon closed the pipe");
         HarnessReply reply = JsonSerializer.Deserialize<HarnessReply>(line, HarnessProtocol.Json) ?? throw new IOException("empty reply");
         return reply.Ok ? reply.Result : throw new HarnessException(reply.Error ?? $"{method} failed");
     }
@@ -72,7 +83,8 @@ public sealed class HarnessClient(string identity) : IAsyncDisposable
         _pipe   = pipe;
         _reader = new StreamReader(pipe);
         _writer = new StreamWriter(pipe) { AutoFlush = true };
-        await SendAsync("hello", new { Client = identity }, ct);
+        await WriteAsync("hello", new { Client = identity });
+        Parse(await _reader.ReadLineAsync(), "hello");
     }
 
     private static async Task<bool> TryConnectAsync(NamedPipeClientStream pipe, TimeSpan timeout, CancellationToken ct)

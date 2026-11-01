@@ -4,19 +4,21 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: The user's side of the harness: claim it (agents keep off), return it (agents may drive the user's running
-// processes, never stop them), see its status, or stop the daemon before rebuilding ffx-game-harness.
+// Bot: The user's side of the harness: claim it (agents keep off), return it, see its status, or stop the daemon before
+// rebuilding ffx-game-harness, which leaves the runner running and is refused while the harness is leased or claimed
+// unless forced.
 internal static class UserCommands
 {
-    public const string Usage = "usage: ffx-game-harness status | claim | return | stop-daemon   (agents use: ffx-game-harness mcp)";
+    public const string Usage = "usage: ffx-game-harness status | claim | return | stop-daemon [--force]   (agents use: ffx-game-harness mcp)";
 
-    public static async Task<int> RunAsync(string command)
+    public static async Task<int> RunAsync(string[] args)
     {
-        string? method = command switch
+        (string? method, object? parameters) = args switch
         {
-            "status" or "claim" or "return" => command,
-            "stop-daemon"                   => "shutdown",
-            _                               => null,
+            ["status" or "claim" or "return"] => (args[0], null),
+            ["stop-daemon"]                   => ("shutdown", null),
+            ["stop-daemon", "--force"]        => ("shutdown", new { Force = true }),
+            _                                 => ((string?)null, (object?)null),
         };
         if (method == null)
         {
@@ -27,7 +29,7 @@ internal static class UserCommands
         await using var harness = new HarnessClient("user");
         try
         {
-            Console.WriteLine((await harness.CallAsync(method, null, CancellationToken.None))?.ToJsonString(new(HarnessProtocol.Json) { WriteIndented = true }));
+            Console.WriteLine((await harness.CallAsync(method, parameters, CancellationToken.None))?.ToJsonString(new(HarnessProtocol.Json) { WriteIndented = true }));
             return 0;
         }
         catch (HarnessException ex)

@@ -22,7 +22,8 @@ Ideally only change the ffx-ue5 mod, but we forked the Fahrenheit source in case
 ```
 Location: `fahrenheit/mods/ffx-ue5/build.ps1`
 
-- Builds `ffx-ue5.csproj` (mod, x86 Release) -> `ffx-ue5.dll`
+- Builds `ffx-ue5.csproj` (mod, x86 Release) -> `bin/ffx-ue5.dll`
+- `launch_fh.bat` (and the harness's `start_ffx`) copy `bin/` out to `fahrenheit/mods/ffx-ue5`, where Fahrenheit loads it
 
 ## Build Fahrenheit Core (fahrenheit-src)
 ```powershell
@@ -36,21 +37,26 @@ Location: `fahrenheit-src/build.ps1`
 - Copies core binaries to `fahrenheit/bin/` (where the game loads from)
 
 ## Build ffx-game-harness
+The user rebuilds the harness; an agent that needs it rebuilt asks the user.
 ```powershell
-.\ffx-game-harness\bin\Release\net10.0-windows\ffx-game-harness.exe stop-daemon   # the daemon locks the exe
+.\ffx-game-harness\bin\Release\net10.0-windows\ffx-game-harness.exe stop-daemon   # the daemon locks the exe; refused while leased or claimed, unless --force
 dotnet build .\ffx-game-harness\FfxGameHarness.csproj -c Release
 ```
 - A session's `ffx-game-harness mcp` process locks the exe too: stop it, build, then the user runs `/mcp reconnect ffx-game-harness`
 - `ffx-game-harness mcp` is the MCP server agents use (registered in `.mcp.json`); its procedure is `ffx-game-harness/instructions.md`
-- `ffx-game-harness status | claim | return` are the user's commands; scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
+- `ffx-game-harness status | claim | return | stop-daemon` are the user's commands: agents never run `claim`, `return` or `stop-daemon`. Scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
+- Agents testing through the harness don't deploy or build the UE5 plugin by hand: the lease names their checkout (the game folder or a worktree), and `start_ffx` and `start_ue5` deploy its mod build and plugin
 
 ## Deploy UE5 Plugin
 `ue5-plugins/FFXBridge/` in this repo is the source of truth. Never edit the deployed copy.
 It is applied by copying to:
 `<UE5 project>\Plugins\FFXBridge`
+(`<UE5 project>` is the folder of `ue5_project` in the gitignored `ffx-game-harness/harness.local.json`)
 
 Copy `Source\`, `Shaders\` and `FFXBridge.uplugin` only. Leave `Binaries\` and `Intermediate\` alone, except: delete
-`Intermediate\` when a deploy moves or renames source files or removes a UPROPERTY.
+`Intermediate\` when a deploy moves or renames source files or removes a UPROPERTY, and after the harness's `start_ue5`
+deployed a worktree's plugin (a copy keeps the files' old timestamps, so UBT would keep the worktree's objects).
+The harness's `start_ue5` does all of this itself, so prefer it.
 
 ## Build UE5 Plugin
 With the editor closed (Live Coding blocks the build):

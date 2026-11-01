@@ -16,11 +16,11 @@ internal sealed class HarnessPaths
     public string GameDir       { get; }
     public string RunDir        { get; }
     public string FahrenheitBin => Path.Combine(GameDir, "fahrenheit", "bin");
-    public string ScenarioDir   => Path.Combine(GameDir, "ffx-game-harness", "Scenarios");
     public string ReportDir     => Path.Combine(RunDir, "reports");
     public string CaptureDir    => Path.Combine(RunDir, "captures");
     public string StateFile     => Path.Combine(RunDir, "state.json");
     public string DaemonLog     => Path.Combine(RunDir, "daemon.log");
+    public string Ue5BuildLog   => Path.Combine(RunDir, "ue5-build.log");
     public string ConfigFile    => Path.Combine(GameDir, "ffx-game-harness", "harness.local.json");
 
     public static HarnessPaths Locate()

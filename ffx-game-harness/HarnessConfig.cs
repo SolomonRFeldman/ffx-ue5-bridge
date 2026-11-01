@@ -6,6 +6,8 @@ namespace FfxGameHarness;
 // Bot: Machine-specific settings, from ffx-game-harness/harness.local.json (not source controlled).
 internal sealed record HarnessConfig(string Ue5Editor, string Ue5Project)
 {
+    public string Ue5PluginDir => Path.Combine(Path.GetDirectoryName(Ue5Project)!, "Plugins", "FFXBridge");
+
     public static HarnessConfig Load(HarnessPaths paths)
     {
         if (!File.Exists(paths.ConfigFile))

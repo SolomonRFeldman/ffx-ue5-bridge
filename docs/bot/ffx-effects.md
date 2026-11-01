@@ -153,8 +153,8 @@ nor the magic DLLs, so dump the bytecode at `CreateVertexShader`/`CreatePixelSha
 ## Rebuilding
 
 ```powershell
-.\fahrenheit\mods\ffx-ue5\build.ps1        # mod; fails silently-ish if FFX is running
-# copy ue5-plugins/FFXBridge Source/ AND Shaders/ to the UE project, then build the editor
+.\fahrenheit\mods\ffx-ue5\build.ps1        # mod -> fahrenheit/mods/ffx-ue5/bin
+# then the harness's start_ffx and start_ue5 deploy the mod and the plugin (AGENTS.md)
 ```
 
 Effect geometry updates at FFX's tick rate — particle *motion* steps even though camera motion is

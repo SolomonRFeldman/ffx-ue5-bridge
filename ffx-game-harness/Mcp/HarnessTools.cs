@@ -15,25 +15,29 @@ namespace FfxGameHarness;
 [McpServerToolType]
 public sealed class HarnessTools(HarnessClient harness)
 {
+    private const string CheckoutDescription = "Absolute path of the checkout you build in: the game folder, or your git worktree of it";
+
     private static readonly TimeSpan LeasePoll = TimeSpan.FromMilliseconds(500);
 
     [McpServerTool(Name = "harness_status", ReadOnly = true)]
-    [Description("Who holds the harness (the user, an agent's lease, or nobody), which FFX/fhstage0/UnrealEditor processes run and whose they are, and FFX's state if it is ticking.")]
+    [Description("Who holds the harness (the user, an agent's lease, or nobody), which FFX/fhstage0/UnrealEditor processes run, whose they are and, for the harness's, the checkout and content hash of the build they run, and FFX's state if it is ticking.")]
     public Task<string> Status(CancellationToken ct) => Call("status", null, ct);
 
     [McpServerTool(Name = "acquire_harness")]
-    [Description("Take the harness lease before driving FFX (input, warp, start/stop, scenarios). Returns granted=false with the holder when the user or another agent has it; then work without the harness or call wait_for_harness. The lease ends on release_harness, when this session ends, when a harness call is cancelled, or after 10 idle minutes.")]
-    public Task<string> Acquire([Description("What you are testing, shown to others who find the harness busy")] string reason, CancellationToken ct)
-        => Call("acquire", new { Reason = reason }, ct);
+    [Description("Take the harness lease before driving FFX (input, warp, start/stop, scenarios), for the checkout you build in: start_ffx and start_ue5 run its builds. Returns granted=false with the holder when the user or another agent has it; then work without the harness or call wait_for_harness. The lease ends on release_harness or when this session ends; after 10 minutes with no harness calls from you, another agent's acquire takes it over. Ending it stops the FFX and editor the harness started.")]
+    public Task<string> Acquire([Description("What you are testing, shown to others who find the harness busy")] string reason,
+                                [Description(CheckoutDescription)] string checkout, CancellationToken ct)
+        => Call("acquire", new { Reason = reason, Checkout = checkout }, ct);
 
     [McpServerTool(Name = "wait_for_harness")]
     [Description("Block until the harness is free, then take the lease. Run it in the background and keep working.")]
-    public async Task<string> WaitForHarness(string reason, [Description("Give up after this many seconds")] int timeout_seconds = 600, CancellationToken ct = default)
+    public async Task<string> WaitForHarness(string reason, [Description(CheckoutDescription)] string checkout,
+                                             [Description("Give up after this many seconds")] int timeout_seconds = 600, CancellationToken ct = default)
     {
         var clock = Stopwatch.StartNew();
         while (true)
         {
-            JsonNode? reply = await CallNode("acquire", new { Reason = reason }, ct);
+            JsonNode? reply = await CallNode("acquire", new { Reason = reason, Checkout = checkout }, ct);
             if (reply?["granted"]?.GetValue<bool>() == true) return reply.ToJsonString();
             if (clock.Elapsed.TotalSeconds > timeout_seconds)
                 throw new McpException($"the harness didn't free up within {timeout_seconds}s; {reply?["holder"]} has it ({reply?["reason"]})");
@@ -42,11 +46,11 @@ public sealed class HarnessTools(HarnessClient harness)
     }
 
     [McpServerTool(Name = "release_harness")]
-    [Description("Give the lease back when you are done with live runs.")]
+    [Description("Give the lease back when you are done with live runs. This stops the FFX and editor the harness started.")]
     public Task<string> Release(CancellationToken ct) => Call("release", null, ct);
 
     [McpServerTool(Name = "start_ffx")]
-    [Description("Launch FFX through Fahrenheit and wait until the mod's game harness ticks (it boots into the intro credits). Fahrenheit's debugger stays off, since it stalls scene loads; with debugger true a crash leaves a core dump in fahrenheit/crash. Needs the lease. A no-op if the harness's FFX already runs.")]
+    [Description("Copy the lease's checkout's mod build (fahrenheit/mods/ffx-ue5/bin, built there with build.ps1) out to where FFX loads it, launch FFX through Fahrenheit and wait until the mod's game harness ticks (it boots into the intro credits). Fahrenheit's debugger stays off, since it stalls scene loads; with debugger true a crash leaves a core dump in fahrenheit/crash. Needs the lease. When the harness's FFX already runs this checkout's build with the same debugger setting it is left running (already_running true); otherwise it is restarted. The reply's build is the checkout and content hash FFX runs.")]
     public Task<string> StartFfx([Description("Attach Fahrenheit's debugger to catch a crash in a core dump")] bool debugger = false, CancellationToken ct = default)
         => Call("start_ffx", new { Debugger = debugger }, ct);
 
@@ -55,12 +59,21 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> StopFfx(CancellationToken ct) => Call("stop_ffx", null, ct);
 
     [McpServerTool(Name = "start_ue5")]
-    [Description("Launch the UE5 editor (paths in ffx-game-harness/harness.local.json) straight into a play session, and wait until the plugin answers from the play world; can take minutes. Needs the lease. A no-op if the harness's editor is already playing.")]
+    [Description("Deploy the lease's checkout's UE5 plugin (ue5-plugins/FFXBridge) to the UE5 project (paths in ffx-game-harness/harness.local.json), build the editor target (clearing the deployed plugin's Intermediate first when a header or the file set changed), launch the editor straight into a play session, and wait until the plugin answers from the play world; can take many minutes. A failed build returns its errors; the full log is ffx-game-harness/run/ue5-build.log. Needs the lease. When the harness's editor is already in a play session on this checkout's plugin source it is left running (already_running true); otherwise it is restarted. The reply's build is the checkout and content hash the editor runs.")]
     public Task<string> StartUe5(CancellationToken ct) => Call("start_ue5", null, ct);
 
     [McpServerTool(Name = "stop_ue5", Destructive = true)]
     [Description("Kill the UE5 editor the harness started. Never touches an editor the user started. Needs the lease.")]
     public Task<string> StopUe5(CancellationToken ct) => Call("stop_ue5", null, ct);
+
+    [McpServerTool(Name = "hand_to_user")]
+    [Description("Hand the harness to the user to look at something, with the question you want them to answer: it becomes the user's claim, shown by ffx-game-harness status, so no agent drives and the harness stops nothing until you call resume_harness or they run ffx-game-harness return. Your lease stays. Needs the lease.")]
+    public Task<string> HandToUser([Description("The specific question for the user, e.g. whether Tidus's hair moves with his head")] string question, CancellationToken ct)
+        => Call("hand_to_user", new { Question = question }, ct);
+
+    [McpServerTool(Name = "resume_harness")]
+    [Description("Take the harness back from the user once their answer to your hand_to_user question gives you what you need. Only ends a hand-off you made; a claim the user made themselves stays theirs.")]
+    public Task<string> Resume(CancellationToken ct) => Call("resume", null, ct);
 
     [McpServerTool(Name = "snapshot", ReadOnly = true)]
     [Description("FFX's state now: tick, level (e.g. map/bsil/bsil05), room id, map number, story progress, event id, in_battle, scripted input ticks left, player (x, y, z in field units with y down, facing as atan2(z, x) radians, walkmesh triangle, stick_forward_yaw: the ground direction stick-up walks, from the camera), battle_state (FFX's raw Btl state byte), steer (walk_to's steering state), encounters (FFX's encounter booster: normal, tenfold or none), and menu_choice: the message-window choice being picked (title menu, dialogue choices) as a 0-based cursor into its option labels, or null. Labels FFX draws as images (the title menu's) are empty. The save list isn't a message window, so it has no menu_choice. Works while the user plays.")]
@@ -115,7 +128,7 @@ public sealed class HarnessTools(HarnessClient harness)
         => Call("wait_for_level", new { Level = level, WithinTicks = within_ticks }, ct);
 
     [McpServerTool(Name = "run_scenario")]
-    [Description("Run a scenario file from ffx-game-harness/Scenarios (name or path): meet its start state, record FFX and UE5 while its steps run, check the recording. Returns the outcome, each check's first failing frame, and the report directory with the raw traces. Needs the lease.")]
+    [Description("Run a scenario file from the lease's checkout's ffx-game-harness/Scenarios (name or path): meet its start state, record FFX and UE5 while its steps run, check the recording. Returns the outcome, each check's first failing frame, and the report directory with the raw traces. Needs the lease.")]
     public Task<string> RunScenario(string scenario, CancellationToken ct) => Call("run_scenario", new { Scenario = scenario }, ct);
 
     [McpServerTool(Name = "observe", ReadOnly = true)]

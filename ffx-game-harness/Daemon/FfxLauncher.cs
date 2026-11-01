@@ -10,32 +10,26 @@ using FfxUe5;
 
 namespace FfxGameHarness;
 
-public sealed record FfxStart(bool AlreadyRunning, int Pid, double BootSeconds, bool Debugger);
+public sealed record FfxStart(int Pid, bool AlreadyRunning, double BootSeconds, RunnerBuild Build);
 
-// Bot: Starts and stops the FFX the harness owns, through Fahrenheit's stage0 as launch_fh.bat does. It never stops a
-// game it didn't start. Ready means the mod's game harness is ticking in a new session. Stage0's debugger stalls scene
-// loads, so it is attached only when asked for, to catch a crash in a core dump.
-internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, GameHarnessClient driver, DaemonLog log)
+// Bot: Starts and stops the FFX the harness owns, through Fahrenheit's stage0 as launch_fh.bat does, running the caller's
+// checkout's mod build; starting leaves the harness's FFX running when it already runs that build, else restarts it. It
+// never stops a game it didn't start. Ready means the mod's game harness is ticking in a new session. Stage0's debugger stalls scene loads, so it is attached only when asked for,
+// to catch a crash in a core dump.
+internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, ModDeployer mod,
+                                  GameHarnessClient driver, DaemonLog log)
 {
     private static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan ReadyTimeout   = TimeSpan.FromSeconds(180);
     private static readonly TimeSpan StopTimeout    = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BootPoll       = TimeSpan.FromMilliseconds(250);
 
-    public async Task<FfxStart> StartAsync(bool debugger, CancellationToken ct)
+    public async Task<FfxStart> StartAsync(Checkout checkout, bool debugger, CancellationToken ct)
     {
-        IReadOnlyList<int> owned = ownership.OwnedPids("FFX");
-        if (owned.Count > 0)
-        {
-            bool running = ownership.FfxDebugger;
-            if (debugger != running)
-                throw new HarnessException($"the harness's FFX (pid {owned[0]}) runs {(running ? "with" : "without")} the debugger; stop_ffx first to switch");
-            await driver.RequireTickingAsync(ct);
-            return new FfxStart(true, owned[0], 0, running);
-        }
+        var build = new RunnerBuild(checkout.Root, mod.BuildHash(checkout), debugger);
+        if (ownership.Owned("FFX") is { } running && running.Build == build) return new FfxStart(running.Pid, true, 0, build);
 
-        IReadOnlyList<int> lent = ownership.LentPids("FFX");
-        if (lent.Count > 0) throw new HarnessException($"the user's lent FFX (pid {lent[0]}) is running; drive it, no start_ffx needed");
+        Stop();
 
         DesktopSession.Require("FFX");
         var clock = Stopwatch.StartNew();
@@ -44,6 +38,7 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
 
         string stage0 = Path.Combine(paths.FahrenheitBin, "fhstage0.exe");
         if (!File.Exists(stage0)) throw new HarnessException($"no {stage0}; build fahrenheit-src first");
+        mod.Deploy(checkout);
 
         string arguments = debugger ? @"..\..\FFX.exe" : @"..\..\FFX.exe --extdbg";
         Process launcher = Process.Start(new ProcessStartInfo(stage0, arguments)
@@ -51,13 +46,12 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
             WorkingDirectory = paths.FahrenheitBin,
             UseShellExecute  = true,
         }) ?? throw new HarnessException("fhstage0 didn't start");
-        ownership.Adopt(launcher);
-        ownership.FfxDebugger = debugger;
+        ownership.Adopt(launcher, build);
         log.Info($"started fhstage0 pid {launcher.Id}, debugger {(debugger ? "on" : "off")}");
 
         // Bot: Not cancellable: an unadopted game would read as the user's.
         Process game = await WaitForNewGameAsync(before);
-        ownership.Adopt(game);
+        ownership.Adopt(game, build);
         log.Info($"FFX pid {game.Id} is the harness's");
 
         while (driver.Session == previousSession || !await driver.IsTickingAsync(TimeSpan.FromSeconds(1), ct))
@@ -67,7 +61,7 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
             await Task.Delay(BootPoll, ct);
         }
 
-        return new FfxStart(false, game.Id, Math.Round(clock.Elapsed.TotalSeconds, 1), debugger);
+        return new FfxStart(game.Id, false, Math.Round(clock.Elapsed.TotalSeconds, 1), build);
     }
 
     public IReadOnlyList<int> Stop()

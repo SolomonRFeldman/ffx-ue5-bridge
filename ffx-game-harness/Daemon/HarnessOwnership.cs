@@ -2,16 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace FfxGameHarness;
 
-public sealed record HarnessProcess(string Name, int Pid, string Owner);
+// Bot: The checkout and content hash of the build a harness process runs; Debugger is FFX's only.
+public sealed record RunnerBuild(string Checkout, string Hash,
+                                 [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Debugger);
+
+public sealed record HarnessProcess(string Name, int Pid, string Owner, RunnerBuild? Build);
 
 public sealed record UserHold(bool Holds, string? Reason);
 
 // Bot: Who the harness's processes belong to. A game or editor the harness didn't start is the user's, and while the user
-// has anything running, or has claimed the harness, agents keep their hands off. "return" lends the user's running
-// processes to agents: they may drive them, never stop them.
+// has anything running, or has claimed the harness, agents keep their hands off.
 internal sealed class HarnessOwnership
 {
     private static readonly string[] ProcessNames = ["FFX", "fhstage0", "UnrealEditor"];
@@ -26,26 +30,13 @@ internal sealed class HarnessOwnership
         _state = store.Load();
     }
 
-    public void Adopt(Process process)
+    public void Adopt(Process process, RunnerBuild build)
     {
         lock (_lock)
         {
-            _state.Owned.Add(Track(process));
+            TrackedProcess tracked = Track(process);
+            _state.Owned.Add(new OwnedProcess(tracked.Name, tracked.Pid, tracked.StartTicks, build));
             _store.Save(_state);
-        }
-    }
-
-    // Bot: Whether the FFX the harness last launched has Fahrenheit's debugger attached.
-    public bool FfxDebugger
-    {
-        get { lock (_lock) return _state.FfxDebugger; }
-        set
-        {
-            lock (_lock)
-            {
-                _state.FfxDebugger = value;
-                _store.Save(_state);
-            }
         }
     }
 
@@ -55,23 +46,21 @@ internal sealed class HarnessOwnership
         {
             var running = Running().ToList();
             Prune(running);
-            return running.Select(p => new HarnessProcess(p.Name, p.Pid, OwnerOf(p))).ToList();
+            return running.Select(Describe).ToList();
         }
     }
 
-    public IReadOnlyList<int> OwnedPids(string name) => Pids(name, "harness");
+    public IReadOnlyList<int> OwnedPids(string name)
+        => Survey().Where(p => p.Name == name && p.Owner == "harness").Select(p => p.Pid).ToList();
 
-    public IReadOnlyList<int> LentPids(string name) => Pids(name, "lent");
-
-    private IReadOnlyList<int> Pids(string name, string owner)
-        => Survey().Where(p => p.Name == name && p.Owner == owner).Select(p => p.Pid).ToList();
+    public HarnessProcess? Owned(string name) => Survey().FirstOrDefault(p => p.Name == name && p.Owner == "harness");
 
     public UserHold Evaluate()
     {
         IReadOnlyList<HarnessProcess> processes = Survey();
         lock (_lock)
         {
-            if (_state.UserClaim) return new UserHold(true, "the user claimed the harness");
+            if (_state.UserClaim) return new UserHold(true, _state.ClaimReason);
 
             HarnessProcess? theirs = processes.FirstOrDefault(p => p.Owner == "user");
             return theirs == null
@@ -80,11 +69,19 @@ internal sealed class HarnessOwnership
         }
     }
 
-    public void Claim()
+    public bool Claimed
+    {
+        get { lock (_lock) return _state.UserClaim; }
+    }
+
+    // Bot: handedOverBy names the agent whose hand_to_user made the claim; only that agent can take it back.
+    public void Claim(string reason, string? handedOverBy = null)
     {
         lock (_lock)
         {
-            _state.UserClaim = true;
+            _state.UserClaim    = true;
+            _state.ClaimReason  = reason;
+            _state.HandedOverBy = handedOverBy;
             _store.Save(_state);
         }
     }
@@ -93,11 +90,22 @@ internal sealed class HarnessOwnership
     {
         lock (_lock)
         {
-            _state.UserClaim = false;
-            foreach (TrackedProcess process in Running().Where(p => OwnerOf(p) == "user"))
-                _state.Lent.Add(process);
+            _state.UserClaim    = false;
+            _state.ClaimReason  = null;
+            _state.HandedOverBy = null;
             _store.Save(_state);
         }
+    }
+
+    public void TakeBack(string client)
+    {
+        lock (_lock)
+        {
+            if (!_state.UserClaim) throw new HarnessException("the harness isn't handed to the user");
+            if (_state.HandedOverBy != client)
+                throw new HarnessException($"the user holds the harness ({_state.ClaimReason}); only they can return it");
+        }
+        Return();
     }
 
     public void Forget(int pid)
@@ -109,15 +117,15 @@ internal sealed class HarnessOwnership
         }
     }
 
-    private string OwnerOf(TrackedProcess process)
-        => _state.Owned.Contains(process) ? "harness" : _state.Lent.Contains(process) ? "lent" : "user";
+    private HarnessProcess Describe(TrackedProcess process)
+    {
+        OwnedProcess? owned = _state.Owned.FirstOrDefault(o => o.Is(process));
+        return new HarnessProcess(process.Name, process.Pid, owned == null ? "user" : "harness", owned?.Build);
+    }
 
     private void Prune(List<TrackedProcess> running)
     {
-        int before = _state.Owned.Count + _state.Lent.Count;
-        _state.Owned.RemoveAll(p => !running.Contains(p));
-        _state.Lent.RemoveAll(p => !running.Contains(p));
-        if (_state.Owned.Count + _state.Lent.Count != before) _store.Save(_state);
+        if (_state.Owned.RemoveAll(o => !running.Any(o.Is)) > 0) _store.Save(_state);
     }
 
     private static IEnumerable<TrackedProcess> Running()

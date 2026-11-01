@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: One client's pipe. Its first request, hello, names it; when the pipe closes its call in flight is cancelled and
-// its lease ends.
+// Bot: One client's pipe. Its first request, hello, names it. A line arriving while a call runs (a cancel request, or the
+// pipe closing) cancels that call from its next await on; when the pipe closes its lease ends.
 internal sealed class HarnessConnection(NamedPipeServerStream pipe, int number, HarnessRequestHandler handler, HarnessLease lease, DaemonLog log)
 {
     public async Task RunAsync(CancellationToken ct)
@@ -30,7 +30,7 @@ internal sealed class HarnessConnection(NamedPipeServerStream pipe, int number, 
                     log.Info($"connected: {client}");
                 }
 
-                // Bot: A client waits for each reply, so the next read only ends early when it hangs up.
+                // Bot: A client waits for each reply, so the next read only ends early on a cancel or a hang-up.
                 nextLine = reader.ReadLineAsync(ct).AsTask();
                 using var call = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 Task<HarnessReply> reply = handler.HandleAsync(client, request, call.Token);
@@ -45,7 +45,15 @@ internal sealed class HarnessConnection(NamedPipeServerStream pipe, int number, 
         }
         finally
         {
-            if (lease.Release(client)) log.Info($"lease released: {client} disconnected");
+            try
+            {
+                if (lease.Release(client)) log.Info($"lease released: {client} disconnected");
+            }
+            // Bot: Nobody is left to tell. The lease is already free; the next acquire's tearDown retries the stop.
+            catch (Exception ex)
+            {
+                log.Error($"tearing down {client}'s lease failed: {ex.Message}");
+            }
             await pipe.DisposeAsync();
         }
     }
