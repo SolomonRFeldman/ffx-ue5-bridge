@@ -1,0 +1,318 @@
+# Effect replacement: design shaping
+
+Written 2026-11-01. Design exploration, not a settled decision record. Every FFX fact below is marked
+**measured** (seen live through `EffectOwnershipProbeModule`, log `fahrenheit/logs/20261101_160254`),
+**decompiled** (read in Ghidra, not yet observed live) or **open**. Addresses are VAs; the mod's
+RVAs subtract 0x400000.
+
+## Goal
+
+Let a mod author replace an FFX effect — Lulu's Fire, the Besaid waterfall — with anything UE5 can
+render: a Niagara system, a water body, a mesh with a flow material, a light. The replacement chooses
+how much of FFX it listens to, from nothing (hand-placed art) to FFX's own per-frame particles.
+
+## What FFX actually has
+
+Effects are not one thing in FFX. There are four owners, and all four (OEF2 inferred) draw through the same Phyre VFX
+render objects (`graphicVFXCreate` 0x644DE0 / `graphicVFXUpdate` 0x6458A0, objects are
+`VFXDynamicGeometry`, Fahrenheit `vfx.cs`). That shared sink is what lets one capture path serve all
+four, and the owner is what a replacement keys on. Field particles and spells are measured end to end;
+resident effects are confirmed as VFX objects but not yet attributed to an ET unit live.
+
+### 1. Field particles ("fp"): the waterfall
+
+Authored per room, in the map file (MAP1 container section 10, `FpInit` 0x72A7F0). Battle maps have
+their own table (`btlmap/bsil/bsil05_a` has 7 entries). **Measured** at `map/bsil/bsil05`: 51 entries.
+
+- **Entry** (header at `*0xD2C258`, +4 u16 count, entries at +0x20, 0x50 each): position, euler
+  rotation, scale, start delay, particle program index, cull distance, **script ID** (+0x44, 0 = none),
+  **group** (+0x46). In bsil05 only entries 48–50 carry IDs; the other 48 are anonymous ambient
+  emitters. Programs are shared: 16 entries run program 1, 9 run program 3, 7 run program 6; 16
+  programs in all. Waterfall sheets are programs 0/4/7, mist 1/2/6/9, lens flare 11, save sphere
+  13–15 (see [Field effects](#field-effects-one-table-keyed-by-effect-definition-global)).
+- **Live state** (`FpPart[128]` 0xD2C260, stride 0x80): run state (STOP / countdown / running /
+  ending), live position/rotation/scale (+0x40/+0x50/+0x60), colour (+0x70, room tint).
+- **Binding** (`FpBind[128]` 0xD30260, stride 0x4C): display-off flag 0x10; bound to a character bone,
+  map group or map part, with an offset matrix. **Measured**: bsil05 entry 48 is bound to a character.
+- **Lifecycle** (decompiled): room load starts them; event scripts start/stop/show/hide by ID or group,
+  bind them to bones, move them, and **wait on their state** (calls 0x8004/0x8005). So FFX must keep
+  running a replaced effect — suppression has to be UE5-side (see [Contract](#contract)).
+- **Per frame** (decompiled, attribution measured): `pppFpLoop` 0x729AB0 sets `g_fpCurIndex`
+  (0xC3A504) for each entry, computes its world matrix into `g_pppWorldMtx` 0x230FFA0, then runs its
+  programs, which create/update VFX objects. **Measured**: every VFX object in bsil05 attributes to an
+  entry this way — nothing unowned on the field.
+
+Stable identity: **(level name, entry index)**, with (level, ID) as an alias where ID ≠ 0. The level
+name is the same scene key the ReplacementMap already uses.
+
+### 2. Spells: magic DLLs
+
+One `magic_XXXX.dll` per spell (581), one loaded at a time; a battle command picks one of two ids
+(`Command.anim_1/anim_2`, +0x10/+0x12). A single DLL does cast, projectile and impact.
+
+Per battle character (`*0x011334D4`, stride 0xF90, ids 0–0x1E; monsters 0x14–0x1B) the effect state
+byte at +0xDFB runs a state machine. **Measured**, Yuna casting Fira on the first monster:
+
+```
+tick 22629  chr 01  0 -> 16   request          magic=0052
+tick 22631  chr 01 16 -> 2    cast motion      targets=[14]
+tick 22667  chr 01  2 -> 3    waiting on load
+tick 22668  chr 01  3 -> 4    START  (DLL table[0], handle counter 0 -> 1)
+tick 22671  chr 01  4 -> 5    HIT    (DLL calls api 0x388; target reactions play)
+tick 22747  chr 01  5 -> 6    FINISH (DLL calls api 0x358)
+tick 22748  chr 01  6 -> 0    cleanup, DLL unloaded
+```
+
+- Caster = the chr slot; targets = the byte list at chr+0xD40 (and mask at +0xDC0); instance
+  = (caster, counter at +0xE1C).
+- Damage numbers, HP and the next turn are gated on the DLL's own calls (api 0x3BC per hit, 0x358
+  finish). **FFX's DLL must keep running; UE5 can only mirror its timeline.**
+- `DAT_0113335C` is 1 exactly while the loaded DLL's per-frame calls run (`FUN_00787e00`).
+  **Measured**: 118 VFX objects attributed to magic 0052 during the cast.
+- There is no per-effect world origin in exe state; the DLL builds matrices from caster/target
+  positions (api 0x364 live model position, 0x84C home position) in its own memory.
+
+### 3. Resident battle effects ("other")
+
+The yonishi "ET" engine (decompiled; module table `*0xC48D88`, update `FUN_00800610`, draw
+`FUN_00800670`; world 1 is the magic DLLs' world, world 0 the resident one). Identity is
+**(source, effNo)**, source being one of three effect files:
+
+- **battle common** (`DAT_0112A95C`, loaded at battle start, effNo 0x02–0x4D used): result effects
+  shared by attacks and spells — drain, block/result flags, status auras (Poison 0x17, Protect 0x0E,
+  Shell 0x0D, Reflect 0x0F, Regen 0x0C, …, each with an underwater variant), weapon element auras
+  (0x3C–0x3F), death patterns, reflect bounce, landing splashes;
+- **system** (`dat_et/et_ffx.bin`, always resident): battle start, per-model tint/extra;
+- **a model's own effect data** (`[%s]EffectData`, chr+0x4C): **normal-attack sparks are picked by the
+  attacker's battle script from its own model's data** (or battle common), not by weapon, element
+  or critical in exe code; plus bound effects 4–7 of every model (`op_et_bindeff_all` — the likely
+  bulk of the continuous ~25–70 draws/frame: monster glows, flames).
+
+No code path derives a resident effNo from the spell or command id: a spell's own impact is inside its
+DLL, and the resident effects a spell causes come from the shared per-hit result path.
+
+**Attribution (decompiled, measured 2026-11-01):** instances are 0x100-byte units in the world's pool
+(`*(world+0x20)`, worlds at `0x012A40C0[w]`). Every world-0 effect starts as a **root** created by
+`FUN_007fd7f0(file, group, effNo, ownerKey)`; its pointer is in `DAT_012a12f8` after the call. Roots
+spawn **children** (the particles that actually draw), which hold their parent's pool index at +0x1C
+(0 on a root) and copy +0x14 owner, +0x18 anchor chr, +0x1E file slot, but not the id at +0x1A
+(effNo<<8 on a root, a 0x8000+ serial on a child). The VFX key does *not* carry the unit. The unit
+being processed is known instead: the two per-unit passes `FUN_0080cc00` (context `DAT_012a12fc`) and
+`FUN_0080bd50` (context from the scratch stack) keep it at ctx+0x220. So the probe labels each root at
+spawn (hook) and walks a drawing unit's +0x1C chain to its root.
+
+Measured in a bsil05 battle (two monsters, two party attacks): **every battle-effect draw labelled**,
+e.g. each monster's model effect 4 (its continuous glow, `model#13 eff 04`), battle-common effNo 0x2A
+on the hit monster (the large hit burst), effNo 0x08/0x09 from a file that is not in the model
+registry (most likely the attacking party member's own effect file: party models' effect files are
+not where the registry's +0x08 points; unresolved), and system effNo 0x18 per model (tint). One small
+root (96 draws in 5 s) was created before the hook saw it. Key < 0 roots (each file's base unit,
+sub-effects launched by the ET opcode `FUN_0080aca0`) are labelled by the hook, which the unit fields
+alone could not do.
+
+### 4. Event / overlay effects (OEF2)
+
+Cutscene effects (`op_oef2_set` 0x7E3B70, 64-slot owner table at 0x11A04C0). Same engine (decompiled;
+its draws going through the VFX objects is inferred, not measured). **Out of v1**
+(cutscenes are probably just mirrored, undecided): v1 replaces field effects, spells and resident battle
+effects only.
+
+## What a modder replaces (recommendation)
+
+Grounded in the three owner systems above and in how effect mods usually work: they replace the
+**definition** the engine looks up; the ones that work add a **scope layer** so a shared definition
+doesn't change everywhere by surprise, and live **"what is playing now" discovery** decides usability
+more than anything else. Static ID spreadsheets go stale.
+
+### Field effects: one table keyed by effect definition, global
+
+Parsed from all 433 room files (`mapout.vpa`, MAP1 section 10; matches the live bsil05 table exactly):
+274 rooms have fp data, 5,630 entries, 2,773 programs.
+
+- **Programs are room-local composites with no names.** A program is a tree of emitters that can
+  draw several meshes and sprites; its index means nothing outside the room. In bsil05 one "look"
+  spans several programs: the mist (13888 flipbook) is programs 1, 2, 6, 9 across 30 entries; the
+  waterfall sheets are three mesh programs (0, 4, 7), one per fall.
+- **ID and group are script switches, not art groupings.** G is 0 for 70% of entries and means
+  "toggle together for a story state" where used. Nothing in the data says "this is the waterfall";
+  that grouping is spatial.
+- **FFX has no notion of a recurring effect** — every room ships its own copy, so recurrence has to
+  be recovered by content (measured below).
+- bsil05 also carries a **lens flare** (program 11, `pppKeLns*`), a suppress-only candidate.
+
+**Exact definition key, measured** (`fahrenheit/mods/ffx-ue5/tools/fp_effect_definitions.py`, all
+rooms in ~6 s). The key is the program's bytes with every room-local reference replaced by a digest
+of what it points to, and authoring noise removed:
+
+- Replaced by content digest: shape, model and vertex-set indices (per behaviour field offsets read
+  from the loader; one per keyframe), and texture addresses. The PC game finds an HD texture by
+  (TBP, PSM) only, so TBP/CBP/CSA are cleared and the texture's pixel hash substituted. Textures come
+  from the room's `fp/tex` folder or the resident `dat_et/bat_eff/et_tex` set; 18,297 of 18,494
+  references resolve (the rest are three rooms that ship no HD fp textures).
+- Removed as noise: node header +0x04/+0x08 (never read; +0x08 holds uninitialised editor memory),
+  work-block words no behaviour reads, model section offsets, bytes after a model packet's end marker.
+- Result: 2,773 programs give **2,223 keys; 149 appear in more than one room** (63 without the noise
+  removal). Reach: 2,074 keys in one room, 108 in two, 20 in three, then a long tail; the top three
+  reach 87, 85 and 82 rooms.
+- **Not too strict.** Of 180 loose looks (behaviour chain + texture pixels) in more than one room,
+  143 still split, and what separates them is real: colour and scale keyframes, keyframe counts and
+  times, lifetimes, different meshes. A recoloured fire is a different key, as intended.
+- **bsil05**: the waterfall sheets (0/4/7), mist (1/2/6/9) and every other program 0–12 are
+  bsil05-only. **Programs 13–15 are the save sphere** (confirmed: bsil05 has one;
+  live, its entry 48 runs bound to an actor, presumably the sphere's): shell meshes with the marbled caustic texture, a
+  point light with sparkles, and a ground glow. The
+  trio sits on script-ID'd entries in 80 rooms (two spheres in 7), one variant in three rooms. It
+  is the case global rules are for: one rule replaces the save sphere everywhere.
+
+So an effect that is used once gets no table of its own:
+
+- **One table. A rule names an effect definition** (the exact key above): equal keys mean the same
+  effect, a recoloured variant is a different one.
+- **v1 is global only**. A rule applies wherever its definition appears, as spells and battle effects do, and
+  reports its reach ("this effect appears in 85 rooms"). Spawned replacements follow each instance, so
+  they carry across rooms by themselves.
+- **Deferred: room and entry scopes** (most specific wins). The case that would need them is
+  hand-placed art standing in for a definition that also appears in rooms without art: those rooms
+  lose the effect. Add when a real pack hits it; bsil05's waterfall does not (its sheet programs are
+  bsil05-only and its mist entries cluster around the three falls).
+- **The mod still receives (level, entry index)** — UE5 resolves rules against the current room's
+  table and publishes the entries to skip, so the wire and the runtime state are unchanged.
+- **Authoring**: in the FFX Proxies import, one proxy per entry at its authored transform, labelled
+  by kind from its behaviour chain (mesh sheet `DrawMdl*`, sprite field `DrawShapeField`, lens flare
+  `KeLns*`, rain `pppDrawRain`, light `FpPointLight`) and texture, with "select same effect" helpers
+  and the reach count.
+
+### Spells: magic id, one replacement with phases
+
+- Key: the **magic id** (command animation id), global like actor models. It applies to whoever casts
+  it: Yuna's Fira and a monster's Water both ran the same state machine. A command has two candidate
+  ids (alternate/underwater), so a modder targeting "Fire" may need both — a naming table hides that.
+- One replacement per spell receives the phases START → HIT → FINISH plus caster and targets, rather
+  than separate cast/projectile/impact slots: FFX's DLL is one effect, suppressed whole.
+- **Replacing a spell does not touch resident effects** — they are keyed by the hit's result, not the spell.
+
+### Resident battle effects: (source, effNo)
+
+- **Battle-common effNos are global and nameable** from FFX's own tables (status auras, element auras,
+  drain, death, reflect): hit sparks are separate.
+- **Model-sourced effects belong to the model** (its attack sparks, its glows). They key as
+  (model, effNo) and naturally ride with an actor replacement: replacing a monster should offer to
+  suppress that model's effects too, since a new monster mesh with FFX's old glow on it is rarely wanted.
+
+### Discovery (the part that decides usability)
+
+1. A live effect list in the UE5 editor: every owner playing now (room/entry/program/kind, magic id,
+   source/effNo + owner chr) with the rule currently applied to it; click to isolate or highlight.
+2. A recent list for short battle effects, which are gone before anyone can click them.
+3. Human names are a dev-side mapping (like motion names), community-editable, never the key.
+
+## Contract
+
+Same shape as the ReplacementMap (`ffx-replacement-map.md`), and the same rule: replacing hides the
+asset **in UE5 only**; FFX keeps simulating and drawing it.
+
+| what | direction |
+|---|---|
+| effect state: fp table snapshot per tick (state, matrix, colour, binding), spell events (start/hit/finish, caster, targets) | mod → UE5, unconditional |
+| per-draw owner on the captured effect stream | mod → UE5, unconditional |
+| suppression set (fp entries per level, magic ids, later effNos) | UE5 → mod |
+
+The mod-side work is the **owner join**: the owner is known on the game thread (VFX object
+creation/update), the D3D draw happens on Phyre's render thread through a shared ring buffer whose
+offsets are assigned on the render thread, so no pure-data join can be published from the game thread.
+
+The join (decompiled; **measured working** 2026-11-01, see [PoC status](#poc-status)): Phyre's render thread (`FUN_00616010`) replays records that
+`renderMeshInstance` (0x5B9A90) queued; for dynamic meshes it calls `FUN_00498500` (`__thiscall`, six
+stack args `ctx, dmi, segment, streams, indexBlock, flag`), which issues the segment's `DrawIndexed`
+**synchronously inside the call**. For VFX geometry `dmi` is a `ClassDynamicMeshInstance` (vtable
+0xB44128) whose +0xC is the owning `VFXDynamicGeometry` (vtable 0xB47E40) — the same object
+`graphicVFXCreate` registers under its key. So:
+
+- game thread: map VFX object → owner at create/update, publish immutably (the
+  `MeshGeometryIdentity` frozen-set pattern);
+- render thread: hook `FUN_00498500`, resolve the owner of `dmi` for the duration of the call; the
+  nested DrawIndexed hook (same thread, inside the call) reads it.
+
+This is call-nesting on one thread, not draw-order correlation. Known hazard: VFX objects come from a
+pool of 3000 and recycle, and the render thread draws a frame behind the game thread, so a recycled
+object can draw one frame under its new owner.
+
+**Decided: the mod skips suppressed owners at capture.** A fully replaced scene must
+leave the mirror pipe idle — no capture, no transfer, no UE5 work. Tagging every draw and dropping
+replaced ones in UE5 was rejected. Tier 3 below is therefore an explicit per-replacement opt-in that
+keeps streaming only that owner.
+
+The cost has to be zero **by construction**, not by a later tuning pass: the skip sits in the
+render-thread segment hook, before FFX sets up the draw. While FFX's window is shown, the hook skips
+only our capture and FFX still draws natively. Once FFX's display is shut down, it skips the whole
+segment call, so a replaced effect costs no FFX GPU time either. Fixed per-frame capture work (pack,
+publish) must likewise run only when something is left to capture.
+
+## Subscription tiers (what a replacement can listen to)
+
+| tier | gets | example |
+|---|---|---|
+| 0 placed | nothing; suppression only, art lives in the room's level | static waterfall: sheets + flow material + Niagara mist, hand-placed |
+| 1 spawned | a spawned actor per live owner instance, a handle, lifecycle events | ambient fire that starts/stops with the script; a spell that plays per cast |
+| 2 state | pull: world transform (incl. bone binding), colour, run state; spells: caster/target handles, phase, ticks since start | spell projectile from caster to each target, impact on HIT |
+| 3 particles (opt-in, deferred) | FFX's own captured particle geometry for that owner (positions, tints, UVs) as a Niagara feed; keeps that owner's capture alive | keep FFX's choreography, re-skin the look |
+
+Tier 0 reuses the existing `Replacements` workflow almost unchanged. Tiers 1–2 mirror the actor hub
+(spawn per instance, opaque handles, pull API, the spawned class narrows itself). Tier 3 needs the
+draw-owner join and a GPU-side feed (render target or custom Niagara data interface — Niagara has no
+stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
+
+## UE5 side, proposed shape
+
+- **ReplacementMap**: two new lists beside `Replacements` and `ActorReplacements`:
+  - `FieldEffectReplacements`: effect definition key → optional `ReplacedBy` class spawned per
+    matching entry (empty = suppress only; placed art in the room level
+    needs no class, as today).
+  - `SpellReplacements`: magic id → `ReplacedBy` class (empty = suppress only). Global, like actor
+    models. Lulu's Fire is the Fire command's magic id, whoever casts it.
+  - `BattleEffectReplacements`: (source, effNo) → `ReplacedBy` class (empty = suppress only); source is
+    battle common, system, or a model path.
+- **`UFFXEffectHub`** (world subsystem, like `UFFXActorHub`): reads the effect channel once per frame,
+  spawns `ReplacedBy` per live instance (fp entry running; spell START → FINISH), binds the spawned actor
+  to an opaque `FFFXEffectHandle`, never respawns a self-destroyed instance. Pull API: `GetBoundEffect`,
+  `GetFieldEffectState(Handle)` (matrix, colour, run state), `GetSpellState(Handle)` (phase, ticks,
+  caster + targets as `FFFXActorHandle`s so placement comes from the actor hub).
+- **Timing**: FFX is authoritative. A spell replacement is told FINISH, not given a duration;
+  Niagara's `Deactivate()` lets live particles finish. Age can be driven from FFX ticks
+  (`SetAgeUpdateMode(DesiredAge)` + `SetDesiredAge(ticks / 30)`) so it tracks game speed.
+- **Convenience**: a Niagara-backed component that wires the handle to user parameters (caster
+  position, target position array, phase, progress) — the "easy path" over the raw handle API,
+  following `UFFXActorAnimationComponent`'s role.
+- **Authoring**: the "FFX Proxies" import could place one proxy per fp entry at its authored transform
+  (tags FFXEffectProxy, level, entry index) — the same click-to-mark flow as static shapes. Needs the
+  fp table in the level-extract payload (map section 10 rides the same room load). Spells are global and
+  pick from a list by magic id (a name table from Fahrenheit's command ids is dev tooling).
+
+## Open questions
+
+1. How this joins the mod/pack extension model being designed in parallel: multiple packs replacing the
+   same magic id, effNo or fp entry hit the same merge question actor replacements deferred.
+2. Whether an actor replacement suppresses its model's own effects by default or by opt-in.
+
+## PoC status
+
+`fahrenheit/mods/ffx-ue5/src/Effects/EffectOwnershipProbeModule.cs` (probe; delete once settled):
+
+- **Measured**: fp table dump with live state and transforms; per-owner VFX attribution on the game
+  thread (fp entry / magic id / other); spell state transitions with caster, targets and magic id.
+- **Measured, and the wrong model**: forcing `graphicVFXSetVisible(…, 0)` from the hooks did not hide
+  the waterfall in FFX's window, and hiding in FFX was never the goal — removed from the probe.
+- **Measured, the render-thread join** (logs `20261101_173110` and the run after it). The probe counts
+  draws with an effect pixel shader by the owner scoped in the `FUN_00498500` hook:
+  - **Field, bsil05**: every effect-shader draw is issued inside the hook (`outside-segment` never
+    appears) and every VFX draw resolves to its fp entry — including entries 0 and 4, whose objects
+    are created at load and never updated. One draw per object per tick (150 per 150-tick window).
+  - The only unresolved bucket is geometry vtable 0xB47E9C = `MenuDynamicGeometry` (RTTI), FFX's UI
+    renderer reusing effect pixel blobs, ~30 draws/frame. Not effects; the capture's vertex-shader
+    gate already keeps UI out.
+  - **Battle**: a monster (chr 0x15) casting Water (magic `0050`) on Tidus: 2,561 effect draws attributed
+    to `magic 0050` in the 150-tick window of the cast; same state machine as Yuna's Fira.
+  - **Battle, resident effects** (log `20261101_224716`): the former `other` bucket is gone. Every
+    battle-effect draw resolves to (source, effNo, anchor chr) through the ET spawn hook and the
+    per-unit pass contexts — see [Resident battle effects](#3-resident-battle-effects-other). Open:
+    naming the party members' own effect files (they are not in the model registry).
