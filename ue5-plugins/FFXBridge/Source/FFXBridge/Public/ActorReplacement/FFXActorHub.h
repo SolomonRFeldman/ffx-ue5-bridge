@@ -35,6 +35,9 @@ public:
     // Bot: Every FFX actor currently of Model, e.g. "chr/pc/c001", replaced or not.
     TArray<FFFXActorHandle> GetActorsWithModel(const FString& Model);
 
+    // Bot: Whether an actor the hub spawned stands in for the FFX actor in Slot of FFX's actor array.
+    bool IsReplaced(int32 Slot) const;
+
     // Bot: FFX's game tick, once per 30 Hz update.
     int64 GetTick() const;
 
@@ -62,6 +65,9 @@ public:
     // a gone actor or a model the profile does not serve.
     TSharedPtr<FFFXActorPoseSource> MakePoseSource(const FFFXActorHandle& FfxActor, const UFFXSkeletonProfile& Profile);
 
+    // Bot: Component-to-world for a root whose space is FFXModelBasis, from FFX's render matrix.
+    static FTransform ToUnreal(const FMatrix& RenderMatrix);
+
 private:
     struct FSlotOccupant
     {
@@ -86,9 +92,6 @@ private:
     FFFXActorHandle HandleFor(int32 Slot) const;
     bool ResolveModel(const FString& Model, uint16& OutModelId);
     void Fail(const FString& Reason);
-
-    // Bot: Component-to-world for a root whose space is FFXModelBasis, from FFX's render matrix.
-    static FTransform ToUnreal(const FMatrix& RenderMatrix);
 
     FFXActorPlacementChannel PlacementChannel;
     FFXActorAnimationChannel AnimationChannel;

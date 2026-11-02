@@ -9,11 +9,12 @@ namespace FfxUe5;
 
 internal sealed record SuppressionSnapshot(
     List<(string Cluster, string Shape)> Shapes,
-    List<ulong> FieldEffectDefinitions);
+    List<ulong> FieldEffectDefinitions,
+    List<int> SpellMagicIds);
 
 // Bot: Reads the UE5-published suppression snapshot: seqlock version (odd while writing), shape entry
 // count, then u16-length-prefixed UTF-8 (cluster path, shape name) pairs; then the field effect
-// definition count and that many u64 definition keys. A read that races a write is discarded and
+// definition count and that many u64 definition keys; then the spell count and that many i32 magic ids. A read that races a write is discarded and
 // retried next tick.
 internal sealed class SuppressionChannel
 {
@@ -32,7 +33,7 @@ internal sealed class SuppressionChannel
 
     public bool TryReadSnapshot(out SuppressionSnapshot snapshot)
     {
-        snapshot = new SuppressionSnapshot(new List<(string, string)>(), new List<ulong>());
+        snapshot = new SuppressionSnapshot(new List<(string, string)>(), new List<ulong>(), new List<int>());
         if (!_channel.IsOpen) return false;
 
         uint before = _channel.ReadUInt32(OffVersion);
@@ -40,7 +41,8 @@ internal sealed class SuppressionChannel
 
         int offset = OffEntries;
         if (!TryReadShapes(ref offset, snapshot.Shapes)) return false;
-        if (!TryReadFieldEffectDefinitions(offset, snapshot.FieldEffectDefinitions)) return false;
+        if (!TryReadFieldEffectDefinitions(ref offset, snapshot.FieldEffectDefinitions)) return false;
+        if (!TryReadSpellMagicIds(offset, snapshot.SpellMagicIds)) return false;
 
         if (_channel.ReadUInt32(OffVersion) != before) return false;
 
@@ -71,7 +73,7 @@ internal sealed class SuppressionChannel
         return true;
     }
 
-    private bool TryReadFieldEffectDefinitions(int offset, List<ulong> definitions)
+    private bool TryReadFieldEffectDefinitions(ref int offset, List<ulong> definitions)
     {
         if (offset + 4 > MmfSize) return false;
 
@@ -82,6 +84,21 @@ internal sealed class SuppressionChannel
         byte[] keys = new byte[count * 8];
         _channel.ReadBytes(offset, keys, keys.Length);
         for (int i = 0; i < count; i++) definitions.Add(BitConverter.ToUInt64(keys, i * 8));
+        offset += keys.Length;
+        return true;
+    }
+
+    private bool TryReadSpellMagicIds(int offset, List<int> magicIds)
+    {
+        if (offset + 4 > MmfSize) return false;
+
+        int count = (int)_channel.ReadUInt32(offset);
+        offset += 4;
+        if (count < 0 || count > (MmfSize - offset) / 4) return false;
+
+        byte[] ids = new byte[count * 4];
+        _channel.ReadBytes(offset, ids, ids.Length);
+        for (int i = 0; i < count; i++) magicIds.Add(BitConverter.ToInt32(ids, i * 4));
         return true;
     }
 }

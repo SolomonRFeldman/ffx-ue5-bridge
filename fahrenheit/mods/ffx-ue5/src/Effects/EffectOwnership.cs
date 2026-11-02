@@ -8,13 +8,24 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Which field particle entry owns each Phyre VFX object. Game thread: pppFpLoop sets g_fpCurIndex
-// while it runs an entry's program, and the program creates and updates its VFX objects through
-// graphicVFXCreate/graphicVFXUpdate. The map is published immutably for the render thread.
-internal sealed unsafe class FieldEffectOwnership
+internal enum EffectOwnerKind : byte
+{
+    FieldEntry,
+    Spell,
+}
+
+// Bot: Id is the fp entry index for a field entry, the magic id for a spell.
+internal readonly record struct EffectOwner(EffectOwnerKind Kind, int Id);
+
+// Bot: Which field particle entry or spell owns each Phyre VFX object. Game thread: pppFpLoop sets
+// g_fpCurIndex while it runs an entry's program, the loaded magic DLL runs with the in-magic flag set, and
+// either creates and updates its VFX objects through graphicVFXCreate/graphicVFXUpdate. The map is
+// published immutably for the render thread.
+internal sealed unsafe class EffectOwnership
 {
     private const nint FpCurrentEntryRva = 0x83A504; // g_fpCurIndex, -1 outside pppFpLoop
     private const nint InMagicCallRva    = 0xD3335C; // 1 while the loaded magic DLL runs
+    private const nint LoadedMagicIdRva  = 0x864CA0;
     private const nint VfxTablePtrRva    = 0x8CCA6C; // ClassVFXRenderDataTable*
 
     // Bot: A VFX key owns sub-objects keyed lo + k * 10000.
@@ -33,36 +44,38 @@ internal sealed unsafe class FieldEffectOwnership
     private static FhCallHandle<d_VfxLookup> Lookup => new(new FhCallLocation("FFX.exe", 0x29F620));
 
     private readonly FhLogger _logger;
-    private readonly Dictionary<nint, int> _entryByGeometry = new();
+    private readonly Dictionary<nint, EffectOwner> _ownerByGeometry = new();
     private bool _changed;
 
-    private FrozenDictionary<nint, int> _published = FrozenDictionary<nint, int>.Empty;
+    private FrozenDictionary<nint, EffectOwner> _published = FrozenDictionary<nint, EffectOwner>.Empty;
 
-    public FieldEffectOwnership(FhLogger logger)
+    public EffectOwnership(FhLogger logger)
     {
         _logger = logger;
     }
 
+    public static int LoadedMagicId => FhUtil.get_at<int>(LoadedMagicIdRva);
+
     // Bot: Objects created once and never updated (bsil05's waterfall sheets) are only seen at creation,
-    // so creation is always tracked; per-frame updates only while some field effect is suppressed.
+    // so creation is always tracked; per-frame updates only while some effect is suppressed.
     public bool TrackUpdates { get; set; }
 
     public void Install(FhModule owner)
     {
         if (!Create.hook(owner, h_create) || !Update.hook(owner, h_update))
-            _logger.Error("[field-effects] VFX hooks failed; field effects cannot be suppressed.");
+            _logger.Error("[effects] VFX hooks failed; effects cannot be suppressed.");
     }
 
     public void PublishIfChanged()
     {
         if (!_changed) return;
-        Volatile.Write(ref _published, _entryByGeometry.ToFrozenDictionary());
+        Volatile.Write(ref _published, _ownerByGeometry.ToFrozenDictionary());
         _changed = false;
     }
 
     // Bot: Render thread.
-    public bool TryGetEntry(nint geometry, out int entry)
-        => Volatile.Read(ref _published).TryGetValue(geometry, out entry);
+    public bool TryGetOwner(nint geometry, out EffectOwner owner)
+        => Volatile.Read(ref _published).TryGetValue(geometry, out owner);
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
     private void h_create(uint keyLow, uint keyHigh, uint flags)
@@ -83,7 +96,7 @@ internal sealed unsafe class FieldEffectOwnership
         nint table = FhUtil.get_at<nint>(VfxTablePtrRva);
         if (table == 0) return;
 
-        int entry = FhUtil.get_at<byte>(InMagicCallRva) == 1 ? -1 : FhUtil.get_at<int>(FpCurrentEntryRva);
+        EffectOwner? owner = CurrentOwner();
 
         for (uint k = 0; k < MaxSubObjects; k++)
         {
@@ -93,21 +106,29 @@ internal sealed unsafe class FieldEffectOwnership
                 if (k > 0) break;
                 continue;
             }
-            Assign(geometry, entry);
+            Assign(geometry, owner);
         }
     }
 
-    // Bot: VFX objects come from a recycled pool, so a non-field owner clears any field claim.
-    private void Assign(nint geometry, int entry)
+    private static EffectOwner? CurrentOwner()
     {
-        if (entry < 0)
+        if (FhUtil.get_at<byte>(InMagicCallRva) == 1) return new EffectOwner(EffectOwnerKind.Spell, LoadedMagicId);
+
+        int entry = FhUtil.get_at<int>(FpCurrentEntryRva);
+        return entry >= 0 ? new EffectOwner(EffectOwnerKind.FieldEntry, entry) : null;
+    }
+
+    // Bot: VFX objects come from a recycled pool, so an unowned creator clears any earlier claim.
+    private void Assign(nint geometry, EffectOwner? owner)
+    {
+        if (owner is not EffectOwner known)
         {
-            _changed |= _entryByGeometry.Remove(geometry);
+            _changed |= _ownerByGeometry.Remove(geometry);
             return;
         }
-        if (_entryByGeometry.TryGetValue(geometry, out int known) && known == entry) return;
+        if (_ownerByGeometry.TryGetValue(geometry, out EffectOwner current) && current == known) return;
 
-        _entryByGeometry[geometry] = entry;
+        _ownerByGeometry[geometry] = known;
         _changed = true;
     }
 }

@@ -5,11 +5,17 @@ namespace
     constexpr int32 SnapshotHeaderSize = 8;
     constexpr int32 DefinitionCountSize = 4;
     constexpr int32 DefinitionSize = 8;
+    constexpr int32 MagicIdCountSize = 4;
+    constexpr int32 MagicIdSize = 4;
+    // Bot: Spells get a fixed share, so field effect definitions can never crowd them out.
+    constexpr int32 MaxSpellMagicIds = 1024;
     constexpr int32 MaxFieldEffectDefinitions =
-        (FFXSuppressionChannel::ChannelSize - SnapshotHeaderSize - DefinitionCountSize) / DefinitionSize;
+        (FFXSuppressionChannel::ChannelSize - SnapshotHeaderSize - DefinitionCountSize - MagicIdCountSize - MaxSpellMagicIds * MagicIdSize)
+        / DefinitionSize;
 }
 
-bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shapes, const TArray<uint64>& FieldEffectDefinitions)
+bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shapes, const TArray<uint64>& FieldEffectDefinitions,
+                                    const TArray<int32>& SpellMagicIds)
 {
     if (!Channel.IsOpen() && !Channel.Open(ChannelName, ChannelSize, true))
     {
@@ -25,7 +31,16 @@ bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shape
         DefinitionCount = MaxFieldEffectDefinitions;
     }
 
-    const int32 ShapeLimit = ChannelSize - DefinitionCountSize - DefinitionCount * DefinitionSize;
+    int32 MagicIdCount = SpellMagicIds.Num();
+    if (MagicIdCount > MaxSpellMagicIds)
+    {
+        UE_LOG(LogTemp, Error, TEXT("FFXBridge: [suppression] %d spells overflow the channel; truncated to %d."),
+               MagicIdCount, MaxSpellMagicIds);
+        MagicIdCount = MaxSpellMagicIds;
+    }
+
+    const int32 ShapeLimit = ChannelSize - DefinitionCountSize - DefinitionCount * DefinitionSize
+                           - MagicIdCountSize - MagicIdCount * MagicIdSize;
 
     // Bot: The reader retries while the version is odd or changes under it, so writes need no lock.
     // Version stays even between publishes; odd only while a write is in progress.
@@ -67,6 +82,14 @@ bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shape
     {
         Channel.WriteUInt64(Offset, FieldEffectDefinitions[Index]);
         Offset += DefinitionSize;
+    }
+
+    Channel.WriteUInt32(Offset, static_cast<uint32>(MagicIdCount));
+    Offset += MagicIdCountSize;
+    for (int32 Index = 0; Index < MagicIdCount; ++Index)
+    {
+        Channel.WriteUInt32(Offset, static_cast<uint32>(SpellMagicIds[Index]));
+        Offset += MagicIdSize;
     }
 
     Version += 2;

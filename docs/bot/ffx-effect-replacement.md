@@ -192,6 +192,70 @@ So an effect that is used once gets no table of its own:
   than separate cast/projectile/impact slots: FFX's DLL is one effect, suppressed whole.
 - **Replacing a spell does not touch resident effects** — they are keyed by the hit's result, not the spell.
 
+#### How a spell places itself (measured 2026-11-02)
+
+A magic DLL has no world origin. It asks the exe for positions through the api table at `0x00C64CE8`
+(`InitMagicPRX` stores the table pointer in a DLL global) and composes its own matrices from them.
+Static scan of all 581 `magicFiles/FFX/*.dll` (calls through the table, by offset):
+
+| api | exe function | returns | DLLs |
+|---|---|---|---|
+| 0x2A0 | `0x788DE0` | caster chr id (handle & 0xFF) | 338 |
+| 0x368 | `0x7B7090` | target chr id list (chr+0xD40) | 333 |
+| 0x35C | `0x795080` | a chr's actor (model) pointer | 268 |
+| 0x418 | `0x82AC90` | actor root position (actor+0xC..0x14) | 335 |
+| 0x534 | `0x82ACE0` | actor yaw | 290 |
+| 0x430 | `0x8354F0` | **model point N** of an actor (actor+0x524 + N*0x10) | 287 |
+| 0x364 | `0x7956E0` | chr live position: actor root, or the parent's model point when mounted (chr+0x43F parent, +0x441 point) | 175 |
+| 0x5B8 | `0x794C20` | chr centre: live position raised by half the body height (skipped when chr+0x505 is set) | 117 |
+| 0x84C | `0x7948E0` | chr home (formation) position, plus flying height chr+0x534 | 121 |
+| 0x488 | `0x795720` | chr+0x3A0 vector (body size, I: height is model factor * chr+0x3A4) | 120 |
+| 0x964 | `0x794D20` | chr yaw | 118 |
+| 0x3FC | `0x796150` | sets a chr's position (spells move characters) | 176 |
+| 0x4A0 | `0x796660` | shows/hides a chr | 215 |
+
+- **Model points** (`FUN_008350F0`, every frame from the character pass): up to 22 per actor (0-21),
+  authored per model in CHRDATA section 2 (container +0x20 records, +0x24 count; 16-byte records: u16
+  point | flags 0xC000, s16 bone, f32 x3 offset). Each is the bone's world position (bone pose actor+0x328
+  + bone*0x160, times the actor matrix +0x1D0), plus the offset when flag 0x4000. Unset points fall back
+  to point 0, then actor+0x200 (`FUN_008354F0`). The same pass derives a body centre (+0x694, from points
+  1/7/8), a top (+0x6B4, point 0) and spans (+0x510/+0x514). Point 22 lands on +0x684, which the same pass
+  overwrites, so it is dead.
+- **What each point is** (measured 2026-11-02: all 859 CHRDATA files' tables, rest-pose bone positions,
+  and the exe's own constant-index callers). One numbering across pc, npc, mon, sum, wep and obj; left/right
+  as the character faces (-z forward, +x left):
+
+  | point | is | exe uses it for |
+  |---|---|---|
+  | 0 | root, on the ground | every unset point's fallback |
+  | 1 | head (offset up) | body centre (with 7/8); a marker 2 units above it (`FUN_007950B0`) |
+  | 2 | face front (mouth); monsters: head bone, other offset | ground-to-face height (`FUN_0092E110`) |
+  | 3 | chest / neck; monsters: body (= 16/17 on 298 of 323) | |
+  | 4, 5 | left, right hand (pc, npc; 34 monsters) | |
+  | 6 | waist | moves a chr onto another's waist (`FUN_0078D680`) |
+  | 7, 8 | left, right foot | body centre; ground checks (`FUN_008338D0`) |
+  | 9 | head, no offset | head look-at pivot and target (`FUN_008348D0`) |
+  | 10 | waist (= 6 almost always) | |
+  | 11, 12 / 21, 22 | right, left eye (c1xx facial models only) | 11 in `FUN_007B78C0` |
+  | 13 | top of head | |
+  | 14 | weapon hand (right; = 5 on every npc) | |
+  | 15 | left forearm / off hand (= 4 on every npc) | |
+  | 16, 17 | effect centre: chest on party models, body on monsters | battle effects attach at 16 (`FUN_00804270`) |
+  | 19, 20 | right, left shoulder | body facing for the look-at |
+
+  Party c1xx models (facial rigs) define no 16/17, so there those fall back to point 0. In battle Yuna has
+  her own Effect Centre (measured 2026-11-03: Cure is magic 108, cast on herself), so battles use the
+  models that define it. A chr's battle
+  screen anchor (cursor, `FUN_0079F290`) is the point named by its own chr+0xDF9.
+- **Spells' point use** (immediate arguments to api 0x430 across all DLLs): 17 in 141 DLLs, 16 in 72, 6 in
+  72, 11/5/14/12/1/4 in a handful; 233 calls pass a value read from data.
+- **Fira (magic 82)**: point 17 (effect centre) three times plus two from data, targets' live, centred and
+  home positions, actor root and yaw, body size.
+- The math between those inputs and a particle (offsets, arcs, interpolation, per-part motion) is the
+  DLL's own, in DLL memory. Per-part world matrices may be reachable through `_pppRunPart` (exe
+  `0x712250`, api 0xB20: sets the current part in `0x0230FFE4`; part +0x30 object list, objects +0x50 world
+  matrix) — inferred, not measured.
+
 ### Resident battle effects: (source, effNo)
 
 - **Battle-common effNos are global and nameable** from FFX's own tables (status auras, element auras,
@@ -295,12 +359,14 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
    same magic id, effNo or fp entry hit the same merge question actor replacements deferred.
 2. Whether an actor replacement suppresses its model's own effects by default or by opt-in.
 
-## Implementation status (v1: field effects, suppressed or spawned)
+## Implementation status (v1: field effects and spells, suppressed or spawned)
 
-Built 2026-11-01 (suppression) and 2026-11-02 (tier 1 spawning). Field effect replacement is global
-and keyed by definition. A rule either only hides the effect (stand-in art hand-placed in the room's
-level, as for static shapes) or names a Niagara system or actor class that UE5 spawns wherever a
-matching entry runs. Spells, battle effects and tier 2+ state are not built.
+Built 2026-11-01 (field suppression) and 2026-11-02 (field tier 1 spawning, spells). Field effect
+replacement is global and keyed by definition; spell replacement is global and keyed by magic id. A rule
+either only hides the effect (stand-in art hand-placed in the room's level, as for static shapes) or names
+a Niagara system or actor class that UE5 spawns wherever a matching effect plays. Resident battle effects
+and tier 2+ state are not built. Stand-ins follow FFX's own scale; whether rules need a scale factor is
+deferred.
 
 - **Definition table** (`tools/generate_field_effect_table.py` → `src/Effects/FfxFieldEffectDefinitions.g.cs`):
   each room's entries by FFX level name, mapped to definition keys, with each definition's kind label
@@ -321,10 +387,12 @@ matching entry runs. Spells, battle effects and tier 2+ state are not built.
   `20261109-0418*`): all 9 stand-ins spawned on entering the battle and retired when it ended, with no mismatch
   error.
 - **Mod**:
-  - `FieldEffectOwnership` maps VFX objects to fp entries on the game thread. Creation is always
+  - `EffectOwnership` maps VFX objects to their owner on the game thread: an fp entry, or the loaded
+    magic id while the magic DLL runs. Creation is always
     tracked, because the waterfall sheets are created once and never updated; updates are tracked
     only while rules exist.
-  - `EffectDrawScope` hooks the render-thread segment call and flags draws of suppressed entries.
+  - `EffectDrawScope` hooks the render-thread segment call and flags draws of suppressed entries and
+    spells.
   - `SceneDrawCapture` skips flagged draws.
   - `FieldEffectSuppression` resolves rules against the loaded room. If the live entry count does
     not match the table, it logs an error and suppresses nothing.
@@ -336,6 +404,12 @@ matching entry runs. Spells, battle effects and tier 2+ state are not built.
     other negative running) and `FpBind` flag 0x10 (hidden).
   - `FieldEffectInstanceChannel` (`FFX_UE5_FieldEffects`, seqlock) publishes the room's suppressed
     entries every game update: entry, definition, run state, matrix (FFX field space, y down).
+  - The suppression snapshot carries replaced magic ids after the definitions. `SpellCastReader`
+    reads every battle character whose effect state is Start/Hit/Finish, with its cast counter and
+    targets; `SpellCastChannel` (`FFX_UE5_Spells`, seqlock, layout 2) publishes every playing cast with the
+    caster's and each target's actor slot, render matrix (as actor placement reads it) and 22 model
+    points (`ModelPointReader`, FFX's own `FUN_008354F0`, fallbacks included).
+  - `EffectReplacement` groups all of the above for `SceneDrawCapture`.
 - **UE5**:
   - `FieldEffectReplacements` (definition, name, enabled) in the ReplacementMap, published with the
     shapes.
@@ -347,6 +421,16 @@ matching entry runs. Spells, battle effects and tier 2+ state are not built.
     matrix, sets its transform every tick (`FieldPointMatrix` conjugation: FFX position, rotation and
     authored scale), and retires it when the entry stops, hides, leaves the channel (room change,
     battle) or its rule changes. A retired Niagara stand-in deactivates and lets its particles finish.
+  - `SpellReplacements` (magic id = the `magic_NNNN` file number, name, Niagara or ReplacedBy,
+    `PlaceOn` = Each Target or Caster, `StartAt` = Hit or Cast Start (state 4, after the cast motion),
+    `Anchor` = an `EFFXModelPoint`, default Effect Centre (17), enabled). `UFFXSpellHub` spawns one
+    stand-in per rule and (caster, cast counter, chr placed on) once the cast reaches StartAt, places it every tick
+    at that chr's anchor point as FFX computes it (rotation and scale from the render matrix), and retires
+    it when the cast ends or its rule changes. A participant shown by a UE5 actor (`UFFXActorHub::IsReplaced`)
+    still gets FFX's point, with an error once per slot, until UE5 actors get a point mapping.
+    `ffx.Spells.ShowPoints 1` draws and names every participant's points while any spell plays, and logs
+    each cast once (magic id, whether each model has its own Effect Centre). Both hubs share
+    `FFXEffectStandIn` and `TFFXEffectStandInRules`.
 - **Measured** (bsil05, harness, captures `ffx-game-harness/run/captures/20261101-1809*`): adding the
   three waterfall sheet definitions to the map published them, and the mod logged
   `map/bsil/bsil05: 3 of 51 field effects suppressed`. The sheet left UE5's view while FFX kept
@@ -362,6 +446,10 @@ matching entry runs. Spells, battle effects and tier 2+ state are not built.
   - The save sphere's entries are authored at scale 0.1 (0.12 for the glow), so its stand-in is a
     tenth of its authored size. A stand-in sees FFX's per-entry scale, whose baseline differs per
     definition; open whether rules need a scale factor.
+- **Measured, spells** (harness, 2026-11-02, bsil05 battle): Yuna's Fira (magic 82) with the stock
+  `SimpleExplosion`: the stand-in spawned on chr 20 (the targeted monster) at Hit and retired ~2 s later
+  at the cast's end; FFX's Fira was gone from UE5. Untested: multi-target spells,
+  monster casters, and whether a spell's non-VFX parts (screen flashes, lighting) still show.
 - **Not yet verified**:
   - The proxy import and the context-menu actions. The FFX Proxies import fails before reaching
     them: the mod's `ClusterLoader` gets null from `loadPCluster` for

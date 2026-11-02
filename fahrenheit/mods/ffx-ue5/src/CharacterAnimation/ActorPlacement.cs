@@ -54,13 +54,13 @@ internal static unsafe class ActorPlacementReader
         {
             ModelId      = typed->chr_id,
             Flags        = (enabled ? ActorPlacementFlags.Enabled : 0) | (drawn ? ActorPlacementFlags.Drawn : 0),
-            RenderMatrix = ToRenderSpace(*(Matrix4x4*)(actor + RenderMatrixOffset)),
+            RenderMatrix = ReadRenderMatrix(actor),
         };
     }
 
-    private static Matrix4x4 ToRenderSpace(Matrix4x4 actor)
+    public static Matrix4x4 ReadRenderMatrix(byte* actor)
     {
-        Matrix4x4 scaled = Matrix4x4.CreateScale(ModelScale) * actor;
+        Matrix4x4 scaled = Matrix4x4.CreateScale(ModelScale) * *(Matrix4x4*)(actor + RenderMatrixOffset);
         Matrix4x4 negateXY = Matrix4x4.CreateScale(-1.0f, -1.0f, 1.0f);
         return scaled * negateXY;
     }

@@ -4,6 +4,7 @@
 #include "Engine/DataAsset.h"
 #include "UObject/SoftObjectPath.h"
 #include "UObject/SoftObjectPtr.h"
+#include "Effects/FFXModelPoint.h"
 #include "FFXReplacementMap.generated.h"
 
 class AActor;
@@ -79,9 +80,65 @@ struct FFFXFieldEffectReplacement
     bool bEnabled = true;
 };
 
+// Bot: Who a spell's stand-in goes on.
+UENUM()
+enum class EFFXSpellPlaceOn : uint8
+{
+    EachTarget UMETA(DisplayName = "Each Target", ToolTip = "One stand-in on every target of the cast."),
+    Caster     UMETA(ToolTip = "One stand-in on whoever casts it."),
+};
+
+// Bot: When in FFX's spell its stand-in appears.
+UENUM()
+enum class EFFXSpellStartAt : uint8
+{
+    Hit       UMETA(ToolTip = "When FFX's spell hits its targets."),
+    CastStart UMETA(DisplayName = "Cast Start", ToolTip = "When FFX's spell starts playing, after the caster's cast motion."),
+};
+
+// Bot: An FFX spell to replace whoever casts it. FFX keeps playing it natively (its damage and timing depend on
+// it); UE5 stops mirroring it and spawns Niagara or ReplacedBy on its targets or caster from its StartAt until
+// the cast ends. Neither set: it is only hidden.
+USTRUCT()
+struct FFFXSpellReplacement
+{
+    GENERATED_BODY()
+
+    // Bot: The spell's magic id: the number in its magic_NNNN file, e.g. 82 for Fira.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    int32 MagicId = 0;
+
+    // Bot: A human label, e.g. "Fira".
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    FString Name;
+
+    // Bot: Spawned for the spell. Set this or ReplacedBy, not both.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    TSoftObjectPtr<UNiagaraSystem> Niagara;
+
+    // Bot: Actor spawned for the spell. Set this or Niagara, not both.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    TSoftClassPtr<AActor> ReplacedBy;
+
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    EFFXSpellPlaceOn PlaceOn = EFFXSpellPlaceOn::EachTarget;
+
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    EFFXSpellStartAt StartAt = EFFXSpellStartAt::Hit;
+
+    // Bot: Where on whoever it's placed on it sits and follows: one of FFX's model points, as that model places
+    // it. Effect Centre is the point FFX's spells use most.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    EFFXModelPoint Anchor = EFFXModelPoint::EffectCentre;
+
+    // Bot: Turn off to bring FFX's spell back without losing this entry.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    bool bEnabled = true;
+};
+
 // Bot: The ReplacementMap: which FFX identities are superseded by UE5. Every shape of every
-// replacement, every actor replacement's model and every field effect replacement's definition
-// joins the suppression set the mod receives; what stands in the asset's place is entirely UE5's
+// replacement, every actor replacement's model, every field effect replacement's definition and every spell
+// replacement's magic id joins the suppression set the mod receives; what stands in the asset's place is entirely UE5's
 // business.
 UCLASS()
 class FFXBRIDGE_API UFFXReplacementMap : public UDataAsset
@@ -99,6 +156,10 @@ public:
     // Bot: Hides FFX field effects in UE5, each everywhere its definition appears, and spawns their stand-ins.
     UPROPERTY(EditAnywhere, Category = "FFX|Effects")
     TArray<FFFXFieldEffectReplacement> FieldEffectReplacements;
+
+    // Bot: Hides FFX spells in UE5, whoever casts them, and spawns their stand-ins on the targets or caster.
+    UPROPERTY(EditAnywhere, Category = "FFX|Effects")
+    TArray<FFFXSpellReplacement> SpellReplacements;
 
 #if WITH_EDITOR
     virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;

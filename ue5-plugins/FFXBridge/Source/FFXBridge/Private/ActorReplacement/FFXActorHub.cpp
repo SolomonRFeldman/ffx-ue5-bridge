@@ -310,6 +310,16 @@ bool UFFXActorHub::EnsureChannels()
     return bChannelsOpen;
 }
 
+bool UFFXActorHub::IsReplaced(int32 Slot) const
+{
+    if (!Slots.IsValidIndex(Slot)) return false;
+    for (const TWeakObjectPtr<AActor>& Spawned : Slots[Slot].Spawned)
+    {
+        if (Spawned.IsValid()) return true;
+    }
+    return false;
+}
+
 FTransform UFFXActorHub::ToUnreal(const FMatrix& RenderMatrix)
 {
     // Bot: Component point -> FFX model point -> FFX render world -> Unreal world.

@@ -36,6 +36,7 @@ void UFFXReplacementSubsystem::Publish()
 {
     TArray<TPair<FString, FString>> Union;
     TArray<uint64> FieldEffectDefinitions;
+    TArray<int32> SpellMagicIds;
 
     if (const UFFXReplacementMap* Current = GetMap())
     {
@@ -67,9 +68,21 @@ void UFFXReplacementSubsystem::Publish()
             }
             FieldEffectDefinitions.AddUnique(Definition);
         }
+
+        for (const FFFXSpellReplacement& Replacement : Current->SpellReplacements)
+        {
+            if (!Replacement.bEnabled) continue;
+
+            if (Replacement.MagicId <= 0)
+            {
+                UE_LOG(LogTemp, Error, TEXT("FFXBridge: [replacement] spell replacement '%s' has no magic id; skipped."), *Replacement.Name);
+                continue;
+            }
+            SpellMagicIds.AddUnique(Replacement.MagicId);
+        }
     }
 
-    Channel.Publish(Union, FieldEffectDefinitions);
+    Channel.Publish(Union, FieldEffectDefinitions, SpellMagicIds);
     ++Revision;
 }
 

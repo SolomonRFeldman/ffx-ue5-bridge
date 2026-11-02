@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Replacement/FFXFieldEffectDefinition.h"
+#include "Replacement/FFXReplacementMap.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 #include "SceneCapture/FFXWorldTransform.h"
 
@@ -20,9 +21,9 @@ TStatId UFFXFieldEffectHub::GetStatId() const
 
 void UFFXFieldEffectHub::Deinitialize()
 {
-    for (const TPair<FFFXFieldEffectEntryKey, TArray<FFXFieldEffectStandIn>>& Spawned : StandIns)
+    for (const TPair<FFFXFieldEffectEntryKey, TArray<FFXEffectStandIn>>& Spawned : StandIns)
     {
-        for (const FFXFieldEffectStandIn& StandIn : Spawned.Value) StandIn.DestroyNow();
+        for (const FFXEffectStandIn& StandIn : Spawned.Value) StandIn.DestroyNow();
     }
     StandIns.Reset();
     Super::Deinitialize();
@@ -45,14 +46,14 @@ void UFFXFieldEffectHub::Tick(float DeltaTime)
 
 void UFFXFieldEffectHub::Follow(const FFFXFieldEffectEntryKey& Key, const FFFXFieldEffectInstance& Instance)
 {
-    const TArray<FFFXFieldEffectReplacement>* Rules = RulesByDefinition.Find(Instance.Definition);
-    const int32 RuleCount = Rules && Instance.RunState == EFFXFieldEffectRunState::Running ? Rules->Num() : 0;
+    const TConstArrayView<FFFXFieldEffectStandInRule> Matching = Rules.Find(Instance.Definition);
+    const int32 RuleCount = Instance.RunState == EFFXFieldEffectRunState::Running ? Matching.Num() : 0;
 
-    TArray<FFXFieldEffectStandIn>* Shown = StandIns.Find(Key);
+    TArray<FFXEffectStandIn>* Shown = StandIns.Find(Key);
     if (RuleCount == 0)
     {
         if (!Shown) return;
-        for (const FFXFieldEffectStandIn& StandIn : *Shown) Retire(Key, StandIn);
+        for (const FFXEffectStandIn& StandIn : *Shown) Retire(Key, StandIn);
         StandIns.Remove(Key);
         return;
     }
@@ -62,14 +63,14 @@ void UFFXFieldEffectHub::Follow(const FFFXFieldEffectEntryKey& Key, const FFFXFi
     const FTransform Transform = ToUnreal(Instance.WorldMatrix);
     for (int32 Index = 0; Index < RuleCount; ++Index)
     {
-        const FFFXFieldEffectReplacement& Rule = (*Rules)[Index];
-        if (Shown->IsValidIndex(Index) && (*Shown)[Index].IsSpawnedFrom(Rule))
+        const FFFXEffectStandInSource& Source = Matching[Index].Source;
+        if (Shown->IsValidIndex(Index) && (*Shown)[Index].IsSpawnedFrom(Source))
         {
             (*Shown)[Index].Place(Transform);
             continue;
         }
 
-        FFXFieldEffectStandIn Spawned = FFXFieldEffectStandIn::Spawn(*GetWorld(), Rule, Transform);
+        FFXEffectStandIn Spawned = FFXEffectStandIn::Spawn(*GetWorld(), Source, Transform);
         if (Spawned.HoldsAnything())
         {
             UE_LOG(LogTemp, Log, TEXT("[field-effects] spawned '%s' for %s entry %d"), *Spawned.GetName(), *Key.LevelName, Key.Entry);
@@ -91,12 +92,12 @@ void UFFXFieldEffectHub::RetireAbsent(const TSet<FFFXFieldEffectEntryKey>& Prese
     for (auto It = StandIns.CreateIterator(); It; ++It)
     {
         if (Present.Contains(It->Key)) continue;
-        for (const FFXFieldEffectStandIn& StandIn : It->Value) Retire(It->Key, StandIn);
+        for (const FFXEffectStandIn& StandIn : It->Value) Retire(It->Key, StandIn);
         It.RemoveCurrent();
     }
 }
 
-void UFFXFieldEffectHub::Retire(const FFFXFieldEffectEntryKey& Key, const FFXFieldEffectStandIn& StandIn)
+void UFFXFieldEffectHub::Retire(const FFFXFieldEffectEntryKey& Key, const FFXEffectStandIn& StandIn)
 {
     if (StandIn.HoldsAnything())
     {
@@ -111,29 +112,18 @@ void UFFXFieldEffectHub::RefreshRules()
     if (Replacements->GetRevision() == IndexedRevision) return;
 
     IndexedRevision = Replacements->GetRevision();
-    RulesByDefinition.Reset();
+    Rules.Reset();
 
     const UFFXReplacementMap* Map = Replacements->GetMap();
     if (!Map) return;
 
     for (const FFFXFieldEffectReplacement& Rule : Map->FieldEffectReplacements)
     {
-        const bool bSpawnsNiagara = !Rule.Niagara.IsNull();
-        const bool bSpawnsActor   = !Rule.ReplacedBy.IsNull();
-        if (!Rule.bEnabled || (!bSpawnsNiagara && !bSpawnsActor)) continue;
-
-        if (bSpawnsNiagara && bSpawnsActor)
-        {
-            UE_LOG(LogTemp, Error, TEXT("[field-effects] '%s' (%s) sets both Niagara and Replaced By; nothing is spawned for it."),
-                   *Rule.Name, *Rule.Definition);
-            continue;
-        }
-
         // Bot: UFFXReplacementSubsystem::Publish reports a malformed definition.
         uint64 Definition;
-        if (!FFXFieldEffectDefinition::TryParse(Rule.Definition, Definition)) continue;
+        if (!Rule.bEnabled || !FFXFieldEffectDefinition::TryParse(Rule.Definition, Definition)) continue;
 
-        RulesByDefinition.FindOrAdd(Definition).Add(Rule);
+        Rules.Add(Definition, Rule.Definition, { { Rule.Name, Rule.Niagara, Rule.ReplacedBy } }, TEXT("[field-effects]"));
     }
 }
 
