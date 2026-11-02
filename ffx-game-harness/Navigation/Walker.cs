@@ -86,7 +86,7 @@ internal sealed class Walker(GameHarnessClient driver, WalkmeshReader walkmesh, 
             if (stopOnRoomChange && LeftRoom(now))
                 return await Stop("left_room", "", now, lastLeft);
             if (now.InBattle)
-                return await Stop("battle", "an encounter started", now, lastLeft);
+                return await Stop("battle", BattleDetail(now), now, lastLeft);
             if (now.Player is not PlayerState at)
                 return await PlayerGone(now, lastLeft);
 
@@ -144,7 +144,7 @@ internal sealed class Walker(GameHarnessClient driver, WalkmeshReader walkmesh, 
                 now = await AwaitLevelName(now);
                 return Result("left_room", $"now in {now.Level}, room {now.RoomId}", now, left);
             }
-            if (now.InBattle) return Result("battle", "an encounter started", now, left);
+            if (now.InBattle) return Result("battle", BattleDetail(now), now, left);
             if (now.Player is PlayerState back)
                 return Result("interrupted", $"a script event took the player for {now.Tick - gone.Tick} ticks and gave them back at ({back.X}, {back.Z}): the room's script stopped the walk (a story gate, or a scene)", now, left);
             return Result("no_player", $"the player actor has been gone for {PlayerGoneTicks} ticks: a cutscene, or a message waiting for Cross", now, left);
@@ -162,6 +162,11 @@ internal sealed class Walker(GameHarnessClient driver, WalkmeshReader walkmesh, 
         WalkResult Result(string outcome, string detail, FfxSnapshot now, float left)
             => new(outcome, detail, now.Tick - start.Tick, targetOut, snappedFrom, corners.Count, MathF.Round(left, 1), now);
     }
+
+    private static string BattleDetail(FfxSnapshot battle)
+        => battle.Encounters == "none"
+            ? "a scripted battle started (random encounters are already off)"
+            : $"a battle started with random encounters {battle.Encounters}: once back on the field, call encounters \"none\" (FFX's F3 booster) unless the test needs battles";
 
     private static PlayerState RequirePlayer(FfxSnapshot snapshot)
         => snapshot.Player ?? throw new HarnessException("FFX has no player actor (title screen, battle, or cutscene)");

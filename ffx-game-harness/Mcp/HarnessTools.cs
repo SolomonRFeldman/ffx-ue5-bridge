@@ -76,7 +76,7 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> Resume(CancellationToken ct) => Call("resume", null, ct);
 
     [McpServerTool(Name = "snapshot", ReadOnly = true)]
-    [Description("FFX's state now: tick, level (e.g. map/bsil/bsil05), room id, map number, story progress, event id, in_battle, scripted input ticks left, player (x, y, z in field units with y down, facing as atan2(z, x) radians, walkmesh triangle, stick_forward_yaw: the ground direction stick-up walks, from the camera), battle_state (FFX's raw Btl state byte), steer (walk_to's steering state), encounters (FFX's encounter booster: normal, tenfold or none), and menu_choice: the message-window choice being picked (title menu, dialogue choices) as a 0-based cursor into its option labels, or null. Labels FFX draws as images (the title menu's) are empty. The save list isn't a message window, so it has no menu_choice. Works while the user plays.")]
+    [Description("FFX's state now: tick, level (e.g. map/bsil/bsil05), room id, map number, story progress, event id, in_battle, scripted input ticks left, player (x, y, z in field units with y down, facing as atan2(z, x) radians, walkmesh triangle, stick_forward_yaw: the ground direction stick-up walks, from the camera), battle_state (FFX's raw Btl state byte), steer (walk_to's steering state), encounters (FFX's encounter booster: normal, tenfold or none), and menu_choice: the message-window choice being picked (title menu, dialogue choices) as a 0-based cursor into its option labels, or null. Labels FFX draws as images (the title menu's) are empty. The save list isn't a message window, so it has no menu_choice. Works while the user plays, if they launched FFX with FFX_UE5_GAMEHARNESS=1; without it the mod's game harness is off and FFX reads as not ticking.")]
     public Task<string> Snapshot(CancellationToken ct) => Call("snapshot", null, ct);
 
     [McpServerTool(Name = "hold")]
@@ -85,7 +85,7 @@ public sealed class HarnessTools(HarnessClient harness)
         => Call("hold", new { Ticks = ticks, Buttons = buttons ?? [], LeftX = left_x, LeftY = left_y, RightX = right_x, RightY = right_y }, ct);
 
     [McpServerTool(Name = "walk_to")]
-    [Description("Walk the player to a ground point (x, z in FFX field units, as snapshot's player and the walkmesh map give them): plans a route over the room's walkmesh and steers there, re-aiming every tick. A point off the walkmesh snaps to the nearest walkable one (snapped_from says so). To leave the room use take_exit instead. outcome: arrived, left_room (walked into another room), battle (an encounter started; the walk stopped), interrupted (a script event took the player and handed them back in this room, e.g. a story gate turning them around), stuck (no progress; detail says where), no_player, timed_out. Needs the lease.")]
+    [Description("Walk the player to a ground point (x, z in FFX field units, as snapshot's player and the walkmesh map give them): plans a route over the room's walkmesh and steers there, re-aiming every tick. Random battles stop walks: to stay out of them, call encounters none first (FFX's F3 booster) unless the test needs battles. A point off the walkmesh snaps to the nearest walkable one (snapped_from says so). To leave the room use take_exit instead. outcome: arrived, left_room (walked into another room), battle (a battle stopped the walk: press Cross until in_battle is false, then on through the results screens, where player is null on the map level, until player is back), interrupted (a script event took the player and handed them back in this room, e.g. a story gate turning them around: that way is closed in this story state), stuck (no progress; detail says where: pick a nearer point or another route), no_player, timed_out. Needs the lease.")]
     public Task<string> WalkTo(float x, float z, [Description("Give up after this many ticks")] int max_ticks = 900,
                                [Description("End the walk when FFX changes room or level")] bool stop_on_room_change = true, CancellationToken ct = default)
         => Call("walk_to", new { X = x, Z = z, MaxTicks = max_ticks, StopOnRoomChange = stop_on_room_change }, ct);
@@ -95,12 +95,12 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> Walkmesh(CancellationToken ct) => Call("walkmesh", null, ct);
 
     [McpServerTool(Name = "take_exit")]
-    [Description("Leave the room through one of its exits (index from walkmesh's exits): walks to the exit's line over the walkmesh and straight across it, which is what makes FFX move rooms. Outcomes as walk_to; left_room is success. Needs the lease.")]
+    [Description("Leave the room through one of its exits (index from walkmesh's exits): walks to the exit's line over the walkmesh and straight across it, which is what makes FFX move rooms. Random battles stop it too: call encounters none first unless the test needs battles. Outcomes as walk_to; left_room is success. Needs the lease.")]
     public Task<string> TakeExit(int exit, [Description("Give up after this many ticks")] int max_ticks = 900, CancellationToken ct = default)
         => Call("take_exit", new { Exit = exit, MaxTicks = max_ticks }, ct);
 
     [McpServerTool(Name = "encounters")]
-    [Description("Set FFX's random encounter rate with its own booster (the PC function-key toggle): none, normal or tenfold. Press-driven, so only on the field with the player in control; returns the snapshot. Needs the lease.")]
+    [Description("Set FFX's random encounter rate with its own booster (F3 on the keyboard): none, normal or tenfold. Random battles stop walk_to and take_exit, so set none once you reach the field after starting or loading, unless the test needs battles; snapshot's encounters shows the current rate. Press-driven, so only on the field with the player in control; returns the snapshot. Needs the lease.")]
     public Task<string> Encounters(string rate, CancellationToken ct = default)
         => Call("encounters", new { Rate = rate }, ct);
 
@@ -128,7 +128,7 @@ public sealed class HarnessTools(HarnessClient harness)
         => Call("wait_for_level", new { Level = level, WithinTicks = within_ticks }, ct);
 
     [McpServerTool(Name = "run_scenario")]
-    [Description("Run a scenario file from the lease's checkout's ffx-game-harness/Scenarios (name or path): meet its start state, record FFX and UE5 while its steps run, check the recording. Returns the outcome, each check's first failing frame, and the report directory with the raw traces. Needs the lease.")]
+    [Description("Run a scenario file from the lease's checkout's ffx-game-harness/Scenarios (name or path): meet its start state, record FFX and UE5 while its steps run, check the recording. The file: { \"start\": { \"level\": \"map/bsil/bsil05\" } or { \"warp\": { \"room\": 22, \"entrance\": 1 } } (optional), \"steps\": [ { \"hold\": { \"left_y\": -1, \"ticks\": 90 } }, { \"encounters\": \"none\" }, { \"walk_to\": { \"x\": 100, \"z\": -120 } } (fails unless it ends arrived, or \"expect\": \"left_room\"), { \"take_exit\": { \"exit\": 1 } } (fails unless it ends left_room), { \"press\": \"Cross\" }, { \"wait_ticks\": 30 }, { \"warp\": { \"room\": 22, \"entrance\": 1 } } (room as snapshot's room_id), { \"wait_for_level\": { \"level\": \"map/bsil/bsil05\", \"within_ticks\": 900 } } ], \"checks\": [ \"replacements_spawned\", \"replacements_follow\" ] }. Returns the outcome, each check's first failing frame, and the report directory with the raw traces. Needs the lease.")]
     public Task<string> RunScenario(string scenario, CancellationToken ct) => Call("run_scenario", new { Scenario = scenario }, ct);
 
     [McpServerTool(Name = "observe", ReadOnly = true)]
