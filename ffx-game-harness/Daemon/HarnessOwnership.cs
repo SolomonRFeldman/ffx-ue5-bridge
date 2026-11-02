@@ -88,24 +88,30 @@ internal sealed class HarnessOwnership
 
     public void Return()
     {
-        lock (_lock)
-        {
-            _state.UserClaim    = false;
-            _state.ClaimReason  = null;
-            _state.HandedOverBy = null;
-            _store.Save(_state);
-        }
+        lock (_lock) ClearClaim();
     }
 
     public void TakeBack(string client)
     {
         lock (_lock)
         {
-            if (!_state.UserClaim) throw new HarnessException("the harness isn't handed to the user");
+            if (!_state.UserClaim) throw new HarnessException("there's no hand-off to take back (a hand_to_user ends when the user returns it, or with its lease after 30 minutes with no harness calls; harness_status shows whether you still hold the lease)");
             if (_state.HandedOverBy != client)
                 throw new HarnessException($"the user holds the harness ({_state.ClaimReason}); only they can return it");
+            ClearClaim();
         }
-        Return();
+    }
+
+    // Bot: Ends a hand-off client made. False while a claim the user made themselves holds.
+    public bool EndHandOverBy(string client)
+    {
+        lock (_lock)
+        {
+            if (!_state.UserClaim) return true;
+            if (_state.HandedOverBy != client) return false;
+            ClearClaim();
+            return true;
+        }
     }
 
     public void Forget(int pid)
@@ -115,6 +121,14 @@ internal sealed class HarnessOwnership
             _state.Owned.RemoveAll(p => p.Pid == pid);
             _store.Save(_state);
         }
+    }
+
+    private void ClearClaim()
+    {
+        _state.UserClaim    = false;
+        _state.ClaimReason  = null;
+        _state.HandedOverBy = null;
+        _store.Save(_state);
     }
 
     private HarnessProcess Describe(TrackedProcess process)

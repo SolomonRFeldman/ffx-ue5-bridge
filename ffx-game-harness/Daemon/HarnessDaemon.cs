@@ -52,6 +52,8 @@ internal static class HarnessDaemon
             shutdown.CancelAfter(TimeSpan.FromMilliseconds(200));
         };
 
+        Task reaper = new IdleLeaseReaper(lease, ownership, log).RunAsync(shutdown.Token);
+
         log.Info($"daemon started, pid {Environment.ProcessId}");
         int connections = 0;
         try
@@ -67,6 +69,7 @@ internal static class HarnessDaemon
         }
         catch (OperationCanceledException) { }
 
+        await reaper;
         log.Info("daemon stopped");
         return 0;
     }

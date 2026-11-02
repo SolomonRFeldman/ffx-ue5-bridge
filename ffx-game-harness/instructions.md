@@ -32,8 +32,9 @@ The harness is shared. The user always outranks agents: if they started FFX or t
 still work on the user's own play session if they launched FFX with FFX_UE5_GAMEHARNESS=1; without it the mod's game harness is off and FFX reads as not
 ticking. Take the lease with acquire_harness before driving, and release_harness when done. Ending the lease stops
 the FFX and editor the harness started. Your own calls never lose it, but after 10 minutes with none another agent's
-acquire takes it over. hand_to_user keeps your lease while the user looks: until you resume_harness or they return it,
-the harness stops nothing. `ffx-game-harness claim`, `return` and `stop-daemon` are the user's commands; never run them. When the harness
+acquire takes it over, and after 30 it ends by itself. hand_to_user keeps your lease while the user looks: until you
+resume_harness or they return it, the harness stops nothing, unless 30 minutes pass with no harness calls from you,
+which ends the hand-off along with the lease. `ffx-game-harness claim`, `return` and `stop-daemon` are the user's commands; never run them. When the harness
 itself needs rebuilding, ask the user.
 
 Menus: never assume where a cursor starts. Read snapshot's menu_choice (0-based cursor among options) before

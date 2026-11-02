@@ -10,13 +10,14 @@ internal sealed record LeaseHolder(string Client, string Reason, Checkout Checko
 }
 
 // Bot: The one agent allowed to drive the harness, and the checkout whose builds it runs. A lease ends when its holder
-// releases it or disconnects, or when another client acquires it after IdleTimeout with no call from its holder; the
-// holder's own calls never end it. Ending one, starting one and switching its checkout all run tearDown (the harness's
-// FFX and editor stop) under the lock, until the daemon closes it to stop. The user claiming the harness cancels the
+// releases it or disconnects, when another client acquires it after TakeoverAfter with no call from its holder, or when
+// IdleLeaseReaper ends it after longer still; the holder's own calls never end it. Ending one, starting one and
+// switching its checkout all run tearDown (the harness's FFX and editor stop) under the lock, until the daemon closes it
+// to stop. The user claiming the harness cancels the
 // driving calls in progress, and tearDown skips during a claim, so the next lease's start cleans up what the claim kept.
 internal sealed class HarnessLease(Action tearDown)
 {
-    private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan TakeoverAfter = TimeSpan.FromMinutes(10);
 
     private readonly object _lock = new();
     private LeaseHolder?    _holder;
@@ -33,7 +34,7 @@ internal sealed class HarnessLease(Action tearDown)
     {
         lock (_lock)
         {
-            if (_holder != null && _holder.Client != client && !IdledOut)
+            if (_holder != null && _holder.Client != client && !IdleFor(TakeoverAfter))
             {
                 holder = _holder;
                 return false;
@@ -100,6 +101,18 @@ internal sealed class HarnessLease(Action tearDown)
         }
     }
 
+    // Bot: Ends the lease when its holder has made no call for limit and mayEnd agrees, both under the lock so none of
+    // the holder's calls can start in between. Returns the holder it ended.
+    public LeaseHolder? EndIdle(TimeSpan limit, Predicate<LeaseHolder> mayEnd)
+    {
+        lock (_lock)
+        {
+            if (_holder is not { } holder || !IdleFor(limit) || !mayEnd(holder)) return null;
+            EndLease();
+            return holder;
+        }
+    }
+
     private void MarkIdle(string client, DateTime? since)
     {
         lock (_lock)
@@ -108,7 +121,7 @@ internal sealed class HarnessLease(Action tearDown)
         }
     }
 
-    private bool IdledOut => _holder?.IdleSinceUtc is { } since && DateTime.UtcNow - since > IdleTimeout;
+    private bool IdleFor(TimeSpan limit) => _holder?.IdleSinceUtc is { } since && DateTime.UtcNow - since > limit;
 
     // Bot: Runs under _lock, so nobody can take the lease until tearDown is done; a failed tearDown still ends it.
     private void EndLease()

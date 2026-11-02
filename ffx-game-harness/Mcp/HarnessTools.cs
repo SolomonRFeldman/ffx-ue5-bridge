@@ -24,7 +24,7 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> Status(CancellationToken ct) => Call("status", null, ct);
 
     [McpServerTool(Name = "acquire_harness")]
-    [Description("Take the harness lease before driving FFX (input, warp, start/stop, scenarios), for the checkout you build in: start_ffx and start_ue5 run its builds. Returns granted=false with the holder when the user or another agent has it; then work without the harness or call wait_for_harness. The lease ends on release_harness or when this session ends; after 10 minutes with no harness calls from you, another agent's acquire takes it over. Ending it stops the FFX and editor the harness started.")]
+    [Description("Take the harness lease before driving FFX (input, warp, start/stop, scenarios), for the checkout you build in: start_ffx and start_ue5 run its builds. Returns granted=false with the holder when the user or another agent has it; then work without the harness or call wait_for_harness. The lease ends on release_harness or when this session ends; after 10 minutes with no harness calls from you, another agent's acquire takes it over, and after 30 it ends by itself. Ending it stops the FFX and editor the harness started.")]
     public Task<string> Acquire([Description("What you are testing, shown to others who find the harness busy")] string reason,
                                 [Description(CheckoutDescription)] string checkout, CancellationToken ct)
         => Call("acquire", new { Reason = reason, Checkout = checkout }, ct);
@@ -67,7 +67,7 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> StopUe5(CancellationToken ct) => Call("stop_ue5", null, ct);
 
     [McpServerTool(Name = "hand_to_user")]
-    [Description("Hand the harness to the user to look at something, with the question you want them to answer: it becomes the user's claim, shown by ffx-game-harness status, so no agent drives and the harness stops nothing until you call resume_harness or they run ffx-game-harness return. Your lease stays. Needs the lease.")]
+    [Description("Hand the harness to the user to look at something, with the question you want them to answer: it becomes the user's claim, shown by ffx-game-harness status, so no agent drives and the harness stops nothing until you call resume_harness or they run ffx-game-harness return. Your lease stays; 30 minutes with no harness calls from you ends the hand-off and the lease, stopping the FFX and editor the harness started. Needs the lease.")]
     public Task<string> HandToUser([Description("The specific question for the user, e.g. whether Tidus's hair moves with his head")] string question, CancellationToken ct)
         => Call("hand_to_user", new { Question = question }, ct);
 
