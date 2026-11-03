@@ -1,5 +1,6 @@
 #include "Effects/FFXFieldEffectHub.h"
 
+#include "Effects/FFXEffectContextBuilder.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Replacement/FFXFieldEffectDefinition.h"
@@ -26,6 +27,7 @@ void UFFXFieldEffectHub::Deinitialize()
         for (const FFXEffectStandIn& StandIn : Spawned.Value) StandIn.DestroyNow();
     }
     StandIns.Reset();
+    Contexts.Reset();
     Super::Deinitialize();
 }
 
@@ -55,22 +57,26 @@ void UFFXFieldEffectHub::Follow(const FFFXFieldEffectEntryKey& Key, const FFFXFi
         if (!Shown) return;
         for (const FFXEffectStandIn& StandIn : *Shown) Retire(Key, StandIn);
         StandIns.Remove(Key);
+        Contexts.Remove(Key);
         return;
     }
     if (!Instance.bHasWorldMatrix) return;
 
     if (!Shown) Shown = &StandIns.Add(Key);
     const FTransform Transform = ToUnreal(Instance.WorldMatrix);
+    const FFFXEffectContext Context = FFXEffectContextBuilder::FieldEffect(Key.LevelName, Instance);
     for (int32 Index = 0; Index < RuleCount; ++Index)
     {
         const FFFXEffectStandInSource& Source = Matching[Index].Source;
         if (Shown->IsValidIndex(Index) && (*Shown)[Index].IsSpawnedFrom(Source))
         {
             (*Shown)[Index].Place(Transform);
+            (*Shown)[Index].SetContext(Context, false);
             continue;
         }
 
         FFXEffectStandIn Spawned = FFXEffectStandIn::Spawn(*GetWorld(), Source, Transform);
+        Spawned.SetContext(Context, true);
         if (Spawned.HoldsAnything())
         {
             UE_LOG(LogTemp, Log, TEXT("[field-effects] spawned '%s' for %s entry %d"), *Spawned.GetName(), *Key.LevelName, Key.Entry);
@@ -85,6 +91,7 @@ void UFFXFieldEffectHub::Follow(const FFFXFieldEffectEntryKey& Key, const FFFXFi
     }
     for (int32 Index = RuleCount; Index < Shown->Num(); ++Index) Retire(Key, (*Shown)[Index]);
     Shown->RemoveAt(RuleCount, Shown->Num() - RuleCount);
+    Contexts.Add(Key, Context);
 }
 
 void UFFXFieldEffectHub::RetireAbsent(const TSet<FFFXFieldEffectEntryKey>& Present)
@@ -93,12 +100,14 @@ void UFFXFieldEffectHub::RetireAbsent(const TSet<FFFXFieldEffectEntryKey>& Prese
     {
         if (Present.Contains(It->Key)) continue;
         for (const FFXEffectStandIn& StandIn : It->Value) Retire(It->Key, StandIn);
+        Contexts.Remove(It->Key);
         It.RemoveCurrent();
     }
 }
 
 void UFFXFieldEffectHub::Retire(const FFFXFieldEffectEntryKey& Key, const FFXEffectStandIn& StandIn)
 {
+    if (const FFFXEffectContext* Context = Contexts.Find(Key)) StandIn.NotifyEnded(*Context);
     if (StandIn.HoldsAnything())
     {
         UE_LOG(LogTemp, Log, TEXT("[field-effects] retired '%s' from %s entry %d"), *StandIn.GetName(), *Key.LevelName, Key.Entry);

@@ -13,21 +13,13 @@ namespace
     constexpr int32 MaxCasts          = 4;
     constexpr int32 MaxTargets        = 8;
     constexpr int32 OffCaster         = 16;
-    constexpr int32 ParticipantStride = 352;
-    constexpr int32 CastStride        = OffCaster + (1 + MaxTargets) * ParticipantStride;
+    constexpr int32 CastStride        = OffCaster + (1 + MaxTargets) * FFXBattleParticipantLayout::Stride;
     constexpr int32 SectionSize       = OffCasts + MaxCasts * CastStride;
 
     constexpr int32 CastPhase       = 0;
     constexpr int32 CastTargetCount = 1;
     constexpr int32 CastMagicId     = 4;
     constexpr int32 CastCounter     = 8;
-
-    constexpr int32 ParticipantChr       = 0;
-    constexpr int32 ParticipantHasActor  = 1;
-    constexpr int32 ParticipantSlot      = 2;
-    constexpr int32 ParticipantMatrix    = 16;
-    constexpr int32 ParticipantPoints    = 80;
-    constexpr int32 PointStride          = 12;
 
     template <typename T>
     T ReadAt(const TArray<uint8>& Bytes, int32 Offset)
@@ -96,33 +88,16 @@ bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out)
         Cast.MagicId = ReadAt<int32>(Copy, At + CastMagicId);
         Cast.Phase   = static_cast<EFFXSpellPhase>(Phase);
         Cast.Counter = ReadAt<int32>(Copy, At + CastCounter);
-        ReadParticipant(At + OffCaster, Cast.Caster);
+        FFXBattleParticipantLayout::Read(Copy.GetData() + At + OffCaster, Cast.Caster);
 
         Cast.Targets.SetNum(TargetCount);
         for (int32 Target = 0; Target < TargetCount; ++Target)
         {
-            ReadParticipant(At + OffCaster + (1 + Target) * ParticipantStride, Cast.Targets[Target]);
+            FFXBattleParticipantLayout::Read(Copy.GetData() + At + OffCaster + (1 + Target) * FFXBattleParticipantLayout::Stride,
+                                             Cast.Targets[Target]);
         }
     }
     return true;
-}
-
-void FFXSpellCastChannel::ReadParticipant(int32 At, FFFXSpellParticipant& Out) const
-{
-    Out.Chr       = ReadAt<uint8>(Copy, At + ParticipantChr);
-    Out.bHasActor = ReadAt<uint8>(Copy, At + ParticipantHasActor) != 0;
-    Out.ActorSlot = Out.bHasActor ? int32(ReadAt<uint16>(Copy, At + ParticipantSlot)) : INDEX_NONE;
-    for (int32 Row = 0; Row < 4; ++Row)
-    {
-        for (int32 Column = 0; Column < 4; ++Column)
-        {
-            Out.RenderMatrix.M[Row][Column] = ReadAt<float>(Copy, At + ParticipantMatrix + (Row * 4 + Column) * static_cast<int32>(sizeof(float)));
-        }
-    }
-    for (int32 Point = 0; Point < FFXModelPoints::Count; ++Point)
-    {
-        Out.Points[Point] = FVector(ReadAt<FVector3f>(Copy, At + ParticipantPoints + Point * PointStride));
-    }
 }
 
 void FFXSpellCastChannel::ReportLayout(const FString& Problem)

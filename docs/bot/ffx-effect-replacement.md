@@ -104,7 +104,8 @@ spawn (hook) and walks a drawing unit's +0x1C chain to its root.
 
 Measured in a bsil05 battle (two monsters, two party attacks): **every battle-effect draw labelled**,
 e.g. each monster's model effect 4 (its continuous glow, `model#13 eff 04`), battle-common effNo 0x2A
-on the hit monster (the large hit burst), effNo 0x08/0x09 from a file that is not in the model
+on the hit monster (measured 2026-11-03: the enemy's death, its pyreflies, not a hit burst; every
+attack in these tests killed), effNo 0x08/0x09 from a file that is not in the model
 registry (most likely the attacking party member's own effect file: party models' effect files are
 not where the registry's +0x08 points; unresolved), and system effNo 0x18 per model (tint). One small
 root (96 draws in 5 s) was created before the hook saw it. Key < 0 roots (each file's base unit,
@@ -247,6 +248,18 @@ Static scan of all 581 `magicFiles/FFX/*.dll` (calls through the table, by offse
   her own Effect Centre (measured 2026-11-03: Cure is magic 108, cast on herself), so battles use the
   models that define it. A chr's battle
   screen anchor (cursor, `FUN_0079F290`) is the point named by its own chr+0xDF9.
+- **Later, agreed direction (2026-11-03), its own branch together with weapons below: points back into FFX.**
+  Once UE5 skeletons map the points, the mod
+  overwrites a replaced actor's points (after `FUN_008350F0`) with the replacement's sockets in FFX space.
+  Vanilla spells, the cursor, look-at and damage numbers then aim at the replacement. Shifting captured
+  draws in UE5 instead can't work: a draw has no participant, and arcs aren't rigid. Open: one-frame lag,
+  mounted chrs, body size (chr+0x3A0), FFX's own window drifting off its model.
+- **Weapons, in the same two-way branch as the points:** a weapon actor attaches to its owner's bone, not a point
+  (actor+0x19C owner, +0x1A0 bone, scale +0x1B4, offset +0x1A4..+0x1AC; Tidus's w007 rides bone 50, his
+  points 5/14). Writing points won't move it. Same pattern: overwrite the weapon's attach matrix with the
+  replacement's socket so the captured weapon and its trails follow (two-way), or draw a real mesh on the
+  socket in UE5 (one-way, but FFX's weapon effects stay at FFX's hand). Unchecked: whether any weapon
+  effect reads the owner's bone directly.
 - **Spells' point use** (immediate arguments to api 0x430 across all DLLs): 17 in 141 DLLs, 16 in 72, 6 in
   72, 11/5/14/12/1/4 in a handful; 233 calls pass a value read from data.
 - **Fira (magic 82)**: point 17 (effect centre) three times plus two from data, targets' live, centred and
@@ -261,8 +274,9 @@ Static scan of all 581 `magicFiles/FFX/*.dll` (calls through the table, by offse
 - **Battle-common effNos are global and nameable** from FFX's own tables (status auras, element auras,
   drain, death, reflect): hit sparks are separate.
 - **Model-sourced effects belong to the model** (its attack sparks, its glows). They key as
-  (model, effNo) and naturally ride with an actor replacement: replacing a monster should offer to
-  suppress that model's effects too, since a new monster mesh with FFX's old glow on it is rarely wanted.
+  (model, role, effNo). A party member's effect data is their weapon file's, so their effects belong to the
+  equipped weapon model (`chr/wep/wNNN`). Replacing an actor does not hide its model's effects (auto-hide was
+  dropped); the modder picks them in the FFX Effects tab.
 
 ### Discovery (the part that decides usability)
 
@@ -359,13 +373,13 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
    same magic id, effNo or fp entry hit the same merge question actor replacements deferred.
 2. Whether an actor replacement suppresses its model's own effects by default or by opt-in.
 
-## Implementation status (v1: field effects and spells, suppressed or spawned)
+## Implementation status (v1: field effects, spells and battle effects, suppressed or spawned)
 
 Built 2026-11-01 (field suppression) and 2026-11-02 (field tier 1 spawning, spells). Field effect
 replacement is global and keyed by definition; spell replacement is global and keyed by magic id. A rule
 either only hides the effect (stand-in art hand-placed in the room's level, as for static shapes) or names
-a Niagara system or actor class that UE5 spawns wherever a matching effect plays. Resident battle effects
-and tier 2+ state are not built. Stand-ins follow FFX's own scale; whether rules need a scale factor is
+a Niagara system or actor class that UE5 spawns wherever a matching effect plays. Battle effects, from the
+battle common file or a model's own effect data, are built the same way; tier 2+ state is not. Stand-ins follow FFX's own scale; whether rules need a scale factor is
 deferred.
 
 - **Definition table** (`tools/generate_field_effect_table.py` → `src/Effects/FfxFieldEffectDefinitions.g.cs`):
@@ -450,6 +464,114 @@ deferred.
   `SimpleExplosion`: the stand-in spawned on chr 20 (the targeted monster) at Hit and retired ~2 s later
   at the cast's end; FFX's Fira was gone from UE5. Untested: multi-target spells,
   monster casters, and whether a spell's non-VFX parts (screen flashes, lighting) still show.
+- **Battle effects** (`BattleEffectReplacements`: name, Effects, Niagara or ReplacedBy, `Anchor` default Battle
+  Effect Centre (16), enabled). Each of Effects is Source (One model, Battle common), Model (a model path, a weapon
+  such as `chr/wep/w007` for a party member), Effect (Hit, Trail or Number) and EffNo (for Number and battle common).
+  - **Rule keys:** an effect's rule keys are its number on its model and its role on its model (battle common has
+    only the first). The mod hides the effect when any enabled rule lists one, and UE5 spawns every such rule's
+    stand-in, once per rule. Keys are `Source << 16 | Role << 12 | EffNo`, source 0xFFFF battle common
+    (`BattleEffectKey.cs`, `FFXBattleEffectKey.h`).
+  - **Roles:** Trail when the root's owner key's top byte is 0x30 (`FUN_007fc9b0` starts trails with
+    `((serial + 0x300000) << 8) + chr`); Hit when effNo equals the drawing chr's `+0xE0E` (its hit number, 8
+    unless its battle script sets property 170). Death (battle common, chr `+0xE10/+0xE11`, property 226) is
+    not a role yet.
+  - Mod: `BattleEffectTracker` hooks the ET root spawn (`FUN_007fd7f0`) and labels every root with its
+    `BattleEffectKey` (source, effNo) and an instance number. The source is the battle common file, or the
+    model whose own effect data the file is: party members' are found only at battle Chr +0x4C (with
+    the model id at Chr +0x4), monsters' also in the loaded models' block table (`0x023C8D00`, 40 x 300
+    bytes, +0 model id, +0x124 the copied `[name]EffectData`). Any other file (not the system file) is
+    reported once and not followed. It hooks `FUN_0080bd50` for the second pass's context. A root is
+    live while unit +0 is non-zero, +0x1C is 0 and +0x1A still holds its id. The character is taken
+    from the units that create the effect's VFX objects (+0x18), not the root's: the root holds whoever
+    started it (for an enemy's death, the attacker). An effect is published only once it has drawn.
+    `EffectOwnership` attributes a VFX object to the battle effect whose unit is running (walking
+    children to their root), and `EffectDrawScope` skips the replaced ones. `BattleEffectChannel`
+    (`FFX_UE5_BattleEffects`, seqlock, layout 6, 64 effects) publishes every live one with its source,
+    effNo and character as a participant (the spell channel's layout, shared through
+    `BattleParticipantLayout`). The suppression snapshot carries the packed keys the enabled rules list (see
+    Rule keys above) after the magic ids.
+  - UE5: `UFFXBattleEffectHub` spawns one stand-in per instance and rule covering it, at the rule's point on that character,
+    places it every tick and retires it when the effect ends. `ffx.BattleEffects.Log 1` logs every
+    battle effect once as it starts (file, effNo, character, attacker, weapon, targets, replaced or not) and
+    each hit it applies. Placement goes through `FFXModelPointPlacer`, shared with the spell hub.
+  - **What an FFX battle effect knows (decompiled 2026-11-07)**, and what stand-ins get of it:
+    - Owner slot: unit +0x14 (u16) indexes `0x012A4100` (0x200 x 0x20, `FUN_007feba0` fills it on an owner
+      key's first use): +0 key, +8 target count, +0x10 up to 8 targets (`FUN_007b7090`: the attacker's command
+      targets, front line first; effect number 0x88-0x8F: `FUN_007b7170`, a target once per hit), +0x18 the
+      attacker (`FUN_00788de0`, the key's low byte), +0x1C file slot. A negative key gets chr 0 for both
+      (treated as none); a key with a high nibble (trails, actor keys) gets the actor's chr for both. The spawn
+      anchors a unit (+0x18) on targets[0], or the attacker when that is 0xFF.
+    - Hits: ET op 0x22 (`FUN_00815d90`) calls `FUN_0078d980(attacker, target code, flag)`, which resolves the
+      target through `FUN_00794330` and per chr calls `FUN_0078f060(attacker, command serial, chr, out, flags)`
+      (cdecl; returns bit 1 when it applied a hit). The target's hit records: 2 blocks of 0x2D8 at chr+0x774
+      (+0 next hit, +1 hit count, +2 attacker, +3 command serial; hits of 0x2C from +0x18: +0 reaction for
+      `FUN_0078ca20`, +1 outcome (1 and 2 make `FUN_0079fa00` show popup 3 or 4; meaning not measured), +0x18
+      damage mask (bit 0 HP, 1 MP, 2 CTB, "CTB DAMAGE" log), +0x20/+0x24/+0x28 the amounts). Op 0xA2 sub1
+      branches on a hit's reaction == 1. `FUN_0078d980` has other callers: a normal attack's hit is applied by
+      `FUN_007b7680` (attack hit frame), which first starts the hit effect (`FUN_0079eba0(attacker, 0,
+      chr+0xE0E, 1)`, unless the result is 0/1/0x11) and then applies to every chr (`FUN_0078d980(attacker,
+      0xFFFFFFFB, 0)`); a second pass with flags 0x400 applies nothing. So the tracker gives a hit to the effect
+      running, or else to every followed effect started that update whose owner is that attacker and whose targets
+      include it (an older one, such as a status aura, may keep its owner slot). Rechecked (harness, bsil05_a,
+      2026-11-09, the battle effect channel read directly): Yuna's hit on chr 20 (HP 260) and Tidus's on chr 21
+      (HP 7068) each went to their hit effect (effNo 8) alone, not the trail or the monsters' glows.
+    - **Measured** (harness, bsil05, 2026-11-07, `ffx.BattleEffects.Log 1`): Yuna's attack: trail w016 effNo 9
+      on chr 1, attacker 1, weapon 0x4010, targets [1]; hit effNo 8 on chr 20, attacker 1, targets [20]; one hit
+      on chr 20, reaction 5, HP 271. Tidus's: hit on chr 21, reaction 4, HP 7739 (both killed their target;
+      the amounts were not compared with FFX's popup). Monster glows (effNo 4) and enemy deaths (battle common
+      42) have the monster itself as attacker; deaths have no targets.
+    - Also read by effect ops (survey, mostly decompiled): remaining hits (`FUN_0079a680`), the action's
+      requested effect number (`DAT_0112C8E8`), size (max(height, width) / 18), flying (Chr+0x505), hover
+      height (+0x534), home position (`FUN_007948e0`), bones and model points, the weapon actor's points, the
+      targets' and all combatants' centroid, ground type under the anchor (`FUN_0083d7e0`, 0-9), battle field
+      id, random, pad. Ops also write back: show hits (0x22), damage motions (0x56), turn or move the
+      attacker (0x72, 0x48), hide characters (0x97), the end notice (0x7F). Replacing hides in UE5 only, so
+      FFX still does all of these on its own timing.
+    - Mod: `BattleEffectOwnerReader`, `BattleCharacterReader` (weapon look as the tracker keys it, ChrRam
+      elem_wpn) and the tracker's `FUN_0078f060` hook (the hit to apply is read before the call; a hit counts
+      only while one of the followed effects' units runs). Channel layout 5 adds per effect the attacker,
+      targets and the newest 8 hits with a running count, and a per-chr table of involved characters.
+    - UE5: `FFFXBattleEffectContext` (source, role, effNo, drawn-on character, attacker, targets, hit count;
+      each character's transform, Battle Effect Centre, weapon look and elements) and `FFFXBattleEffectHit`.
+      A Replaced By actor implementing `IFFXBattleEffectStandIn` gets Started, Updated every tick, Hit and
+      Ended; a Niagara stand-in gets user parameters FFXAttackerPosition, FFXTargetPosition, FFXTargetCentre,
+      FFXHasAttacker, FFXTargetCount, FFXHitCount, FFXWeaponElements, FFXLastHitPosition, FFXLastHitDamage.
+    - Body and copies (channel layout 6): per character Height and Width (FUN_007950f0, FUN_00795a20), SizeScale
+      max/18 (FUN_00800c10's factor), Flying (Chr+0x505), HoverHeight (Chr+0x534, field y), Ground (FUN_0083d7e0 on
+      ET's actor table DAT_012a8100[chr], the id op 0xD4 jumps on; ids unmapped); Niagara gets FFXSizeScale,
+      FFXFlying, FFXGround for the drawn-on character. Op 0x5D (FUN_0080af70) spawns a child unit per owner target
+      (anchor targets[i], id base + i); the tracker now makes one copy per character an effect draws on (in the order
+      first drawn), each its own instance and stand-in with Copy/CopyCount, all sharing the effect's hits.
+      Harness 2026-11-08, bsil05: m009 height 11 width 6 size 0.61; m028 (bird) height 24 size 1.33 flying hover -26;
+      Yuna height 16.5 size 0.92; ground 1 everywhere there. Every effect seen was copy 0 of 1: no multi-target
+      battle effect was played, so more than one copy is not yet seen live.
+    - Sample stand-in `AFFXHitBurstStandIn` (Replaced By): on each hit fires `Burst` (default UE's
+      DirectionalBurst template) at the target's Battle Effect Centre, local +Z away from the attacker, with
+      Int `FFXHitDamage`. Harness 2026-11-08, bsil05, a temporary every-model Hit rule: Yuna's and Tidus's
+      hits each spawned it on the right monster with the hit's damage; DirectionalBurst follows its
+      component's rotation (upright and flipped test bursts sprayed up and down); the burst
+      came out of the monster's back.
+    - `FFFXBattleEffectReplacement`, `EFFXBattleEffectSource` and `EFFXModelPoint` are BlueprintType, so
+      editor Python can edit rules; the map class isn't, so Python uses the C++ property names
+      (`m.set_editor_property("BattleEffectReplacements", rules)`, which publishes through
+      PostEditChangeProperty).
+  - **Measured** (harness, 2026-11-03, bsil05 battle, frames `scratchpad burst1`/`burst5`, and
+    attacking live):
+    - Battle common effNo 42 (0x2A) is an enemy's death (pyreflies). Hidden, the pyreflies were gone
+      from UE5; with SimpleExplosion the stand-in sat on the dying monster.
+    - A party member's normal attack plays two effects from their own file: effNo 9 on the attacker,
+      the weapon trail (the motion blur arc on the blade), and effNo 8 on the target at the hit. Seen
+      for Tidus (`chr/pc/c001`) and Yuna (`chr/pc/c002`). With DirectionalBurst on 9 and RadialBurst on 8
+      FFX's trail and hit were gone from UE5 and the stand-ins in their place.
+    - Each monster plays effNo 4 from its own file while it lives (its glow): m009, m016, m028.
+  - A weapon trail's points and colour come from FFX: the mod hooks the ribbon sample (`0x413480`) and
+    sends the newest points and the unit's colour (+0xC8); the built-in `NS_FFXBladeTrail` draws a ribbon
+    between them. Modders overriding trail points belongs with the weapon attachment work in the two-way
+    branch.
+  - **The mirror stalls when the editor is throttled** (seen 2026-11-03, not caused by effects): with the
+    editor in the background UE throttles it (0.2 CPU-seconds per 3 s against 7 in front), and the FFX to
+    UE5 mirror froze for good (camera, actors and UI stuck while UE5 kept drawing); only restarting the
+    play session brought it back. Open.
 - **Not yet verified**:
   - The proxy import and the context-menu actions. The FFX Proxies import fails before reaching
     them: the mod's `ClusterLoader` gets null from `loadPCluster` for
@@ -459,6 +581,32 @@ deferred.
   - The waterfall mist (programs 1/2/6/9, separate definitions) is not part of the measured rule.
 - **Not structural yet**: once FFX's display is shut down, the segment hook should skip the whole
   call for suppressed draws, not just the capture. That waits on the display shutdown.
+
+## To test before the branch is done
+
+A running tally. Strike
+an item when it has been seen working live.
+
+- Field effects:
+  - The FFX Proxies import and the "Replace Effect Everywhere" / "Restore Effect" menu actions
+    (blocked by the `loadPCluster` failure below).
+  - The waterfall mist (programs 1/2/6/9) as a rule.
+- Spells:
+  - Changing a rule's Anchor while the editor plays: the next cast uses the new point.
+  - A target shown by a UE5 actor: the error is logged once and the stand-in sits at FFX's point.
+  - A multi-target spell: one stand-in per target.
+  - A monster casting a replaced spell.
+  - Place On Caster with Start At Hit (Caster with Cast Start is seen working).
+  - Turning a rule off mid-cast retires its stand-in.
+  - Whether a replaced spell's non-VFX parts (screen flashes, lighting) still show in UE5.
+- Battle effects:
+  - A status aura (Protect, Shell, Poison) as a rule: a long-lived effect that follows its character.
+  - A battle common effect on a party member, and one whose units draw on more than one character.
+  - Turning a rule off while its effect plays retires the stand-in.
+  - Lulu's (`chr/pc/c006`) and the other party members' attack effNos: assumed 8 and 9 like Tidus's and
+    Yuna's.
+  - A monster's glow (effNo 4 of its own file) as a rule, and a monster's attack on the party.
+  - A replaced spell's caster or target whose own file effects play alongside it.
 
 ## PoC findings
 

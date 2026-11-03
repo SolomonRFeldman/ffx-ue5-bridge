@@ -1,0 +1,131 @@
+#include "Effects/FFXEffectContextBuilder.h"
+
+#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXModelPath.h"
+#include "Effects/FFXBattleEffectKey.h"
+#include "Effects/FFXModelPoint.h"
+#include "Replacement/FFXFieldEffectDefinition.h"
+#include "SceneCapture/FFXWorldTransform.h"
+
+namespace
+{
+    constexpr uint16 NoWeapon      = 0xFFFF;
+    constexpr uint16 DamagesHp     = 1 << 0;
+    constexpr uint16 DamagesMp     = 1 << 1;
+    constexpr uint16 DamagesCtb    = 1 << 2;
+
+    FFFXEffectCharacter Model(const FFFXBattleParticipant& Participant)
+    {
+        FFFXEffectCharacter Out;
+        Out.Chr = Participant.Chr;
+        Out.bHasModel = Participant.bHasActor;
+        if (Out.bHasModel)
+        {
+            Out.Transform = UFFXActorHub::ToUnreal(Participant.RenderMatrix);
+            Out.Centre = FFXWorldTransform::PointMatrix().TransformPosition(Participant.Points[static_cast<int32>(EFFXModelPoint::BattleEffect)]);
+        }
+        return Out;
+    }
+
+    // Bot: The channel lists every character a live effect involves; one it does not is an error in the mod,
+    // reported once per chr.
+    FFFXEffectCharacter Character(int32 Chr, const TArray<FFFXBattleEffectCharacter>& Characters)
+    {
+        FFFXEffectCharacter Out;
+        Out.Chr = Chr;
+        if (!Characters.IsValidIndex(Chr) || !Characters[Chr].bInvolved)
+        {
+            static TSet<int32> Reported;
+            if (!Reported.Contains(Chr))
+            {
+                Reported.Add(Chr);
+                UE_LOG(LogTemp, Error, TEXT("[battle-effects] the mod published an effect involving chr %d without that character; it has no model here."), Chr);
+            }
+            return Out;
+        }
+
+        const FFFXBattleEffectCharacter& Record = Characters[Chr];
+        Out = Model(Record.Participant);
+        Out.Chr = Chr;
+        Out.bHasBody = true;
+        if (Record.WeaponModel != NoWeapon)
+        {
+            Out.WeaponModel = Record.WeaponModel;
+            Out.WeaponModelPath = FFXModelPath::Describe(Record.WeaponModel);
+        }
+        Out.WeaponElements = Record.WeaponElements;
+
+        const float Length = FMath::Abs(FFXWorldTransform::PositionScale);
+        Out.Height      = Record.Height * Length;
+        Out.Width       = Record.Width * Length;
+        Out.SizeScale   = Record.SizeScale;
+        Out.bFlying     = Record.bFlying;
+        Out.HoverHeight = static_cast<float>(FFXWorldTransform::FieldPointMatrix().TransformVector(FVector(0.0, Record.HoverHeight, 0.0)).Z);
+        Out.Ground      = Record.Ground;
+        return Out;
+    }
+}
+
+FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleEffectCharacter>& Characters)
+{
+    FFFXEffectContext Context;
+    Context.Family      = EFFXEffectFamily::BattleEffect;
+    Context.Instance    = Effect.Instance;
+    Context.bHasDrawnOn = true;
+    Context.DrawnOn     = Character(Effect.Anchor.Chr, Characters);
+    Context.bHasAttacker = Effect.Attacker != INDEX_NONE;
+    if (Context.bHasAttacker) Context.Attacker = Character(Effect.Attacker, Characters);
+    for (const uint8 Target : Effect.Targets) Context.Targets.Add(Character(Target, Characters));
+    Context.HitCount = static_cast<int32>(Effect.HitCount);
+
+    Context.BattleEffect.Source    = FFXBattleEffectKey::DescribeSource(Effect.Source);
+    Context.BattleEffect.Role      = Effect.Role;
+    Context.BattleEffect.EffNo     = Effect.EffNo;
+    Context.BattleEffect.Copy      = Effect.Copy;
+    Context.BattleEffect.CopyCount = Effect.CopyCount;
+    return Context;
+}
+
+FFFXEffectHit FFXEffectContextBuilder::BattleEffectHit(const FFFXBattleEffectHitRecord& Record, const TArray<FFFXBattleEffectCharacter>& Characters)
+{
+    FFFXEffectHit Hit;
+    Hit.Number      = static_cast<int32>(Record.Number);
+    Hit.Target      = Character(Record.Target, Characters);
+    Hit.Reaction    = Record.Reaction;
+    Hit.Outcome     = Record.Outcome;
+    Hit.bDamagesHp  = (Record.DamageMask & DamagesHp) != 0;
+    Hit.bDamagesMp  = (Record.DamageMask & DamagesMp) != 0;
+    Hit.bDamagesCtb = (Record.DamageMask & DamagesCtb) != 0;
+    Hit.HpDamage    = Record.Hp;
+    Hit.MpDamage    = Record.Mp;
+    Hit.CtbDamage   = Record.Ctb;
+    return Hit;
+}
+
+FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, const FFFXBattleParticipant& PlacedOn)
+{
+    FFFXEffectContext Context;
+    Context.Family       = EFFXEffectFamily::Spell;
+    Context.Instance     = Cast.Counter;
+    Context.bHasDrawnOn  = true;
+    Context.DrawnOn      = Model(PlacedOn);
+    Context.bHasAttacker = true;
+    Context.Attacker     = Model(Cast.Caster);
+    for (const FFFXBattleParticipant& Target : Cast.Targets) Context.Targets.Add(Model(Target));
+
+    Context.Spell.MagicId = Cast.MagicId;
+    Context.Spell.Phase   = Cast.Phase;
+    return Context;
+}
+
+FFFXEffectContext FFXEffectContextBuilder::FieldEffect(const FString& LevelName, const FFFXFieldEffectInstance& Instance)
+{
+    FFFXEffectContext Context;
+    Context.Family   = EFFXEffectFamily::FieldEffect;
+    Context.Instance = Instance.Entry;
+
+    Context.FieldEffect.Level      = LevelName;
+    Context.FieldEffect.Entry      = Instance.Entry;
+    Context.FieldEffect.Definition = FFXFieldEffectDefinition::ToText(Instance.Definition);
+    return Context;
+}

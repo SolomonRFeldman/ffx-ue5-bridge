@@ -1,8 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Effects/FFXFieldEffectInstanceChannel.h"
+#include "Effects/FFXEffectContext.h"
 #include "Effects/FFXEffectStandIn.h"
+#include "Effects/FFXFieldEffectInstanceChannel.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXFieldEffectHub.generated.h"
 
@@ -27,8 +28,8 @@ struct FFFXFieldEffectStandInRule
 };
 
 // Bot: Spawns each ReplacementMap field effect rule's Niagara system or Replaced By actor wherever FFX runs a
-// matching fp entry, every matching rule its own, follows the entry's world matrix, and retires it when the entry stops running, leaves
-// the channel or its rule changes. A later run spawns a fresh one.
+// matching fp entry, every matching rule its own, follows the entry's world matrix, tells it which entry it replaces (FFFXEffectContext), and
+// retires it when the entry stops running, leaves the channel or its rule changes. A later run spawns a fresh one.
 UCLASS()
 class FFXBRIDGE_API UFFXFieldEffectHub : public UTickableWorldSubsystem
 {
@@ -45,7 +46,7 @@ private:
     void RefreshRules();
     void Follow(const FFFXFieldEffectEntryKey& Key, const FFFXFieldEffectInstance& Instance);
     void RetireAbsent(const TSet<FFFXFieldEffectEntryKey>& Present);
-    static void Retire(const FFFXFieldEffectEntryKey& Key, const FFXEffectStandIn& StandIn);
+    void Retire(const FFFXFieldEffectEntryKey& Key, const FFXEffectStandIn& StandIn);
 
     // Bot: UE5 world transform from FFX's field-space world matrix.
     static FTransform ToUnreal(const FMatrix& FieldMatrix);
@@ -58,4 +59,5 @@ private:
 
     // Bot: By entry, one per rule spawning for it, in the rules' order.
     TMap<FFFXFieldEffectEntryKey, TArray<FFXEffectStandIn>> StandIns;
+    TMap<FFFXFieldEffectEntryKey, FFFXEffectContext> Contexts;
 };

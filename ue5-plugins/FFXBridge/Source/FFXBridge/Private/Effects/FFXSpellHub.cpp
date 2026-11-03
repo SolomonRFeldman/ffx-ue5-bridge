@@ -1,7 +1,7 @@
 #include "Effects/FFXSpellHub.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "DrawDebugHelpers.h"
+#include "Effects/FFXEffectContextBuilder.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/World.h"
@@ -40,6 +40,7 @@ void UFFXSpellHub::Deinitialize()
         for (const FFXEffectStandIn& StandIn : Spawned.Value) StandIn.DestroyNow();
     }
     StandIns.Reset();
+    Contexts.Reset();
     Super::Deinitialize();
 }
 
@@ -57,9 +58,9 @@ void UFFXSpellHub::Tick(float DeltaTime)
             DescribeOnce(Cast);
         }
 
-        const auto IsCaster = [&Cast](const FFFXSpellParticipant& Target) { return Target.Chr == Cast.Caster.Chr; };
+        const auto IsCaster = [&Cast](const FFFXBattleParticipant& Target) { return Target.Chr == Cast.Caster.Chr; };
         Follow(Cast, Cast.Caster, true, Cast.Targets.ContainsByPredicate(IsCaster), Present);
-        for (const FFFXSpellParticipant& Target : Cast.Targets)
+        for (const FFFXBattleParticipant& Target : Cast.Targets)
         {
             if (!IsCaster(Target)) Follow(Cast, Target, false, true, Present);
         }
@@ -67,7 +68,7 @@ void UFFXSpellHub::Tick(float DeltaTime)
     RetireAbsent(Present);
 }
 
-void UFFXSpellHub::Follow(const FFFXSpellCast& Cast, const FFFXSpellParticipant& PlacedOn, bool bCaster, bool bTarget, TSet<FFFXSpellStandInKey>& Present)
+void UFFXSpellHub::Follow(const FFFXSpellCast& Cast, const FFFXBattleParticipant& PlacedOn, bool bCaster, bool bTarget, TSet<FFFXSpellStandInKey>& Present)
 {
     const FFFXSpellStandInKey Key{ Cast.Caster.Chr, Cast.Counter, PlacedOn.Chr };
     Present.Add(Key);
@@ -85,21 +86,25 @@ void UFFXSpellHub::Follow(const FFFXSpellCast& Cast, const FFFXSpellParticipant&
         if (!Shown) return;
         for (const FFXEffectStandIn& StandIn : *Shown) Retire(Key, StandIn);
         StandIns.Remove(Key);
+        Contexts.Remove(Key);
         return;
     }
 
     if (!Shown) Shown = &StandIns.Add(Key);
+    const FFFXEffectContext Context = FFXEffectContextBuilder::Spell(Cast, PlacedOn);
     for (int32 Index = 0; Index < Placed.Num(); ++Index)
     {
         const FFFXSpellStandInRule& Rule = *Placed[Index];
-        const FTransform Transform = PlaceOn(PlacedOn, Rule.Anchor);
+        const FTransform Transform = Placer.Place(*GetWorld(), PlacedOn, Rule.Anchor, TEXT("[spells]"));
         if (Shown->IsValidIndex(Index) && (*Shown)[Index].IsSpawnedFrom(Rule.Source))
         {
             (*Shown)[Index].Place(Transform);
+            (*Shown)[Index].SetContext(Context, false);
             continue;
         }
 
         FFXEffectStandIn Spawned = FFXEffectStandIn::Spawn(*GetWorld(), Rule.Source, Transform);
+        Spawned.SetContext(Context, true);
         if (Spawned.HoldsAnything())
         {
             UE_LOG(LogTemp, Log, TEXT("[spells] spawned '%s' on chr %u (%s) at %s for magic %d cast by chr %u"),
@@ -116,31 +121,12 @@ void UFFXSpellHub::Follow(const FFFXSpellCast& Cast, const FFFXSpellParticipant&
     }
     for (int32 Index = Placed.Num(); Index < Shown->Num(); ++Index) Retire(Key, (*Shown)[Index]);
     Shown->RemoveAt(Placed.Num(), Shown->Num() - Placed.Num());
-}
-
-FTransform UFFXSpellHub::PlaceOn(const FFFXSpellParticipant& Participant, EFFXModelPoint Anchor)
-{
-    ReportUnmappedReplacement(Participant, Anchor);
-
-    FTransform Transform = UFFXActorHub::ToUnreal(Participant.RenderMatrix);
-    Transform.SetLocation(FFXWorldTransform::PointMatrix().TransformPosition(Participant.Points[static_cast<int32>(Anchor)]));
-    return Transform;
-}
-
-void UFFXSpellHub::ReportUnmappedReplacement(const FFFXSpellParticipant& Participant, EFFXModelPoint Anchor)
-{
-    const UFFXActorHub* Actors = GetWorld()->GetSubsystem<UFFXActorHub>();
-    if (!Actors || !Actors->IsReplaced(Participant.ActorSlot) || ReportedUnmapped.Contains(Participant.ActorSlot)) return;
-
-    ReportedUnmapped.Add(Participant.ActorSlot);
-    UE_LOG(LogTemp, Error, TEXT("[spells] chr %u is shown by a UE5 actor, and UE5 actors have no model point mapping yet; its "
-                                "stand-in sits at FFX's %s, placed for FFX's model."),
-           Participant.Chr, *UEnum::GetDisplayValueAsText(Anchor).ToString());
+    Contexts.Add(Key, Context);
 }
 
 void UFFXSpellHub::DrawPoints(const FFFXSpellCast& Cast) const
 {
-    const auto Draw = [this](const FFFXSpellParticipant& Participant, const FColor& Colour)
+    const auto Draw = [this](const FFFXBattleParticipant& Participant, const FColor& Colour)
     {
         if (!Participant.bHasActor) return;
         for (int32 Point = 0; Point < FFXModelPoints::Count; ++Point)
@@ -153,7 +139,7 @@ void UFFXSpellHub::DrawPoints(const FFFXSpellCast& Cast) const
     };
 
     Draw(Cast.Caster, FColor::Cyan);
-    for (const FFFXSpellParticipant& Target : Cast.Targets) Draw(Target, FColor::Yellow);
+    for (const FFFXBattleParticipant& Target : Cast.Targets) Draw(Target, FColor::Yellow);
 }
 
 void UFFXSpellHub::DescribeOnce(const FFFXSpellCast& Cast)
@@ -162,7 +148,7 @@ void UFFXSpellHub::DescribeOnce(const FFFXSpellCast& Cast)
     if (Described.Contains(Instance)) return;
     Described.Add(Instance);
 
-    const auto Describe = [](const FFFXSpellParticipant& Participant)
+    const auto Describe = [](const FFFXBattleParticipant& Participant)
     {
         if (!Participant.bHasActor) return FString::Printf(TEXT("chr %u (no model)"), Participant.Chr);
         const bool bOwnCentre = !Participant.Points[static_cast<int32>(EFFXModelPoint::EffectCentre)]
@@ -171,7 +157,7 @@ void UFFXSpellHub::DescribeOnce(const FFFXSpellCast& Cast)
     };
 
     TArray<FString> Targets;
-    for (const FFFXSpellParticipant& Target : Cast.Targets) Targets.Add(Describe(Target));
+    for (const FFFXBattleParticipant& Target : Cast.Targets) Targets.Add(Describe(Target));
     UE_LOG(LogTemp, Log, TEXT("[spells] magic %d%s cast by %s on %s"), Cast.MagicId,
            Rules.Find(Cast.MagicId).IsEmpty() ? TEXT("") : TEXT(" (replaced)"), *Describe(Cast.Caster), *FString::Join(Targets, TEXT(", ")));
 }
@@ -182,12 +168,14 @@ void UFFXSpellHub::RetireAbsent(const TSet<FFFXSpellStandInKey>& Present)
     {
         if (Present.Contains(It->Key)) continue;
         for (const FFXEffectStandIn& StandIn : It->Value) Retire(It->Key, StandIn);
+        Contexts.Remove(It->Key);
         It.RemoveCurrent();
     }
 }
 
 void UFFXSpellHub::Retire(const FFFXSpellStandInKey& Key, const FFXEffectStandIn& StandIn)
 {
+    if (const FFFXEffectContext* Context = Contexts.Find(Key)) StandIn.NotifyEnded(*Context);
     if (StandIn.HoldsAnything())
     {
         UE_LOG(LogTemp, Log, TEXT("[spells] retired '%s' from chr %u"), *StandIn.GetName(), Key.PlacedOn);

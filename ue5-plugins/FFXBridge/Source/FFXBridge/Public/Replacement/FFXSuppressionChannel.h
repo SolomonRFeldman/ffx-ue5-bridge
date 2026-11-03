@@ -6,7 +6,7 @@
 // Bot: Publishes the suppression set to the mod over MMF as a versioned snapshot: a seqlock
 // version (odd while writing), shape entry count, u16-length-prefixed UTF-8 (cluster path,
 // shape name) pairs, then a field effect definition count and that many u64 definition keys, then a spell
-// count and that many i32 magic ids.
+// count and that many i32 magic ids, then a battle effect count and that many i32 FFXBattleEffectKey rule keys.
 // Republished whole on every edit; the mod re-reads on version change.
 class FFXBRIDGE_API FFXSuppressionChannel
 {
@@ -16,7 +16,7 @@ public:
 
     // Bot: Each pair is (cluster path, shape name).
     bool Publish(const TArray<TPair<FString, FString>>& Shapes, const TArray<uint64>& FieldEffectDefinitions,
-                 const TArray<int32>& SpellMagicIds);
+                 const TArray<int32>& SpellMagicIds, const TArray<int32>& BattleEffectKeys);
 
 private:
     FFXSharedMemoryChannel Channel;

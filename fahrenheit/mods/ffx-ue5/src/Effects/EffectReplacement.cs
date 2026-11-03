@@ -4,32 +4,40 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Effects UE5 replaces: replaced field effects and spells stop being captured. Replaced field effects'
-// live placement and every spell playing go to UE5, which spawns the stand-ins.
+// Bot: Effects UE5 replaces: replaced field effects, spells and battle effects stop being captured. Replaced field
+// effects' live placement, every spell playing and every battle common effect go to UE5, which spawns the stand-ins.
 internal sealed class EffectReplacement
 {
     private readonly EffectOwnership _ownership;
     private readonly FieldEffectSuppression _fieldEffects;
     private readonly FieldEffectPlacement _fieldEffectPlacement;
     private readonly FieldEffectInstanceChannel _fieldEffectInstances;
-    private readonly SpellSuppression _spells;
+    private readonly SuppressedIds _spells;
     private readonly SpellCastChannel _spellCasts;
+    private readonly BattleEffectTracker _battleEffectTracker;
+    private readonly BattleEffectSuppression _battleEffects;
+    private readonly BattleEffectChannel _battleEffectChannel;
     private readonly EffectDrawScope _drawScope;
 
     private readonly List<SpellCast> _playing = new();
+    private readonly List<BattleEffect> _liveBattleEffects = new();
 
     public EffectReplacement(FhLogger logger)
     {
-        _ownership            = new EffectOwnership(logger);
+        _battleEffectTracker  = new BattleEffectTracker(logger);
+        _ownership            = new EffectOwnership(logger, _battleEffectTracker);
         _fieldEffects         = new FieldEffectSuppression(logger);
         _fieldEffectPlacement = new FieldEffectPlacement(logger);
         _fieldEffectInstances = new FieldEffectInstanceChannel(logger);
-        _spells               = new SpellSuppression();
+        _spells               = new SuppressedIds();
         _spellCasts           = new SpellCastChannel(logger);
-        _drawScope            = new EffectDrawScope(logger, _ownership, _fieldEffects, _spells);
+        _battleEffects        = new BattleEffectSuppression();
+        _battleEffectChannel  = new BattleEffectChannel(logger);
+        _drawScope            = new EffectDrawScope(logger, _ownership, _fieldEffects, _spells, _battleEffects);
 
         _fieldEffectInstances.Open();
         _spellCasts.Open();
+        _battleEffectChannel.Open();
     }
 
     // Bot: Render thread, inside a draw.
@@ -38,6 +46,7 @@ internal sealed class EffectReplacement
     public void Install(FhModule owner)
     {
         _ownership.Install(owner);
+        _battleEffectTracker.Install(owner);
         _fieldEffectPlacement.Install(owner);
         _drawScope.Install(owner);
     }
@@ -45,13 +54,14 @@ internal sealed class EffectReplacement
     public void ApplySuppression(SuppressionSnapshot snapshot)
     {
         _fieldEffects.SetDefinitions(snapshot.FieldEffectDefinitions);
-        _spells.SetMagicIds(snapshot.SpellMagicIds);
+        _spells.Set(snapshot.SpellMagicIds);
+        _battleEffects.Set(snapshot.BattleEffectKeys);
     }
 
     // Bot: Game thread.
     public void OnGameUpdate(string level)
     {
-        _ownership.TrackUpdates = _fieldEffects.HasRules || _spells.HasRules;
+        _ownership.TrackUpdates = _fieldEffects.HasRules || _spells.HasRules || _battleEffects.HasRules;
         _ownership.PublishIfChanged();
 
         _fieldEffects.OnGameUpdate(level);
@@ -60,5 +70,8 @@ internal sealed class EffectReplacement
 
         SpellCastReader.ReadPlaying(_playing);
         _spellCasts.Publish(_playing);
+
+        _battleEffectTracker.ReadLive(_liveBattleEffects);
+        _battleEffectChannel.Publish(_liveBattleEffects, _battleEffectTracker.Characters);
     }
 }

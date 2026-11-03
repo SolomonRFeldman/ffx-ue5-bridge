@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.IO.MemoryMappedFiles;
-using System.Numerics;
 
 using Fahrenheit;
 
@@ -9,9 +8,7 @@ namespace FfxUe5;
 // Bot: Publishes every spell playing once per game update, read by the plugin's FFXSpellCastChannel.
 // Sequence-locked: the sequence is odd while a write is in progress. Header: sequence u32, layout version u32,
 // cast count u32. Per cast (CastStride bytes from OffCasts): phase u8, target count u8, pad u16, magic id i32,
-// counter i32, pad u32, then the caster and MaxTargets targets as participants of ParticipantStride bytes:
-// chr u8, has-actor u8, actor slot u16, pad, the render matrix at +16 (16 x f32, row-vector), the model points
-// at +80 (PointCount x f32 xyz), all FFX render space.
+// counter i32, pad u32, then the caster and MaxTargets targets as BattleParticipantLayout participants.
 internal sealed class SpellCastChannel
 {
     public const string MmfName = "FFX_UE5_Spells";
@@ -25,10 +22,7 @@ internal sealed class SpellCastChannel
     private const int  MaxCasts          = 4;
     private const int  MaxTargets        = 8;
     private const int  OffCaster         = 16;
-    private const int  ParticipantStride = 352;
-    private const int  ParticipantMatrix = 16;
-    private const int  ParticipantPoints = 80;
-    private const int  CastStride        = OffCaster + (1 + MaxTargets) * ParticipantStride;
+    private const int  CastStride        = OffCaster + (1 + MaxTargets) * BattleParticipantLayout.Stride;
 
     private readonly SharedMemoryChannel _channel = new();
     private readonly FhLogger _logger;
@@ -89,24 +83,8 @@ internal sealed class SpellCastChannel
         _channel.WriteStruct(at + 4, ref magicId);
         _channel.WriteStruct(at + 8, ref counter);
 
-        WriteParticipant(at + OffCaster, cast.Caster);
-        for (int i = 0; i < targetCount; i++) WriteParticipant(at + OffCaster + (1 + i) * ParticipantStride, cast.Targets[i]);
-    }
-
-    private void WriteParticipant(int at, SpellParticipant participant)
-    {
-        Matrix4x4 matrix = participant.RenderMatrix;
-        _channel.WriteByte  (at + 0, participant.Chr);
-        _channel.WriteByte  (at + 1, participant.HasActor ? (byte)1 : (byte)0);
-        _channel.WriteUInt16(at + 2, participant.ActorSlot);
-        _channel.WriteStruct(at + ParticipantMatrix, ref matrix);
-
-        if (participant.Points == null) return;
-        for (int point = 0; point < ModelPointReader.PointCount; point++)
-        {
-            Vector3 position = participant.Points[point];
-            _channel.WriteStruct(at + ParticipantPoints + point * 12, ref position);
-        }
+        BattleParticipantLayout.Write(_channel, at + OffCaster, cast.Caster);
+        for (int i = 0; i < targetCount; i++) BattleParticipantLayout.Write(_channel, at + OffCaster + (1 + i) * BattleParticipantLayout.Stride, cast.Targets[i]);
     }
 
     private void ReportOverflow(IReadOnlyList<SpellCast> casts)

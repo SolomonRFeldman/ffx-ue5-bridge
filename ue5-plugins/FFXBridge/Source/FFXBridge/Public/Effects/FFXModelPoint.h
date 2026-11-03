@@ -6,7 +6,7 @@
 // Bot: FFX's model points: the spots its effects are placed at, each a bone of the model chosen per model in
 // its CHRDATA, one numbering for every model. Names are what the point usually is (party, NPCs, monsters);
 // a model may put one elsewhere, e.g. Auron's right hand inside his coat. Left and right as the character faces.
-UENUM()
+UENUM(BlueprintType)
 enum class EFFXModelPoint : uint8
 {
     Root             = 0  UMETA(DisplayName = "Root (0)", ToolTip = "On the ground, at the model's origin. Every point a model doesn't define falls back here."),

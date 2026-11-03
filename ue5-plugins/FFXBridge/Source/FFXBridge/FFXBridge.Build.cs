@@ -46,6 +46,8 @@ public class FFXBridge : ModuleRules
                 "ContentBrowser",
                 "DirectoryWatcher",
                 "IKRigEditor",
+                "MaterialEditor",
+                "NiagaraEditor",
                 "PropertyEditor",
                 "SkeletalMeshDescription",
                 "SkeletalMeshUtilitiesCommon",

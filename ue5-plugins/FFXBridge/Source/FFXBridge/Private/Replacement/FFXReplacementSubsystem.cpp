@@ -1,5 +1,6 @@
 #include "Replacement/FFXReplacementSubsystem.h"
 
+#include "Replacement/FFXBattleEffectRules.h"
 #include "Replacement/FFXFieldEffectDefinition.h"
 #include "Replacement/FFXReplacementMap.h"
 
@@ -37,6 +38,7 @@ void UFFXReplacementSubsystem::Publish()
     TArray<TPair<FString, FString>> Union;
     TArray<uint64> FieldEffectDefinitions;
     TArray<int32> SpellMagicIds;
+    TArray<int32> BattleEffectKeys;
 
     if (const UFFXReplacementMap* Current = GetMap())
     {
@@ -80,9 +82,13 @@ void UFFXReplacementSubsystem::Publish()
             }
             SpellMagicIds.AddUnique(Replacement.MagicId);
         }
+
+        const FFFXBattleEffectRules BattleEffectRules = FFFXBattleEffectRules::Of(*Current);
+        for (const FString& Problem : BattleEffectRules.Problems) UE_LOG(LogTemp, Error, TEXT("FFXBridge: [replacement] %s"), *Problem);
+        BattleEffectRules.RulesByKey.GetKeys(BattleEffectKeys);
     }
 
-    Channel.Publish(Union, FieldEffectDefinitions, SpellMagicIds);
+    Channel.Publish(Union, FieldEffectDefinitions, SpellMagicIds, BattleEffectKeys);
     ++Revision;
 }
 

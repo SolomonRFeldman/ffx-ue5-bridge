@@ -6,6 +6,8 @@
 
 class AActor;
 class UNiagaraComponent;
+struct FFFXEffectContext;
+struct FFFXEffectHit;
 class UNiagaraSystem;
 class UWorld;
 
@@ -21,6 +23,15 @@ struct FFXBRIDGE_API FFFXEffectStandInSource
     bool SpawnsSameAs(const FFFXEffectStandInSource& Other) const { return Niagara == Other.Niagara && ReplacedBy == Other.ReplacedBy; }
 };
 
+// Bot: The newest points FFX stretched a weapon trail's ribbon between, in UE5 world space, and its colour (FFX's
+// 0x80 is 1.0, so a channel can go over).
+struct FFFXEffectTrail
+{
+    FVector Start = FVector::ZeroVector;
+    FVector End = FVector::ZeroVector;
+    FLinearColor Colour = FLinearColor::White;
+};
+
 // Bot: What UE5 shows for one live FFX effect instance: its rule's Niagara system or Replaced By actor. One
 // whose asset fails to load or spawn holds nothing, so the failure is reported once per instance.
 class FFXBRIDGE_API FFXEffectStandIn
@@ -34,6 +45,27 @@ public:
     const FString& GetName() const { return Source.Name; }
 
     void Place(const FTransform& Transform) const;
+
+    // Bot: Sets the Niagara system's user parameters: FFXTrailStart, FFXTrailEnd and FFXTrailCentre (Position),
+    // FFXTrailSide (Vector, Start to End, normalized), FFXTrailWidth (Float), FFXTrailColour (Linear Color). A system
+    // uses the ones it exposes; the rest do nothing.
+    void SetTrail(const FFFXEffectTrail& Trail) const;
+
+    // Bot: Tells the stand-in what FFX's effect knows; bStarted on its first tick. A Niagara system gets user
+    // parameters: FFXAttackerPosition, FFXTargetPosition (the first target's) and FFXTargetCentre (all targets')
+    // (Position, each a character's Battle Effect Centre; the drawn-on character's when there is none, or the
+    // stand-in's own location without one), FFXHasAttacker (Bool), FFXTargetCount, FFXHitCount and FFXWeaponElements
+    // (the attacker's EFFXElement bits) (Int); for the drawn-on character FFXSizeScale (Float), FFXFlying (Bool) and
+    // FFXGround (Int); for battle effects FFXCopy and FFXCopyCount (Int); for spells FFXSpellPhase (Int, EFFXSpellPhase).
+    // An actor implementing IFFXEffectStandIn gets OnFFXEffectStarted, then OnFFXEffectUpdated.
+    void SetContext(const FFFXEffectContext& Context, bool bStarted) const;
+
+    // Bot: Niagara: FFXLastHitPosition (Position, the target's Battle Effect Centre) and FFXLastHitDamage (Int, HP).
+    // An actor implementing IFFXEffectStandIn: OnFFXEffectHit.
+    void NotifyHit(const FFFXEffectContext& Context, const FFFXEffectHit& Hit) const;
+
+    // Bot: An actor implementing IFFXEffectStandIn: OnFFXEffectEnded, before Retire destroys it.
+    void NotifyEnded(const FFFXEffectContext& Context) const;
 
     // Bot: Niagara stops emitting and goes once its live particles have; an actor goes at once.
     void Retire() const;
@@ -63,13 +95,19 @@ public:
     // Bot: Tag prefixes the log lines, e.g. "[spells]"; KeyLabel names the key in them.
     void Add(const KeyType& Key, const FString& KeyLabel, const RuleType& Rule, const TCHAR* Tag)
     {
+        Add(TConstArrayView<KeyType>(&Key, 1), KeyLabel, Rule, Tag);
+    }
+
+    // Bot: One rule at each of Keys, reported once; RuleLabel names it in the log lines.
+    void Add(TConstArrayView<KeyType> Keys, const FString& RuleLabel, const RuleType& Rule, const TCHAR* Tag)
+    {
         if (!Rule.Source.SpawnsAnything()) return;
         if (Rule.Source.SpawnsBoth())
         {
-            UE_LOG(LogTemp, Error, TEXT("%s '%s' (%s) sets both Niagara and Replaced By; nothing is spawned for it."), Tag, *Rule.Source.Name, *KeyLabel);
+            UE_LOG(LogTemp, Error, TEXT("%s '%s' (%s) sets both Niagara and Replaced By; nothing is spawned for it."), Tag, *Rule.Source.Name, *RuleLabel);
             return;
         }
-        RulesByKey.FindOrAdd(Key).Add(Rule);
+        for (const KeyType& Key : Keys) RulesByKey.FindOrAdd(Key).Add(Rule);
     }
 
     TConstArrayView<RuleType> Find(const KeyType& Key) const

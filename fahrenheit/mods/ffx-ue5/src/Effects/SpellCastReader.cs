@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Numerics;
 
 using Fahrenheit.FFX;
 using Fahrenheit.FFX.Battle;
@@ -15,12 +14,8 @@ internal enum SpellPhase : byte
     Finish = 6,
 }
 
-// Bot: A battle character by its chr id and, when it has a model, its actor's slot in FFX's actor array,
-// where FFX draws it and its model points (all render space).
-internal readonly record struct SpellParticipant(byte Chr, bool HasActor, ushort ActorSlot, Matrix4x4 RenderMatrix, Vector3[]? Points);
-
 // Bot: One cast in progress: the caster's Counter numbers its casts, so (Caster, Counter) is the instance.
-internal sealed record SpellCast(int MagicId, SpellPhase Phase, int Counter, SpellParticipant Caster, List<SpellParticipant> Targets);
+internal sealed record SpellCast(int MagicId, SpellPhase Phase, int Counter, BattleParticipant Caster, List<BattleParticipant> Targets);
 
 // Bot: Reads FFX's battle characters for casts the magic DLL is playing. Per character (stride 0xF90 from
 // the battle chr base): +0xDFB the effect state (request 16, cast motion 2, waiting on load 3, then
@@ -28,7 +23,6 @@ internal sealed record SpellCast(int MagicId, SpellPhase Phase, int Counter, Spe
 // is loaded at a time, so a playing cast's magic id is the loaded one.
 internal static unsafe class SpellCastReader
 {
-    private const int  ChrCount      = 0x1F;
     private const int  StateOffset   = 0xDFB;
     private const int  TargetsOffset = 0xD40;
     private const int  CounterOffset = 0xE1C;
@@ -42,7 +36,7 @@ internal static unsafe class SpellCastReader
         Chr* characters = Globals.Battle.player_characters;
         if (characters == null) return;
 
-        for (int chr = 0; chr < ChrCount; chr++)
+        for (int chr = 0; chr < BattleParticipantReader.ChrCount; chr++)
         {
             byte* character = (byte*)(characters + chr);
             if (!IsPlaying(character[StateOffset])) continue;
@@ -51,30 +45,22 @@ internal static unsafe class SpellCastReader
                 EffectOwnership.LoadedMagicId,
                 (SpellPhase)character[StateOffset],
                 *(int*)(character + CounterOffset),
-                Participant(characters, (byte)chr),
-                TargetsOf(characters, character)));
+                BattleParticipantReader.Read((byte)chr),
+                TargetsOf(character)));
         }
     }
 
     private static bool IsPlaying(byte state) => state is (byte)SpellPhase.Start or (byte)SpellPhase.Hit or (byte)SpellPhase.Finish;
 
-    private static List<SpellParticipant> TargetsOf(Chr* characters, byte* caster)
+    private static List<BattleParticipant> TargetsOf(byte* caster)
     {
-        var targets = new List<SpellParticipant>();
-        for (int i = 0; i < ChrCount; i++)
+        var targets = new List<BattleParticipant>();
+        for (int i = 0; i < BattleParticipantReader.ChrCount; i++)
         {
             byte target = caster[TargetsOffset + i];
             if (target == EndOfTargets) break;
-            if (target < ChrCount) targets.Add(Participant(characters, target));
+            if (target < BattleParticipantReader.ChrCount) targets.Add(BattleParticipantReader.Read(target));
         }
         return targets;
-    }
-
-    private static SpellParticipant Participant(Chr* characters, byte chr)
-    {
-        byte* actor = (byte*)characters[chr].actor;
-        return actor == null
-            ? new SpellParticipant(chr, false, 0, Matrix4x4.Identity, null)
-            : new SpellParticipant(chr, true, (ushort)ActorArray.SlotOf((nint)actor), ActorPlacementReader.ReadRenderMatrix(actor), ModelPointReader.Read(actor));
     }
 }

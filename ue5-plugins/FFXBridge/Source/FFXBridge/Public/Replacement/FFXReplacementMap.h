@@ -4,6 +4,7 @@
 #include "Engine/DataAsset.h"
 #include "UObject/SoftObjectPath.h"
 #include "UObject/SoftObjectPtr.h"
+#include "Effects/FFXBattleEffectRole.h"
 #include "Effects/FFXModelPoint.h"
 #include "FFXReplacementMap.generated.h"
 
@@ -136,9 +137,83 @@ struct FFFXSpellReplacement
     bool bEnabled = true;
 };
 
+// Bot: One battle effect, as FFX names it: a model's number or role, or a battle common number.
+USTRUCT(BlueprintType)
+struct FFFXBattleEffectRuleKey
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    EFFXBattleEffectSource Source = EFFXBattleEffectSource::OneModel;
+
+    // Bot: A model path such as chr/mon/m117; a party member's effects are their weapon's, such as chr/wep/w007.
+    UPROPERTY(EditAnywhere, Category = "FFX", meta = (EditCondition = "Source == EFFXBattleEffectSource::OneModel", EditConditionHides))
+    FString Model;
+
+    // Bot: Which of its effects: a role, whatever number FFX plays it as, or one number. Battle common has only numbers.
+    UPROPERTY(EditAnywhere, Category = "FFX", meta = (EditCondition = "Source != EFFXBattleEffectSource::BattleCommon", EditConditionHides))
+    EFFXBattleEffectRole Effect = EFFXBattleEffectRole::Number;
+
+    // Bot: The effect's number in its file; ffx.BattleEffects.Log names the ones playing.
+    UPROPERTY(EditAnywhere, Category = "FFX", meta = (EditCondition = "Source == EFFXBattleEffectSource::BattleCommon || Effect == EFFXBattleEffectRole::Number", EditConditionHides, ClampMin = "0", ClampMax = "4095"))
+    int32 EffNo = 0;
+
+    bool NamesModel() const { return Source == EFFXBattleEffectSource::OneModel; }
+    bool UsesEffNo() const { return !NamesModel() || Effect == EFFXBattleEffectRole::Number; }
+
+    // Bot: Equal when they name the same effect, whatever the fields the key does not use hold.
+    bool operator==(const FFFXBattleEffectRuleKey& Other) const
+    {
+        return Source == Other.Source && (!NamesModel() || (Model == Other.Model && Effect == Other.Effect))
+            && (!UsesEffNo() || EffNo == Other.EffNo);
+    }
+};
+
+inline uint32 GetTypeHash(const FFFXBattleEffectRuleKey& Key)
+{
+    uint32 Hash = ::GetTypeHash(Key.Source);
+    if (Key.NamesModel()) Hash = HashCombine(Hash, HashCombine(GetTypeHash(Key.Model), ::GetTypeHash(Key.Effect)));
+    return Key.UsesEffNo() ? HashCombine(Hash, ::GetTypeHash(Key.EffNo)) : Hash;
+}
+
+// Bot: A battle effect to replace on whoever plays it, at the effects it lists: from FFX's battle common effect file
+// (status and element auras, enemy death, reflect) or from models' own effect data (attack hits, weapon trails, a
+// monster's glow). FFX keeps playing them natively; UE5 stops mirroring them and spawns Niagara or ReplacedBy on the
+// character each is drawn on, for as long as FFX plays it. Neither set: they are only hidden. Every enabled rule
+// listing an effect, by its number or its role on its model, spawns its own stand-in there.
+USTRUCT(BlueprintType)
+struct FFFXBattleEffectReplacement
+{
+    GENERATED_BODY()
+
+    // Bot: A human label, e.g. "Enemy death".
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    FString Name;
+
+    // Bot: The effects it covers.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    TArray<FFFXBattleEffectRuleKey> Effects;
+
+    // Bot: Spawned for the effect. Set this or ReplacedBy, not both.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    TSoftObjectPtr<UNiagaraSystem> Niagara;
+
+    // Bot: Actor spawned for the effect. Set this or Niagara, not both.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    TSoftClassPtr<AActor> ReplacedBy;
+
+    // Bot: Where on the character it sits and follows. FFX attaches battle effects at Battle Effect Centre.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    EFFXModelPoint Anchor = EFFXModelPoint::BattleEffect;
+
+    // Bot: Turn off to bring FFX's effect back without losing this entry.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    bool bEnabled = true;
+};
+
 // Bot: The ReplacementMap: which FFX identities are superseded by UE5. Every shape of every
-// replacement, every actor replacement's model, every field effect replacement's definition and every spell
-// replacement's magic id joins the suppression set the mod receives; what stands in the asset's place is entirely UE5's
+// replacement, every actor replacement's model, every field effect replacement's definition, every spell
+// replacement's magic id and the effects battle effect replacements list join the suppression set the mod receives; what stands in the asset's place is entirely UE5's
 // business.
 UCLASS()
 class FFXBRIDGE_API UFFXReplacementMap : public UDataAsset
@@ -160,6 +235,10 @@ public:
     // Bot: Hides FFX spells in UE5, whoever casts them, and spawns their stand-ins on the targets or caster.
     UPROPERTY(EditAnywhere, Category = "FFX|Effects")
     TArray<FFFXSpellReplacement> SpellReplacements;
+
+    // Bot: Hides FFX's battle effects in UE5 at the effects each rule lists, on whoever plays them, and spawns their stand-ins.
+    UPROPERTY(EditAnywhere, Category = "FFX|Effects")
+    TArray<FFFXBattleEffectReplacement> BattleEffectReplacements;
 
 #if WITH_EDITOR
     virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
