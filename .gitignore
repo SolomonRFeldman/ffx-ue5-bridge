@@ -21,6 +21,8 @@ hook.log
 build/
 ffx-game-harness/bin/
 ffx-game-harness/obj/
+ffx-game-harness/Viewer/web/node_modules/
+ffx-game-harness/Viewer/web/dist/
 
 # ffx-game-harness runtime state, logs and recorded runs, and machine-specific paths
 ffx-game-harness/run/

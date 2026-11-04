@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -12,11 +13,23 @@ namespace FfxGameHarness;
 // and is refused while the user holds the harness. observe records, so it needs the lease unless the user holds it.
 internal sealed class HarnessRequestHandler(HarnessOwnership ownership, HarnessLease lease, FfxLauncher launcher, Ue5Launcher ue5,
                                             FfxCommands ffx, Walker walker, RoomLayout room, ScenarioRunner scenarios,
-                                            CaptureService capture, HarnessPaths paths, DaemonLog log)
+                                            CaptureService capture, CallJournal journal, HarnessPaths paths, DaemonLog log)
 {
     public event Action? ShutdownRequested;
 
     public async Task<HarnessReply> HandleAsync(string client, HarnessRequest request, CancellationToken ct)
+    {
+        if (!journal.Records(request.Method)) return await AnswerAsync(client, request, ct);
+
+        string? checkout = lease.Current is { } holder && holder.Client == client ? holder.Checkout.Root : null;
+        string id = journal.Start(client, checkout, request);
+        var clock = Stopwatch.StartNew();
+        HarnessReply reply = await AnswerAsync(client, request, ct);
+        journal.End(id, client, request.Method, reply, clock.Elapsed);
+        return reply;
+    }
+
+    private async Task<HarnessReply> AnswerAsync(string client, HarnessRequest request, CancellationToken ct)
     {
         lease.BeginCall(client);
         try

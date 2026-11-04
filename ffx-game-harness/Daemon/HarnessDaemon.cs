@@ -43,7 +43,7 @@ internal static class HarnessDaemon
         var handler = new HarnessRequestHandler(ownership, lease, ffxLauncher, ue5Launcher, ffx,
                                             walker, new RoomLayout(ffx, walkmesh, exits),
                                             new ScenarioRunner(ffx, walker, new SessionRecorder(driver, trace), ownership, paths, log),
-                                            new CaptureService(paths, ffx), paths, log);
+                                            new CaptureService(paths, ffx), new CallJournal(paths, log), paths, log);
 
         using var shutdown = new CancellationTokenSource();
         handler.ShutdownRequested += () =>

@@ -1,0 +1,29 @@
+import { CallLog } from "./components/CallLog";
+import { GameStatus } from "./components/GameStatus";
+import { HarnessStatus } from "./components/HarnessStatus";
+import { RoomMap } from "./components/RoomMap";
+import { useViewerState } from "./useViewerState";
+
+export function App() {
+  const viewer = useViewerState();
+  const snapshot = viewer.snapshot && !("error" in viewer.snapshot) ? viewer.snapshot : null;
+
+  return (
+    <div className="grid h-screen grid-rows-[auto_1fr] overflow-hidden text-[13px]">
+      <header className="border-b border-base-300 bg-base-200 px-4 py-1.5">
+        <GameStatus snapshot={viewer.snapshot} failure={viewer.failure} />
+        <HarnessStatus harness={viewer.harness} agent={viewer.agent} />
+      </header>
+      <main className="grid min-h-0 grid-cols-1 grid-rows-[55vh_1fr] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:grid-rows-1">
+        <section className="min-h-0 border-b border-base-300 md:border-r md:border-b-0">
+          <RoomMap room={viewer.room} mesh={viewer.mesh} meshKey={viewer.meshKey} player={snapshot?.player ?? null}
+                   ffxRunning={snapshot != null} />
+        </section>
+        <section className="min-h-0">
+          <CallLog agent={viewer.agent} calls={viewer.calls}
+                   daemonPid={"error" in viewer.harness ? null : viewer.harness.daemon_pid} />
+        </section>
+      </main>
+    </div>
+  );
+}

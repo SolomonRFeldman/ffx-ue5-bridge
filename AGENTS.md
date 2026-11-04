@@ -47,6 +47,10 @@ dotnet build .\ffx-game-harness\FfxGameHarness.csproj -c Release
 - `ffx-game-harness status | claim | return | stop-daemon` are the user's commands: agents never run `claim`, `return` or `stop-daemon`. Scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
 - Agents testing through the harness don't deploy or build the UE5 plugin by hand: the lease names their checkout (the game folder or a worktree), and `start_ffx` and `start_ue5` deploy its mod build and plugin
 
+## Harness Viewer
+`ffx-game-harness/Viewer` is the user's read-only live view of the harness, running from the game folder on port 8765
+(and Tailscale). Agents never stop or restart it. Working on the viewer: `ffx-game-harness/Viewer/AGENTS.md`.
+
 ## Deploy UE5 Plugin
 `ue5-plugins/FFXBridge/` in this repo is the source of truth. Never edit the deployed copy.
 It is applied by copying to:
