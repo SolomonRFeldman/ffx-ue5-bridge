@@ -32,6 +32,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly PipelineStateShadow _pipeline;
     private readonly SceneCaptureBuffers _buffers;
     private readonly MeshGeometryIdentity _geometryIdentity;
+    private readonly MeshDrawScope _drawScope;
     private readonly SceneGeneration _sceneGeneration;
     private readonly MeshIdentityTracker _identity;
     private readonly SceneCameraCapture _camera;
@@ -74,6 +75,7 @@ internal sealed unsafe class SceneDrawCapture
         _buffers = new SceneCaptureBuffers(logger);
         _materialSlots = new SceneMaterialSlotCapture(_pipeline, _shadow, _materialColourCapture);
         _geometryIdentity = new MeshGeometryIdentity(logger);
+        _drawScope = new MeshDrawScope(logger);
         _sceneGeneration = new SceneGeneration(logger);
         _identity = new MeshIdentityTracker(logger, _geometryIdentity);
         _recordBuilder = new SceneDrawRecordBuilder(
@@ -93,6 +95,7 @@ internal sealed unsafe class SceneDrawCapture
     public void Install(FhModule owner)
     {
         _identity.Install(owner);
+        _drawScope.Install(owner);
         _sceneGeneration.Install(owner);
     }
 
@@ -195,13 +198,14 @@ internal sealed unsafe class SceneDrawCapture
         {
             if (ownGeometryShaderStillBound) ClearOwnStreamOutBindings(deviceContext);
 
-            _geometryIdentity.NoteBoundVertexBuffer(_pipeline.VertexBuffer);
-
             if (main == FfxMainShader.Prerendered) CaptureBackdropDepth();
 
-            if (!_geometryIdentity.IsSuppressed(_pipeline.VertexBuffer))
+            // Bot: Suppressed draws still supply the camera: the few draws left in a replaced room can
+            // carry a cb0 of another layout that passes for a camera.
+            CaptureCamera(deviceContext);
+
+            if (!_geometryIdentity.IsSuppressed(_drawScope.CurrentSegment))
             {
-                CaptureCamera(deviceContext);
                 _mirror.Replay(
                     deviceContext, _pipeline.RenderTargetView,
                     indexCount, startIndexLocation, baseVertexLocation);
@@ -234,7 +238,7 @@ internal sealed unsafe class SceneDrawCapture
         if (state.VertexShader == 0) return false;
 
         // Bot: A suppressed identity stops being captured; the game still draws it natively.
-        if (_geometryIdentity.IsSuppressed(_pipeline.VertexBuffer)) return false;
+        if (_geometryIdentity.IsSuppressed(_drawScope.CurrentSegment)) return false;
 
         ID3D11Device* device = ResolveDevice(deviceContext);
         if (device == null) return false;
@@ -256,8 +260,6 @@ internal sealed unsafe class SceneDrawCapture
 
             if (!_buffers.EnsureStreamOutBuffer(device)) return false;
             if (!_buffers.EnsureZeroBuffer(device)) return false;
-
-            _geometryIdentity.NoteBoundVertexBuffer(_pipeline.VertexBuffer);
 
             uint requiredBytes = vertexCount * CanonicalVertex.StrideBytes;
             const uint regionEnd = EffectFrameSharedBuffer.MaxVertices * CanonicalVertex.StrideBytes;

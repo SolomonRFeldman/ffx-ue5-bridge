@@ -12,9 +12,8 @@ namespace FfxUe5;
 internal sealed unsafe class PhyreLayout
 {
     // Bot: Class descriptor RVAs, from Fahrenheit's peinterop.cs.
-    private const int PMeshSegmentDescriptorRva     = 0x899330;
-    private const int PDataBlockDescriptorRva       = 0x8B1250;
-    private const int PDataBlockBufferDescriptorRva = 0x8B11B8;
+    private const int PMeshSegmentDescriptorRva = 0x899330;
+    private const int PDataBlockDescriptorRva   = 0x8B1250;
 
     // Bot: PClassDescriptor opens with PType - vftable(4), PHashEntryConst(0x14), type_name(4) - so the
     // name pointer sits at +0x18 and the size at +0x1C.
@@ -32,9 +31,8 @@ internal sealed unsafe class PhyreLayout
         _moduleBase = Process.GetCurrentProcess().MainModule?.BaseAddress ?? 0;
     }
 
-    public int MeshSegmentStride     => TypeSize(PMeshSegmentDescriptorRva,     "PMeshSegment");
-    public int DataBlockStride       => TypeSize(PDataBlockDescriptorRva,       "PDataBlockD3D11");
-    public int DataBlockBufferStride => TypeSize(PDataBlockBufferDescriptorRva, "PDataBlockBufferD3D11");
+    public int MeshSegmentStride => TypeSize(PMeshSegmentDescriptorRva, "PMeshSegment");
+    public int DataBlockStride   => TypeSize(PDataBlockDescriptorRva,   "PDataBlockD3D11");
 
     /// <summary>Bot: How many elements an array header claims, without requiring its storage to be valid.</summary>
     public static uint ArrayCount(nint array)

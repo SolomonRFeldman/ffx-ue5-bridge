@@ -8,7 +8,7 @@ using static FfxUe5.NativePointer;
 namespace FfxUe5;
 
 // Bot: Records what FFX knows about each mesh it renders, keyed by the PMesh so a later draw reaches it
-// through its bound vertex buffer.
+// through the mesh segment its draw command names.
 internal sealed unsafe class MeshIdentityTracker
 {
     // Bot: Phyre::PRendering::PRendererBase::renderMeshInstance. __thiscall, verified by RET 0x10.
@@ -65,7 +65,6 @@ internal sealed unsafe class MeshIdentityTracker
         string cluster = FhApi.Clusters.try_get_source(mesh, out string? path) ? path : "<unresolved>";
 
         _geometry.Describe(mesh, cluster, ReadName(instance));
-        _geometry.Observe(mesh);
     }
 
     // Bot: Names read back missing their leading byte ('olySurfaceShape30'); do not match on a literal.

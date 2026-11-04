@@ -20,7 +20,6 @@ internal sealed unsafe class PipelineStateShadow
     public nint DepthStencilState;
 
     public nint RenderTargetView;
-    public nint VertexBuffer;
     public nint PixelConstantBuffer;
 
     public uint PrimitiveTopology;
@@ -46,7 +45,6 @@ internal sealed unsafe class PipelineStateShadow
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetDepthStencilState(deviceContext).hook(owner, h_om_set_depth_stencil_state)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargets(deviceContext).hook(owner, h_om_set_render_targets)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews(deviceContext).hook(owner, h_om_set_render_targets_and_uavs)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_IASetVertexBuffers(deviceContext).hook(owner, h_ia_set_vertex_buffers)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetConstantBuffers(deviceContext).hook(owner, h_ps_set_constant_buffers)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShaderResources(deviceContext).hook(owner, h_ps_set_shader_resources);
 
@@ -130,19 +128,6 @@ internal sealed unsafe class PipelineStateShadow
             .chain_from(h_om_set_render_targets_and_uavs)
             .fnptr!(deviceContext, numRenderTargets, renderTargetViews, depthStencilView,
                     uavStartSlot, numUavs, unorderedAccessViews, uavInitialCounts);
-    }
-
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
-    private void h_ia_set_vertex_buffers(
-        ID3D11DeviceContext* deviceContext, uint startSlot, uint numBuffers,
-        nint* vertexBuffers, uint* strides, uint* offsets)
-    {
-        if (startSlot == 0 && numBuffers > 0)
-            VertexBuffer = vertexBuffers != null ? vertexBuffers[0] : 0;
-
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_IASetVertexBuffers(deviceContext)
-            .chain_from(h_ia_set_vertex_buffers)
-            .fnptr!(deviceContext, startSlot, numBuffers, vertexBuffers, strides, offsets);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
