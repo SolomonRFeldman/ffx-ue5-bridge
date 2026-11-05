@@ -1,7 +1,9 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace FfxGameHarness;
 
@@ -14,7 +16,31 @@ internal static class WindowCapture
     private const uint PrintRenderFullContent = 0x2;
     private const int  BlankSampleStride      = 97;
 
+    // Bot: In the title of a play session's own window: UEditorEngine's "{Game} Preview [NetMode: {Mode}] ..." and FFXGameHarnessPlayCommand's.
+    private const string PlayWindowTitleMark = " Preview [NetMode: ";
+
     private static readonly nint PerMonitorAwareV2 = -4;
+
+    // Bot: A process's play session window when it has one, as an editor playing in a viewport hasn't, else its main window.
+    public static nint WindowToCapture(Process process)
+    {
+        nint playWindow = 0;
+        EnumWindows((window, _) =>
+        {
+            GetWindowThreadProcessId(window, out uint owner);
+            if (owner != process.Id || !TitleOf(window).Contains(PlayWindowTitleMark)) return true;
+            playWindow = window;
+            return false;
+        }, 0);
+        return playWindow != 0 ? playWindow : process.MainWindowHandle;
+    }
+
+    private static string TitleOf(nint window)
+    {
+        var title = new StringBuilder(256);
+        GetWindowText(window, title, title.Capacity);
+        return title.ToString();
+    }
 
     public static CapturedImage Save(string source, nint window, string path)
     {
@@ -61,6 +87,17 @@ internal static class WindowCapture
         public readonly int Width  => Right - Left;
         public readonly int Height => Bottom - Top;
     }
+
+    private delegate bool EnumWindowsCallback(nint window, nint parameter);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsCallback callback, nint parameter);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(nint window, StringBuilder text, int capacity);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetClientRect(nint window, out Rect rect);

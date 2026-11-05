@@ -10,7 +10,7 @@ namespace FfxGameHarness;
 
 public sealed record CaptureResult(string Directory, uint? FfxTick, IReadOnlyList<CapturedImage> Images, IReadOnlyList<string> NotRunning);
 
-// Bot: Captures the FFX window and the UE5 editor together, for a question the user answers by eye.
+// Bot: Captures the FFX window and UE5's play window together, for a question the user answers by eye.
 internal sealed class CaptureService(HarnessPaths paths, FfxCommands ffx)
 {
     private static readonly (string Source, string Process)[] Sources = [("ffx", "FFX"), ("ue5", "UnrealEditor")];
@@ -27,7 +27,7 @@ internal sealed class CaptureService(HarnessPaths paths, FfxCommands ffx)
         var notRunning = new List<string>();
         foreach ((string source, string process) in Sources)
         {
-            nint window = Process.GetProcessesByName(process).Select(p => p.MainWindowHandle).FirstOrDefault(h => h != 0);
+            nint window = Process.GetProcessesByName(process).Select(WindowCapture.WindowToCapture).FirstOrDefault(h => h != 0);
             if (window == 0)
             {
                 notRunning.Add(source);

@@ -136,7 +136,7 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> Observe(int ticks, string[] checks, CancellationToken ct) => Call("observe", new { Ticks = ticks, Checks = checks }, ct);
 
     [McpServerTool(Name = "capture", ReadOnly = true)]
-    [Description("Screenshot the FFX window and the UE5 editor window together, with FFX's tick, into ffx-game-harness/run/captures. For asking the user a visual question; don't judge the images yourself. blank=true means the window couldn't be read. Works while the user plays.")]
+    [Description("Screenshot the FFX window and UE5's play window (or the editor window, for a session playing in a viewport) together, with FFX's tick, into ffx-game-harness/run/captures. For asking the user a visual question; don't judge the images yourself. blank=true means the window couldn't be read. Works while the user plays.")]
     public Task<string> Capture([Description("A few words for the capture folder name")] string? label = null, CancellationToken ct = default)
         => Call("capture", new { Label = label }, ct);
 
