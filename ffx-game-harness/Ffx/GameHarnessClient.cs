@@ -79,7 +79,7 @@ internal sealed class GameHarnessClient : IDisposable
             return snapshot with
             {
                 Level      = text.Level,
-                MenuChoice = choiceWindow == NoChoice ? null : new MenuChoice(choiceWindow, choiceCursor, text.Options),
+                MenuChoice = choiceWindow == NoChoice ? null : new MenuChoice(choiceWindow, MenuNames.Of(choiceWindow), choiceCursor, text.Options),
             };
         }
     }

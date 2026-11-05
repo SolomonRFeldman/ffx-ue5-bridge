@@ -20,7 +20,7 @@ internal static class GameHarnessLayout
     public const int OffMapNo           = 22;
     public const int OffStoryProgress   = 24;
     public const int OffInBattle        = 26;
-    public const int OffChoiceWindow    = 27; // Bot: NoChoice when no message window is being picked from
+    public const int OffChoiceWindow    = 27; // Bot: a message window 0-7 or a MenuWindow; NoChoice when no menu waits on the player
     public const int OffEventId         = 28;
     public const int OffScriptTicksLeft = 32;
     public const int OffScriptedPolls   = 36; // Bot: pad polls scripted input has reached, ever
@@ -76,6 +76,18 @@ internal enum GameHarnessCommand : uint
 internal enum GameHarnessBooster : uint
 {
     EncounterRate = 1,
+}
+
+// Bot: OffChoiceWindow's values past FFX's eight message windows, for the menus it keeps elsewhere.
+internal enum MenuWindow : byte
+{
+    SaveList       = 8,
+    SaveConfirm    = 9,
+    TkConfirm      = 10,
+    TkList         = 11,
+    PauseCommands  = 12,
+    BattleCommands = 13,
+    BattleGrid     = 14, // Bot: a battle list two columns wide (magic, items)
 }
 
 internal enum SteerState : byte

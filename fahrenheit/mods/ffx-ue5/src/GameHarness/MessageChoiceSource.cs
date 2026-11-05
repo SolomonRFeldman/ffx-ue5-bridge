@@ -1,13 +1,9 @@
 using System;
-using System.Runtime.InteropServices;
-using System.Text;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Fahrenheit;
 
 namespace FfxUe5;
-
-/// <summary>Bot: A choice the player is picking in a message window: the cursor among its options' labels, 0-based.</summary>
-internal readonly record struct MessageChoice(byte Window, byte Cursor, string[] Options);
 
 // Bot: Reads the message-window choice being picked, e.g. the title menu or a dialogue choice.
 internal static unsafe partial class MessageChoiceSource
@@ -27,10 +23,14 @@ internal static unsafe partial class MessageChoiceSource
     private const int  OffsetEnd     = 5;
     private const byte StateChoosing = 1;
 
+    // Bot: FFX draws these two as images, leaving their options blank.
+    private const string   TitleMenuLevel  = "map/titl/titl00";
+    private static readonly string[] TitleMenuLabels = ["New Game", "Load Game"];
+
     private static readonly nint* _workTable   = (nint*)FhUtil.ptr_at<byte>(OffsetWorkTable);
     private static readonly nint* _choiceTable = (nint*)FhUtil.ptr_at<byte>(OffsetChoiceTable);
 
-    public static MessageChoice? Read()
+    public static MenuChoice? Read()
     {
         for (byte window = 0; window < WindowCount; window++)
         {
@@ -39,7 +39,7 @@ internal static unsafe partial class MessageChoiceSource
 
             sbyte first = (sbyte)block[OffsetFirst];
             sbyte end   = (sbyte)block[OffsetEnd];
-            return new MessageChoice(window, (byte)((sbyte)block[OffsetCursor] - first), ReadLabels(window, first, end));
+            return new MenuChoice(window, (byte)((sbyte)block[OffsetCursor] - first), ReadLabels(window, first, end));
         }
         return null;
     }
@@ -52,22 +52,17 @@ internal static unsafe partial class MessageChoiceSource
         byte* text = *(byte**)(_workTable[window] + OffsetWorkText);
         if (text == null) return labels;
 
-        ReadOnlySpan<byte> source = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(text);
-        var decoded = new byte[FhEncoding.compute_decode_buffer_size(source)];
-        string plain = Encoding.UTF8.GetString(decoded, 0, FhEncoding.decode(source, decoded));
-
-        foreach (Match option in ChoiceOption().Matches(plain))
+        foreach (Match option in ChoiceOption().Matches(FfxMenuText.Decode(text)))
         {
             int index = Convert.ToInt32(option.Groups[1].Value, 16) - first;
             if (index >= 0 && index < labels.Length)
-                labels[index] = OtherOp().Replace(option.Groups[2].Value, "").Trim();
+                labels[index] = FfxMenuText.StripOps(option.Groups[2].Value);
         }
-        return labels;
+
+        bool drawnAsImages = labels.Length == TitleMenuLabels.Length && labels.All(label => label.Length == 0);
+        return drawnAsImages && SceneIdentitySource.ReadLevelName() == TitleMenuLevel ? TitleMenuLabels : labels;
     }
 
     [GeneratedRegex(@"\{CHOICE:([0-9A-F]{2})\}(.*?)(?=\{CHOICE:|\{LF\}|\r|\n|$)")]
     private static partial Regex ChoiceOption();
-
-    [GeneratedRegex(@"\{[A-Z_]+(:[0-9A-F]{2})*\}")]
-    private static partial Regex OtherOp();
 }

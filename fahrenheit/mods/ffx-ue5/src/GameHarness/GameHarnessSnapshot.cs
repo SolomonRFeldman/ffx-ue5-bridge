@@ -9,7 +9,7 @@ internal readonly record struct GameHarnessSnapshot(
     bool   InBattle,
     uint   ScriptTicksLeft,
     uint   ScriptedPolls,
-    MessageChoice? Choice,
+    MenuChoice?    Choice,
     PlayerPose?    Player,
     float          StickForwardYaw,
     byte           BattleState,

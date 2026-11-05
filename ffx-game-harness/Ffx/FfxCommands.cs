@@ -93,6 +93,9 @@ internal sealed class FfxCommands(GameHarnessClient driver)
         return await driver.WaitUntilAsync(s => s.Tick >= until, ticks + 1, $"{ticks} ticks", ct);
     }
 
+    public Task<FfxSnapshot> WaitUntilAsync(Func<FfxSnapshot, bool> done, uint withinTicks, string what, CancellationToken ct)
+        => driver.WaitUntilAsync(done, withinTicks, what, ct);
+
     public Task<FfxSnapshot> WaitForPlayerGoneAsync(uint withinTicks, CancellationToken ct)
         => driver.WaitUntilAsync(s => s.Player == null, withinTicks, "the player to leave for the warp", ct);
 

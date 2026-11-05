@@ -9,7 +9,7 @@ internal static unsafe class GameStateSource
     // Bot: DAT_00c421d8, the encounter booster FUN_00657140 cycles.
     private const nint OffsetEncounterRate = 0x8421D8;
 
-    public static GameHarnessSnapshot Read(PadScript pad, SteerState steer)
+    public static GameHarnessSnapshot Read(PadScript pad, SteerState steer, MenuChoice? choice)
     {
         SaveData* save = Globals.save_data;
 
@@ -22,7 +22,7 @@ internal static unsafe class GameStateSource
             Fahrenheit.FhCall.MsBattleCheck.fnptr!() != 0,
             pad.TicksLeft,
             pad.ScriptedPolls,
-            MessageChoiceSource.Read(),
+            choice,
             PlayerPoseSource.Read(),
             PlayerPoseSource.ReadStickAxes().ForwardYaw,
             Globals.Battle.btl->battle_state,

@@ -76,7 +76,7 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> Resume(CancellationToken ct) => Call("resume", null, ct);
 
     [McpServerTool(Name = "snapshot", ReadOnly = true)]
-    [Description("FFX's state now: tick, level (e.g. map/bsil/bsil05), room id, map number, story progress, event id, in_battle, scripted input ticks left, player (x, y, z in field units with y down, facing as atan2(z, x) radians, walkmesh triangle, stick_forward_yaw: the ground direction stick-up walks, from the camera), battle_state (FFX's raw Btl state byte), steer (walk_to's steering state), encounters (FFX's encounter booster: normal, tenfold or none), and menu_choice: the message-window choice being picked (title menu, dialogue choices) as a 0-based cursor into its option labels, or null. Labels FFX draws as images (the title menu's) are empty. The save list isn't a message window, so it has no menu_choice. Works while the user plays, if they launched FFX with FFX_UE5_GAMEHARNESS=1; without it the mod's game harness is off and FFX reads as not ticking.")]
+    [Description("FFX's state now: tick, level (e.g. map/bsil/bsil05), room id, map number, story progress, event id, in_battle, scripted input ticks left, player (x, y, z in field units with y down, facing as atan2(z, x) radians, walkmesh triangle, stick_forward_yaw: the ground direction stick-up walks, from the camera), battle_state (FFX's raw Btl state byte), steer (walk_to's steering state), encounters (FFX's encounter booster: normal, tenfold or none), and menu_choice: the menu waiting on the player (menu: message, save_list, save_confirm, confirm_box, popup_list, pause_commands, battle_commands or battle_list) as a 0-based cursor into its option labels, or null. Menus with no reader also read null, though they wait on the player, such as pause submenus, shops, target picking and battle's equipment, party change, Mix, Yojimbo and results screens. Works while the user plays, if they launched FFX with FFX_UE5_GAMEHARNESS=1; without it the mod's game harness is off and FFX reads as not ticking.")]
     public Task<string> Snapshot(CancellationToken ct) => Call("snapshot", null, ct);
 
     [McpServerTool(Name = "hold")]
@@ -103,6 +103,11 @@ public sealed class HarnessTools(HarnessClient harness)
     [Description("Set FFX's random encounter rate with its own booster (F3 on the keyboard): none, normal or tenfold. Random battles stop walk_to and take_exit, so set none once you reach the field after starting or loading, unless the test needs battles; snapshot's encounters shows the current rate. Press-driven, so only on the field with the player in control; returns the snapshot. Needs the lease.")]
     public Task<string> Encounters(string rate, CancellationToken ct = default)
         => Call("encounters", new { Rate = rate }, ct);
+
+    [McpServerTool(Name = "pick_menu")]
+    [Description("Pick an option of the menu in snapshot's menu_choice by its label: moves the cursor there, checking each press got it closer, then presses Cross and returns the snapshot. The label matches exactly, or as part of one option; it fails, listing the options, when none or several match or no menu with a reader is waiting. Greyed-out options can't be told apart, so check the next snapshot. Needs the lease.")]
+    public Task<string> PickMenu([Description("The option's label, or a part of it only that option has")] string label, CancellationToken ct = default)
+        => Call("pick_menu", new { Label = label }, ct);
 
     [McpServerTool(Name = "press")]
     [Description("Press one button for a few ticks, then release. Needs the lease.")]

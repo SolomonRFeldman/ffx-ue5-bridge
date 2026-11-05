@@ -22,7 +22,14 @@ export interface Snapshot {
   steer: string;
   encounters: string;
   player: Player | null;
-  menu?: { cursor: number; options: string[] };
+  menu?: Menu;
+}
+
+// Bot: window is a message window 0-7 or one of GameHarnessLayout.cs's MenuWindow values; cursor is 0-based into options.
+export interface Menu {
+  window: number;
+  cursor: number;
+  options: string[];
 }
 
 export type SnapshotState = Snapshot | { error: string } | null;

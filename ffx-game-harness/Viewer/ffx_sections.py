@@ -150,7 +150,7 @@ def read_snapshot():
                                   "stick_yaw": None if math.isnan(yaw) else yaw,
                                   "triangle": struct.unpack_from("<h", raw, 54)[0]}
         if raw[27] != NO_CHOICE:
-            snapshot["menu"] = {"cursor": raw[48], "options": text[1]}
+            snapshot["menu"] = {"window": raw[27], "cursor": raw[48], "options": text[1]}
         # Bot: The copy isn't atomic: keep it only if the mod didn't republish while it was taken.
         again = read_mapping(SNAPSHOT_MMF)
         if again is None or struct.unpack_from("<I", again, 16)[0] == version_before:

@@ -103,6 +103,7 @@ internal sealed class HarnessRequestHandler(HarnessOwnership ownership, HarnessL
             case "stop_ue5":      return new { Stopped = ue5.Stop() };
             case "hold":          return await ffx.HoldMeasuredAsync(StrArray(p, "buttons"), Sticks(p), UInt(p, "ticks"), ct);
             case "press":         return await ffx.PressAsync(Str(p, "button"), UInt(p, "ticks", 3), ct);
+            case "pick_menu":     return await new MenuPicker(ffx).PickAsync(Str(p, "label"), ct);
             case "release_input": return await ffx.ReleaseInputAsync(ct);
             case "warp":          return await ffx.WarpAsync(Int(p, "room"), Int(p, "entrance"), Bool(p, "fade", true), ct);
             case "walk_to":       return await walker.WalkToAsync(Float(p, "x"), Float(p, "z"), UInt(p, "max_ticks", 900),

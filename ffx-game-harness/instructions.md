@@ -37,8 +37,7 @@ the user.
 
 Moving around: use walk_to and take_exit, not hold, with points and exits read from walkmesh.
 
-Menus: never assume where a cursor starts. Read snapshot's menu_choice (0-based cursor among options) before
-confirming, and move until it is the option you want. From boot FFX plays the intro credits (map/znkd/znkd06),
-then rests on map/titl/titl02; Start from either opens the title menu (map/titl/titl00): New Game, Load Game;
-with a save the cursor starts on Load Game. The save list and its "load this save?" box have no menu_choice yet;
-the list's cursor starts on the top save (the auto save); Cross picks it and Cross again confirms the load.
+Menus: never assume where a cursor starts. Use pick_menu with the option's label, from snapshot's menu_choice. From
+boot FFX plays the intro credits (map/znkd/znkd06), then rests on map/titl/titl02; Start from either opens the title
+menu (map/titl/titl00). The save list's top row is the auto save. Menus with no reader, such as pause submenus, shops,
+target picking and battle's equipment or results screens, have no menu_choice though they wait on the player.
