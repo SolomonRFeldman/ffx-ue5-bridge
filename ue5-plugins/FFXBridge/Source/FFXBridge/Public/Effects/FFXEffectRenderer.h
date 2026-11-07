@@ -6,6 +6,7 @@
 #include "Effects/FFXEffectVariant.g.h"
 #include "PostProcess/FFXCrossFade.h"
 #include "PostProcess/FFXFrozenFrame.h"
+#include "PostProcess/FFXPreviousFrame.h"
 #include "PostProcess/FFXScreenCover.h"
 
 // Bot: Positions are absolute FFX-mapped world; the vertex shader adds UE's pre-view translation.
@@ -14,6 +15,9 @@ struct FFFXEffectVertex
     FVector3f    Position;
     FVector2f    Uv;
     FLinearColor Tint;
+
+    // Bot: FFX's clip x, y and w, for frame-copy batches only; zero for the rest.
+    FVector3f    FfxClip;
 };
 
 // Bot: Draws FFX's effects with our own shaders rather than through a UE5 material, whose blend
@@ -43,6 +47,9 @@ public:
         // Bot: Samples the held snapshot rather than FFX artwork; skipped until one exists.
         bool bFrozenFrame = false;
 
+        // Bot: Samples UE5's previous finished frame, as FFX's distortion samples its own; Uv then
+        // addresses FFX's screen, and the vertices carry FFX's clip position to offset it by.
+        bool bFrameCopy = false;
 
         float SoftParticleScale    = 0.0f;
         float SoftParticleContrast = 1.0f;
@@ -98,11 +105,13 @@ private:
         FRDGTextureRef SceneDepth,
         const FScreenPassRenderTarget& Output,
         FRHITexture* FrozenTexture,
+        FRDGTextureRef PreviousFrameTexture,
         const TArray<FBatch>& Batches,
         const TSharedPtr<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>& Vertices);
 
     FFXCrossFade CrossFade;
     FFXFrozenFrame FrozenFrame;
+    FFXPreviousFrame PreviousFrame;
     FFXScreenCover ScreenCover;
 
     FFrameData GameThreadData;

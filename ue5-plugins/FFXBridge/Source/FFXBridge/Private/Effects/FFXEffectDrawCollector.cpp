@@ -30,6 +30,7 @@ namespace
             && Last.Variant              == Next.Variant
             && Last.bScreenSpace         == Next.bScreenSpace
             && Last.bFrozenFrame         == Next.bFrozenFrame
+            && Last.bFrameCopy           == Next.bFrameCopy
             && Last.Texture              == Next.Texture
             && Last.bSoftParticleEnabled == Next.bSoftParticleEnabled
             && Last.SoftParticleScale    == Next.SoftParticleScale
@@ -80,6 +81,16 @@ namespace
         return !OutCorner.ContainsNaN();
     }
 
+    // Bot: These permutations sample with V flipped; the flip is in their vertex-to-pixel path, not in
+    // their shading.
+    bool SamplesWithFlippedV(EFFXEffectVariant Variant)
+    {
+        return Variant == EFFXEffectVariant::ModulateFlipV
+            || Variant == EFFXEffectVariant::ModulateOpaqueTextureFlipV
+            || Variant == EFFXEffectVariant::DttSpecialLower
+            || Variant == EFFXEffectVariant::DttSpecialUpper;
+    }
+
     // Bot: A vertex shader emitting NDC writes a literal w of 1, so a draw whose every written vertex
     // carries it never had a projection to undo. Dropped triangles arrive as w = 0 and say nothing.
     bool WritesNormalisedDeviceCoordinates(
@@ -113,12 +124,18 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
 
     const FMatrix& InverseViewProjection = Camera.GetInverseViewProjection();
 
-    const auto EmitCorner = [&Frame, &Data](int32 Index, const FVector3f& Position)
+    const auto EmitCorner = [&Frame, &Data](
+        int32 Index, const FVector3f& Position, bool bFlipV, bool bFrameCopy)
     {
+        const FVector2f& Captured = Frame.UVs[Index];
+        const FVector3f& Clip     = Frame.Positions[Index];
+        const float      ClipW    = Frame.Colors[Index].X;
+
         FFFXEffectVertex& Vertex = Data.Vertices.AddDefaulted_GetRef();
         Vertex.Position = Position;
-        Vertex.Uv       = Frame.UVs[Index];
+        Vertex.Uv       = bFlipV ? FVector2f(Captured.X, 1.0f - Captured.Y) : Captured;
         Vertex.Tint     = UnpackTint(Frame.Colors[Index]);
+        Vertex.FfxClip  = bFrameCopy ? FVector3f(Clip.X, Clip.Y, ClipW) : FVector3f::ZeroVector;
     };
 
     for (const FDrawRange& Draw : Frame.Draws)
@@ -147,9 +164,12 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
         Batch.SoftParticleScale    = Effect.SoftParticleScale;
         Batch.SoftParticleContrast = Effect.SoftParticleContrast;
         Batch.bFrozenFrame         = Effect.bFrozenFrame;
-        Batch.Texture              = Effect.bFrozenFrame
+        Batch.bFrameCopy           = Effect.bFrameCopy;
+        Batch.Texture              = Effect.bFrozenFrame || Effect.bFrameCopy
                                    ? FTextureRHIRef()
                                    : ResolveBatchTexture(TextureCache, Draw.TextureId);
+
+        const bool bFlipV = SamplesWithFlippedV(Effect.Variant);
 
         // Bot: A triangle at a time, never a vertex at a time: dropping one vertex would shift every
         // vertex after it into the wrong triangle.
@@ -162,7 +182,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
             {
                 for (int32 Corner = 0; Corner < 3; ++Corner)
                 {
-                    EmitCorner(Base + Corner, Frame.Positions[Base + Corner]);
+                    EmitCorner(Base + Corner, Frame.Positions[Base + Corner], bFlipV, Effect.bFrameCopy);
                 }
                 continue;
             }
@@ -185,7 +205,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
                 const FVector World = Rotation.RotateVector(
                     FVector(Source.X * PositionScale, Source.Y * PositionScale, Source.Z * PositionScale));
 
-                EmitCorner(Base + Corner, static_cast<FVector3f>(World));
+                EmitCorner(Base + Corner, static_cast<FVector3f>(World), bFlipV, Effect.bFrameCopy);
             }
         }
 

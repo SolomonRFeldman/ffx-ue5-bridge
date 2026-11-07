@@ -32,6 +32,9 @@ float FFXLinearDepth(float DeviceZ)
 Texture2D    FFXEffectTexture;
 SamplerState FFXEffectSampler;
 
+Texture2D FFXPreviousFrame;
+float     FFXSamplesPreviousFrame;
+
 Texture2D FFXSceneDepth;
 
 int2 FFXSceneDepthTexel(float2 TargetPixel)
@@ -45,6 +48,7 @@ struct FFXEffectInterpolants
     float4 Position : SV_POSITION;
     float4 Tint     : TEXCOORD1;
     float2 Uv       : TEXCOORD0;
+    float3 FfxClip  : TEXCOORD2;
 };
 
 // Bot: Positions arrive in absolute FFX-mapped world, already unprojected from the captured clip
@@ -54,11 +58,13 @@ void MainVS(
     in  float3 InPosition : ATTRIBUTE0,
     in  float2 InUv       : ATTRIBUTE1,
     in  float4 InTint     : ATTRIBUTE2,
+    in  float3 InFfxClip  : ATTRIBUTE3,
     out FFXEffectInterpolants Output)
 {
     Output.Position = mul(float4(InPosition + FFXPreViewTranslation, 1.0f), FFXViewProjection);
     Output.Uv       = InUv;
     Output.Tint     = InTint;
+    Output.FfxClip  = InFfxClip;
 }
 
 // Bot: The camera-fade permutations shade as their base model: doCameraFadeout reads 0 off cb0 for every
@@ -166,18 +172,22 @@ float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
             SceneLinear, PixelLinear, FFXSoftParticleScale, FFXSoftParticleContrast);
     }
 
-    // Bot: Three permutations sample with V flipped; the flip is in their vertex-to-pixel path, not in
-    // their shading, so it belongs here rather than in the model.
-    const bool bFlipV = FFXEffectVariant == EFFECT_VARIANT_MODULATE_FLIP_V
-                     || FFXEffectVariant == EFFECT_VARIANT_MODULATE_OPAQUE_TEXTURE_FLIP_V
-                     || FFXEffectVariant == EFFECT_VARIANT_DTT_SPECIAL_LOWER
-                     || FFXEffectVariant == EFFECT_VARIANT_DTT_SPECIAL_UPPER;
-
-    const float2 Uv = bFlipV ? float2(Input.Uv.x, 1.0f - Input.Uv.y) : Input.Uv;
-
     // Bot: Sampled once, outside the switch: the tint-only models never read it, and an unresolved
-    // texture reads white, which leaves their tint standing alone.
-    const float4 Texel = FFXEffectTexture.Sample(FFXEffectSampler, Uv);
+    // texture reads white, which leaves their tint standing alone. A frame-copy batch samples as far
+    // from its own pixel as FFX's sample lay from FFX's. Clip position is linear across the triangle,
+    // so its divide is done per pixel: divided per vertex, the interpolation would bend it.
+    float4 Texel;
+    if (FFXSamplesPreviousFrame != 0.0f)
+    {
+        const float2 PixelUv = (Input.Position.xy - FFXTargetRectMinAndInvSize.xy) * FFXTargetRectMinAndInvSize.zw;
+        const float2 FfxNdc  = Input.FfxClip.xy / Input.FfxClip.z;
+        const float2 FfxUv   = float2(FfxNdc.x * 0.5f + 0.5f, 0.5f - FfxNdc.y * 0.5f);
+        Texel = FFXPreviousFrame.Sample(FFXEffectSampler, PixelUv + Input.Uv - FfxUv);
+    }
+    else
+    {
+        Texel = FFXEffectTexture.Sample(FFXEffectSampler, Input.Uv);
+    }
 
     const float4 Shaded = ShadeVariant(FFXEffectVariant, Texel, Input.Tint, Fade);
 

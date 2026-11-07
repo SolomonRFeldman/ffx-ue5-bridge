@@ -24,11 +24,15 @@ struct FFXEffectDraw
     // Bot: Drawn over the painted-out screen rather than into the frame that was frozen.
     bool  bTransitionLayer = false;
 
+    // Bot: FFX bound a copy of its own frame as artwork (distortion); UE5's frame is sampled instead.
+    bool  bFrameCopy = false;
+
     bool IsEffect() const { return Blend != EFFXEffectBlend::None; }
 
     // Bot: One float per draw in the effect table: blend bits 0-2, shading model 3-8, screen-space 9,
-    // soft-particle present 10, frozen-frame source 14, transition layer 15. One of blend/model without the other is a
-    // torn entry, and stays not-an-effect. Soft-particle constants ride the draw's material scalars.
+    // soft-particle present 10, frozen-frame source 14, transition layer 15, frame-copy source 16.
+    // One of blend/model without the other is a torn entry, and stays not-an-effect. Soft-particle
+    // constants ride the draw's material scalars.
     static FFXEffectDraw FromWireBits(uint32 Bits, const FLinearColor& Scalars)
     {
         const uint32 Blend   = Bits & 0x7u;
@@ -45,6 +49,7 @@ struct FFXEffectDraw
         Draw.bScreenSpace = (Bits & (1u << 9)) != 0;
         Draw.bFrozenFrame = (Bits & (1u << 14)) != 0;
         Draw.bTransitionLayer = (Bits & (1u << 15)) != 0;
+        Draw.bFrameCopy = (Bits & (1u << 16)) != 0;
 
         if ((Bits & (1u << 10)) != 0)
         {

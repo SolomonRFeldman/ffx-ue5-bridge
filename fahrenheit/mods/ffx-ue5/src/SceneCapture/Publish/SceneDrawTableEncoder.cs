@@ -62,14 +62,16 @@ internal sealed unsafe class SceneDrawTableEncoder
             rowZero[texel + 4] = draw.MaterialSlot;
 
             // Bot: Blend bits 0-2, shading model 3-8, screen-space 9, soft-particle present 10,
-            // the draw's own blend equation 11-13, frozen-frame source 14, transition layer 15.
+            // the draw's own blend equation 11-13, frozen-frame source 14, transition layer 15,
+            // frame-copy source 16.
             effectTable[i] = (int)draw.Effect.Blend
                            | ((int)draw.Effect.Variant << 3)
                            | (draw.Effect.IsScreenSpace ? 1 << 9 : 0)
                            | (draw.HasSoftParticle ? 1 << 10 : 0)
                            | (((int)draw.BlendEquation & 0x7) << 11)
                            | (draw.SamplesFrozenFrame ? 1 << 14 : 0)
-                           | (draw.IsTransitionLayer ? 1 << 15 : 0);
+                           | (draw.IsTransitionLayer ? 1 << 15 : 0)
+                           | (draw.SamplesFrameCopy ? 1 << 16 : 0);
         }
 
         UploadRowZeroRegion(deviceContext, packTexture, 0, texelCount, rowZero);

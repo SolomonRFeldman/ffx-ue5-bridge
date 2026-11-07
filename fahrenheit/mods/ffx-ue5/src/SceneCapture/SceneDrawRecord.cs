@@ -17,6 +17,9 @@ internal sealed record SceneDrawRecord
     // Bot: Samples UE5's snapshot of the frame in place of FFX's own frozen backbuffer.
     public required bool             SamplesFrozenFrame { get; init; }
 
+    // Bot: FFX bound a copy of its own frame as the artwork (a distortion); UE5 supplies its own frame.
+    public required bool             SamplesFrameCopy { get; init; }
+
     // Bot: Drawn over the painted-out screen rather than into the frame that was frozen.
     public required bool             IsTransitionLayer { get; init; }
 

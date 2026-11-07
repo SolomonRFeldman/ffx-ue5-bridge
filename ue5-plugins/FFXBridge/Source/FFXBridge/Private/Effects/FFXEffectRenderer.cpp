@@ -31,6 +31,7 @@ namespace
             Elements.Add(FVertexElement(0, STRUCT_OFFSET(FFFXEffectVertex, Position), VET_Float3, 0, Stride));
             Elements.Add(FVertexElement(0, STRUCT_OFFSET(FFFXEffectVertex, Uv),       VET_Float2, 1, Stride));
             Elements.Add(FVertexElement(0, STRUCT_OFFSET(FFFXEffectVertex, Tint),     VET_Float4, 2, Stride));
+            Elements.Add(FVertexElement(0, STRUCT_OFFSET(FFFXEffectVertex, FfxClip),  VET_Float3, 3, Stride));
 
             VertexDeclarationRHI = PipelineStateCache::GetOrCreateVertexDeclaration(Elements);
         }
@@ -77,6 +78,8 @@ namespace
         FFFXEffectParameters& BatchParameters, const FFFXEffectSpaces& Spaces,
         const FFXEffectRenderer::FBatch& Batch, FRHITexture* FrozenTexture)
     {
+        BatchParameters.FFXSamplesPreviousFrame = Batch.bFrameCopy ? 1.0f : 0.0f;
+
         BatchParameters.FFXViewProjection     = Batch.bScreenSpace ? Spaces.ScreenToClip : Spaces.WorldToClip;
         BatchParameters.FFXPreViewTranslation = Batch.bScreenSpace ? FVector3f::ZeroVector
                                                                    : Spaces.PreViewTranslation;
@@ -89,8 +92,8 @@ namespace
                              : GWhiteTexture->TextureRHI.GetReference();
         BatchParameters.FFXEffectTexture = Batch.bFrozenFrame ? FrozenTexture : Artwork;
 
-        // Bot: Artwork tiles; the snapshot is the screen, so a tap past its edge holds instead.
-        BatchParameters.FFXEffectSampler = Batch.bFrozenFrame
+        // Bot: Artwork tiles; the snapshots are the screen, so a tap past their edge holds instead.
+        BatchParameters.FFXEffectSampler = Batch.bFrozenFrame || Batch.bFrameCopy
             ? TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI()
             : TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
 
@@ -144,6 +147,8 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
 {
     TakeLatestFrameData();
 
+    PreviousFrame.ForgetStale_RenderThread(View.Family->FrameNumber);
+
     const bool bHasEffects = !RenderThreadData.IsEmpty();
 
     if (!bHasEffects && !FrozenFrame.IsHeld() && !ScreenCover.IsActive())
@@ -184,8 +189,21 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
     {
         Vertices = MakeShared<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>(RenderThreadData.Vertices);
 
+        const bool bAnyFrameCopy = RenderThreadData.Batches.ContainsByPredicate(
+            [](const FBatch& Batch) { return Batch.bFrameCopy; });
+
+        FRDGTextureRef PreviousFrameTexture = bAnyFrameCopy
+            ? PreviousFrame.Resolve_RenderThread(GraphBuilder, View, Output.ViewRect.Size())
+            : nullptr;
+
         DrawBatches_RenderThread(
-            GraphBuilder, View, SceneDepth, Output, nullptr, RenderThreadData.Batches, Vertices);
+            GraphBuilder, View, SceneDepth, Output, nullptr, PreviousFrameTexture,
+            RenderThreadData.Batches, Vertices);
+
+        if (bAnyFrameCopy)
+        {
+            PreviousFrame.Keep_RenderThread(GraphBuilder, View, FScreenPassTexture(Output.Texture, Output.ViewRect));
+        }
     }
 
     FRDGTextureRef FrozenTexture = FrozenFrame.Resolve_RenderThread(
@@ -196,7 +214,7 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
     if (bHasEffects)
     {
         DrawBatches_RenderThread(
-            GraphBuilder, View, SceneDepth, Output, FrozenFrame.GetRHITexture(),
+            GraphBuilder, View, SceneDepth, Output, FrozenFrame.GetRHITexture(), nullptr,
             RenderThreadData.TransitionBatches, Vertices);
     }
 
@@ -216,7 +234,7 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
 
 void FFXEffectRenderer::DrawBatches_RenderThread(
     FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth,
-    const FScreenPassRenderTarget& Output, FRHITexture* FrozenTexture,
+    const FScreenPassRenderTarget& Output, FRHITexture* FrozenTexture, FRDGTextureRef PreviousFrameTexture,
     const TArray<FBatch>& Batches, const TSharedPtr<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>& Vertices)
 {
     if (Batches.IsEmpty() || !Vertices.IsValid()) return;
@@ -248,17 +266,21 @@ void FFXEffectRenderer::DrawBatches_RenderThread(
     Parameters->FFXEffectVariant        = 0;
     Parameters->FFXEffectTexture        = GWhiteTexture->TextureRHI;
     Parameters->FFXEffectSampler        = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
+    Parameters->FFXPreviousFrame        = PreviousFrameTexture ? PreviousFrameTexture
+                                                               : GSystemTextures.GetBlackDummy(GraphBuilder);
+    Parameters->FFXSamplesPreviousFrame = 0.0f;
     Parameters->FFXSceneDepth           = SceneDepth;
     Parameters->View                    = View.ViewUniformBuffer;
     Parameters->RenderTargets[0]        = FRenderTargetBinding(Output.Texture, Output.LoadAction);
 
     const ERHIFeatureLevel::Type FeatureLevel = View.GetFeatureLevel();
+    const bool bHasPreviousFrame = PreviousFrameTexture != nullptr;
 
     GraphBuilder.AddPass(
         RDG_EVENT_NAME("FFXEffects(%d batches, %d verts)", Batches.Num(), Vertices->Num()),
         Parameters,
         ERDGPassFlags::Raster,
-        [Batches, Vertices, Parameters, Spaces, FeatureLevel, TargetRect, FrozenTexture]
+        [Batches, Vertices, Parameters, Spaces, FeatureLevel, TargetRect, FrozenTexture, bHasPreviousFrame]
         (FRHICommandList& RHICmdList)
         {
             FBufferRHIRef VertexBufferRHI =
@@ -284,6 +306,7 @@ void FFXEffectRenderer::DrawBatches_RenderThread(
             {
                 if (Batch.VertexCount < 3) continue;
                 if (Batch.bFrozenFrame && !FrozenTexture) continue;
+                if (Batch.bFrameCopy && !bHasPreviousFrame) continue;
 
                 FRHIBlendState* Blend = FFXEffectBlendState(Batch.Blend);
                 if (Blend != CurrentBlend)

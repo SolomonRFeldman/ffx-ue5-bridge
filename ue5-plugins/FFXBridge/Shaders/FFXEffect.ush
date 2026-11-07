@@ -130,11 +130,11 @@ float4 FFXEffectTintPremultipliedClamped(float4 Tint, float SoftFade)
     return min(FFXEffectTintPremultiplied(Tint, SoftFade), 1.0f);
 }
 
-// Bot: Its artwork arrives V-flipped (applied by the sample), its alpha is the tint's alone, and its colour isn't
+// Bot: Its artwork arrives V-flipped (applied by the draw collector), its alpha is the tint's alone, and its colour isn't
 // clamped.
 //
-// Long recorded as a refraction effect needing the scene target bound as its source. It is not:
-// TextureSampler is ordinary artwork at t1, as in every other blob.
+// TextureSampler at t1 is whatever FFX binds: artwork in some draws, and at the Besaid falls a copy of
+// FFX's own frame, which makes the sheets a distortion; those batches sample UE5's frame instead.
 float4 FFXEffectDttSpecial(float4 Texel, float4 Tint, float SoftFade, bool bUpperHalf)
 {
     return FFXEffectAlphaHalf(Texel.xyz * Tint.xyz, Tint.w * SoftFade, 4.0f, bUpperHalf);

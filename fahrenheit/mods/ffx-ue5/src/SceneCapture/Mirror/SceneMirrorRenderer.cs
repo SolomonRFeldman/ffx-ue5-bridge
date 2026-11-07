@@ -63,24 +63,10 @@ internal sealed unsafe class SceneMirrorRenderer
     {
         width  = 0;
         height = 0;
-        if (renderTargetView == 0) return false;
+        if (!ViewedTexture.TryDescribe(renderTargetView, out D3D11_TEXTURE2D_DESC desc)) return false;
 
-        nint resource = 0;
-        FfxD3D11Calls.D3D11_ID3D11View_GetResource(renderTargetView).fnptr!(renderTargetView, &resource);
-        if (resource == 0) return false;
-
-        try
-        {
-            D3D11_TEXTURE2D_DESC desc;
-            FfxD3D11Calls.D3D11_ID3D11Texture2D_GetDesc(resource).fnptr!(resource, &desc);
-
-            width  = desc.Width;
-            height = desc.Height;
-            return width > 0 && height > 0;
-        }
-        finally
-        {
-            FfxD3D11Calls.ComRelease(resource).fnptr!(resource);
-        }
+        width  = desc.Width;
+        height = desc.Height;
+        return width > 0 && height > 0;
     }
 }

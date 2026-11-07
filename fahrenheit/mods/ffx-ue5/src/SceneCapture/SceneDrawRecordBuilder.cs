@@ -55,8 +55,10 @@ internal sealed unsafe class SceneDrawRecordBuilder
         // the tint-only models sample none.
         bool isTransitionLayer = mainShader == FfxMainShader.Brokenscreen && effect.IsEffect;
         bool samplesFrozenFrame = isTransitionLayer && effect.ArtworkRegister >= 0;
+        bool samplesFrameCopy = !isTransitionLayer && effect.IsEffect && effect.ArtworkRegister >= 0
+            && IsCopyOfFrame(_pipeline.PixelShaderResource(effect.ArtworkRegister), _pipeline.RenderTargetView);
 
-        int textureId = samplesFrozenFrame
+        int textureId = samplesFrozenFrame || samplesFrameCopy
             ? -1
             : !effect.IsEffect
             ? _materialProbe.ResolveTextureId(
@@ -89,9 +91,21 @@ internal sealed unsafe class SceneDrawRecordBuilder
             HasAlphaThreshold = hasAlphaThreshold,
             HasSoftParticle = hasSoftParticle && materialSlot >= 0,
             SamplesFrozenFrame = samplesFrozenFrame,
+            SamplesFrameCopy = samplesFrameCopy,
             IsTransitionLayer = isTransitionLayer,
             AlphaThresholdComponent = (int)(alphaThresholdOffset & 15u) / 4,
             RenderTarget = _pipeline.RenderTargetView,
         };
+    }
+
+    // Bot: FFX's distortion effects (the Besaid falls' sheets, Fira) bind a render target the size of
+    // the frame they draw into as their artwork: a copy of FFX's previous frame, not art.
+    private static bool IsCopyOfFrame(nint artworkView, nint renderTargetView)
+    {
+        if (!ViewedTexture.TryDescribe(artworkView, out D3D11_TEXTURE2D_DESC artwork)) return false;
+        if (!ViewedTexture.TryDescribe(renderTargetView, out D3D11_TEXTURE2D_DESC target)) return false;
+
+        bool isRenderTarget = (artwork.BindFlags & D3D11_BIND_FLAG.D3D11_BIND_RENDER_TARGET) != 0;
+        return isRenderTarget && artwork.Width == target.Width && artwork.Height == target.Height;
     }
 }
