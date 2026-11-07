@@ -35,7 +35,7 @@ void UFFXActorHub::Tick(float DeltaTime)
     UFFXBridgeComponent* BridgeComponent = GetBridge();
     if (!BridgeComponent) return;
 
-    const uint32 FrameId = BridgeComponent->GetLatchFrameId();
+    const uint32 FrameId = BridgeComponent->GetFrameId();
     if (FrameId == 0 || FrameId == LastFrameId || !EnsureChannels()) return;
 
     RefreshReplacementIndex();
@@ -203,7 +203,7 @@ UFFXActorHub::EPlacementResult UFFXActorHub::GetPlacement(const FFFXActorHandle&
     if (!IsActorValid(FfxActor)) return EPlacementResult::ActorGone;
 
     UFFXBridgeComponent* BridgeComponent = GetBridge();
-    const uint32 FrameId = BridgeComponent ? BridgeComponent->GetLatchFrameId() : 0;
+    const uint32 FrameId = BridgeComponent ? BridgeComponent->GetFrameId() : 0;
     if (FrameId == 0 || !bChannelsOpen) return EPlacementResult::NoFrame;
 
     FFFXActorPlacement Raw;

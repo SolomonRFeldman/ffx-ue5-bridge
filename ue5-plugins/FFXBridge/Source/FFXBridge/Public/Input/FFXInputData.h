@@ -53,6 +53,7 @@ public:
     bool Open();
     void Close();
     void Write(const FFXInputState& State);
+    uint32 GetFrameCounter() const { return FrameCounter; }
 
 private:
     FFXSharedMemoryChannel Channel;

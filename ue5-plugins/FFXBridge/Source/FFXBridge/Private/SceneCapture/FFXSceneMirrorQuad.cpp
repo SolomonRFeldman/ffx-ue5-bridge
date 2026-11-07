@@ -199,14 +199,14 @@ void UFFXSceneMirrorQuad::TickComponent(
     if (!EnsureMaterial()) return;
 
     UFFXBridgeComponent* BridgeComponent = ResolveBridge();
-    if (!BridgeComponent || !BridgeComponent->HasLatchCamera() || !EnsureTextures())
+    if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !EnsureTextures())
     {
         if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();
         SetVisibility(false);
         return;
     }
 
-    const FFXStreamCamera& Camera = BridgeComponent->GetLatchCamera();
+    const FFXStreamCamera& Camera = BridgeComponent->GetFrameCamera();
     const FVector2f DepthMapping = Camera.GetDepthMapping();
     if (DepthMapping.X == 0.0f && DepthMapping.Y == 0.0f)
     {
@@ -215,7 +215,7 @@ void UFFXSceneMirrorQuad::TickComponent(
         return;
     }
 
-    const int32 Slot = static_cast<int32>(BridgeComponent->GetLatchFrameId() % MirrorSlotCount);
+    const int32 Slot = static_cast<int32>(BridgeComponent->GetFrameId() % MirrorSlotCount);
     MirrorMaterial->SetTextureParameterValue(TEXT("MirrorColour"), ColourTextures[Slot]);
     MirrorMaterial->SetTextureParameterValue(TEXT("MirrorDepth"), DepthTextures[Slot]);
 

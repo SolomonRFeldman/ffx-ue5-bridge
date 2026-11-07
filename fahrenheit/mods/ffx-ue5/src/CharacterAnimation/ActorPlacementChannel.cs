@@ -23,19 +23,33 @@ internal sealed class ActorPlacementChannel
 
     private readonly GenerationalSection _section = new(AnchorName, LayoutVersion);
 
+    private readonly object _writeLock = new();
+
     private (nint Base, int Count)? _actorArray;
     private uint                    _writeCount;
+    private uint                    _lastFrameId;
 
     public void Open(FhLogger logger) => _section.Open(logger);
 
+    // Bot: Game thread at PostUpdate for the frame FFX will present next, and the render thread at Present when that
+    // guess missed. A second publish for the same frame rewrites its record, so a reader never finds two.
     public void Publish(uint frameId)
     {
         if (!_section.IsOpen) return;
 
+        lock (_writeLock) PublishLocked(frameId);
+    }
+
+    private void PublishLocked(uint frameId)
+    {
         FollowActorArray();
 
+        bool rewrite = _writeCount > 0 && frameId == _lastFrameId;
+        uint index = rewrite ? _writeCount - 1 : _writeCount;
+        _lastFrameId = frameId;
+
         int actorCount = _actorArray!.Value.Count;
-        int at = OffRecords + (int)(_writeCount % RecordCapacity) * RecordStride(actorCount);
+        int at = OffRecords + (int)(index % RecordCapacity) * RecordStride(actorCount);
 
         _section.WriteUInt32(at + RecFrameId, 0);
         Thread.MemoryBarrier();
@@ -48,7 +62,7 @@ internal sealed class ActorPlacementChannel
 
         Thread.MemoryBarrier();
         _section.WriteUInt32(at + RecFrameId, frameId);
-        _section.WriteUInt32(OffWriteCount, ++_writeCount);
+        if (!rewrite) _section.WriteUInt32(OffWriteCount, ++_writeCount);
     }
 
     private void FollowActorArray()

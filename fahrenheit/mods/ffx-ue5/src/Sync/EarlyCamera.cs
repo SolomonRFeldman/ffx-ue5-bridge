@@ -1,0 +1,82 @@
+using System;
+using System.Numerics;
+using System.Threading;
+
+using Fahrenheit;
+
+namespace FfxUe5;
+
+// Bot: Block is what UE5 is handed for the update; FromGameState when it was built from the game camera rather than
+// copied from the last drawn frame; GameCameraSet when the game camera's view wasn't all zeros.
+internal sealed record EarlyCameraSample(float[]? Block, bool FromGameState, bool GameCameraSet);
+
+// Bot: Proof of concept. FFX's camera for a game update, read at the end of the update in the cb0 block layout UE5
+// reads, so UE5 can take it before FFX draws. The field and battle camera comes from game state. Its lens constants
+// (depth terms, projection offset) come from the last frame drawn with it, and on screens without it (title, credits,
+// where its view is all zeros) the whole block is the last one FFX drew.
+internal sealed unsafe class EarlyCamera
+{
+    // Bot: The field and battle camera's view matrix, row-vector convention, and FFX's PS2-style screen projection
+    // after it, whose [1][1] is the screen distance in PS2 pixels.
+    private const nint OffsetCameraView = 0x1F11440;
+    private const nint OffsetScreenProjection = 0x1F11480;
+
+    private const float Ps2HalfHeight = 224.0f;
+    private const float AspectHeightOverWidth = 9.0f / 16.0f;
+
+    private const int EyeAt = 12;
+    private const int ViewAt = 16;
+    private const int ProjectionAt = 32;
+
+    // Bot: cb0's world has x,y negated against the static view, and its view space y,z.
+    private static readonly float[] ViewRowFlip = [1, -1, -1, 1];
+    private static readonly float[] ViewColumnFlip = [-1, -1, 1, 1];
+
+    private float[]? _lastDrawn;
+    private float[]? _lastDrawnWithGameCamera;
+
+    // Bot: Game thread, at PostUpdate. The block is null until FFX has drawn a frame.
+    public EarlyCameraSample Read()
+    {
+        Matrix4x4 view = *FhUtil.ptr_at<Matrix4x4>(OffsetCameraView);
+        bool gameCameraSet = HasRotation(view);
+        float[]? lens = Volatile.Read(ref _lastDrawnWithGameCamera);
+        if (!gameCameraSet || lens is null)
+        {
+            return new EarlyCameraSample((float[]?)Volatile.Read(ref _lastDrawn)?.Clone(), false, gameCameraSet);
+        }
+
+        float screenDistance = FhUtil.ptr_at<Matrix4x4>(OffsetScreenProjection)->M22;
+
+        var block = (float[])lens!.Clone();
+        for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            block[ViewAt + i * 4 + j] = ViewRowFlip[i] * view[j, i] * ViewColumnFlip[j];
+
+        for (int j = 0; j < 3; j++)
+        {
+            float eye = 0;
+            for (int i = 0; i < 3; i++) eye -= block[ViewAt + i * 4 + j] * block[ViewAt + i * 4 + 3];
+            block[EyeAt + j] = eye;
+        }
+
+        float scaleY = screenDistance / Ps2HalfHeight;
+        block[ProjectionAt + 5] = scaleY;
+        block[ProjectionAt + 0] = scaleY * AspectHeightOverWidth;
+        return new EarlyCameraSample(block, true, true);
+    }
+
+    // Bot: Render thread, at Present, with the block the frame was drawn with; withGameCamera when it was drawn
+    // with the field or battle camera.
+    public void NoteDrawn(ReadOnlySpan<float> drawn, bool withGameCamera)
+    {
+        float[] copy = drawn.ToArray();
+        Volatile.Write(ref _lastDrawn, copy);
+        if (withGameCamera) Volatile.Write(ref _lastDrawnWithGameCamera, copy);
+    }
+
+    private static bool HasRotation(in Matrix4x4 view) =>
+        view.M11 != 0 || view.M12 != 0 || view.M13 != 0 ||
+        view.M21 != 0 || view.M22 != 0 || view.M23 != 0 ||
+        view.M31 != 0 || view.M32 != 0 || view.M33 != 0;
+}

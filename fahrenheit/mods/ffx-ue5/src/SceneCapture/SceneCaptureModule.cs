@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 
 using Windows.Win32.Graphics.Direct3D11;
 
@@ -14,10 +14,12 @@ public sealed unsafe class SceneCaptureModule : FhModule
 {
     private readonly SceneDrawCapture _capture;
     private readonly SuppressionChannel _suppression = new();
+    private readonly PlacementTimingProbe _placementTiming;
 
     public SceneCaptureModule()
     {
-        _capture = new SceneDrawCapture(_logger);
+        _placementTiming = new PlacementTimingProbe(_logger);
+        _capture = new SceneDrawCapture(_logger, _placementTiming);
     }
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
@@ -33,6 +35,7 @@ public sealed unsafe class SceneCaptureModule : FhModule
         FhApi.Events.Common.Rendering.PlatformBound.subscribe(on_platform_bound);
         FhApi.Events.Common.Rendering.PresentCalled.subscribe(on_present_called);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
+        FhApi.Events.Common.GameLoop.PreUpdate.subscribe(_ => _placementTiming.OnPreUpdate());
         return true;
     }
 
@@ -71,13 +74,17 @@ public sealed unsafe class SceneCaptureModule : FhModule
 
     private void on_present_called(PresentCalledEventArgs e)
     {
+        SyncTrace.Mark(SyncTraceEvent.FfxPresent);
         _capture.FinalizeAtPresent();
     }
 
     private void on_post_update(UpdateLoopEventArgs e)
     {
+        SyncTrace.Mark(SyncTraceEvent.FfxPostUpdate);
+        _placementTiming.OnPostUpdate();
         if (_suppression.TryReadSnapshot(out var entries)) _capture.ApplySuppression(entries);
 
         _capture.OnGameUpdate();
+        _capture.PublishEarlyFrame();
     }
 }

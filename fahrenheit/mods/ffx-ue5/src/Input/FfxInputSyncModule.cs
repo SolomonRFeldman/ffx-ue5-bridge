@@ -69,12 +69,17 @@ public sealed class FfxInputSyncModule : FhModule, IFfxPadSource
         // from a real neutral snapshot except that it's never advancing).
         bool isLive = frame != 0 && _timeSinceFrameChange < StaleTimeoutSeconds;
         _liveButtonMask = isLive ? _channel.ReadUInt32(OffsetButtonMask) : null;
+        SyncTrace.Mark(SyncTraceEvent.FfxPreUpdate, frame, _liveButtonMask ?? 0);
     }
 
     public void Apply(FfxInputManager manager)
     {
+        SyncTrace.Mark(SyncTraceEvent.FfxCommit, _channel.ReadUInt32(OffsetFrame), _channel.ReadUInt32(OffsetButtonMask), _liveButtonMask ?? 0);
+
         if (_liveButtonMask is not uint buttonMask)
             return;
+        if (FrameGateChannel.InputAtCommit)
+            buttonMask = _channel.ReadUInt32(OffsetButtonMask);
 
         for (int i = 0; i < _buttonOrder.Length; i++)
         {

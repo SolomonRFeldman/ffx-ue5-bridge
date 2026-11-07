@@ -1,5 +1,7 @@
 #include "Input/FFXInputForwarder.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
+#include "Sync/FFXSyncTrace.h"
 
 bool FFXInputForwarder::Open()
 {
@@ -13,21 +15,27 @@ void FFXInputForwarder::Close()
     bIsConnected = false;
 }
 
-void FFXInputForwarder::Update(APlayerController* PC)
+void FFXInputForwarder::Update(APlayerController* PC, bool bReadRawKeys)
 {
     if (!bIsConnected || !PC)
         return;
 
     FFXInputState State;
 
+    // Bot: A key's down state only updates when the PlayerController ticks; its raw value updates as the event arrives.
+    auto IsDown = [&](const FKey& Key)
+    {
+        return bReadRawKeys && PC->PlayerInput ? PC->PlayerInput->GetRawKeyValue(Key) != 0.0f : PC->IsInputKeyDown(Key);
+    };
+
     // KeyboardKeys is checked in addition to GamepadKey, never in place of it, so a real
     // gamepad and keyboard both work at once.
     auto SetBtn = [&](EFFXInputButton Button, const FKey& GamepadKey, std::initializer_list<FKey> KeyboardKeys)
     {
-        bool bDown = PC->IsInputKeyDown(GamepadKey);
+        bool bDown = IsDown(GamepadKey);
         for (const FKey& Key : KeyboardKeys)
         {
-            if (Key.IsValid() && PC->IsInputKeyDown(Key))
+            if (Key.IsValid() && IsDown(Key))
             {
                 bDown = true;
                 break;
@@ -59,5 +67,8 @@ void FFXInputForwarder::Update(APlayerController* PC)
     State.SetButton(EFFXInputButton::L2, LeftTrigger > 0.3f);
     State.SetButton(EFFXInputButton::R2, RightTrigger > 0.3f);
 
+    const uint32 RealButtonMask = State.ButtonMask;
+    State.ButtonMask |= FFXSyncTrace::ProbeButtonMask();
     Writer.Write(State);
+    FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeInputWrite, Writer.GetFrameCounter(), State.ButtonMask, RealButtonMask);
 }

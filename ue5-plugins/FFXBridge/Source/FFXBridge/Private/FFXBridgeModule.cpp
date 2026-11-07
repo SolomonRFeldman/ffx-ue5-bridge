@@ -1,5 +1,7 @@
 #include "FFXBridgeModule.h"
 
+#include "Sync/FFXSyncTrace.h"
+
 #if WITH_EDITOR
 #include "CharacterSource/FFXSourceCatalogTab.h"
 #include "CharacterSource/FFXSourceDumpButton.h"
@@ -16,6 +18,7 @@
 void FFXBridgeModule::StartupModule()
 {
     UE_LOG(LogTemp, Log, TEXT("FFXBridge: Module loaded"));
+    FFXSyncTrace::Open();
 
 #if WITH_EDITOR
     LevelExtractClient = MakeUnique<FFXLevelExtractClient>();

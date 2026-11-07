@@ -18,7 +18,7 @@ public:
 
     // Reads PC's current input and writes it to FFX. No-op if PC is null or the writer isn't
     // connected.
-    void Update(APlayerController* PC);
+    void Update(APlayerController* PC, bool bReadRawKeys = false);
 
     bool IsConnected() const { return bIsConnected; }
 
