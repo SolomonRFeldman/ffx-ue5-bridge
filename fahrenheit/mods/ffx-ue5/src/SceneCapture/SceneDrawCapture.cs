@@ -59,19 +59,15 @@ internal sealed unsafe class SceneDrawCapture
 
     private uint _appendOffset;
 
-    private readonly PlacementTimingProbe _placementTiming;
 
     private readonly EarlyCamera _earlyCamera = new();
     private readonly EarlyFrameChannel _earlyFrame;
-    private readonly EarlyCameraMismatchLog _earlyCameraMismatch;
     private readonly PublishedCameras _publishedCameras = new();
 
-    public SceneDrawCapture(FhLogger logger, PlacementTimingProbe placementTiming)
+    public SceneDrawCapture(FhLogger logger)
     {
         _logger       = logger;
-        _placementTiming = placementTiming;
         _earlyFrame = new EarlyFrameChannel(logger);
-        _earlyCameraMismatch = new EarlyCameraMismatchLog(logger);
         _shaderCache   = new SoGeometryShaderCache(logger);
         _sharedBuffer  = new EffectFrameSharedBuffer(logger);
         _materialProbe = new SceneMaterialProbe();
@@ -168,8 +164,7 @@ internal sealed unsafe class SceneDrawCapture
         _actorPlacement.Publish(frameId);
 
         uint step = FrameGateChannel.Consumed;
-        _earlyFrame.Publish(step, frameId, camera.Block, camera.FromGameState);
-        SyncTrace.Mark(SyncTraceEvent.FfxEarlyFrame, step, frameId, camera.FromGameState ? 1u : 0u);
+        _earlyFrame.Publish(step, frameId, camera.Block);
     }
 
     // Bot: Render thread. A captured frame is exactly the draws FFX presents together.
@@ -332,7 +327,11 @@ internal sealed unsafe class SceneDrawCapture
 
     public void FinalizeAtPresent()
     {
-        if (_captureContext == null) return;
+        if (_captureContext == null)
+        {
+            FrameSequence.TakeForPresent(out _);
+            return;
+        }
 
         FinalizeCapture(_captureContext);
         BeginFrame();
@@ -356,27 +355,29 @@ internal sealed unsafe class SceneDrawCapture
     {
         ClearOwnStreamOutBindings(deviceContext);
 
-        uint frameId = FrameSequence.TakeForPresent();
+        uint frameId = FrameSequence.TakeForPresent(out bool stepped);
         NoteDrawnCamera(frameId, CaptureBackdropCamera());
 
-        _filterState.Publish(frameId, _screenShaders.Take());
-        _placementTiming.OnPresent();
-
-        _mirror.Publish(deviceContext, frameId);
-        SyncTrace.Mark(SyncTraceEvent.FfxPublished, frameId);
+        ScreenShaderFrame screenShaders = _screenShaders.Take();
+        if (stepped)
+        {
+            _filterState.Publish(frameId, screenShaders);
+            _mirror.Publish(deviceContext, frameId);
+        }
+        else
+        {
+            // Bot: Publishing under the last frame's number would replace the pixels and filters UE5 may be showing.
+            _mirror.Discard();
+        }
         _publisher.Publish(deviceContext, _records, _appendOffset);
     }
 
     private void NoteDrawnCamera(uint frameId, bool backdropCamera)
     {
-        DrawnCameraOrigin origin = !_drawnCamera.HasBlock ? DrawnCameraOrigin.None
-            : backdropCamera ? DrawnCameraOrigin.Backdrop : DrawnCameraOrigin.Perspective;
-        EarlyCameraSample published = _publishedCameras.Find(frameId);
-
-        _earlyCameraMismatch.OnPresented(origin, published, _drawnCamera.Block);
         if (_drawnCamera.HasBlock)
         {
-            _earlyCamera.NoteDrawn(_drawnCamera.Block, origin == DrawnCameraOrigin.Perspective && published.GameCameraSet);
+            bool gameCameraSet = _publishedCameras.Find(frameId).GameCameraSet;
+            _earlyCamera.NoteDrawn(_drawnCamera.Block, !backdropCamera && gameCameraSet);
         }
         _drawnCamera.Clear();
     }

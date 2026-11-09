@@ -6,11 +6,10 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Block is what UE5 is handed for the update; FromGameState when it was built from the game camera rather than
-// copied from the last drawn frame; GameCameraSet when the game camera's view wasn't all zeros.
-internal sealed record EarlyCameraSample(float[]? Block, bool FromGameState, bool GameCameraSet);
+// Bot: Block is what UE5 is handed for the update; GameCameraSet when the game camera's view wasn't all zeros.
+internal sealed record EarlyCameraSample(float[]? Block, bool GameCameraSet);
 
-// Bot: Proof of concept. FFX's camera for a game update, read at the end of the update in the cb0 block layout UE5
+// Bot: FFX's camera for a game update, read at the end of the update in the cb0 block layout UE5
 // reads, so UE5 can take it before FFX draws. The field and battle camera comes from game state. Its lens constants
 // (depth terms, projection offset) come from the last frame drawn with it, and on screens without it (title, credits,
 // where its view is all zeros) the whole block is the last one FFX drew.
@@ -43,7 +42,7 @@ internal sealed unsafe class EarlyCamera
         float[]? lens = Volatile.Read(ref _lastDrawnWithGameCamera);
         if (!gameCameraSet || lens is null)
         {
-            return new EarlyCameraSample((float[]?)Volatile.Read(ref _lastDrawn)?.Clone(), false, gameCameraSet);
+            return new EarlyCameraSample((float[]?)Volatile.Read(ref _lastDrawn)?.Clone(), gameCameraSet);
         }
 
         float screenDistance = FhUtil.ptr_at<Matrix4x4>(OffsetScreenProjection)->M22;
@@ -63,7 +62,7 @@ internal sealed unsafe class EarlyCamera
         float scaleY = screenDistance / Ps2HalfHeight;
         block[ProjectionAt + 5] = scaleY;
         block[ProjectionAt + 0] = scaleY * AspectHeightOverWidth;
-        return new EarlyCameraSample(block, true, true);
+        return new EarlyCameraSample(block, true);
     }
 
     // Bot: Render thread, at Present, with the block the frame was drawn with; withGameCamera when it was drawn

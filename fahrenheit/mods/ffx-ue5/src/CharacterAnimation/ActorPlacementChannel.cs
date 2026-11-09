@@ -31,8 +31,7 @@ internal sealed class ActorPlacementChannel
 
     public void Open(FhLogger logger) => _section.Open(logger);
 
-    // Bot: Game thread at PostUpdate for the frame FFX will present next, and the render thread at Present when that
-    // guess missed. A second publish for the same frame rewrites its record, so a reader never finds two.
+    // Bot: Game thread at PostUpdate, under the frameId this step will present.
     public void Publish(uint frameId)
     {
         if (!_section.IsOpen) return;

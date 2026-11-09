@@ -1,7 +1,6 @@
 #include "Input/FFXInputForwarder.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
-#include "Sync/FFXSyncTrace.h"
 
 bool FFXInputForwarder::Open()
 {
@@ -15,17 +14,19 @@ void FFXInputForwarder::Close()
     bIsConnected = false;
 }
 
-void FFXInputForwarder::Update(APlayerController* PC, bool bReadRawKeys)
+void FFXInputForwarder::Update(APlayerController* PC)
 {
-    if (!bIsConnected || !PC)
+    if (!bIsConnected || !PC || !PC->PlayerInput)
         return;
 
+    const UPlayerInput& Input = *PC->PlayerInput;
     FFXInputState State;
 
-    // Bot: A key's down state only updates when the PlayerController ticks; its raw value updates as the event arrives.
+    // Bot: Raw values, which update as input events arrive; a key's down state only updates when the PlayerController
+    // ticks, after FFX's frame has been released.
     auto IsDown = [&](const FKey& Key)
     {
-        return bReadRawKeys && PC->PlayerInput ? PC->PlayerInput->GetRawKeyValue(Key) != 0.0f : PC->IsInputKeyDown(Key);
+        return Input.GetRawKeyValue(Key) != 0.0f;
     };
 
     // KeyboardKeys is checked in addition to GamepadKey, never in place of it, so a real
@@ -62,13 +63,10 @@ void FFXInputForwarder::Update(APlayerController* PC, bool bReadRawKeys)
     SetBtn(EFFXInputButton::DPadDown, EKeys::Gamepad_DPad_Down, {EKeys::S, EKeys::Down});
     SetBtn(EFFXInputButton::DPadLeft, EKeys::Gamepad_DPad_Left, {EKeys::A, EKeys::Left});
 
-    float LeftTrigger = PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
-    float RightTrigger = PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis);
+    float LeftTrigger = Input.GetRawKeyValue(EKeys::Gamepad_LeftTriggerAxis);
+    float RightTrigger = Input.GetRawKeyValue(EKeys::Gamepad_RightTriggerAxis);
     State.SetButton(EFFXInputButton::L2, LeftTrigger > 0.3f);
     State.SetButton(EFFXInputButton::R2, RightTrigger > 0.3f);
 
-    const uint32 RealButtonMask = State.ButtonMask;
-    State.ButtonMask |= FFXSyncTrace::ProbeButtonMask();
     Writer.Write(State);
-    FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeInputWrite, Writer.GetFrameCounter(), State.ButtonMask, RealButtonMask);
 }

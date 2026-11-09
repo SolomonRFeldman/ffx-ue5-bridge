@@ -5,7 +5,6 @@
 #include "HAL/RunnableThread.h"
 #include "ID3D12DynamicRHI.h"
 #include "RenderingThread.h"
-#include "Sync/FFXSyncTrace.h"
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <windows.h>
 #include <d3d12.h>
@@ -23,6 +22,11 @@ FFXMirrorGate::FFXMirrorGate(ID3D12Device* Device, ID3D12Fence* InMirrorFence, d
         return;
     }
     CompletionEvent = CreateEventW(nullptr, false, false, nullptr);
+    if (!CompletionEvent)
+    {
+        UE_LOG(LogTemp, Error, TEXT("FFXBridge: [mirror-gate] couldn't create the completion event; the GPU won't wait for FFX's frames"));
+        return;
+    }
     WakeEvent = FPlatformProcess::GetSynchEventFromPool(false);
     Thread = FRunnableThread::Create(this, TEXT("FFXMirrorGate"));
 }
@@ -88,17 +92,13 @@ uint32 FFXMirrorGate::Run()
             continue;
         }
 
-        if (!WaitForMirror(Request))
-        {
-            FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeGateCapped, static_cast<uint32>(Request.MirrorValue),
-                static_cast<uint32>(MirrorFence->GetCompletedValue()));
-        }
+        WaitForMirror(Request);
         GateFence->Signal(Request.GateValue);
     }
     return 0;
 }
 
-bool FFXMirrorGate::WaitForMirror(const FRequest& Request) const
+void FFXMirrorGate::WaitForMirror(const FRequest& Request) const
 {
     // Bot: The completion event can still hold the late wake of an earlier request that hit the cap, so a wake only
     // counts once the fence has really reached this frame.
@@ -107,11 +107,10 @@ bool FFXMirrorGate::WaitForMirror(const FRequest& Request) const
         const double Remaining = Request.DeadlineSeconds - FPlatformTime::Seconds();
         if (Remaining <= 0.0 || FAILED(MirrorFence->SetEventOnCompletion(Request.MirrorValue, CompletionEvent)))
         {
-            return false;
+            return;
         }
         WaitForSingleObject(CompletionEvent, static_cast<DWORD>(FMath::CeilToInt(Remaining * 1000.0)));
     }
-    return true;
 }
 
 void FFXMirrorGate::Stop()

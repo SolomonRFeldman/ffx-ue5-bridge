@@ -75,6 +75,9 @@ internal sealed unsafe class SceneMirrorTarget
         _clearedThisFrame = false;
     }
 
+    // Bot: Drops what was drawn since the last publish; the next frame's first draw clears it.
+    public void Discard() => _clearedThisFrame = false;
+
     private bool CreateAttachments(ID3D11Device* device, uint width, uint height)
     {
         _colourTexture = MirrorTexture.Create(

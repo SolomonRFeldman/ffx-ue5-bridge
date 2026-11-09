@@ -66,12 +66,8 @@ private:
     void EnsureCamera();
     void ActivateCamera();
 
-    // Bot: Clock mode: the released update, whose pixels the GPU waits for. Free-running: the newest update whose
-    // pixels the mirror fence says are done.
+    // Bot: The released update, whose pixels the GPU waits for.
     void SelectReleasedFrame(const FFFXEarlyFrame& Frame);
-    void SelectCompletedFrame();
-
-    void Remember(const FFFXEarlyFrame& Frame);
     void Select(uint32 FrameId, bool bHasCamera, const FFXStreamCamera& Camera);
 
     void ApplyCameraSample(const FFXCameraPose& Sample);
@@ -80,18 +76,9 @@ private:
     FFXEarlyFrameChannel EarlyFrames;
     FFXMirrorFence MirrorFence;
 
-    struct FFrameSample
-    {
-        uint32 FrameId = 0;
-        bool bHasCamera = false;
-        FFXStreamCamera Camera;
-    };
-    TArray<FFrameSample> FrameHistory;
-
     FFXStreamCamera SelectedCamera;
     uint32 SelectedFrameId = 0;
     bool bHasSelectedCamera = false;
-    bool bSelectedBeforePresent = false;
 
     FFXScreenFilterFrame LastFilterFrame;
     bool bHaveFilterFrame = false;

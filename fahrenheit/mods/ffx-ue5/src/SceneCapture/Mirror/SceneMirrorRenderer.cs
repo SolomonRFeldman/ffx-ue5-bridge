@@ -59,6 +59,8 @@ internal sealed unsafe class SceneMirrorRenderer
         _target.Publish(deviceContext, frameId);
     }
 
+    public void Discard() => _target.Discard();
+
     private static bool TryGetTargetSize(nint renderTargetView, out uint width, out uint height)
     {
         width  = 0;

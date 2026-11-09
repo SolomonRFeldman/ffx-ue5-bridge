@@ -9,7 +9,6 @@
 #include "PostProcess/FFXFilterCover.h"
 #include "PostProcess/FFXFilterRamp.h"
 #include "SceneCapture/FFXCameraPose.h"
-#include "Sync/FFXSyncTrace.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -44,20 +43,7 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
     if (bDriveCamera) EnsureCamera();
 
     FFFXEarlyFrame Frame;
-    if (FrameClock.IsEnabled())
-    {
-        if (FrameClock.AwaitReleasedFrame(EarlyFrames, Frame)) SelectReleasedFrame(Frame);
-    }
-    else
-    {
-        if (EarlyFrames.TryRead(Frame)) Remember(Frame);
-        SelectCompletedFrame();
-    }
-
-    if (bForwardInput && InputForwarder.IsConnected())
-    {
-        InputForwarder.Update(GetPlayerController(), FrameClock.IsEnabled());
-    }
+    if (FrameClock.AwaitReleasedFrame(EarlyFrames, Frame)) SelectReleasedFrame(Frame);
 
     DriveFrameAccurateFilters(DeltaTime);
 }
@@ -76,16 +62,12 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     if (World != GetWorld()) return;
 
     FrameClock.Heartbeat();
-    if (!FrameClock.IsEnabled()) return;
-
-    const int32 TicksDue = FrameClock.TakeTicksDue();
-    if (TicksDue == 0) return;
-
     if (bForwardInput && InputForwarder.IsConnected())
     {
-        InputForwarder.Update(GetPlayerController(), true);
+        InputForwarder.Update(GetPlayerController());
     }
-    FrameClock.Release(TicksDue);
+
+    if (FrameClock.TakeTickDue()) FrameClock.Release();
 }
 
 void UFFXBridgeComponent::EnsureCamera()
@@ -151,59 +133,8 @@ void UFFXBridgeComponent::SelectReleasedFrame(const FFFXEarlyFrame& Frame)
 {
     bool bHasCamera = false;
     const FFXStreamCamera Camera = ReadCamera(Frame, bHasCamera);
-    Remember(Frame);
     Select(Frame.FrameId, bHasCamera, Camera);
-    bSelectedBeforePresent = true;
-
-    if (!FrameClock.SkipsMirrorWait())
-    {
-        MirrorFence.WaitOnGpu(Frame.FrameId, FFXFrameClock::AwaitCapSeconds);
-    }
-    FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeCameraDrive, Frame.FrameId, Frame.FrameId, static_cast<uint32>(MirrorFence.CompletedValue()));
-}
-
-void UFFXBridgeComponent::SelectCompletedFrame()
-{
-    bSelectedBeforePresent = false;
-
-    const uint64 Completed = MirrorFence.CompletedValue();
-    for (int32 i = FrameHistory.Num() - 1; i >= 0; --i)
-    {
-        const FFrameSample& Candidate = FrameHistory[i];
-        if (Candidate.FrameId > Completed) continue;
-
-        if (Candidate.FrameId != SelectedFrameId) Select(Candidate.FrameId, Candidate.bHasCamera, Candidate.Camera);
-        break;
-    }
-
-    FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeCameraDrive,
-        FrameHistory.Num() > 0 ? FrameHistory.Last().FrameId : 0, SelectedFrameId, static_cast<uint32>(Completed));
-}
-
-void UFFXBridgeComponent::Remember(const FFFXEarlyFrame& Frame)
-{
-    FFrameSample Sample;
-    Sample.FrameId = Frame.FrameId;
-    Sample.Camera = ReadCamera(Frame, Sample.bHasCamera);
-
-    if (FrameHistory.Num() > 0)
-    {
-        const uint32 Newest = FrameHistory.Last().FrameId;
-        if (Frame.FrameId == Newest)
-        {
-            FrameHistory.Last() = Sample;
-            return;
-        }
-        // Bot: FFX restarted its frame count.
-        if (Frame.FrameId < Newest) FrameHistory.Reset();
-    }
-
-    constexpr int32 MaxHistory = 8;
-    FrameHistory.Add(Sample);
-    if (FrameHistory.Num() > MaxHistory)
-    {
-        FrameHistory.RemoveAt(0, FrameHistory.Num() - MaxHistory, EAllowShrinking::No);
-    }
+    MirrorFence.WaitOnGpu(Frame.FrameId, FFXFrameClock::AwaitCapSeconds);
 }
 
 void UFFXBridgeComponent::Select(uint32 FrameId, bool bHasCamera, const FFXStreamCamera& Camera)
@@ -283,18 +214,15 @@ void UFFXBridgeComponent::DriveFrameAccurateFilters(float DeltaTime)
 
     const uint32 FrameId = GetFrameId();
 
-    SecondsSinceFrame = FrameId == LastFilterFrameId ? SecondsSinceFrame + DeltaTime : 0.0f;
-    LastFilterFrameId = FrameId;
-
     // Bot: A frame selected before FFX presents it gets its filters with that Present, after this tick; it shows the
-    // last ones until then.
+    // newest ones until then, still timed from when those arrived, so a running fade doesn't step back.
     FFXScreenFilterFrame Frame;
     if (FilterState.TryGet(FrameId, Frame))
     {
         LastFilterFrame = Frame;
         bHaveFilterFrame = true;
     }
-    else if (bSelectedBeforePresent && bHaveFilterFrame)
+    else if (bHaveFilterFrame)
     {
         Frame = LastFilterFrame;
     }
@@ -305,6 +233,9 @@ void UFFXBridgeComponent::DriveFrameAccurateFilters(float DeltaTime)
         if (ScreenCover) ScreenCover->SetColour(FLinearColor::Transparent);
         return;
     }
+
+    SecondsSinceFrame = Frame.FrameId == LastFilterFrameId ? SecondsSinceFrame + DeltaTime : 0.0f;
+    LastFilterFrameId = Frame.FrameId;
 
     // Bot: Both of FFX's freeze-and-draw filters work off the one snapshot, so either one holds it.
     if (FrozenFrame)

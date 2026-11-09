@@ -7,8 +7,9 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Proof of concept. While UE5's clock is on, FFX runs a frame only when UE5 releases one, and FFX's own limiter is
-// held open. When UE5 stops answering, FFX goes back to its limiter.
+// Bot: While UE5 is running, FFX runs a frame only when UE5 releases one, and FFX's own limiter is held open. UE5
+// releases one at a time, so FFX runs in lockstep with it below FFX's own rate. When UE5 stops answering, FFX goes back
+// to its limiter.
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
 public sealed unsafe class FrameGateModule : FhModule
 {
@@ -18,12 +19,6 @@ public sealed unsafe class FrameGateModule : FhModule
     // Bot: DAT_00c30e88, frames per flip. WinMain's limiter is its only reader and paces divider * 1/59.94s; 0 never sleeps.
     private const nint OffsetFlipDivider = 0x830E88;
 
-    // Bot: DAT_00cc9cd8, the PApplication; when +0x3C is above 0 FUN_00627940 uses it for dt in place of the wall clock.
-    private const nint OffsetApplication = 0x8C9CD8;
-    private const int  ApplicationFixedDelta = 0x3C;
-
-    private const float SecondsPerCadenceUnit = 1f / 59.94005994f;
-    private const uint  MaxBacklogTicks       = 3;
     private static readonly long SpinTicks = Stopwatch.Frequency / 2000;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -33,17 +28,13 @@ public sealed unsafe class FrameGateModule : FhModule
         => new(new FhCallLocation("FFX.exe", OffsetFrameStep));
 
     private uint* _flipDivider;
-    private int** _application;
     private uint  _cadence;
-    private bool  _fixedDeltaApplied;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
         if (FhGlobal.game_id != FhGameId.FFX) return true;
 
-        byte* image = (byte*)Process.GetCurrentProcess().MainModule!.BaseAddress;
-        _flipDivider = (uint*)(image + OffsetFlipDivider);
-        _application = (int**)(image + OffsetApplication);
+        _flipDivider = (uint*)((byte*)Process.GetCurrentProcess().MainModule!.BaseAddress + OffsetFlipDivider);
 
         if (!Handle.hook(this, h_frame_step))
             _logger.Warning("Failed to hook FFX's frame step; UE5 can't pace FFX.");
@@ -52,7 +43,7 @@ public sealed unsafe class FrameGateModule : FhModule
 
     private int h_frame_step()
     {
-        bool gated = FrameGateChannel.ClockEnabled && FrameGateChannel.UeAlive;
+        FrameGateChannel.Heartbeat();
 
         uint divider = *_flipDivider;
         if (divider != 0)
@@ -60,22 +51,15 @@ public sealed unsafe class FrameGateModule : FhModule
             _cadence = divider;
             FrameGateChannel.Cadence = divider;
         }
+
+        // Bot: UE5 releases nothing until it knows FFX's cadence, so FFX doesn't wait before it has one to publish.
+        bool gated = FrameGateChannel.UeAlive && _cadence != 0;
         *_flipDivider = gated ? 0 : _cadence;
-        ApplyFixedDelta(gated && FrameGateChannel.FixedDelta);
 
         if (gated) WaitForRelease();
 
         FrameSequence.BeginStep(_logger);
-        SyncTrace.Mark(SyncTraceEvent.FfxStepBegin, FrameGateChannel.Consumed, _cadence, gated ? 1u : 0u);
         return Handle.chain_from(h_frame_step).fnptr!();
-    }
-
-    private void ApplyFixedDelta(bool fixedDelta)
-    {
-        int* application = *_application;
-        if (application == null || (!fixedDelta && !_fixedDeltaApplied)) return;
-        *(float*)((byte*)application + ApplicationFixedDelta) = fixedDelta ? _cadence * SecondsPerCadenceUnit : 0f;
-        _fixedDeltaApplied = fixedDelta;
     }
 
     private static void WaitForRelease()
@@ -84,15 +68,13 @@ public sealed unsafe class FrameGateModule : FhModule
         while (true)
         {
             uint released = FrameGateChannel.Released;
-            uint consumed = FrameGateChannel.Consumed;
-            int  pending  = unchecked((int)(released - consumed));
-            if (pending > MaxBacklogTicks) consumed = released - MaxBacklogTicks;
-            if (pending > 0)
+            if (released != FrameGateChannel.Consumed)
             {
-                FrameGateChannel.Consumed = consumed + 1;
+                FrameGateChannel.Consumed = released;
                 return;
             }
-            if (!FrameGateChannel.ClockEnabled || !FrameGateChannel.UeAlive) return;
+            if (!FrameGateChannel.UeAlive) return;
+            FrameGateChannel.Heartbeat();
 
             if (Stopwatch.GetTimestamp() < spinUntil) Thread.SpinWait(50);
             else FrameGateChannel.ReleaseEvent.WaitOne(5);

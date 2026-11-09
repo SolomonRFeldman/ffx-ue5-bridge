@@ -95,6 +95,12 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhCallLocation(((FhComVtblAccessor*)ptr_fence)->lpVtbl[7]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate ulong d_D3D11_ID3D11Fence_GetCompletedValue(nint pFence);
+    public static FhCallHandle<d_D3D11_ID3D11Fence_GetCompletedValue> D3D11_ID3D11Fence_GetCompletedValue
+        (nint ptr_fence)
+        => new(new FhCallLocation(((FhComVtblAccessor*)ptr_fence)->lpVtbl[8]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate HRESULT d_D3D11_ID3D11DeviceContext4_Signal(
         nint  pDeviceContext4,
         nint  pFence,

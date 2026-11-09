@@ -20,20 +20,72 @@ internal sealed unsafe class MirrorFrameFence
     private const uint FenceFlagShared  = 0x2;   // Bot: D3D11_FENCE_FLAG_SHARED
     private const uint GenericAllAccess = 0x10000000;
 
+    // Bot: A shared fence reads UINT64_MAX for good once a process that opened it dies mid-use, as the editor does
+    // when it's killed. The name can't be reused until UE5 lets go of the dead one, so recreating retries.
+    private const ulong DeadFenceValue        = ulong.MaxValue;
+    private const int   RecreateRetryInterval = 1000;
+
     private readonly FhLogger _logger;
 
+    private nint _device;
     private nint _fence;
     private nint _sharedHandle;
     private nint _context4;
+    private int  _nextRecreateTick;
 
-    public MirrorFrameFence(FhLogger logger) => _logger = logger;
+    public MirrorFrameFence(FhLogger logger)
+    {
+        _logger           = logger;
+        _nextRecreateTick = Environment.TickCount;
+    }
 
     public bool EnsureCreated(ID3D11Device* device)
     {
         if (_fence != 0) return true;
         if (device == null) return false;
 
-        void* device5 = QueryInterface((nint)device, IID_ID3D11Device5, "ID3D11Device5");
+        _device = (nint)device;
+        return TryCreate();
+    }
+
+    public void Signal(ID3D11DeviceContext* deviceContext, uint frameId)
+    {
+        if (deviceContext == null) return;
+        if (_fence != 0 && CompletedValue() == DeadFenceValue)
+        {
+            _logger.Warning("[scene-mirror] the shared fence died with a process that had it open; sharing a new one");
+            ReleaseFence();
+            _nextRecreateTick = Environment.TickCount;
+        }
+        if (_fence == 0 && !TryRecreate()) return;
+
+        if (_context4 == 0)
+        {
+            void* context4 = QueryInterface((nint)deviceContext, IID_ID3D11DeviceContext4, "ID3D11DeviceContext4");
+            if (context4 == null)
+            {
+                ReleaseFence();
+                return;
+            }
+            _context4 = (nint)context4;
+        }
+
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext4_Signal(_context4).fnptr!(_context4, _fence, frameId);
+    }
+
+    private ulong CompletedValue() => FfxD3D11Calls.D3D11_ID3D11Fence_GetCompletedValue(_fence).fnptr!(_fence);
+
+    private bool TryRecreate()
+    {
+        if (_device == 0 || unchecked(Environment.TickCount - _nextRecreateTick) < 0) return false;
+
+        _nextRecreateTick = unchecked(Environment.TickCount + RecreateRetryInterval);
+        return TryCreate();
+    }
+
+    private bool TryCreate()
+    {
+        void* device5 = QueryInterface(_device, IID_ID3D11Device5, "ID3D11Device5");
         if (device5 == null) return false;
 
         try
@@ -72,24 +124,6 @@ internal sealed unsafe class MirrorFrameFence
         }
     }
 
-    public void Signal(ID3D11DeviceContext* deviceContext, uint frameId)
-    {
-        if (_fence == 0 || deviceContext == null) return;
-
-        if (_context4 == 0)
-        {
-            void* context4 = QueryInterface((nint)deviceContext, IID_ID3D11DeviceContext4, "ID3D11DeviceContext4");
-            if (context4 == null)
-            {
-                ReleaseFence();
-                return;
-            }
-            _context4 = (nint)context4;
-        }
-
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext4_Signal(_context4).fnptr!(_context4, _fence, frameId);
-    }
-
     private void* QueryInterface(nint unknown, Guid iid, string name)
     {
         void* result = null;
@@ -102,6 +136,8 @@ internal sealed unsafe class MirrorFrameFence
 
     private void ReleaseFence()
     {
+        SharedResourceHandle.Close(_sharedHandle);
+        _sharedHandle = 0;
         FfxD3D11Calls.ComRelease(_fence).fnptr!(_fence);
         _fence = 0;
     }

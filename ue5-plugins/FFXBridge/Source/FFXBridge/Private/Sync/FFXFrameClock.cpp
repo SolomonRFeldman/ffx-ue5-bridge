@@ -1,7 +1,5 @@
 #include "Sync/FFXFrameClock.h"
 
-#include "HAL/IConsoleManager.h"
-#include "Sync/FFXSyncTrace.h"
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <windows.h>
 #include "Windows/HideWindowsPlatformTypes.h"
@@ -9,28 +7,27 @@
 namespace
 {
     // Bot: Layout matches FrameGateChannel in the mod.
-    constexpr int32 SectionSize         = 64;
-    constexpr int32 OffMode             = 0;
-    constexpr int32 OffReleased         = 4;
-    constexpr int32 OffCadence          = 12;
-    constexpr int32 OffHeartbeat        = 16;
-    constexpr int32 OffMaxFps           = 28;
+    constexpr int32 SectionSize     = 64;
+    constexpr int32 OffReleased     = 4;
+    constexpr int32 OffConsumed     = 8;
+    constexpr int32 OffCadence      = 12;
+    constexpr int32 OffUeHeartbeat  = 16;
+    constexpr int32 OffFfxHeartbeat = 20;
 
-    constexpr uint32 ModeClock          = 1u << 1;
-    constexpr uint32 ModeSkipMirrorWait = 1u << 3;
-
-    constexpr double SecondsPerCadenceUnit = 1.0 / 59.94005994005994;
-    constexpr int32  MaxTicksPerFrame      = 3;
+    constexpr uint32 HeartbeatStaleMilliseconds = 250;
+    constexpr double SecondsPerCadenceUnit      = 1.0 / 59.94005994005994;
 }
 
 bool FFXFrameClock::Open()
 {
+    BackgroundThrottle.Suspend();
     ReleaseEvent = CreateEventW(nullptr, false, false, TEXT("FFX_UE5_FrameGate_Release"));
     return Channel.Open(TEXT("FFX_UE5_FrameGate"), SectionSize, true) && ReleaseEvent;
 }
 
 void FFXFrameClock::Close()
 {
+    BackgroundThrottle.Restore();
     Channel.Close();
     if (ReleaseEvent)
     {
@@ -41,59 +38,59 @@ void FFXFrameClock::Close()
 
 void FFXFrameClock::Heartbeat()
 {
-    Channel.WriteUInt32(OffHeartbeat, ::GetTickCount());
-
-    const uint32 MaxFps = Channel.ReadUInt32(OffMaxFps);
-    if (MaxFps != 0 && MaxFps != AppliedMaxFps)
-    {
-        AppliedMaxFps = MaxFps;
-        IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))->Set(static_cast<float>(MaxFps), ECVF_SetByCode);
-    }
+    Channel.WriteUInt32(OffUeHeartbeat, ::GetTickCount());
 }
 
-bool FFXFrameClock::IsEnabled() const
+bool FFXFrameClock::IsFfxAlive() const
 {
-    return (Channel.ReadUInt32(OffMode) & ModeClock) != 0;
+    return ::GetTickCount() - Channel.ReadUInt32(OffFfxHeartbeat) < HeartbeatStaleMilliseconds;
 }
 
-bool FFXFrameClock::SkipsMirrorWait() const
+bool FFXFrameClock::TakeTickDue()
 {
-    return (Channel.ReadUInt32(OffMode) & ModeSkipMirrorWait) != 0;
-}
-
-int32 FFXFrameClock::TakeTicksDue()
-{
+    // Bot: While FFX is stalled mid-step or gone the clock stops, and nothing is released while FFX still has a tick
+    // it hasn't started, so FFX is never handed more than one: below its own rate it slows with UE5, as it slows by
+    // itself when it can't hold its rate.
     const uint32 Cadence = Channel.ReadUInt32(OffCadence);
-    if (Cadence == 0) return 0;
+    if (Cadence == 0 || !IsFfxAlive())
+    {
+        NextTickSeconds = 0.0;
+        return false;
+    }
+    if (Channel.ReadUInt32(OffConsumed) != Channel.ReadUInt32(OffReleased)) return false;
 
     const double Period = Cadence * SecondsPerCadenceUnit;
     const double Now    = FPlatformTime::Seconds();
     if (NextTickSeconds == 0.0) NextTickSeconds = Now;
+    if (Now < NextTickSeconds) return false;
 
-    int32 Due = 0;
-    while (Now >= NextTickSeconds && Due < MaxTicksPerFrame)
-    {
-        ++Due;
-        NextTickSeconds += Period;
-    }
+    NextTickSeconds += Period;
     if (Now >= NextTickSeconds) NextTickSeconds = Now + Period;
-    return Due;
+    return true;
 }
 
-void FFXFrameClock::Release(int32 Ticks)
+void FFXFrameClock::Release()
 {
-    const uint32 Released = Channel.ReadUInt32(OffReleased) + Ticks;
+    const uint32 Released = Channel.ReadUInt32(OffReleased) + 1;
     Channel.WriteUInt32(OffReleased, Released);
     SetEvent(ReleaseEvent);
-    FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeClockRelease, Released, Ticks);
 
-    PendingReleased = Released;
-    bReleasePending = true;
+    LatestReleased = Released;
+}
+
+bool FFXFrameClock::HasUnselectedRelease() const
+{
+    return static_cast<int32>(LatestReleased - SelectedStep) > 0;
 }
 
 bool FFXFrameClock::AwaitReleasedFrame(FFXEarlyFrameChannel& Frames, FFFXEarlyFrame& Out)
 {
-    if (!bReleasePending)
+    if (!IsFfxAlive())
+    {
+        LastAwaitSeconds = 0.0;
+        return false;
+    }
+    if (!HasUnselectedRelease())
     {
         const double End = FPlatformTime::Seconds() + LastAwaitSeconds;
         while (FPlatformTime::Seconds() < End)
@@ -102,32 +99,38 @@ bool FFXFrameClock::AwaitReleasedFrame(FFXEarlyFrameChannel& Frames, FFFXEarlyFr
         }
         return false;
     }
-    bReleasePending = false;
-    const uint32 Released = PendingReleased;
-    FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeClockAwaitBegin, Released);
-
+    // Bot: A release that already ran out one full wait (FFX is mid-load or stalling) is only checked for after that,
+    // so UE5 keeps its frame rate until FFX answers or goes stale.
     const double Start    = FPlatformTime::Seconds();
-    const double Deadline = Start + AwaitCapSeconds;
+    const double Deadline = LatestReleased == GivenUpRelease ? Start : Start + AwaitCapSeconds;
 
-    bool bArrived = false;
-    while (FPlatformTime::Seconds() < Deadline)
+    bool bNewer = false;
+    bool bReachedLatest = false;
+    do
     {
-        if (Frames.TryRead(Out) && static_cast<int32>(Out.Step - Released) >= 0)
+        FFFXEarlyFrame Frame;
+        if (Frames.TryRead(Frame) && static_cast<int32>(Frame.Step - SelectedStep) > 0)
         {
-            bArrived = true;
-            break;
+            Out = Frame;
+            bNewer = true;
+            if (static_cast<int32>(Frame.Step - LatestReleased) >= 0)
+            {
+                bReachedLatest = true;
+                break;
+            }
         }
         FPlatformProcess::YieldThread();
-    }
-    LastAwaitSeconds = FPlatformTime::Seconds() - Start;
+    } while (FPlatformTime::Seconds() < Deadline);
 
-    if (bArrived)
+    if (bReachedLatest)
     {
-        FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeClockEarly, Out.Step, Out.FrameId, Out.bFromGameState ? 1u : 0u);
+        LastAwaitSeconds = FPlatformTime::Seconds() - Start;
     }
     else
     {
-        FFXSyncTrace::Mark(EFFXSyncTraceEvent::UeClockAwaited, Released);
+        GivenUpRelease = LatestReleased;
+        LastAwaitSeconds = 0.0;
     }
-    return bArrived;
+    if (bNewer) SelectedStep = Out.Step;
+    return bNewer;
 }

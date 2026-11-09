@@ -3,11 +3,11 @@
 #if WITH_EDITOR
 
 #include "Editor.h"
-#include "Editor/EditorPerformanceSettings.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
+#include "Sync/FFXEditorBackgroundThrottle.h"
 #include "Widgets/SWindow.h"
 
 // Bot: The console command ffx-game-harness starts its play session with, so every run renders the same size however
@@ -20,8 +20,9 @@ namespace FFXGameHarnessPlayCommand
 
     static void PlayInWindow()
     {
-        // Bot: The harness's editor is never the foreground app, so its background throttle would falsify all timing. In memory only.
-        GetMutableDefault<UEditorPerformanceSettings>()->bThrottleCPUWhenNotForeground = false;
+        // Bot: The harness's editor is never the foreground app, so its background throttle would falsify all timing.
+        static FFXEditorBackgroundThrottle HarnessThrottle;
+        HarnessThrottle.Suspend();
 
         TSharedRef<SWindow> Window = SNew(SWindow)
             // Bot: ffx-game-harness's capture finds the window by this title's " Preview [NetMode: ", which PIE's own windows have too.

@@ -5,7 +5,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Proof of concept. Numbers FFX's frame steps (WinMain's one call per frame: input, game update, render). Each
+// Bot: Numbers FFX's frame steps (WinMain's one call per frame: input, game update, render). Each
 // step presents exactly once (measured: 3349 steps, 3349 Presents through a battle), so a step's number is the frameId
 // its game update is published under at PostUpdate and the one its Present stamps on the mirror pixels and filters.
 // A step can begin before the previous one has presented, so Presents take the numbers in step order.
@@ -34,10 +34,12 @@ internal static class FrameSequence
         Volatile.Write(ref _current, frameId);
     }
 
-    // Bot: Render thread, at Present. A Present with no step behind it shows the last frame again.
-    public static uint TakeForPresent()
+    // Bot: Render thread, at Present. A Present with no step behind it (FFX makes a few at boot and loads) has no frame
+    // of its own: stepped is false and it carries the last frame's number.
+    public static uint TakeForPresent(out bool stepped)
     {
-        if (_unpresented.TryDequeue(out uint frameId)) _lastPresented = frameId;
+        stepped = _unpresented.TryDequeue(out uint frameId);
+        if (stepped) _lastPresented = frameId;
         return _lastPresented;
     }
 }

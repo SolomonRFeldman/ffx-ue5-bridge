@@ -35,7 +35,7 @@ public sealed class FfxInputSyncModule : FhModule, IFfxPadSource
 
     private uint  _lastObservedFrame;
     private float _timeSinceFrameChange;
-    private uint? _liveButtonMask;
+    private bool  _isLive;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
@@ -67,19 +67,16 @@ public sealed class FfxInputSyncModule : FhModule, IFfxPadSource
         // Frame 0 means UE5 has never written a single update (a fresh/empty shared memory
         // block reads as all-zero, i.e. "0 frame, nothing pressed" - which is indistinguishable
         // from a real neutral snapshot except that it's never advancing).
-        bool isLive = frame != 0 && _timeSinceFrameChange < StaleTimeoutSeconds;
-        _liveButtonMask = isLive ? _channel.ReadUInt32(OffsetButtonMask) : null;
-        SyncTrace.Mark(SyncTraceEvent.FfxPreUpdate, frame, _liveButtonMask ?? 0);
+        _isLive = frame != 0 && _timeSinceFrameChange < StaleTimeoutSeconds;
     }
 
     public void Apply(FfxInputManager manager)
     {
-        SyncTrace.Mark(SyncTraceEvent.FfxCommit, _channel.ReadUInt32(OffsetFrame), _channel.ReadUInt32(OffsetButtonMask), _liveButtonMask ?? 0);
-
-        if (_liveButtonMask is not uint buttonMask)
+        if (!_isLive)
             return;
-        if (FrameGateChannel.InputAtCommit)
-            buttonMask = _channel.ReadUInt32(OffsetButtonMask);
+
+        // Bot: Read at the commit, not at PreUpdate, so buttons UE5 wrote while releasing this frame make it in.
+        uint buttonMask = _channel.ReadUInt32(OffsetButtonMask);
 
         for (int i = 0; i < _buttonOrder.Length; i++)
         {

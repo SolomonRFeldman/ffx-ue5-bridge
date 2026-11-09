@@ -30,19 +30,6 @@ FFXMirrorFence::~FFXMirrorFence()
 #endif
 }
 
-uint64 FFXMirrorFence::CompletedValue()
-{
-#if PLATFORM_WINDOWS
-    if (!EnsureOpen())
-    {
-        return 0;
-    }
-    return static_cast<ID3D12Fence*>(Fence)->GetCompletedValue();
-#else
-    return 0;
-#endif
-}
-
 void FFXMirrorFence::WaitOnGpu(uint64 Value, double CapSeconds)
 {
 #if PLATFORM_WINDOWS
@@ -58,14 +45,16 @@ void FFXMirrorFence::WaitOnGpu(uint64 Value, double CapSeconds)
 bool FFXMirrorFence::EnsureOpen()
 {
 #if PLATFORM_WINDOWS
-    // Bot: A fence whose FFX process exited reads UINT64_MAX forever; the next FFX shares a new one under the same name.
+    // Bot: A shared fence reads UINT64_MAX for good once FFX exits, or once any process that had it open dies mid-use.
+    // FFX then shares a new one under the same name, which it can only do once this side has let go of the dead one,
+    // so the reopen waits a retry interval.
     if (Fence && static_cast<ID3D12Fence*>(Fence)->GetCompletedValue() == UINT64_MAX)
     {
-        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [mirror-fence] FFX's fence outlived its process; reopening"));
+        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [mirror-fence] FFX's fence died; reopening once FFX shares a new one"));
         Gate.Reset();
         static_cast<ID3D12Fence*>(Fence)->Release();
         Fence = nullptr;
-        NextRetrySeconds = 0.0;
+        NextRetrySeconds = FPlatformTime::Seconds() + RetryIntervalSeconds;
     }
     if (Fence)
     {
@@ -102,6 +91,11 @@ bool FFXMirrorFence::EnsureOpen()
     if (FAILED(Hr) || !OpenedFence)
     {
         UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [mirror-fence] OpenSharedHandle failed: 0x%08X"), Hr);
+        return false;
+    }
+    if (OpenedFence->GetCompletedValue() == UINT64_MAX)
+    {
+        OpenedFence->Release();
         return false;
     }
 

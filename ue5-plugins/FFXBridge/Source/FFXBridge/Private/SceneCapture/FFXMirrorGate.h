@@ -9,7 +9,7 @@ class FEvent;
 struct ID3D12Device;
 struct ID3D12Fence;
 
-// Bot: Proof of concept. Lets UE5's graphics queue wait for an FFX mirror frame without ever waiting long: the queue
+// Bot: Lets UE5's graphics queue wait for an FFX mirror frame without ever waiting long: the queue
 // waits on a fence of UE5's own, which a watcher thread signals as soon as FFX's mirror fence reaches the frame, or
 // when the cap runs out. A capped frame shows the mirror slot as FFX left it; the game thread and the GPU never stall
 // on an FFX load.
@@ -48,5 +48,5 @@ private:
     std::atomic<bool> bStopping { false };
 
     bool TakeRequest(FRequest& Out);
-    bool WaitForMirror(const FRequest& Request) const;
+    void WaitForMirror(const FRequest& Request) const;
 };
