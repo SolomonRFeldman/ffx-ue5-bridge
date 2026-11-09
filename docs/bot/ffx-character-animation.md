@@ -460,7 +460,7 @@ and goal bones against it. Retargeting never reads a source rig's copy.
 
 ### Dump
 
-The **Dump Actors** toolbar button asks the running game over `FFX_UE5_DevDump` (layout 1, `FFXSourceDumpClient` ↔
+The **Dump FFX** toolbar button asks the running game over `FFX_UE5_DevDump` (layout 1, `FFXSourceDumpClient` ↔
 `DevDumpChannel`):
 
 - Every model-owned bank of every model, read from disk into `motion/` with `motion_names.tsv`.

@@ -7,6 +7,7 @@
 #include "CharacterSource/FFXSourceLibrary.h"
 #include "CharacterSource/FFXSourceMeshActions.h"
 #include "CharacterSource/FFXSourceRigs.h"
+#include "EffectCatalog/FFXEffectCatalogTab.h"
 #include "LevelExtract/FFXLevelExtractClient.h"
 #include "LevelExtract/FFXLevelProxyToolbar.h"
 #include "Replacement/FFXFieldEffectReplacementActions.h"
@@ -29,6 +30,7 @@ void FFXBridgeModule::StartupModule()
     FFXSourceMeshActions::Register();
     FFXSourceDumpButton::Register();
     FFXSourceCatalogTab::Register();
+    FFXEffectCatalogTab::Register();
 #endif
 }
 
@@ -37,6 +39,7 @@ void FFXBridgeModule::ShutdownModule()
     UE_LOG(LogTemp, Log, TEXT("FFXBridge: Module unloaded"));
 
 #if WITH_EDITOR
+    FFXEffectCatalogTab::Unregister();
     FFXSourceCatalogTab::Unregister();
     FFXSourceDumpButton::Unregister();
     FFXSourceMeshActions::Unregister();

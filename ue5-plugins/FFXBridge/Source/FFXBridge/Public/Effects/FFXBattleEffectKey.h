@@ -13,6 +13,10 @@ namespace FFXBattleEffectKey
     inline constexpr int32  MaxRuleKeys  = 2;
     inline constexpr int32  MaxEffNo     = 0xFFF;
 
+    // Bot: The source of the FFX Effects tab's rows that set a role or number on every model at once. Only the tab and
+    // its edits use it: no rule key or effect has it.
+    inline constexpr uint16 EveryModelRow = 0xFFFE;
+
     using FRuleKeys = TArray<int32, TInlineAllocator<MaxRuleKeys>>;
 
     inline bool IsEffNo(int32 EffNo) { return EffNo >= 0 && EffNo <= MaxEffNo; }
@@ -35,6 +39,12 @@ namespace FFXBattleEffectKey
     inline uint16 SourceOf(int32 Key) { return static_cast<uint16>(static_cast<uint32>(Key) >> 16); }
     inline EFFXBattleEffectRole RoleOf(int32 Key) { return static_cast<EFFXBattleEffectRole>(Key >> 12 & 0xF); }
     inline int32 EffNoOf(int32 Key) { return Key & 0xFFF; }
+
+    // Bot: The tab's row setting Key on every model at once; a battle common key is its own row.
+    inline int32 EveryModelRowOf(int32 Key)
+    {
+        return SourceOf(Key) == BattleCommon ? Key : Pack(EveryModelRow, RoleOf(Key), EffNoOf(Key));
+    }
 
     inline bool UsesEffNo(EFFXBattleEffectSource Scope, EFFXBattleEffectRole Effect)
     {
@@ -75,6 +85,7 @@ namespace FFXBattleEffectKey
     inline FString DescribeSource(uint16 Source)
     {
         if (Source == BattleCommon) return TEXT("battle common");
+        if (Source == EveryModelRow) return TEXT("every model");
         return FFXModelPath::Describe(Source);
     }
 

@@ -118,7 +118,7 @@ void UFFXActorAnimationComponent::AnnounceCheck() const
     }
     else if (!Check.Unverified.IsEmpty())
     {
-        FFXEditorNotify::Show(FString::Printf(TEXT("%s: can't check %s until it's dumped. Run Dump Actors while the game is open."), *Actor, *FString::Join(Check.Unverified, TEXT(", "))), false);
+        FFXEditorNotify::Show(FString::Printf(TEXT("%s: can't check %s until it's dumped. Run Dump FFX while the game is open."), *Actor, *FString::Join(Check.Unverified, TEXT(", "))), false);
     }
     else if (!Check.Fits.IsEmpty())
     {
@@ -141,7 +141,7 @@ EDataValidationResult UFFXActorAnimationComponent::IsDataValid(FDataValidationCo
     for (const FString& Problem : Check.Problems) Context.AddError(FText::FromString(Problem));
     for (const FString& Model : Check.Unverified)
     {
-        Context.AddWarning(FText::FromString(FString::Printf(TEXT("%s isn't dumped, so Source Skeleton and Retargeter can't be checked. Run Dump Actors while the game is open."), *Model)));
+        Context.AddWarning(FText::FromString(FString::Printf(TEXT("%s isn't dumped, so Source Skeleton and Retargeter can't be checked. Run Dump FFX while the game is open."), *Model)));
     }
 
     if (!Check.Problems.IsEmpty()) return EDataValidationResult::Invalid;

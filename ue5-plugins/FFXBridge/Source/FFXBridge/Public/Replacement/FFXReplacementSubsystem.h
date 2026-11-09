@@ -8,6 +8,8 @@
 
 class AActor;
 class UFFXReplacementMap;
+struct FFFXBattleEffectRuleKey;
+class UNiagaraSystem;
 
 // Bot: Owns the ReplacementMap asset and keeps the mod's suppression snapshot in sync with it:
 // published on startup and after every edit. One instance spans editor and PIE sessions.
@@ -52,6 +54,21 @@ public:
 
     // Bot: Drops every field effect replacement of the definitions; FFX's effect is mirrored again.
     void RemoveFieldEffectReplacements(const TArray<FString>& Definitions);
+
+    // Bot: FFXBattleEffectRuleEdits::Join on the map, then saves and publishes it.
+    void SetBattleEffects(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                          const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy);
+
+    // Bot: FFXBattleEffectRuleEdits::AddStandIn on the map, then saves and publishes it.
+    void AddBattleEffectStandIn(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                                const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy);
+
+    // Bot: FFXBattleEffectRuleEdits::RemoveStandIn on the map, then saves and publishes it.
+    void RemoveBattleEffectStandIn(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                                   const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy);
+
+    // Bot: FFXBattleEffectRuleEdits::Take on the map, bringing FFX's effects back, then saves and publishes it.
+    void RemoveBattleEffects(const TArray<FFFXBattleEffectRuleKey>& Effects);
 #endif
 
     void Publish();

@@ -3,6 +3,7 @@
 #if WITH_EDITOR
 
 #include "CharacterSource/FFXSourceDumpClient.h"
+#include "HAL/IConsoleManager.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "Styling/AppStyle.h"
 #include "ToolMenus.h"
@@ -17,7 +18,7 @@ namespace
 
     FText DescribeProgress(const FFXSourceDumpClient::FProgress& Progress)
     {
-        return FText::FromString(FString::Printf(TEXT("Dumping actors: %d / %d files"), Progress.Done, Progress.Total));
+        return FText::FromString(FString::Printf(TEXT("Dumping FFX: %d / %d files"), Progress.Done, Progress.Total));
     }
 
     void OnDumpClicked()
@@ -41,7 +42,7 @@ namespace
                     ? FString::Printf(TEXT("Dump failed: %s"), FFXSourceDumpClient::ResultToString(Result))
                     : Progress.Errors > 0
                     ? FString::Printf(TEXT("Dump done with %d errors; see FfxUe5.DevDumpModule.log."), Progress.Errors)
-                    : FString::Printf(TEXT("Dump done: %d animations, %d skeletons."), Progress.Clips, Progress.Skeletons);
+                    : FString::Printf(TEXT("Dump done: %d animations, %d skeletons, and the effect catalog."), Progress.Clips, Progress.Skeletons);
 
                 UE_LOG(LogTemp, Display, TEXT("[ffx-source] %s"), *Message);
                 if (!Toast) return;
@@ -57,6 +58,11 @@ void FFXSourceDumpButton::Register()
 {
     Client = MakeUnique<FFXSourceDumpClient>();
 
+    static FAutoConsoleCommand DumpCommand(
+        TEXT("ffx.Dump"),
+        TEXT("Dump FFX: asks the running game for its models, animations and battle effect catalog, as the toolbar button does."),
+        FConsoleCommandDelegate::CreateStatic(&OnDumpClicked));
+
     StartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateLambda([]()
     {
         const FToolMenuOwnerScoped OwnerScoped(OwnerName);
@@ -67,8 +73,8 @@ void FFXSourceDumpButton::Register()
         Section.AddEntry(FToolMenuEntry::InitToolBarButton(
             "DumpFFXSource",
             FUIAction(FExecuteAction::CreateStatic(&OnDumpClicked)),
-            INVTEXT("Dump Actors"),
-            INVTEXT("Saves every FFX model's mesh, skeleton and animations from the running game, so they can be mounted."),
+            INVTEXT("Dump FFX"),
+            INVTEXT("Saves from the running game every FFX model's mesh, skeleton and animations, so they can be mounted, and the battle effect catalog the FFX Effects tab lists."),
             FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.Download")));
     }));
 }

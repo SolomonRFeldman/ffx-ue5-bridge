@@ -15,11 +15,7 @@ namespace
 {
     const uint32 MenuMaxHeight = 500;
 
-    struct FActorBlueprint
-    {
-        FText Name;
-        TSoftClassPtr<AActor> Class;
-    };
+    using FFXReplacedByMenu::FActorBlueprint;
 
     bool IsMissing(const TSoftClassPtr<AActor>& Class)
     {
@@ -32,33 +28,32 @@ namespace
         Name.RemoveFromEnd(TEXT("_C"));
         return Name;
     }
+}
 
-    // Bot: Read from the asset registry, so no Blueprint loads until one is picked.
-    TArray<FActorBlueprint> ActorBlueprints()
+TArray<FFXReplacedByMenu::FActorBlueprint> FFXReplacedByMenu::ActorBlueprints()
+{
+    const IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+
+    TSet<FTopLevelAssetPath> ActorClasses;
+    Registry.GetDerivedClassNames({ AActor::StaticClass()->GetClassPathName() }, {}, ActorClasses);
+
+    FARFilter Filter;
+    Filter.ClassPaths.Add(UBlueprint::StaticClass()->GetClassPathName());
+    Filter.bRecursiveClasses = true;
+    Filter.PackagePaths.Add(TEXT("/Game"));
+    Filter.bRecursivePaths = true;
+    TArray<FAssetData> Assets;
+    Registry.GetAssets(Filter, Assets);
+
+    TArray<FActorBlueprint> Blueprints;
+    for (const FAssetData& Asset : Assets)
     {
-        const IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-
-        TSet<FTopLevelAssetPath> ActorClasses;
-        Registry.GetDerivedClassNames({ AActor::StaticClass()->GetClassPathName() }, {}, ActorClasses);
-
-        FARFilter Filter;
-        Filter.ClassPaths.Add(UBlueprint::StaticClass()->GetClassPathName());
-        Filter.bRecursiveClasses = true;
-        Filter.PackagePaths.Add(TEXT("/Game"));
-        Filter.bRecursivePaths = true;
-        TArray<FAssetData> Assets;
-        Registry.GetAssets(Filter, Assets);
-
-        TArray<FActorBlueprint> Blueprints;
-        for (const FAssetData& Asset : Assets)
-        {
-            const FTopLevelAssetPath GeneratedClass(FPackageName::ExportTextPathToObjectPath(Asset.GetTagValueRef<FString>(FBlueprintTags::GeneratedClassPath)));
-            if (!GeneratedClass.IsValid() || !ActorClasses.Contains(GeneratedClass)) continue;
-            Blueprints.Add({ FText::FromName(Asset.AssetName), TSoftClassPtr<AActor>(FSoftObjectPath(GeneratedClass)) });
-        }
-        Blueprints.Sort([](const FActorBlueprint& A, const FActorBlueprint& B) { return A.Name.CompareTo(B.Name) < 0; });
-        return Blueprints;
+        const FTopLevelAssetPath GeneratedClass(FPackageName::ExportTextPathToObjectPath(Asset.GetTagValueRef<FString>(FBlueprintTags::GeneratedClassPath)));
+        if (!GeneratedClass.IsValid() || !ActorClasses.Contains(GeneratedClass)) continue;
+        Blueprints.Add({ FText::FromName(Asset.AssetName), TSoftClassPtr<AActor>(FSoftObjectPath(GeneratedClass)) });
     }
+    Blueprints.Sort([](const FActorBlueprint& A, const FActorBlueprint& B) { return A.Name.CompareTo(B.Name) < 0; });
+    return Blueprints;
 }
 
 TSharedRef<SWidget> FFXReplacedByMenu::Make(const FString& ModelPath, TSharedRef<FFFXCatalogReplacements> Replacements)

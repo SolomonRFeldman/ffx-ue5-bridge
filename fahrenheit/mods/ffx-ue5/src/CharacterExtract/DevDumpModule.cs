@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 
 using Fahrenheit;
@@ -6,9 +7,9 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Bot: Serves the UE5 editor's "dump the whole game" request: every model's motion banks (a time budget
-// per update), then every model's skeleton and geometry (one cluster load per update). Idle cost is one
-// MMF poll per update.
+// Bot: Serves the UE5 editor's "dump the whole game" request: every model's motion banks (a time budget per
+// update), then every model's skeleton and geometry (one cluster load per update), then the battle effect
+// catalog. Idle cost is one MMF poll per update.
 [FhLoad(FhGameId.FFX)]
 public sealed class DevDumpModule : FhModule
 {
@@ -20,6 +21,7 @@ public sealed class DevDumpModule : FhModule
 
     private MotionBankDump?    _motionDump;
     private ModelSkeletonDump? _skeletonDump;
+    private string             _effectCatalogPath = "";
 
     public DevDumpModule()
     {
@@ -32,6 +34,7 @@ public sealed class DevDumpModule : FhModule
         string extract = Path.Join(mod_context.Paths.ModDir.FullName, "extract");
         _motionDump   = new MotionBankDump(_logger, Path.Join(extract, "motion"));
         _skeletonDump = new ModelSkeletonDump(_logger, _capture, _readback, Path.Join(extract, "skeletons"));
+        _effectCatalogPath = Path.Join(extract, "effects", "battle_effects.json");
         _channel.Open(_logger);
 
         RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
@@ -71,6 +74,7 @@ public sealed class DevDumpModule : FhModule
 
             if (!finished) return;
 
+            WriteEffectCatalog();
             _channel.Respond(DevDumpChannel.ResponseCode.Success);
         }
         catch (Exception ex)
@@ -92,5 +96,14 @@ public sealed class DevDumpModule : FhModule
         _skeletonDump!.Abandon();
         _channel.Respond(DevDumpChannel.ResponseCode.NotReady);
         return false;
+    }
+
+    private void WriteEffectCatalog()
+    {
+        var timer = Stopwatch.StartNew();
+        BattleEffectCatalog catalog = BattleEffectCatalogReader.Read();
+        BattleEffectCatalogWriter.Write(_effectCatalogPath, catalog);
+        _logger.Info($"[dev-dump] battle effect catalog: {catalog.Models.Count} models, {catalog.BattleCommon.Count} battle common numbers, {catalog.Unresolved.Count} unresolved, in {timer.ElapsedMilliseconds} ms");
+        foreach (string unresolved in catalog.Unresolved) _logger.Warning($"[dev-dump] battle effect catalog: {unresolved}");
     }
 }

@@ -96,7 +96,7 @@ namespace
             {
                 return SNew(STextBlock)
                     .Text(Entry.bDumped ? FText::AsNumber(Entry.Clips) : INVTEXT("not dumped"))
-                    .ToolTipText(Entry.bDumped ? FText() : INVTEXT("Mounted, but not in the last dump. Run Dump Actors while the game is open."));
+                    .ToolTipText(Entry.bDumped ? FText() : INVTEXT("Mounted, but not in the last dump. Run Dump FFX while the game is open."));
             }
             if (Column == MountedColumn) return MountToggle(Entry.Model.Path);
             if (Column == ReplacedColumn) return ReplaceToggle(Entry.Model.Path);

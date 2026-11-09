@@ -4,6 +4,8 @@
 
 #if WITH_EDITOR
 
+#include "GameFramework/Actor.h"
+
 class FFFXCatalogReplacements;
 class SWidget;
 
@@ -11,6 +13,15 @@ class SWidget;
 // checked one spawns on every actor of the model.
 namespace FFXReplacedByMenu
 {
+    struct FActorBlueprint
+    {
+        FText Name;
+        TSoftClassPtr<AActor> Class;
+    };
+
+    // Bot: Every actor Blueprint under /Game by name, read from the asset registry so none loads.
+    TArray<FActorBlueprint> ActorBlueprints();
+
     TSharedRef<SWidget> Make(const FString& ModelPath, TSharedRef<FFFXCatalogReplacements> Replacements);
 
     // Bot: The model's Blueprints by name, or None.

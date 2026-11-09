@@ -55,7 +55,7 @@ struct FFFXActorReplacement
 
 // Bot: An FFX field effect to replace in every room it appears in. FFX keeps drawing it natively; UE5
 // stops mirroring it and spawns Niagara or ReplacedBy wherever FFX runs it. Neither set: it is only hidden.
-USTRUCT()
+USTRUCT(BlueprintType)
 struct FFFXFieldEffectReplacement
 {
     GENERATED_BODY()
@@ -82,7 +82,7 @@ struct FFFXFieldEffectReplacement
 };
 
 // Bot: Who a spell's stand-in goes on.
-UENUM()
+UENUM(BlueprintType)
 enum class EFFXSpellPlaceOn : uint8
 {
     EachTarget UMETA(DisplayName = "Each Target", ToolTip = "One stand-in on every target of the cast."),
@@ -90,7 +90,7 @@ enum class EFFXSpellPlaceOn : uint8
 };
 
 // Bot: When in FFX's spell its stand-in appears.
-UENUM()
+UENUM(BlueprintType)
 enum class EFFXSpellStartAt : uint8
 {
     Hit       UMETA(ToolTip = "When FFX's spell hits its targets."),
@@ -100,7 +100,7 @@ enum class EFFXSpellStartAt : uint8
 // Bot: An FFX spell to replace whoever casts it. FFX keeps playing it natively (its damage and timing depend on
 // it); UE5 stops mirroring it and spawns Niagara or ReplacedBy on its targets or caster from its StartAt until
 // the cast ends. Neither set: it is only hidden.
-USTRUCT()
+USTRUCT(BlueprintType)
 struct FFFXSpellReplacement
 {
     GENERATED_BODY()
@@ -186,11 +186,11 @@ struct FFFXBattleEffectReplacement
 {
     GENERATED_BODY()
 
-    // Bot: A human label, e.g. "Enemy death".
+    // Bot: A human label, e.g. "Enemy death"; the FFX Effects tab names it after the row it was set on.
     UPROPERTY(EditAnywhere, Category = "FFX")
     FString Name;
 
-    // Bot: The effects it covers.
+    // Bot: The effects it covers; the FFX Effects tab's Every model rows list every model's here at once.
     UPROPERTY(EditAnywhere, Category = "FFX")
     TArray<FFFXBattleEffectRuleKey> Effects;
 

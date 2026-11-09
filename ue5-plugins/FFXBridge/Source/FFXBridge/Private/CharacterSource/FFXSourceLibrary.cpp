@@ -88,7 +88,7 @@ namespace
             }
             if (!Undumped.IsEmpty())
             {
-                Report.Errors.Add(FString::Printf(TEXT("mounted but not dumped yet; run Dump Actors: %s"), *FString::Join(Undumped, TEXT(", "))));
+                Report.Errors.Add(FString::Printf(TEXT("mounted but not dumped yet; run Dump FFX: %s"), *FString::Join(Undumped, TEXT(", "))));
             }
 
             Watch(Report);

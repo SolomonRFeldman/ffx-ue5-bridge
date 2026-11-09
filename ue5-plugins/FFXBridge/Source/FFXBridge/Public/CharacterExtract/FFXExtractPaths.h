@@ -28,12 +28,18 @@ namespace FFXExtractPaths
         return FPaths::GetBaseFilename(SkeletonFile).Replace(TEXT("_"), TEXT("/"));
     }
 
+    // Bot: The battle effect catalog Dump FFX writes (BattleEffectCatalogWriter.cs).
+    inline FString BattleEffectCatalog()
+    {
+        return FPaths::Combine(Directory(), TEXT("effects"), TEXT("battle_effects.json"));
+    }
+
     inline FString Motion()
     {
         return FPaths::Combine(Directory(), TEXT("motion"));
     }
 
-    // Bot: "0x{global motion id:X8}\t{name}" per line, written by Dump Actors with the clips.
+    // Bot: "0x{global motion id:X8}\t{name}" per line, written by Dump FFX with the clips.
     inline FString MotionNames()
     {
         return FPaths::Combine(Motion(), TEXT("motion_names.tsv"));

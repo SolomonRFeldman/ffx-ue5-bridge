@@ -379,8 +379,8 @@ Built 2026-11-01 (field suppression) and 2026-11-02 (field tier 1 spawning, spel
 replacement is global and keyed by definition; spell replacement is global and keyed by magic id. A rule
 either only hides the effect (stand-in art hand-placed in the room's level, as for static shapes) or names
 a Niagara system or actor class that UE5 spawns wherever a matching effect plays. Battle effects, from the
-battle common file or a model's own effect data, are built the same way; tier 2+ state is not. Stand-ins follow FFX's own scale; whether rules need a scale factor is
-deferred.
+battle common file or a model's own effect data, are built the same way; tier 2+ state is not. Stand-ins follow FFX's own scale, with
+no rule scale (settled): a modder sizes a stand-in against FFX's effect in the game.
 
 - **Definition table** (`tools/generate_field_effect_table.py` → `src/Effects/FfxFieldEffectDefinitions.g.cs`):
   each room's entries by FFX level name, mapped to definition keys, with each definition's kind label
@@ -459,7 +459,8 @@ deferred.
     sphere's pedestal with nothing placed by hand.
   - The save sphere's entries are authored at scale 0.1 (0.12 for the glow), so its stand-in is a
     tenth of its authored size. A stand-in sees FFX's per-entry scale, whose baseline differs per
-    definition; open whether rules need a scale factor.
+    definition (1290 of 2347 are not usually placed at 1). Settled: no rule scale and no
+    normalising; the modder sizes the asset against FFX's effect and knows FFX's scale applies.
 - **Measured, spells** (harness, 2026-11-02, bsil05 battle): Yuna's Fira (magic 82) with the stock
   `SimpleExplosion`: the stand-in spawned on chr 20 (the targeted monster) at Hit and retired ~2 s later
   at the cast's end; FFX's Fira was gone from UE5. Untested: multi-target spells,
@@ -471,10 +472,65 @@ deferred.
     only the first). The mod hides the effect when any enabled rule lists one, and UE5 spawns every such rule's
     stand-in, once per rule. Keys are `Source << 16 | Role << 12 | EffNo`, source 0xFFFF battle common
     (`BattleEffectKey.cs`, `FFXBattleEffectKey.h`).
+  - **Every model is a tab macro** (the wildcard in the map becomes a UI macro): an Every model
+    row (Hit, Trail, bound effects 4-7) lists that role or number on every model with a row for it, so ticking a
+    stand-in there writes all their keys into one rule. A model's row sets only its own key: ticking adds it to the
+    enabled rule of its every-model row spawning that stand-in, else a new rule (`FFXBattleEffectRuleEdits`). A model
+    missing from the catalog when the row was set is not covered until it is set again.
   - **Roles:** Trail when the root's owner key's top byte is 0x30 (`FUN_007fc9b0` starts trails with
     `((serial + 0x300000) << 8) + chr`); Hit when effNo equals the drawing chr's `+0xE0E` (its hit number, 8
     unless its battle script sets property 170). Death (battle common, chr `+0xE10/+0xE11`, property 226) is
     not a role yet.
+  - **Catalog (Dump FFX):** `extract/effects/battle_effects.json`, read by the FFX Effects tab. Every
+    model's Hit, Trail and bound effects 4-7; every weapon look (a model with a `battle/wep/wNNNN.bin`) named
+    from kernel `w_name` through `MsWeaponName`, grouped by owner; every monster named from kernel
+    monster1-3 (`FUN_007844c0` loads them into `0x0112CA6C/70/74`, element = MonStats), under its own model,
+    with what its battle script plays (linear atel decode of its `battle/mon` file's section 1: own-effect
+    calls 0x7017/0x7062/0x7082, hit property 170, death 226, battle common 0x70E5/0x70E6); every number of
+    each weapon look's and monster model's effect data that does something; battle common numbers named from
+    FFX's status aura tables (`0xC423E8` permanent, `0xC42420` extra, `0xC42464` temporal: normal,
+    underwater, 0, flags), the numbers its code plays, and the rest of its own table (CD module 0x0D file 7,
+    loaded whole by `FUN_0079e6a0`); every aeon (battle chr 8-17) under its own model, named by
+    `TOGetSaveChrName`; and what each encounter's (`battle/btl`) script plays on its monsters (0x70D3/0x70D4)
+    or from battle common. Party models (`chr/pc`) have no effect data of their own, so the party's bound
+    effects are their weapon look's numbers 4-7. The tab adds effects seen playing
+    (`Saved/FFXBridge/SeenBattleEffects.json`).
+  - **Battle characters 7-17 (Seymour, the aeons):** model `DAT_00c423a0[chr]` (`FUN_0079a440`: chr 0-7 ->
+    party models 1-8, chr 8-17 -> 0x3001-0x3004, 0x3006-0x300B). `FUN_00784120` loads CD module 0x28's file
+    (party, from the weapon) or module 0x2B's file chr - 7 as "wep_data"; `FUN_00784000` sets chr+0x4C to its
+    section 2 when it has one, otherwise `FUN_00793670` sets the model's own effect data. Module 0x2B's file
+    0 is `battle/wep/w0071` (measured 2026-11-07), the only one of w0071, w0081 ... w0171 with a section 2 (24
+    numbers), so the aeons play from their `chr/sum` models and Seymour from w0071, while the mod keys him by
+    his equipped weapon's model (unresolved). These files are not weapon looks: armour in kernel `w_name`
+    names model 0x4047 too, which once filed w0071 under Yuna's rings. Measured: the aeons' tables (s002:
+    118 numbers, s004: 164) all end at once except 4 and 8 (the Magus sisters: 8 only); their attacks are
+    spells, outside this catalog.
+  - **Encounters (`battle/btl/NAME/NAME.bin`):** section 0 is the atel script chunk, section 2 the monster
+    list: u16 monster ids (0x1000 | index) from +0x0C to the section's end (8 slots, 4 in a few), 0xFFFF
+    empty. Battle characters 0x14-0x1B are the slots in that order; a target 0x1000 | n means every monster
+    with that id (`FUN_00794330`). Offline: 0x70D3 (20, 0, 12/13) in kino02_00, kino03_10 (Sinspawn Gui, 17
+    numbers) and zzzz02_80 (Ultima Buster, 17), and 0x70E6 battle common 59 in system_01; no constant hit or
+    death sets.
+  - **A monster's model is its own number:** `FUN_0079a440` sets chr+4 (the model `FUN_007839b0` loads)
+    to `0x1000 | index`; MonStats `model_idx` only goes to chr+8 (`FUN_0079b4f0`). Of the 48 monsters whose
+    scripts play own numbers, 47 fit their own model's table and 43 their stats model's. Monsters with no
+    `chr/mon/mNNN` of their own (m000, m201, m203-206, m275, and m347-360, whose stats name the aeon model
+    0x300B) are listed unresolved, and so are m329 Zu, m330 Sand Worm and m333 Bashura, whose own models
+    have no effect data while their scripts play numbers (their stats name the originals' models; where
+    their effects play from is open). Confirmed live: a Dingo (m009, stats 0x100A) plays its glow as model
+    0x1009.
+  - A monster model's effect data is its `.chr`'s CHRDATA section 10 to the file's end (`FUN_00825ee0`
+    reads `+0x60`; `FUN_00825760` copies it as `[name]EffectData`; `FUN_00793670` sets it as chr+0x4C via
+    the actor's model block); a weapon's is its `battle/wep` file's second section (`FUN_00784000`).
+  - **Effect data numbers (OEF2):** header at `file + file[0xF]` (`FUN_007e3e30` -> `FUN_007e3b70`
+    relocates); header +0x04 the group table, +0x42 its count. `FUN_007fd7f0(file, group, effNo, owner)`
+    reads group `g`'s table (`FUN_007e3810(file, 1, g)`), then self-relative i32 entry `effNo`. Own numbers
+    are always group 0 (script calls 0x7017 kind 7, 0x7062 kind 8, 0x7082 kind 1, 0x70D3/0x70D4 the same on a
+    target: `FUN_0079eb10` -> `FUN_007fc2e0`). The table ends where its first program starts: 12 numbers
+    for most models, 16 or more for monsters with own attacks (m118: 16). A program whose first word's
+    opcode (`word & 0x1FF`, handlers at `0xC48EC8`) is 0x00 (frees the unit, `FUN_0080c3f0`) or 0x7F
+    (reports done, then frees, `FUN_0080c490`) does nothing and is left out. Atel call table: `0xC42628`,
+    16 bytes per call id `0x7000 + i`, handler at +0xC.
   - Mod: `BattleEffectTracker` hooks the ET root spawn (`FUN_007fd7f0`) and labels every root with its
     `BattleEffectKey` (source, effNo) and an instance number. The source is the battle common file, or the
     model whose own effect data the file is: party members' are found only at battle Chr +0x4C (with
@@ -545,13 +601,43 @@ deferred.
       Harness 2026-11-08, bsil05: m009 height 11 width 6 size 0.61; m028 (bird) height 24 size 1.33 flying hover -26;
       Yuna height 16.5 size 0.92; ground 1 everywhere there. Every effect seen was copy 0 of 1: no multi-target
       battle effect was played, so more than one copy is not yet seen live.
+    - **Static walk of the effect programs (2026-11-08):** every handler at 0xC48EC8 read for its length and
+      branches (`EffectInstructions`: modes in the word's top nibble, packed operands per set bit of 0xF000 for
+      0x0A-0x17/0xD6-0xE0, flag ops 05/2E/2F/3E, threads 26/80, children 32/83/5D, call 03 with one return slot per
+      thread at unit+0x20, ground table D4; a mode a handler doesn't handle returns its own pc unyielded, a hang, so
+      it is read as broken data). `EffectProgramWalker` follows every reachable instruction from a number's start;
+      offline (scratch Python and the C# port agree) every monster model, weapon file and battle common decodes
+      with no unknown instruction. Copies per target (op 0x5D mode 0) only in monsters' own attacks: Ultima Weapon
+      m099 8, Omega Weapon m100 8, Evrae m119 14 and 15, Sanctuary Keeper m128 9, Spectral Keeper m129 13, Braska's
+      Final Aeon m132 8, Sin's fins m136/m137 8, Iron Giant m181 12, Gemini m182-m184 12, Nemesis m276 8, Th'uban
+      m282 9, Ironclad m310 12. None in battle common or weapon files, and spells are magic DLLs, so a party
+      member's multi-target command never makes copies. Op 0xD4 (ground) appears only in the system file et_ffx.
+      The catalog marks these (`drawsPerTarget`, catalog version 2; the FFX Effects tab says "A copy on each
+      target"). Battle common is `effect/et_battle/et_battle.bin` (CD module 0x0D file 7, global 7805); its table
+      has unused (0) entries between used numbers, which the table reader had taken for its end at 39: it now runs
+      to 0x4D (78 numbers, 69 do something).
+    - **Which attack plays them (static, 2026-11-08):** own numbers start only from battle scripts (0x7017/0x7062/
+      0x7082/0x70D3/0x70D4 all reach `FUN_0079eb10`, the only `FUN_007fc2e0` caller that passes chr+0x4C) or as the
+      hit. The hit is chr+0xE0E, property 170 (0xAA; `FUN_007b4b70` case 0xAA), 8 from `FUN_0079c110`; a command
+      with no spell file (`anim_1`/`anim_2` 0) plays as its user's motion and its hit frame (`FUN_007b7680`) starts
+      the hit on each target. Scripts use commands through 0x700B, 0x705A, 0x7117 (`FUN_007ac9c0`) and 0x7037
+      (`FUN_007ac840`), command id last; monster commands are monmagic1 0x4000+ / monmagic2 0x6000+ (`MsGetComData`
+      kinds 4/6, tables at 0x0112A930/34). So: the Weapons', Nemesis' and the Fins' 8 and Iron Giant's, Gemini's
+      (m182/m184; their scripts set the hit to 12 at start) and Ironclad's 12 are their physical attacks' hits
+      (Attack; Ram, Smack; Attack, Reaper; Reppageki, Bushinzan). Sanctuary Keeper 9, Th'uban 9, Spectral Keeper 13
+      and Evrae 14 are played by script 0's entries, which test no command (likely run from the attack's motion;
+      not traced). Not explained: Evrae 15, Gemini m183 12 (its script uses no command), and which attack lands
+      Braska's Final Aeon's 8 (its script sets it, but the commands it uses directly deal no damage). The catalog
+      lists a monster whose attacks land a hit as "m182 Gemini (Attack, Reaper)" on its hit entries (the tab's
+      tooltip, so the filter finds an attack by name), and adds hit 8 (`DefaultHit`) for monsters whose script uses
+      such attacks and sets no hit.
     - Sample stand-in `AFFXHitBurstStandIn` (Replaced By): on each hit fires `Burst` (default UE's
       DirectionalBurst template) at the target's Battle Effect Centre, local +Z away from the attacker, with
       Int `FFXHitDamage`. Harness 2026-11-08, bsil05, a temporary every-model Hit rule: Yuna's and Tidus's
       hits each spawned it on the right monster with the hit's damage; DirectionalBurst follows its
       component's rotation (upright and flipped test bursts sprayed up and down); the burst
       came out of the monster's back.
-    - `FFFXBattleEffectReplacement`, `EFFXBattleEffectSource` and `EFFXModelPoint` are BlueprintType, so
+    - Every effect rule struct and its enums are BlueprintType (field, spell and battle effect rules), so
       editor Python can edit rules; the map class isn't, so Python uses the C++ property names
       (`m.set_editor_property("BattleEffectReplacements", rules)`, which publishes through
       PostEditChangeProperty).
@@ -592,21 +678,27 @@ an item when it has been seen working live.
     (blocked by the `loadPCluster` failure below).
   - The waterfall mist (programs 1/2/6/9) as a rule.
 - Spells:
-  - Changing a rule's Anchor while the editor plays: the next cast uses the new point.
-  - A target shown by a UE5 actor: the error is logged once and the stand-in sits at FFX's point.
-  - A multi-target spell: one stand-in per target.
-  - A monster casting a replaced spell.
-  - Place On Caster with Start At Hit (Caster with Cast Start is seen working).
-  - Turning a rule off mid-cast retires its stand-in.
   - Whether a replaced spell's non-VFX parts (screen flashes, lighting) still show in UE5.
 - Battle effects:
-  - A status aura (Protect, Shell, Poison) as a rule: a long-lived effect that follows its character.
-  - A battle common effect on a party member, and one whose units draw on more than one character.
-  - Turning a rule off while its effect plays retires the stand-in.
-  - Lulu's (`chr/pc/c006`) and the other party members' attack effNos: assumed 8 and 9 like Tidus's and
-    Yuna's.
-  - A monster's glow (effNo 4 of its own file) as a rule, and a monster's attack on the party.
+  - A battle common effect whose units draw on more than one character.
+  - The other party members' attack effNos (Tidus, Yuna and Lulu are seen).
   - A replaced spell's caster or target whose own file effects play alongside it.
+  - More than one copy per target (a monster's own multi-target attack, e.g. Ultima Weapon).
+
+Seen working (harness 2026-11-09, bsil05_a battles, temporary rules added from editor Python, logs in the editor's
+`FinalFantasyX.log`, captures `20261109-0418*`/`0421*`):
+- Spells: NulShock (magic 140) put one stand-in on each of its three targets and retired all three at the
+  cast's end; Tidus (a UE5 actor) logged the no-point-mapping error once. The Water Flan (chr 21) casting Water
+  (magic 80) on Lulu spawned on her. Scan (magic 20) with Place On Caster, Start At Hit, Anchor Head spawned on
+  Yuna at Head; turning the rule off mid-cast retired it; re-enabling it with Anchor Right Foot respawned the
+  running cast at Right Foot, and the next cast used Right Foot.
+- Battle effects: every model effNo 4 (the glow) spawned on m028 and m016; turning the rule off retired both
+  (measured with every model as a rule key, before it became a tab macro).
+  NulShock leaves battle common effNo 18 on each party member for as long as the status lasts: a rule added
+  mid-battle spawned on all three at once and they retired at the battle's end. Battle common effNo 30 is the
+  cast start glow on the caster. Lulu's attack (`chr/wep/w056`) plays only effNo 8 on the target, no trail.
+  A monster's physical attack on the party was dropped from the tally (it takes the same hit path
+  as the party's). The Dingo and Water Flan attacked Tidus and missed, and a miss plays no hit effect.
 
 ## PoC findings
 

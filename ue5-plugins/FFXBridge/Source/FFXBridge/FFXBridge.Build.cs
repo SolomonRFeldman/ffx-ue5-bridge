@@ -46,6 +46,7 @@ public class FFXBridge : ModuleRules
                 "ContentBrowser",
                 "DirectoryWatcher",
                 "IKRigEditor",
+                "Json",
                 "MaterialEditor",
                 "NiagaraEditor",
                 "PropertyEditor",

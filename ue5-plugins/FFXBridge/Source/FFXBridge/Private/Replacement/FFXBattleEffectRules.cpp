@@ -1,5 +1,37 @@
 #include "Replacement/FFXBattleEffectRules.h"
 
+#include "Replacement/FFXEffectRuleEdits.h"
+
+namespace
+{
+    int32 RowOf(const FFFXBattleEffectRuleKey& Key)
+    {
+        int32 Packed;
+        return FFXBattleEffectKey::TryPack(Key, Packed) ? FFXBattleEffectKey::EveryModelRowOf(Packed) : INDEX_NONE;
+    }
+
+    struct FBattleEffectRulePolicy
+    {
+        using FRule  = FFFXBattleEffectReplacement;
+        using FKey   = FFFXBattleEffectRuleKey;
+        using FGroup = int32;
+
+        static TArray<FKey>& Keys(FRule& Rule) { return Rule.Effects; }
+        static const TArray<FKey>& Keys(const FRule& Rule) { return Rule.Effects; }
+
+        static bool IsInGroup(const FRule& Rule, int32 Row)
+        {
+            return Rule.Effects.ContainsByPredicate([Row](const FKey& Key) { return RowOf(Key) == Row; });
+        }
+
+        static void Init(FRule& Rule, int32, const FString& Name) { Rule.Name = Name; }
+    };
+
+    using FEdits = TFFXEffectRuleEdits<FBattleEffectRulePolicy>;
+
+    int32 RowOf(const TArray<FFFXBattleEffectRuleKey>& Effects) { return Effects.IsEmpty() ? INDEX_NONE : RowOf(Effects[0]); }
+}
+
 FFFXBattleEffectRules FFFXBattleEffectRules::Of(const UFFXReplacementMap& Map)
 {
     FFFXBattleEffectRules Rules;
@@ -28,4 +60,27 @@ FFFXBattleEffectRules FFFXBattleEffectRules::Of(const UFFXReplacementMap& Map)
         }
     }
     return Rules;
+}
+
+void FFXBattleEffectRuleEdits::Join(TArray<FFFXBattleEffectReplacement>& Rules, const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                                    const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
+{
+    FEdits::Join(Rules, RowOf(Effects), Effects, Name, Niagara, ReplacedBy);
+}
+
+bool FFXBattleEffectRuleEdits::AddStandIn(TArray<FFFXBattleEffectReplacement>& Rules, const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                                          const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
+{
+    return FEdits::AddStandIn(Rules, RowOf(Effects), Effects, Name, Niagara, ReplacedBy);
+}
+
+bool FFXBattleEffectRuleEdits::RemoveStandIn(TArray<FFFXBattleEffectReplacement>& Rules, const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                                             const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
+{
+    return FEdits::RemoveStandIn(Rules, RowOf(Effects), Effects, Name, Niagara, ReplacedBy);
+}
+
+bool FFXBattleEffectRuleEdits::Take(TArray<FFFXBattleEffectReplacement>& Rules, const TArray<FFFXBattleEffectRuleKey>& Effects)
+{
+    return FEdits::Take(Rules, Effects);
 }

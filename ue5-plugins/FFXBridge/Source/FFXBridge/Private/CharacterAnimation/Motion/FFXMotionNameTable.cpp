@@ -7,7 +7,7 @@ bool FFFXMotionNameTable::Load(const FString& Path, FString& Error)
     TArray<FString> Lines;
     if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
     {
-        Error = FString::Printf(TEXT("cannot read %s; run Dump Actors while the game is open"), *Path);
+        Error = FString::Printf(TEXT("cannot read %s; run Dump FFX while the game is open"), *Path);
         return false;
     }
 

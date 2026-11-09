@@ -204,6 +204,46 @@ void UFFXReplacementSubsystem::SetActorReplacementsEnabled(const FString& Model,
     Publish();
 }
 
+void UFFXReplacementSubsystem::SetBattleEffects(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                                                const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
+{
+    UFFXReplacementMap* Target = GetOrCreateMap();
+    if (!Target) return;
+
+    FFXBattleEffectRuleEdits::Join(Target->BattleEffectReplacements, Effects, Name, Niagara, ReplacedBy);
+    SaveMap();
+    Publish();
+}
+
+void UFFXReplacementSubsystem::AddBattleEffectStandIn(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                                                      const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
+{
+    UFFXReplacementMap* Target = GetOrCreateMap();
+    if (!Target || !FFXBattleEffectRuleEdits::AddStandIn(Target->BattleEffectReplacements, Effects, Name, Niagara, ReplacedBy)) return;
+
+    SaveMap();
+    Publish();
+}
+
+void UFFXReplacementSubsystem::RemoveBattleEffectStandIn(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
+                                                         const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
+{
+    UFFXReplacementMap* Target = GetMap();
+    if (!Target || !FFXBattleEffectRuleEdits::RemoveStandIn(Target->BattleEffectReplacements, Effects, Name, Niagara, ReplacedBy)) return;
+
+    SaveMap();
+    Publish();
+}
+
+void UFFXReplacementSubsystem::RemoveBattleEffects(const TArray<FFFXBattleEffectRuleKey>& Effects)
+{
+    UFFXReplacementMap* Target = GetMap();
+    if (!Target || !FFXBattleEffectRuleEdits::Take(Target->BattleEffectReplacements, Effects)) return;
+
+    SaveMap();
+    Publish();
+}
+
 void UFFXReplacementSubsystem::AddActorReplacedBy(const FString& Model, const TSoftClassPtr<AActor>& ReplacedBy)
 {
     UFFXReplacementMap* Target = GetOrCreateMap();
