@@ -20,13 +20,13 @@ internal sealed class ShareEncoder(Ffmpeg ffmpeg)
 {
     public const long LimitBytes = 20_000_000;
 
-    // Bot: SVT-AV1's capped CRF overshoots its max bitrate by up to ~30% on short, detailed clips, so the first try aims
-    // low and a clip still over the limit is encoded once more with the cap scaled down by what it overshot.
-    private const double FirstTryShare = 0.75;
-    private const double RetryShare    = 0.9;
+    // Bot: SVT-AV1's capped CRF overshoots its max bitrate by up to ~30% on short, detailed clips: a clip over the limit
+    // is encoded once more with the cap scaled down by what it overshot.
+    private const double FirstTryShare = 0.9;
+    private const double RetryShare    = 0.85;
     private const int    CeilingKbps   = 12_000;
     private const int    Crf           = 30;
-    private const int    Preset        = 8;
+    private const int    Preset        = 6;
     private const int    CutFps        = 60;
 
     // Bot: Frames keep their recorded times, so stalls stay gaps. A window that stopped changing sent no frames after,
