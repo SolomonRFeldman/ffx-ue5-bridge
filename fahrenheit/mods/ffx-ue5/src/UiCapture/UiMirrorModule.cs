@@ -14,8 +14,6 @@ public sealed unsafe class UiMirrorModule : FhModule
     private readonly UiDrawFilter _filter;
     private readonly UiMirrorRenderer _uiMirror;
 
-    private ID3D11DeviceContext* _lastDeviceContext;
-
     public UiMirrorModule()
     {
         _filter   = new UiDrawFilter(_logger);
@@ -24,7 +22,6 @@ public sealed unsafe class UiMirrorModule : FhModule
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        FhApi.Events.Common.Rendering.PresentCalled.subscribe(on_present_called);
         FhApi.Events.Common.Rendering.DrawIndexed.subscribe(on_draw_indexed);
         FhApi.Events.Common.Rendering.Draw.subscribe(on_draw);
         FhApi.Events.Common.Rendering.TextureCreated.subscribe(on_texture_created);
@@ -38,20 +35,7 @@ public sealed unsafe class UiMirrorModule : FhModule
 
     private void on_pixel_shader_created(PixelShaderCreatedEventArgs e) => _filter.OnPixelShaderCreated(e);
 
-    private void on_draw_indexed(UiDrawIndexedEventArgs e)
-    {
-        _lastDeviceContext = (ID3D11DeviceContext*)e.DeviceContext;
-        _uiMirror.OnDrawIndexed(e);
-    }
+    private void on_draw_indexed(UiDrawIndexedEventArgs e) => _uiMirror.OnDrawIndexed(e);
 
-    private void on_draw(DrawEventArgs e)
-    {
-        _lastDeviceContext = (ID3D11DeviceContext*)e.DeviceContext;
-        _uiMirror.OnDraw(e);
-    }
-
-    private void on_present_called(PresentCalledEventArgs e)
-    {
-        _uiMirror.Publish(_lastDeviceContext);
-    }
+    private void on_draw(DrawEventArgs e) => _uiMirror.OnDraw(e);
 }

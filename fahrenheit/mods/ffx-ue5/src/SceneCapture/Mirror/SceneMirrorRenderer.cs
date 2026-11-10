@@ -9,11 +9,17 @@ namespace FfxUe5;
 // displays, so a draw left unreplayed is a draw the player never sees.
 internal sealed unsafe class SceneMirrorRenderer
 {
+    private readonly FhLogger _logger;
     private readonly SceneMirrorTarget _target;
 
     private bool _isReplaying;
+    private int _framesDrawnForAnother;
 
-    public SceneMirrorRenderer(FhLogger logger) => _target = new SceneMirrorTarget(logger);
+    public SceneMirrorRenderer(FhLogger logger)
+    {
+        _logger = logger;
+        _target = new SceneMirrorTarget(logger);
+    }
 
     public bool IsReplaying => _isReplaying;
 
@@ -35,14 +41,15 @@ internal sealed unsafe class SceneMirrorRenderer
     {
         if (!TryGetTargetSize(gameRenderTargetView, out uint width, out uint height)) return;
         if (!_target.EnsureCreated(deviceContext, width, height)) return;
+        if (!MirrorFrame.TryGetSlot(out int slot)) return;
 
-        _target.ClearOnce(deviceContext);
+        _target.ClearOnce(deviceContext, slot);
 
         _isReplaying = true;
         try
         {
             using var borrowed = MirrorDrawScope.Capture(deviceContext);
-            borrowed.BindMirror(_target.RenderTargetView, _target.DepthStencilView, null);
+            borrowed.BindMirror(_target.RenderTargetView(slot), _target.DepthStencilView, null);
 
             FhCall.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
                 .fnptr!(deviceContext, indexCount, startIndexLocation, baseVertexLocation);
@@ -53,13 +60,15 @@ internal sealed unsafe class SceneMirrorRenderer
         }
     }
 
-    public void Publish(ID3D11DeviceContext* deviceContext, uint frameId)
+    public void Publish(ID3D11DeviceContext* deviceContext, uint frameId, bool stepped)
     {
-        _target.ClearOnce(deviceContext);
-        _target.Publish(deviceContext, frameId);
+        MirrorFrameEnd end = MirrorFrame.Close(deviceContext, frameId, stepped);
+        if (end == MirrorFrameEnd.DrawnForAnotherFrame && ++_framesDrawnForAnother % 30 == 1)
+        {
+            _logger.Warning(
+                $"[scene-mirror] frame {frameId} was drawn into another frame's slot; not published ({_framesDrawnForAnother} so far)");
+        }
     }
-
-    public void Discard() => _target.Discard();
 
     private static bool TryGetTargetSize(nint renderTargetView, out uint width, out uint height)
     {

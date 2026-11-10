@@ -34,6 +34,9 @@ internal static class FrameSequence
         Volatile.Write(ref _current, frameId);
     }
 
+    // Bot: Render thread, while drawing: the frame its Present will take, if a step is behind it.
+    public static bool TryPeekUnpresented(out uint frameId) => _unpresented.TryPeek(out frameId);
+
     // Bot: Render thread, at Present. A Present with no step behind it (FFX makes a few at boot and loads) has no frame
     // of its own: stepped is false and it carries the last frame's number.
     public static uint TakeForPresent(out bool stepped)

@@ -73,34 +73,21 @@ internal sealed unsafe class UiMirrorRenderer
         }
     }
 
-    // Published every frame, including empty ones: skipping the publish leaves the previous frame's
-    // UI in the shared texture.
-    public void Publish(ID3D11DeviceContext* deviceContext)
-    {
-        if (deviceContext == null) return;
-
-        PublishTarget(deviceContext, _underFadeTarget);
-        PublishTarget(deviceContext, _overFadeTarget);
-    }
-
-    private static void PublishTarget(ID3D11DeviceContext* deviceContext, UiMirrorRenderTarget target)
-    {
-        if (!target.EnsureCreated(deviceContext)) return;
-
-        target.ClearOnce(deviceContext);
-        target.Publish(deviceContext);
-    }
+    // Bot: Both at the first UI draw, so UE5 has the over-fade ring open before FFX first draws over a fade.
+    private bool EnsureTargetsCreated(ID3D11DeviceContext* deviceContext)
+        => _underFadeTarget.EnsureCreated(deviceContext) && _overFadeTarget.EnsureCreated(deviceContext);
 
     // Reissues the draw with the game's colour blending intact; only alpha is varied.
     private void MirrorDraw(ID3D11DeviceContext* deviceContext, UiMirrorRenderTarget target, in MirroredDraw draw)
     {
-        if (!target.EnsureCreated(deviceContext)) return;
+        if (!EnsureTargetsCreated(deviceContext)) return;
+        if (!MirrorFrame.TryGetSlot(out int slot)) return;
 
-        target.ClearOnce(deviceContext);
+        target.ClearOnce(deviceContext, slot);
 
         using var borrowed = MirrorDrawScope.Capture(deviceContext);
 
-        borrowed.BindMirror(target.RenderTargetView, target.DepthStencilView,
+        borrowed.BindMirror(target.RenderTargetView(slot), target.DepthStencilView,
                             _blendStates.GetOrCreate(target.Device, borrowed.GameBlendState));
         Reissue(deviceContext, draw);
     }

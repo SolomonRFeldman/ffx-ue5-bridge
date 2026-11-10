@@ -7,7 +7,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: A shared timeline fence whose value is the newest frameId whose ring copies have completed on the
+// Bot: A shared timeline fence whose value is the newest frameId whose ring slot has completed on the
 // GPU, so UE5 never consumes a frame whose pixels are not provably in their slot.
 internal sealed unsafe class MirrorFrameFence
 {
@@ -21,9 +21,10 @@ internal sealed unsafe class MirrorFrameFence
     private const uint GenericAllAccess = 0x10000000;
 
     // Bot: A shared fence reads UINT64_MAX for good once a process that opened it dies mid-use, as the editor does
-    // when it's killed. The name can't be reused until UE5 lets go of the dead one, so recreating retries.
-    private const ulong DeadFenceValue        = ulong.MaxValue;
-    private const int   RecreateRetryInterval = 1000;
+    // when it's killed. The name can't be reused until UE5 lets go of the dead one, so creating it retries on an
+    // interval.
+    private const ulong DeadFenceValue      = ulong.MaxValue;
+    private const int   CreateRetryInterval = 1000;
 
     private readonly FhLogger _logger;
 
@@ -31,12 +32,12 @@ internal sealed unsafe class MirrorFrameFence
     private nint _fence;
     private nint _sharedHandle;
     private nint _context4;
-    private int  _nextRecreateTick;
+    private int  _nextCreateTick;
 
     public MirrorFrameFence(FhLogger logger)
     {
-        _logger           = logger;
-        _nextRecreateTick = Environment.TickCount;
+        _logger         = logger;
+        _nextCreateTick = Environment.TickCount;
     }
 
     public bool EnsureCreated(ID3D11Device* device)
@@ -45,7 +46,7 @@ internal sealed unsafe class MirrorFrameFence
         if (device == null) return false;
 
         _device = (nint)device;
-        return TryCreate();
+        return TryCreateWhenDue();
     }
 
     public void Signal(ID3D11DeviceContext* deviceContext, uint frameId)
@@ -53,11 +54,11 @@ internal sealed unsafe class MirrorFrameFence
         if (deviceContext == null) return;
         if (_fence != 0 && CompletedValue() == DeadFenceValue)
         {
-            _logger.Warning("[scene-mirror] the shared fence died with a process that had it open; sharing a new one");
+            _logger.Warning("[mirror-fence] the shared fence died with a process that had it open; sharing a new one");
             ReleaseFence();
-            _nextRecreateTick = Environment.TickCount;
+            _nextCreateTick = Environment.TickCount;
         }
-        if (_fence == 0 && !TryRecreate()) return;
+        if (_fence == 0 && !TryCreateWhenDue()) return;
 
         if (_context4 == 0)
         {
@@ -75,11 +76,11 @@ internal sealed unsafe class MirrorFrameFence
 
     private ulong CompletedValue() => FfxD3D11Calls.D3D11_ID3D11Fence_GetCompletedValue(_fence).fnptr!(_fence);
 
-    private bool TryRecreate()
+    private bool TryCreateWhenDue()
     {
-        if (_device == 0 || unchecked(Environment.TickCount - _nextRecreateTick) < 0) return false;
+        if (_device == 0 || unchecked(Environment.TickCount - _nextCreateTick) < 0) return false;
 
-        _nextRecreateTick = unchecked(Environment.TickCount + RecreateRetryInterval);
+        _nextCreateTick = unchecked(Environment.TickCount + CreateRetryInterval);
         return TryCreate();
     }
 
@@ -96,7 +97,7 @@ internal sealed unsafe class MirrorFrameFence
                 .fnptr!((nint)device5, 0, FenceFlagShared, &fenceIid, &fence);
             if (hr != HRESULT.S_OK || fence == null)
             {
-                _logger.Warning($"[scene-mirror] CreateFence failed: 0x{(uint)hr:X8}");
+                _logger.Warning($"[mirror-fence] CreateFence failed: 0x{(uint)hr:X8}");
                 return false;
             }
             _fence = (nint)fence;
@@ -109,13 +110,13 @@ internal sealed unsafe class MirrorFrameFence
             }
             if (hr != HRESULT.S_OK || exported == 0)
             {
-                _logger.Warning($"[scene-mirror] fence CreateSharedHandle failed: 0x{(uint)hr:X8}");
+                _logger.Warning($"[mirror-fence] fence CreateSharedHandle failed: 0x{(uint)hr:X8}");
                 ReleaseFence();
                 return false;
             }
             _sharedHandle = exported;
 
-            _logger.Info($"[scene-mirror] completion fence shared as '{SharedName}'");
+            _logger.Info($"[mirror-fence] completion fence shared as '{SharedName}'");
             return true;
         }
         finally
@@ -130,7 +131,7 @@ internal sealed unsafe class MirrorFrameFence
         int hr = FfxD3D11Calls.ComQueryInterface(unknown).fnptr!(unknown, &iid, &result);
         if (hr >= 0 && result != null) return result;
 
-        _logger.Warning($"[scene-mirror] {name} unavailable (0x{(uint)hr:X8}); the mirror layer cannot publish");
+        _logger.Warning($"[mirror-fence] {name} unavailable (0x{(uint)hr:X8}); the mirror layer cannot publish");
         return null;
     }
 

@@ -32,8 +32,6 @@ public:
         Nanite::FMaterialAudit& NaniteMaterials, bool bCreateNanite) override;
 
 private:
-    static constexpr int32 MirrorSlotCount = 8;
-
     bool EnsureMaterial();
     bool EnsureTextures();
 

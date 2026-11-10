@@ -11,6 +11,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "SceneCapture/FFXExposureMask.h"
+#include "SceneCapture/FFXMirrorRing.h"
 #include "SceneViewExtension.h"
 #include "StaticMeshSceneProxy.h"
 #include "SceneCapture/FFXSceneTextureLibrary.h"
@@ -115,14 +116,14 @@ bool UFFXSceneMirrorQuad::EnsureMaterial()
 
 bool UFFXSceneMirrorQuad::EnsureTextures()
 {
-    if (ColourTextures.Num() == MirrorSlotCount && DepthTextures.Num() == MirrorSlotCount)
+    if (ColourTextures.Num() == FFXMirrorRing::SlotCount && DepthTextures.Num() == FFXMirrorRing::SlotCount)
     {
         return true;
     }
 
     TArray<TObjectPtr<UFFXMirrorTexture>> Colour;
     TArray<TObjectPtr<UFFXMirrorTexture>> Depth;
-    for (int32 Slot = 0; Slot < MirrorSlotCount; ++Slot)
+    for (int32 Slot = 0; Slot < FFXMirrorRing::SlotCount; ++Slot)
     {
         UFFXMirrorTexture* SlotColour = FFXSceneTextureLibrary::OpenSharedTextureByName(
             FString::Printf(TEXT("%s%d"), ColourSharedNameBase, Slot), this);
@@ -139,7 +140,7 @@ bool UFFXSceneMirrorQuad::EnsureTextures()
     ColourTextures = MoveTemp(Colour);
     DepthTextures  = MoveTemp(Depth);
 
-    UE_LOG(LogTemp, Log, TEXT("FFXBridge: [mirror-quad] %d shared ring slots bound"), MirrorSlotCount);
+    UE_LOG(LogTemp, Log, TEXT("FFXBridge: [mirror-quad] %d shared ring slots bound"), FFXMirrorRing::SlotCount);
     return true;
 }
 
@@ -215,7 +216,7 @@ void UFFXSceneMirrorQuad::TickComponent(
         return;
     }
 
-    const int32 Slot = static_cast<int32>(BridgeComponent->GetFrameId() % MirrorSlotCount);
+    const int32 Slot = FFXMirrorRing::SlotOf(BridgeComponent->GetFrameId());
     MirrorMaterial->SetTextureParameterValue(TEXT("MirrorColour"), ColourTextures[Slot]);
     MirrorMaterial->SetTextureParameterValue(TEXT("MirrorDepth"), DepthTextures[Slot]);
 

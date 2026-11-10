@@ -1,11 +1,22 @@
 #include "UiCapture/FFXBridgeHud.h"
 #include "Engine/Canvas.h"
+#include "FFXBridgeComponent.h"
+#include "SceneCapture/FFXMirrorRing.h"
+
+namespace
+{
+    const TCHAR* UnderFadeSharedNameBase = TEXT("FFX_UE5_UIMirrorUnderFade");
+    const TCHAR* OverFadeSharedNameBase  = TEXT("FFX_UE5_UIMirrorOverFade");
+
+    constexpr uint32 MirrorWidth  = 2560;
+    constexpr uint32 MirrorHeight = 1440;
+}
 
 void AFFXBridgeHud::DrawHUD()
 {
     Super::DrawHUD();
 
-    if (!UnderFadeTexture || !OverFadeTexture)
+    if (UnderFadeTextures.Num() != FFXMirrorRing::SlotCount || OverFadeTextures.Num() != FFXMirrorRing::SlotCount)
     {
         RetryAcquireTextures();
     }
@@ -15,7 +26,10 @@ void AFFXBridgeHud::DrawHUD()
         return;
     }
 
-    DrawFullScreen(UnderFadeTexture);
+    UFFXBridgeComponent* BridgeComponent = Bridge.Get();
+    const int32 Slot = BridgeComponent ? FFXMirrorRing::SlotOf(BridgeComponent->GetFrameId()) : INDEX_NONE;
+
+    DrawFullScreen(UnderFadeTextures.IsValidIndex(Slot) ? UnderFadeTextures[Slot].Get() : nullptr);
 
     // Bot: Slot order is FFX's own composite order for simultaneous covers.
     for (const FLinearColor& Cover : Covers)
@@ -26,7 +40,7 @@ void AFFXBridgeHud::DrawHUD()
         }
     }
 
-    DrawFullScreen(OverFadeTexture);
+    DrawFullScreen(OverFadeTextures.IsValidIndex(Slot) ? OverFadeTextures[Slot].Get() : nullptr);
 }
 
 void AFFXBridgeHud::DrawFullScreen(UTexture* Texture)
@@ -49,6 +63,29 @@ void AFFXBridgeHud::RetryAcquireTextures()
 
     LastAcquireAttemptTime = Now;
 
-    if (!UnderFadeTexture) UnderFadeTexture = UnderFadeImporter.TryAcquire(this);
-    if (!OverFadeTexture)  OverFadeTexture  = OverFadeImporter.TryAcquire(this);
+    AcquireRing(UnderFadeSharedNameBase, UnderFadeTextures, this);
+    AcquireRing(OverFadeSharedNameBase, OverFadeTextures, this);
+}
+
+void AFFXBridgeHud::AcquireRing(
+    const TCHAR* SharedNameBase, TArray<TObjectPtr<UFFXMirrorTexture>>& Ring, UObject* Outer)
+{
+    if (Ring.Num() == FFXMirrorRing::SlotCount)
+    {
+        return;
+    }
+
+    TArray<TObjectPtr<UFFXMirrorTexture>> Acquired;
+    for (int32 Slot = 0; Slot < FFXMirrorRing::SlotCount; ++Slot)
+    {
+        const FFXMirrorTextureImporter Importer(
+            FString::Printf(TEXT("%s%d"), SharedNameBase, Slot), MirrorWidth, MirrorHeight);
+        UFFXMirrorTexture* Texture = Importer.TryAcquire(Outer);
+        if (!Texture)
+        {
+            return;
+        }
+        Acquired.Add(Texture);
+    }
+    Ring = MoveTemp(Acquired);
 }

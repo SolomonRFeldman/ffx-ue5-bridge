@@ -8,7 +8,7 @@
 class FFXMirrorTextureImporter
 {
 public:
-    FFXMirrorTextureImporter(const TCHAR* InSharedName, uint32 InWidth, uint32 InHeight)
+    FFXMirrorTextureImporter(const FString& InSharedName, uint32 InWidth, uint32 InHeight)
         : SharedName(InSharedName), Width(InWidth), Height(InHeight)
     {
     }
@@ -16,7 +16,7 @@ public:
     UFFXMirrorTexture* TryAcquire(UObject* Outer) const;
 
 private:
-    const TCHAR* SharedName;
+    FString SharedName;
     uint32 Width;
     uint32 Height;
 };

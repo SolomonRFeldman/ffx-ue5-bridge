@@ -6,28 +6,33 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// The D3D11 render target the mirrored UI is drawn into.
-internal sealed unsafe class UiMirrorRenderTarget
+// Bot: The D3D11 render targets the mirrored UI is drawn into: a ring of shared textures UE5 opens by name, one per
+// MirrorFrame slot, so UE5 shows the UI of the frame it paired its camera with.
+internal sealed unsafe class UiMirrorRenderTarget : IMirrorFrameLayer
 {
     private const uint Width  = 2560;
     private const uint Height = 1440;
     private const uint ClearDepthAndStencil = 3;
 
+    private const int NoSlot = -1;
+
     private readonly FhLogger _logger;
-    private readonly TexturePublisher _publisher;
+    private readonly SharedRenderTargetRing _ring;
 
-    private ID3D11RenderTargetView* _renderTargetView;
+    private ID3D11Device*           _device;
     private ID3D11DepthStencilView* _depthStencilView;
-    private bool _clearedThisFrame;
+    private int _clearedSlot = NoSlot;
 
-    public UiMirrorRenderTarget(FhLogger logger, string sharedName)
+    public UiMirrorRenderTarget(FhLogger logger, string sharedNameBase)
     {
-        _logger    = logger;
-        _publisher = new TexturePublisher(logger, sharedName);
+        _logger = logger;
+        _ring   = new SharedRenderTargetRing(logger, sharedNameBase, DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM);
+        MirrorFrame.AddLayer(this);
     }
 
-    public ID3D11Device*           Device           => _publisher.Device;
-    public ID3D11RenderTargetView* RenderTargetView => _renderTargetView;
+    public ID3D11Device* Device => _device;
+
+    public ID3D11RenderTargetView* RenderTargetView(int slot) => _ring.View(slot);
 
     // The mirror's own, never the game's: a replay writing into the game's buffer would change what
     // its own draw of the same element then tests against.
@@ -35,36 +40,44 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     public bool EnsureCreated(ID3D11DeviceContext* deviceContext)
     {
-        if (_renderTargetView != null) return true;
+        if (_device != null) return true;
 
-        if (!_publisher.EnsureCreated(deviceContext, Width, Height, DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM))
+        ID3D11Device* device = null;
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
+        if (device == null) return false;
+
+        if (!MirrorFrame.EnsureFenceCreated(_logger, device) || !_ring.EnsureCreated(device, Width, Height))
+        {
+            FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
             return false;
+        }
 
-        _renderTargetView = CreateRenderTargetView(_publisher.Device, _publisher.StagingTexture);
-        _depthStencilView = CreateDepthStencilView(_publisher.Device);
-        return _renderTargetView != null;
+        _device           = device;
+        _depthStencilView = CreateDepthStencilView(device);
+        return true;
     }
 
-    public void ClearOnce(ID3D11DeviceContext* deviceContext)
+    public void ClearOnce(ID3D11DeviceContext* deviceContext, int slot)
     {
-        if (_clearedThisFrame) return;
+        if (_clearedSlot == slot || !_ring.IsCreated) return;
 
         float* clearColor = stackalloc float[4];
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearRenderTargetView(deviceContext)
-            .fnptr!(deviceContext, RenderTargetView, clearColor);
+        _ring.Clear(deviceContext, slot, clearColor);
 
         if (_depthStencilView != null)
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
                 .fnptr!(deviceContext, _depthStencilView, ClearDepthAndStencil, 1.0f, 0);
 
-        _clearedThisFrame = true;
+        _clearedSlot = slot;
     }
 
-    public void Publish(ID3D11DeviceContext* deviceContext)
+    public void Finish(ID3D11DeviceContext* deviceContext, int slot)
     {
-        _publisher.Commit(deviceContext);
-        _clearedThisFrame = false;
+        ClearOnce(deviceContext, slot);
+        _clearedSlot = NoSlot;
     }
+
+    public void Abandon() => _clearedSlot = NoSlot;
 
     private ID3D11DepthStencilView* CreateDepthStencilView(ID3D11Device* device)
     {
@@ -100,18 +113,5 @@ internal sealed unsafe class UiMirrorRenderTarget
             return null;
         }
         return depthStencilView;
-    }
-
-    private ID3D11RenderTargetView* CreateRenderTargetView(ID3D11Device* device, ID3D11Texture2D* texture)
-    {
-        ID3D11RenderTargetView* renderTargetView = null;
-        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateRenderTargetView(device)
-            .fnptr!(device, (ID3D11Resource*)texture, null, &renderTargetView);
-        if (hr != HRESULT.S_OK || renderTargetView == null)
-        {
-            _logger.Warning($"[ui-mirror] CreateRenderTargetView failed: 0x{(uint)hr:X8}");
-            return null;
-        }
-        return renderTargetView;
     }
 }

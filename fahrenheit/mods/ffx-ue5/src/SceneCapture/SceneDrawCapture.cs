@@ -330,6 +330,7 @@ internal sealed unsafe class SceneDrawCapture
         if (_captureContext == null)
         {
             FrameSequence.TakeForPresent(out _);
+            MirrorFrame.Abandon();
             return;
         }
 
@@ -359,16 +360,10 @@ internal sealed unsafe class SceneDrawCapture
         NoteDrawnCamera(frameId, CaptureBackdropCamera());
 
         ScreenShaderFrame screenShaders = _screenShaders.Take();
-        if (stepped)
-        {
-            _filterState.Publish(frameId, screenShaders);
-            _mirror.Publish(deviceContext, frameId);
-        }
-        else
-        {
-            // Bot: Publishing under the last frame's number would replace the pixels and filters UE5 may be showing.
-            _mirror.Discard();
-        }
+        // Bot: A frame with no step behind it isn't published: under the last frame's number it would replace the
+        // pixels and filters UE5 may be showing.
+        if (stepped) _filterState.Publish(frameId, screenShaders);
+        _mirror.Publish(deviceContext, frameId, stepped);
         _publisher.Publish(deviceContext, _records, _appendOffset);
     }
 

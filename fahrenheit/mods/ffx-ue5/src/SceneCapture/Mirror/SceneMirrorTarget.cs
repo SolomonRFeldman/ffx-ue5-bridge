@@ -6,35 +6,38 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Colour and depth for the mirrored vanilla layer, sized to whatever target FFX is drawing into.
-// Cleared once per frame; committed at Present into the ring slot of the frame's camera, so UE5 can
-// render each of its frames with the camera and pixels of one single FFX frame.
-internal sealed unsafe class SceneMirrorTarget
+// Bot: Colour and depth for the mirrored vanilla layer, sized to whatever target FFX is drawing into: replays draw colour
+// into the ring slot of the frame being drawn and depth into a private buffer, copied into the slot when the frame ends.
+// A frame with no replays only clears its slot.
+internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 {
     private const uint  ClearDepthOnly = 1;   // Bot: D3D11_CLEAR_DEPTH
     private const float FarDepth       = 1.0f;
 
+    private const int NoSlot = -1;
+
     private readonly FhLogger _logger;
     private readonly SceneMirrorRing _ring;
 
-    private ID3D11Texture2D*        _colourTexture;
-    private ID3D11RenderTargetView* _renderTargetView;
     private ID3D11Texture2D*        _depthTexture;
     private ID3D11DepthStencilView* _depthStencilView;
-    private bool _clearedThisFrame;
+    private int _drawnSlot = NoSlot;
 
     public SceneMirrorTarget(FhLogger logger)
     {
         _logger = logger;
         _ring   = new SceneMirrorRing(logger);
+        MirrorFrame.AddLayer(this);
     }
 
-    public ID3D11RenderTargetView* RenderTargetView => _renderTargetView;
+    private bool IsCreated => _ring.IsCreated && _depthStencilView != null;
+
+    public ID3D11RenderTargetView* RenderTargetView(int slot) => _ring.ColourView(slot);
     public ID3D11DepthStencilView* DepthStencilView => _depthStencilView;
 
     public bool EnsureCreated(ID3D11DeviceContext* deviceContext, uint width, uint height)
     {
-        if (_renderTargetView != null) return true;
+        if (IsCreated) return true;
         if (width == 0 || height == 0) return false;
 
         ID3D11Device* device = null;
@@ -43,10 +46,9 @@ internal sealed unsafe class SceneMirrorTarget
 
         try
         {
-            if (CreateAttachments(device, width, height)) return true;
-
-            Release();
-            return false;
+            return MirrorFrame.EnsureFenceCreated(_logger, device)
+                && _ring.EnsureCreated(device, width, height)
+                && EnsureDepthCreated(device, width, height);
         }
         finally
         {
@@ -54,37 +56,38 @@ internal sealed unsafe class SceneMirrorTarget
         }
     }
 
-    public void ClearOnce(ID3D11DeviceContext* deviceContext)
+    public void ClearOnce(ID3D11DeviceContext* deviceContext, int slot)
     {
-        if (_clearedThisFrame || _renderTargetView == null) return;
+        if (_drawnSlot == slot || !IsCreated) return;
 
-        float* clearColour = stackalloc float[4];
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearRenderTargetView(deviceContext)
-            .fnptr!(deviceContext, _renderTargetView, clearColour);
+        _ring.ClearColour(deviceContext, slot);
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
             .fnptr!(deviceContext, _depthStencilView, ClearDepthOnly, FarDepth, 0);
 
-        _clearedThisFrame = true;
+        _drawnSlot = slot;
     }
 
-    public void Publish(ID3D11DeviceContext* deviceContext, uint frameId)
+    public void Finish(ID3D11DeviceContext* deviceContext, int slot)
     {
-        if (_renderTargetView == null) return;
+        if (!IsCreated) return;
 
-        _ring.Publish(deviceContext, frameId, _colourTexture, _depthTexture);
-        _clearedThisFrame = false;
+        if (_drawnSlot == slot)
+        {
+            _ring.PublishDepth(deviceContext, slot, _depthTexture);
+        }
+        else
+        {
+            _ring.ClearColour(deviceContext, slot);
+            _ring.ClearDepth(deviceContext, slot);
+        }
+        _drawnSlot = NoSlot;
     }
 
-    // Bot: Drops what was drawn since the last publish; the next frame's first draw clears it.
-    public void Discard() => _clearedThisFrame = false;
+    public void Abandon() => _drawnSlot = NoSlot;
 
-    private bool CreateAttachments(ID3D11Device* device, uint width, uint height)
+    private bool EnsureDepthCreated(ID3D11Device* device, uint width, uint height)
     {
-        _colourTexture = MirrorTexture.Create(
-            _logger, device, "mirror colour", width, height, DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM,
-            D3D11_BIND_FLAG.D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE,
-            shared: false);
-        if (_colourTexture == null) return false;
+        if (_depthStencilView != null) return true;
 
         _depthTexture = MirrorTexture.Create(
             _logger, device, "mirror depth", width, height, DXGI_FORMAT.DXGI_FORMAT_D32_FLOAT,
@@ -97,37 +100,12 @@ internal sealed unsafe class SceneMirrorTarget
         if (hr != HRESULT.S_OK || depthView == null)
         {
             _logger.Warning($"[scene-mirror] CreateDepthStencilView failed: 0x{(uint)hr:X8}");
+            MirrorTexture.Release((nint)_depthTexture);
+            _depthTexture = null;
             return false;
         }
+
         _depthStencilView = depthView;
-
-        if (!_ring.EnsureCreated(device, width, height)) return false;
-
-        ID3D11RenderTargetView* colourView = null;
-        hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateRenderTargetView(device)
-            .fnptr!(device, (ID3D11Resource*)_colourTexture, null, &colourView);
-        if (hr != HRESULT.S_OK || colourView == null)
-        {
-            _logger.Warning($"[scene-mirror] CreateRenderTargetView failed: 0x{(uint)hr:X8}");
-            return false;
-        }
-        _renderTargetView = colourView;
-
-        _logger.Info(
-            $"[scene-mirror] layer target created at {width}x{height}, {SceneMirrorRing.SlotCount} ring slots");
         return true;
-    }
-
-    private void Release()
-    {
-        MirrorTexture.Release((nint)_renderTargetView);
-        MirrorTexture.Release((nint)_depthStencilView);
-        MirrorTexture.Release((nint)_colourTexture);
-        MirrorTexture.Release((nint)_depthTexture);
-
-        _renderTargetView = null;
-        _depthStencilView = null;
-        _colourTexture    = null;
-        _depthTexture     = null;
     }
 }

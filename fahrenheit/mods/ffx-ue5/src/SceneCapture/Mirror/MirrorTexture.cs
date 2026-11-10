@@ -34,7 +34,7 @@ internal static unsafe class MirrorTexture
             .fnptr!(device, &desc, null, &texture);
         if (hr == HRESULT.S_OK && texture != null) return texture;
 
-        logger.Warning($"[scene-mirror] '{name}' CreateTexture2D failed: 0x{(uint)hr:X8}");
+        logger.Warning($"[mirror] '{name}' CreateTexture2D failed: 0x{(uint)hr:X8}");
         return null;
     }
 

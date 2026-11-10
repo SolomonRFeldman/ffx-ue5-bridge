@@ -213,6 +213,7 @@ void UFFXBridgeComponent::DriveFrameAccurateFilters(float DeltaTime)
     AFFXBridgeHud* Hud = PC ? PC->GetHUD<AFFXBridgeHud>() : nullptr;
 
     const uint32 FrameId = GetFrameId();
+    if (Hud) Hud->SetBridge(this);
 
     // Bot: A frame selected before FFX presents it gets its filters with that Present, after this tick; it shows the
     // newest ones until then, still timed from when those arrived, so a running fade doesn't step back.
