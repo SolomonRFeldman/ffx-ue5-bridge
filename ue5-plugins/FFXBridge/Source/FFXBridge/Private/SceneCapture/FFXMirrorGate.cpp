@@ -92,13 +92,18 @@ uint32 FFXMirrorGate::Run()
             continue;
         }
 
-        WaitForMirror(Request);
+        if (!WaitForMirror(Request) && ++CappedFrames % 30 == 1)
+        {
+            UE_LOG(LogTemp, Warning,
+                TEXT("FFXBridge: [mirror-gate] FFX hadn't finished frame %llu after %.0f ms; its mirror slot shows as FFX left it (%d so far)"),
+                Request.MirrorValue, CapSeconds * 1000.0, CappedFrames);
+        }
         GateFence->Signal(Request.GateValue);
     }
     return 0;
 }
 
-void FFXMirrorGate::WaitForMirror(const FRequest& Request) const
+bool FFXMirrorGate::WaitForMirror(const FRequest& Request) const
 {
     // Bot: The completion event can still hold the late wake of an earlier request that hit the cap, so a wake only
     // counts once the fence has really reached this frame.
@@ -107,10 +112,11 @@ void FFXMirrorGate::WaitForMirror(const FRequest& Request) const
         const double Remaining = Request.DeadlineSeconds - FPlatformTime::Seconds();
         if (Remaining <= 0.0 || FAILED(MirrorFence->SetEventOnCompletion(Request.MirrorValue, CompletionEvent)))
         {
-            return;
+            return false;
         }
         WaitForSingleObject(CompletionEvent, static_cast<DWORD>(FMath::CeilToInt(Remaining * 1000.0)));
     }
+    return true;
 }
 
 void FFXMirrorGate::Stop()

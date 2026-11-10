@@ -9,10 +9,9 @@ class FEvent;
 struct ID3D12Device;
 struct ID3D12Fence;
 
-// Bot: Lets UE5's graphics queue wait for an FFX mirror frame without ever waiting long: the queue
+// Bot: Lets UE5's graphics queue wait for an FFX mirror frame while its game thread never does: the queue
 // waits on a fence of UE5's own, which a watcher thread signals as soon as FFX's mirror fence reaches the frame, or
-// when the cap runs out. A capped frame shows the mirror slot as FFX left it; the game thread and the GPU never stall
-// on an FFX load.
+// when the cap runs out. A capped frame shows the mirror slot as FFX left it, so the GPU never stalls long on FFX.
 class FFXMirrorGate : public FRunnable
 {
 public:
@@ -46,7 +45,8 @@ private:
     FEvent* WakeEvent = nullptr;
     FRunnableThread* Thread = nullptr;
     std::atomic<bool> bStopping { false };
+    int32 CappedFrames = 0;
 
     bool TakeRequest(FRequest& Out);
-    void WaitForMirror(const FRequest& Request) const;
+    bool WaitForMirror(const FRequest& Request) const;
 };

@@ -120,6 +120,10 @@ void UFFXBridgeComponent::ActivateCamera()
 
 namespace
 {
+    // Bot: The selected frame is one FFX has already updated, so it's being drawn and the GPU wait ends as soon as it's
+    // done; the cap only covers FFX stalling mid-frame.
+    constexpr double MirrorWaitCapSeconds = 0.1;
+
     FFXStreamCamera ReadCamera(const FFFXEarlyFrame& Frame, bool& bOutHasCamera)
     {
         FFXStreamCamera Camera;
@@ -134,7 +138,7 @@ void UFFXBridgeComponent::SelectReleasedFrame(const FFFXEarlyFrame& Frame)
     bool bHasCamera = false;
     const FFXStreamCamera Camera = ReadCamera(Frame, bHasCamera);
     Select(Frame.FrameId, bHasCamera, Camera);
-    MirrorFence.WaitOnGpu(Frame.FrameId, FFXFrameClock::AwaitCapSeconds);
+    MirrorFence.WaitOnGpu(Frame.FrameId, MirrorWaitCapSeconds);
 }
 
 void UFFXBridgeComponent::Select(uint32 FrameId, bool bHasCamera, const FFXStreamCamera& Camera)
