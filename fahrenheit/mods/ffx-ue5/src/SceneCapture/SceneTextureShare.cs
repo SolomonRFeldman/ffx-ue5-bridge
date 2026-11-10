@@ -34,6 +34,7 @@ internal sealed unsafe class SceneTextureShare
     }
 
     private readonly FhLogger _logger;
+    private readonly NativeDrawGate _nativeDraws;
     private readonly Dictionary<int, SharedTextureEntry> _entries = new();
 
     private readonly HashSet<int> _failedTextureIds = new();
@@ -44,7 +45,11 @@ internal sealed unsafe class SceneTextureShare
     private int  _capWarnings;
     private int  _unsharedSinceWarning;
 
-    public SceneTextureShare(FhLogger logger) => _logger = logger;
+    public SceneTextureShare(FhLogger logger, NativeDrawGate nativeDraws)
+    {
+        _logger = logger;
+        _nativeDraws = nativeDraws;
+    }
 
     public void BeginFrame()
     {
@@ -55,6 +60,8 @@ internal sealed unsafe class SceneTextureShare
     public void EnsureShared(ID3D11Device* device, ID3D11DeviceContext* deviceContext, nint sourceTexture, int textureId)
     {
         if (device == null || deviceContext == null || sourceTexture == 0) return;
+
+        _nativeDraws.NoteSharedTexture(sourceTexture);
 
         if (_entries.TryGetValue(textureId, out SharedTextureEntry? entry))
         {

@@ -1,3 +1,5 @@
+using System;
+
 using Windows.Win32.Graphics.Direct3D11;
 
 namespace FfxUe5;
@@ -19,9 +21,14 @@ internal unsafe ref struct MirrorDrawScope
     private float _blendFactorB;
     private float _blendFactorA;
 
+    [ThreadStatic] private static int _borrowedDepth;
+
+    public static bool IsBorrowed => _borrowedDepth > 0;
+
     private MirrorDrawScope(ID3D11DeviceContext* deviceContext)
     {
         _deviceContext = deviceContext;
+        _borrowedDepth++;
 
         ID3D11RenderTargetView* renderTargetView = null;
         ID3D11DepthStencilView* depthStencilView = null;
@@ -82,6 +89,8 @@ internal unsafe ref struct MirrorDrawScope
         ReleaseIfSet((nint)_renderTargetView);
         ReleaseIfSet((nint)_depthStencilView);
         ReleaseIfSet(_blendState);
+
+        _borrowedDepth--;
     }
 
     private void SetBlendState(nint blendState)

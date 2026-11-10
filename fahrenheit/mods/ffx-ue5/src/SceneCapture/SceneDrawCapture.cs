@@ -46,6 +46,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly ScreenFilterStateChannel _filterState = new();
     private readonly ActorPlacementChannel _actorPlacement = new();
     private readonly ScreenShaderCapture _screenShaders;
+    private readonly NativeDrawGate _nativeDraws;
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
@@ -71,14 +72,15 @@ internal sealed unsafe class SceneDrawCapture
         _shaderCache   = new SoGeometryShaderCache(logger);
         _sharedBuffer  = new EffectFrameSharedBuffer(logger);
         _materialProbe = new SceneMaterialProbe();
-        _textureShare  = new SceneTextureShare(logger);
+        _pipeline = new PipelineStateShadow(logger);
+        _nativeDraws = new NativeDrawGate(logger, _pipeline, _shaderCache);
+        _textureShare  = new SceneTextureShare(logger, _nativeDraws);
         _effectClassifier = new SceneEffectClassifier();
         _mainResolver  = new MainShaderResolver();
         _materialParameters = new SceneMaterialParameters();
         _materialColourCapture = new SceneMaterialColourCapture(EffectFrameSharedBuffer.MaxDraws);
         _shadow = new ConstantBufferShadow(logger);
         _camera = new SceneCameraCapture(_shadow);
-        _pipeline = new PipelineStateShadow(logger);
         _buffers = new SceneCaptureBuffers(logger);
         _materialSlots = new SceneMaterialSlotCapture(_pipeline, _shadow, _materialColourCapture);
         _geometryIdentity = new MeshGeometryIdentity(logger);
@@ -104,6 +106,7 @@ internal sealed unsafe class SceneDrawCapture
         _identity.Install(owner);
         _drawScope.Install(owner);
         _sceneGeneration.Install(owner);
+        _nativeDraws.InstallAtLoad(owner);
     }
 
     public void OnVertexShaderCreated(VertexShaderCreatedEventArgs e)
@@ -138,6 +141,7 @@ internal sealed unsafe class SceneDrawCapture
 
         _shadow.Install(owner, deviceContext);
         _pipeline.Install(owner, deviceContext);
+        _nativeDraws.Install(owner, deviceContext, e.SwapChain);
     }
 
     // Bot: Game thread. FFX renders each frame on its own thread while the game thread runs ahead, so
@@ -186,6 +190,7 @@ internal sealed unsafe class SceneDrawCapture
 
         if (_mirror.IsReplaying) return;
 
+        _nativeDraws.BeginDraw();
         _captureContext = deviceContext;
         AppendDraw(deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader);
     }
@@ -230,8 +235,14 @@ internal sealed unsafe class SceneDrawCapture
                     deviceContext, _pipeline.RenderTargetView,
                     indexCount, startIndexLocation, baseVertexLocation);
             }
+            else
+            {
+                _nativeDraws.MarkSuppressed();
+            }
             return;
         }
+
+        if (_geometryIdentity.IsSuppressed(_drawScope.CurrentSegment)) _nativeDraws.MarkSuppressed();
 
         if (!TryAppendDrawAndLeaveBindingsSet(
                 deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader)
@@ -327,6 +338,8 @@ internal sealed unsafe class SceneDrawCapture
 
     public void FinalizeAtPresent()
     {
+        _nativeDraws.EndFrame();
+
         if (_captureContext == null)
         {
             FrameSequence.TakeForPresent(out _);

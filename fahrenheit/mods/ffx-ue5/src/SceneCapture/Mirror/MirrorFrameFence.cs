@@ -72,6 +72,9 @@ internal sealed unsafe class MirrorFrameFence
         }
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext4_Signal(_context4).fnptr!(_context4, _fence, frameId);
+
+        // Bot: UE5's GPU waits on this fence, so the signal is submitted now rather than whenever FFX next submits.
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_Flush(deviceContext).fnptr!(deviceContext);
     }
 
     private ulong CompletedValue() => FfxD3D11Calls.D3D11_ID3D11Fence_GetCompletedValue(_fence).fnptr!(_fence);

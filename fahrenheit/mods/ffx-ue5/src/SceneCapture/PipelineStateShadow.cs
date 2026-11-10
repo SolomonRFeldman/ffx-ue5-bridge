@@ -20,6 +20,7 @@ internal sealed unsafe class PipelineStateShadow
     public nint DepthStencilState;
 
     public nint RenderTargetView;
+    public nint DepthStencilView;
     public nint PixelConstantBuffer;
 
     public uint PrimitiveTopology;
@@ -32,12 +33,14 @@ internal sealed unsafe class PipelineStateShadow
 
     public PipelineStateShadow(FhLogger logger) => _logger = logger;
 
+    public bool IsTracking { get; private set; }
+
     public void Install(FhModule owner, ID3D11DeviceContext* deviceContext)
     {
         if (_installed || deviceContext == null) return;
         _installed = true;
 
-        bool ok =
+        IsTracking =
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_VSSetShader(deviceContext).hook(owner, h_vs_set_shader)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext).hook(owner, h_gs_set_shader)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_IASetPrimitiveTopology(deviceContext).hook(owner, h_ia_set_primitive_topology)
@@ -48,7 +51,7 @@ internal sealed unsafe class PipelineStateShadow
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetConstantBuffers(deviceContext).hook(owner, h_ps_set_constant_buffers)
          && FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShaderResources(deviceContext).hook(owner, h_ps_set_shader_resources);
 
-        if (!ok) _logger.Warning("[state-shadow] Could not hook the pipeline setters; captured draws will be misclassified");
+        if (!IsTracking) _logger.Warning("[state-shadow] Could not hook the pipeline setters; captured draws will be misclassified");
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -108,6 +111,7 @@ internal sealed unsafe class PipelineStateShadow
         ID3D11DepthStencilView*  depthStencilView)
     {
         RenderTargetView = numViews > 0 && renderTargetViews != null ? (nint)renderTargetViews[0] : 0;
+        DepthStencilView = (nint)depthStencilView;
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargets(deviceContext)
             .chain_from(h_om_set_render_targets)
@@ -122,7 +126,10 @@ internal sealed unsafe class PipelineStateShadow
     {
         // Bot: D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL leaves the existing targets alone.
         if (numRenderTargets != 0xFFFFFFFF)
+        {
             RenderTargetView = numRenderTargets > 0 && renderTargetViews != null ? renderTargetViews[0] : 0;
+            DepthStencilView = depthStencilView;
+        }
 
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews(deviceContext)
             .chain_from(h_om_set_render_targets_and_uavs)

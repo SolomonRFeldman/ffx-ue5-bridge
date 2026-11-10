@@ -627,4 +627,16 @@ internal static unsafe class FfxD3D11Calls
     public static FhCallHandle<d_DXGI_IDXGIResource1_CreateSharedHandle> DXGI_IDXGIResource1_CreateSharedHandle
         (nint ptr_dxgi_resource1)
         => new(new FhCallLocation(((FhComVtblAccessor*)ptr_dxgi_resource1)->lpVtbl[13]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate void d_D3D11_ID3D11DeviceContext_Flush(ID3D11DeviceContext* pDeviceContext);
+    public static FhCallHandle<d_D3D11_ID3D11DeviceContext_Flush> D3D11_ID3D11DeviceContext_Flush
+        (ID3D11DeviceContext* ptr_device_context)
+        => new(new FhCallLocation(((FhComVtblAccessor*)ptr_device_context)->lpVtbl[111]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_DXGI_IDXGISwapChain_Present(nint pSwapChain, uint SyncInterval, uint Flags);
+    public static FhCallHandle<d_DXGI_IDXGISwapChain_Present> DXGI_IDXGISwapChain_Present
+        (nint ptr_swapchain)
+        => new(new FhCallLocation(((FhComVtblAccessor*)ptr_swapchain)->lpVtbl[8]));
 }
