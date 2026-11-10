@@ -19,8 +19,6 @@ internal sealed unsafe class NativeDrawGate
 
     private enum NativeDraw { Draw, Skip, StreamOutOnly }
 
-    private const uint ClearDepth = 1; // Bot: D3D11_CLEAR_DEPTH
-
     private readonly FhLogger _logger;
     private readonly PipelineStateShadow _pipeline;
     private readonly SoGeometryShaderCache _captureShaders;
@@ -72,11 +70,6 @@ internal sealed unsafe class NativeDrawGate
             FhCall.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext).hook(owner, h_draw_indexed)
          && FhCall.D3D11_ID3D11DeviceContext_Draw(deviceContext).hook(owner, h_draw);
         if (!drawsHooked) _logger.Warning("[native-display] Could not hook the draws; FFX draws everything its window would show");
-
-        bool clearsHooked =
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearRenderTargetView(deviceContext).hook(owner, h_clear_render_target_view)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext).hook(owner, h_clear_depth_stencil_view);
-        if (!clearsHooked) _logger.Warning("[native-display] Could not hook the clears; FFX draws everything its window would show except what UE5 replaced");
     }
 
     // Bot: Render thread, from the DrawIndexed event. Replays raise the event too, and must not touch the game's draw.
@@ -132,25 +125,6 @@ internal sealed unsafe class NativeDrawGate
         using var outputs = new OutputMergerScope(deviceContext, unbind: decision == NativeDraw.StreamOutOnly);
         FhCall.D3D11_ID3D11DeviceContext_Draw(deviceContext)
             .chain_from(h_draw).fnptr!(deviceContext, vertexCount, startVertexLocation);
-    }
-
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
-    private void h_clear_render_target_view(ID3D11DeviceContext* deviceContext, ID3D11RenderTargetView* view, float* colour)
-    {
-        _outputs.NoteCleared((nint)view);
-
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearRenderTargetView(deviceContext)
-            .chain_from(h_clear_render_target_view).fnptr!(deviceContext, view, colour);
-    }
-
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
-    private void h_clear_depth_stencil_view(
-        ID3D11DeviceContext* deviceContext, ID3D11DepthStencilView* view, uint flags, float depth, byte stencil)
-    {
-        if ((flags & ClearDepth) != 0) _outputs.NoteCleared((nint)view);
-
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
-            .chain_from(h_clear_depth_stencil_view).fnptr!(deviceContext, view, flags, depth, stencil);
     }
 
     private NativeDraw Decide(bool suppressed)

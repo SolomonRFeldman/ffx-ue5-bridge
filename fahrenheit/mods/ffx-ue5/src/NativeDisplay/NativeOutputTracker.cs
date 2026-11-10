@@ -4,8 +4,7 @@ namespace FfxUe5;
 
 // Bot: Learns which of FFX's render targets feed something the mod uses. A target is read when a mirror replay samples
 // it, when UE5 receives a copy of it, or when a draw into a read target samples or depth-tests against it, this frame
-// or the last. Draws are skipped only into targets FFX has cleared every frame for a while, this one included, and
-// nothing has read meanwhile: a target it doesn't clear, like a glyph atlas, keeps its pixels for later reads.
+// or the last. Targets unread for a while only reach FFX's own window.
 internal sealed class NativeOutputTracker
 {
     private const int UnreadFramesBeforeSkipping = 30;
@@ -13,9 +12,8 @@ internal sealed class NativeOutputTracker
 
     private sealed class Target
     {
-        public int ClearedSinceFrame;
-        public int LastClearedFrame = int.MinValue / 2;
-        public int LastReadFrame    = int.MinValue / 2;
+        public int FirstSeenFrame;
+        public int LastReadFrame = int.MinValue / 2;
     }
 
     private readonly record struct DrawEdge(nint ColourTarget, nint DepthTarget, int SampledStart, int SampledCount);
@@ -59,16 +57,6 @@ internal sealed class NativeOutputTracker
             nint sampled = ResourceOf(view);
             if (sampled != 0) _readThisFrame.Add(sampled);
         }
-    }
-
-    public void NoteCleared(nint view)
-    {
-        nint resource = ResourceOf(view);
-        if (resource == 0) return;
-
-        Target target = TargetOf(resource);
-        if (target.LastClearedFrame < _frame - 1) target.ClearedSinceFrame = _frame;
-        target.LastClearedFrame = _frame;
     }
 
     public void NoteSharedRead(nint resource)
@@ -119,20 +107,14 @@ internal sealed class NativeOutputTracker
     {
         if (resource == 0) return true;
 
-        Target target = TargetOf(resource);
-        return target.LastClearedFrame == _frame
-            && _frame - target.ClearedSinceFrame >= UnreadFramesBeforeSkipping
-            && _frame - target.LastReadFrame >= UnreadFramesBeforeSkipping;
-    }
-
-    private Target TargetOf(nint resource)
-    {
         if (!_targets.TryGetValue(resource, out Target? target))
         {
-            target = new Target();
+            target = new Target { FirstSeenFrame = _frame };
             _targets[resource] = target;
         }
-        return target;
+
+        return _frame - target.FirstSeenFrame >= UnreadFramesBeforeSkipping
+            && _frame - target.LastReadFrame >= UnreadFramesBeforeSkipping;
     }
 
     private nint ResourceOf(nint view)
