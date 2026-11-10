@@ -13,7 +13,7 @@ namespace FfxGameHarness;
 // and is refused while the user holds the harness. observe records, so it needs the lease unless the user holds it.
 internal sealed class HarnessRequestHandler(HarnessOwnership ownership, HarnessLease lease, FfxLauncher launcher, Ue5Launcher ue5,
                                             FfxCommands ffx, Walker walker, RoomLayout room, ScenarioRunner scenarios,
-                                            CaptureService capture, CallJournal journal, HarnessPaths paths, DaemonLog log)
+                                            CaptureService capture, RecordingService recorder, CallJournal journal, HarnessPaths paths, DaemonLog log)
 {
     public event Action? ShutdownRequested;
 
@@ -112,10 +112,15 @@ internal sealed class HarnessRequestHandler(HarnessOwnership ownership, HarnessL
             case "encounters":    return await ffx.SetEncountersAsync(Str(p, "rate"), ct);
             case "run_scenario":  return await scenarios.RunAsync(Scenario.Load(ScenarioPath(Str(p, "scenario"), checkout)), ct);
             case "hand_to_user":  return await HandToUserAsync(holder.Client, Str(p, "question"), ct);
+            case "start_recording": return await recorder.StartAsync(holder.Client, OptStr(p, "label"), Int(p, "seconds", RecordingService.MaxSeconds), RecordedWindows(p), ct);
+            case "stop_recording":  return await recorder.StopAsync(holder.Client, ct);
+            case "trim_recording":  return await recorder.TrimAsync(new ClipRange(Double(p, "from"), Double(p, "to")), ct);
         }
 
         throw new HarnessException($"unknown method '{method}'");
     }
+
+    private static string[] RecordedWindows(JsonObject? p) => p?["windows"] is null ? [CaptureWindows.Ue5] : StrArray(p, "windows");
 
     private async Task<object> StatusAsync(CancellationToken ct)
     {

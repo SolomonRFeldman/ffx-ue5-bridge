@@ -145,6 +145,21 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> Capture([Description("A few words for the capture folder name")] string? label = null, CancellationToken ct = default)
         => Call("capture", new { Label = label }, ct);
 
+    [McpServerTool(Name = "start_recording", ReadOnly = true)]
+    [Description("Start recording windows as video, for showing the user something that moves, e.g. an attack: set the moment up first, start, drive it with your usual calls, then stop_recording. Returns once the windows' first frames are in (no_frame_yet lists any still waiting: a window that never changes sends none). It stops itself after seconds (wall clock, not ticks) unless stop_recording comes first. Needs the lease; ending the lease discards a recording still going.")]
+    public Task<string> StartRecording([Description("Stop by itself after this many seconds, 1 to 60")] int seconds = RecordingService.MaxSeconds,
+                                       [Description("Which windows: ue5 (UE5's play window, the default) and/or ffx")] string[]? windows = null,
+                                       [Description("A few words for the recording's folder name")] string? label = null, CancellationToken ct = default)
+        => Call("start_recording", new { Seconds = seconds, Windows = windows, Label = label }, ct);
+
+    [McpServerTool(Name = "stop_recording", ReadOnly = true)]
+    [Description("Stop your recording, or collect one that stopped itself, and encode each window as an AV1 mp4 (full size, up to 60 fps, under Discord's 20 MB) into ffx-game-harness/run/captures; the user's viewer plays it. Encoding takes about as long again as the recording, per window. Frames keep the times the window showed them, so a stall is a gap between frames (ffmpeg's freezedetect or ffprobe's packet times find them), in the mp4 and in master, the full-quality recording, which the next start_recording to get a frame deletes. Each video has a frame strip (frame i at i * every_seconds) and ticks, a CSV of the FFX tick from each second into the video, good to a frame or two. frozen lists windows that never changed. If FFX closes mid-recording its tick stops changing in the map; if it restarts, the map ends there and ffx_tick_end is null, as it is when FFX never ticked. Always call it after start_recording.")]
+    public Task<string> StopRecording(CancellationToken ct = default) => Call("stop_recording", null, ct);
+
+    [McpServerTool(Name = "trim_recording", ReadOnly = true)]
+    [Description("Cut the latest stopped recording to from..to seconds into it (read them off stop_recording's frame strips), encoding each window again from its full-quality master into a new mp4 beside it, with the whole 20 MB for that stretch. It opens on the frame showing at from and holds the one showing at to, so a window that was still in between stays a gap. Can be repeated, and also works after a stop_recording that failed, from whichever masters it made; a new start_recording discards the masters.")]
+    public Task<string> TrimRecording(double from, double to, CancellationToken ct = default) => Call("trim_recording", new { From = from, To = to }, ct);
+
     [McpServerTool(Name = "check_recording", ReadOnly = true)]
     [Description("Run checks over a recording already on disk (a report_directory from run_scenario or observe), e.g. after changing a check. Needs neither FFX nor the harness.")]
     public string CheckRecording(string report_directory, string[] checks)

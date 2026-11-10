@@ -8,6 +8,7 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -80,6 +81,17 @@ def file_under(folder, url_path):
     return path if path.startswith(os.path.realpath(folder) + os.sep) and os.path.isfile(path) else None
 
 
+# Bot: A single "bytes=start-end" range (either end may be missing) as inclusive (start, end), or None to send it all.
+def parse_range(header, size):
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", (header or "").strip())
+    if not match or match.groups() == ("", ""):
+        return None
+    first, last = match.groups()
+    if first == "":
+        return max(0, size - int(last)), size - 1
+    return int(first), min(int(last), size - 1) if last else size - 1
+
+
 class ViewerState:
     """Everything the page shows, gathered for one poll."""
 
@@ -123,10 +135,35 @@ def handler_for(state, capture_dir):
             else:
                 path, cache = file_under(PAGE_DIR, url.path if url.path != "/" else "index.html"), "no-store"
             if path:
-                with open(path, "rb") as file:
-                    return self.send(file.read(), mimetypes.guess_type(path)[0] or "application/octet-stream", cache)
+                return self.send_file(path, cache)
             self.send_response(404)
             self.end_headers()
+
+        # Bot: Browsers fetch videos in byte ranges to seek; a range answer is 206 with the slice and where it sits.
+        def send_file(self, path, cache):
+            content_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+            size = os.path.getsize(path)
+            byte_range = parse_range(self.headers.get("Range"), size)
+            if byte_range is None:
+                with open(path, "rb") as file:
+                    return self.send(file.read(), content_type, cache)
+            start, end = byte_range
+            if start >= size or end < start:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers()
+                return
+            with open(path, "rb") as file:
+                file.seek(start)
+                body = file.read(end - start + 1)
+            self.send_response(206)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Cache-Control", cache)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Range", f"bytes {start}-{start + len(body) - 1}/{size}")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
     return Handler
 

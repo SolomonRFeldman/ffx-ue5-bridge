@@ -27,6 +27,8 @@ internal static class HarnessParams
 
     public static float Float(JsonObject? p, string name) => Value<float>(p?[name], name);
 
+    public static double Double(JsonObject? p, string name) => Value<double>(p?[name], name);
+
     public static float Float(JsonObject? p, string name, float fallback) => p?[name] is { } node ? As<float>(node, name) : fallback;
 
     public static bool Bool(JsonObject? p, string name, bool fallback) => p?[name] is { } node ? As<bool>(node, name) : fallback;

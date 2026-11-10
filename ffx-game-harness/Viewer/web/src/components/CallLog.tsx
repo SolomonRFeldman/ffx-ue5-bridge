@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import type { AgentView, Call, CapturedImage } from "../state";
+import type { AgentView, Call, CapturedImage, FrameStrip, RecordedVideo } from "../state";
 
 const STUCK_TO_BOTTOM_PX = 40;
 const CAPTURES_DIR = /[\\/]captures[\\/](.+)$/;
@@ -53,24 +53,53 @@ function Reply({ call, running }: { call: Call; running: boolean }) {
   return (
     <>
       {call.method === "capture" && <Captures result={call.result} />}
+      {(call.method === "stop_recording" || call.method === "trim_recording") && <Recordings result={call.result} />}
       <Text>{readable(call.result)}</Text>
     </>
   );
 }
 
+// Bot: The sizes up front reserve each image's and video's space, so loading doesn't push the newest call out of view.
 function Captures({ result }: { result: unknown }) {
   const images = (result as { images?: CapturedImage[] } | null)?.images ?? [];
   return images.map(image => {
-    const relative = image.path.match(CAPTURES_DIR)?.[1];
-    if (!relative) return null;
-    const url = "/captures/" + relative.split(/[\\/]/).map(encodeURIComponent).join("/");
-    // Bot: The size up front reserves the image's space, so it loading doesn't push the newest call out of view.
+    const url = captureUrl(image.path);
+    if (!url) return null;
     return (
       <div key={image.path} className="px-2.5 py-2">
         <img src={url} title={image.source} width={image.width} height={image.height} className="block h-auto max-w-full" />
       </div>
     );
   });
+}
+
+function Recordings({ result }: { result: unknown }) {
+  const videos = (result as { videos?: RecordedVideo[] } | null)?.videos ?? [];
+  return videos.map(video => {
+    const url = captureUrl(video.path);
+    if (!url) return null;
+    return (
+      <div key={video.path} className="px-2.5 py-2">
+        <video src={url} title={video.source} width={video.width} height={video.height} controls loop muted preload="metadata"
+               className="block h-auto max-w-full bg-black" />
+        <p className="mt-1 font-mono text-xs text-base-content/50">
+          {video.source} · {video.seconds.toFixed(1)}s · {(video.bytes / 1e6).toFixed(1)} MB
+          {video.strip && ` · strip: a frame every ${video.strip.every_seconds}s`}
+        </p>
+        {video.strip && <Strip strip={video.strip} />}
+      </div>
+    );
+  });
+}
+
+function Strip({ strip }: { strip: FrameStrip }) {
+  const url = captureUrl(strip.path);
+  return url ? <img src={url} width={strip.width} height={strip.height} className="mt-1.5 block h-auto max-w-full" /> : null;
+}
+
+function captureUrl(path: string) {
+  const relative = path.match(CAPTURES_DIR)?.[1];
+  return relative && "/captures/" + relative.split(/[\\/]/).map(encodeURIComponent).join("/");
 }
 
 function Text({ children }: { children: string }) {

@@ -113,6 +113,28 @@ export interface CapturedImage {
   blank: boolean;
 }
 
+// Bot: Frame i of a strip, left to right then top to bottom, is the video at i * every_seconds.
+export interface FrameStrip {
+  path: string;
+  width: number;
+  height: number;
+  every_seconds: number;
+  columns: number;
+  frames: number;
+}
+
+export interface RecordedVideo {
+  source: string;
+  path: string;
+  width: number;
+  height: number;
+  seconds: number;
+  bytes: number;
+  strip: FrameStrip | null;
+  master: string | null;
+  ticks: string | null;
+}
+
 export interface ClaudeSession {
   id: string;
   name: string | null;

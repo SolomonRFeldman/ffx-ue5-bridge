@@ -33,8 +33,11 @@ internal static class HarnessDaemon
         var walker = new Walker(driver, walkmesh, exits);
         var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModDeployer(paths, log), driver, log);
         var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, log), trace, log);
+        var ffmpeg   = new Ffmpeg();
+        var recorder = new RecordingService(paths, ffx, ffmpeg, new ShareEncoder(ffmpeg), new FrameStrip(ffmpeg));
         var lease = new HarnessLease(() =>
         {
+            recorder.Discard();
             // Bot: During a claim the harness's FFX and editor are the user's to look at; the next start_* replaces them.
             if (ownership.Claimed) return;
             try { ffxLauncher.Stop(); }
@@ -43,7 +46,8 @@ internal static class HarnessDaemon
         var handler = new HarnessRequestHandler(ownership, lease, ffxLauncher, ue5Launcher, ffx,
                                             walker, new RoomLayout(ffx, walkmesh, exits),
                                             new ScenarioRunner(ffx, walker, new SessionRecorder(driver, trace), ownership, paths, log),
-                                            new CaptureService(paths, ffx), new CallJournal(paths, log), paths, log);
+                                            new CaptureService(paths, ffx), recorder,
+                                            new CallJournal(paths, log), paths, log);
 
         using var shutdown = new CancellationTokenSource();
         handler.ShutdownRequested += () =>

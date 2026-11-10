@@ -12,7 +12,8 @@ python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # 
 - Whether the page looks right is the user's call: give them the URL and ask
 
 ## Layout
-- `harness_viewer.py` serves `/state`, captures from `run/captures` under `/captures/`, and the built page from `web/dist`
+- `harness_viewer.py` serves `/state`, captures and recordings from `run/captures` under `/captures/` (in byte ranges,
+  for video seeking), and the built page from `web/dist`
 - `ffx_sections.py` reads the mod's harness sections; it mirrors `fahrenheit/mods/ffx-ue5/src/GameHarness/GameHarnessLayout.cs`,
   and the viewer refuses to start when that file's layout versions differ from it
 - `harness_daemon.py` polls the daemon's `status` over its pipe, never taking the lease
