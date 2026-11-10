@@ -15,7 +15,7 @@ public sealed record FfxStart(int Pid, bool AlreadyRunning, double BootSeconds, 
 // Bot: Starts and stops the FFX the harness owns, through Fahrenheit's stage0 as launch_fh.bat does, running the caller's
 // checkout's mod build; starting leaves the harness's FFX running when it already runs that build, else restarts it. It
 // never stops a game it didn't start. Ready means the mod's game harness is ticking in a new session. Stage0's debugger stalls scene loads, so it is attached only when asked for,
-// to catch a crash in a core dump.
+// to catch a crash in a core dump. FFX's own display stays off, as it ships, unless asked for.
 internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, ModDeployer mod,
                                   GameHarnessClient driver, DaemonLog log)
 {
@@ -24,9 +24,11 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
     private static readonly TimeSpan StopTimeout    = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BootPoll       = TimeSpan.FromMilliseconds(250);
 
-    public async Task<FfxStart> StartAsync(Checkout checkout, bool debugger, CancellationToken ct)
+    private const string NativeDisplayFlag = "FFX_UE5_NATIVE_DISPLAY";
+
+    public async Task<FfxStart> StartAsync(Checkout checkout, bool debugger, bool nativeDisplay, CancellationToken ct)
     {
-        var build = new RunnerBuild(checkout.Root, mod.BuildHash(checkout), debugger);
+        var build = new RunnerBuild(checkout.Root, mod.BuildHash(checkout), debugger, nativeDisplay);
         if (ownership.Owned("FFX") is { } running && running.Build == build) return new FfxStart(running.Pid, true, 0, build);
 
         Stop();
@@ -41,13 +43,15 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
         mod.Deploy(checkout);
 
         string arguments = debugger ? @"..\..\FFX.exe" : @"..\..\FFX.exe --extdbg";
+        // Bot: A shell-executed process takes the daemon's environment, so the flag is set on the daemon itself.
+        Environment.SetEnvironmentVariable(NativeDisplayFlag, nativeDisplay ? "1" : null);
         Process launcher = Process.Start(new ProcessStartInfo(stage0, arguments)
         {
             WorkingDirectory = paths.FahrenheitBin,
             UseShellExecute  = true,
         }) ?? throw new HarnessException("fhstage0 didn't start");
         ownership.Adopt(launcher, build);
-        log.Info($"started fhstage0 pid {launcher.Id}, debugger {(debugger ? "on" : "off")}");
+        log.Info($"started fhstage0 pid {launcher.Id}, debugger {(debugger ? "on" : "off")}, native display {(nativeDisplay ? "on" : "off")}");
 
         // Bot: Not cancellable: an unadopted game would read as the user's.
         Process game = await WaitForNewGameAsync(before);

@@ -50,9 +50,11 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> Release(CancellationToken ct) => Call("release", null, ct);
 
     [McpServerTool(Name = "start_ffx")]
-    [Description("Copy the lease's checkout's mod build (fahrenheit/mods/ffx-ue5/bin, built there with build.ps1) out to where FFX loads it, launch FFX through Fahrenheit and wait until the mod's game harness ticks (it boots into the intro credits). Fahrenheit's debugger stays off, since it stalls scene loads; with debugger true a crash leaves a core dump in fahrenheit/crash. Needs the lease. When the harness's FFX already runs this checkout's build with the same debugger setting it is left running (already_running true); otherwise it is restarted. The reply's build is the checkout and content hash FFX runs.")]
-    public Task<string> StartFfx([Description("Attach Fahrenheit's debugger to catch a crash in a core dump")] bool debugger = false, CancellationToken ct = default)
-        => Call("start_ffx", new { Debugger = debugger }, ct);
+    [Description("Copy the lease's checkout's mod build (fahrenheit/mods/ffx-ue5/bin, built there with build.ps1) out to where FFX loads it, launch FFX through Fahrenheit and wait until the mod's game harness ticks (it boots into the intro credits). Fahrenheit's debugger stays off, since it stalls scene loads; with debugger true a crash leaves a core dump in fahrenheit/crash. FFX's own window stays hidden, as it ships, unless native_display is true; turn it on only when a check needs FFX's picture, as capture does. Needs the lease. When the harness's FFX already runs this checkout's build with the same debugger and native_display settings it is left running (already_running true); otherwise it is restarted. The reply's build is the checkout and content hash FFX runs.")]
+    public Task<string> StartFfx([Description("Attach Fahrenheit's debugger to catch a crash in a core dump")] bool debugger = false,
+                                 [Description("Show FFX's own window, to compare FFX's picture with UE5's")] bool native_display = false,
+                                 CancellationToken ct = default)
+        => Call("start_ffx", new { Debugger = debugger, NativeDisplay = native_display }, ct);
 
     [McpServerTool(Name = "stop_ffx", Destructive = true)]
     [Description("Kill the FFX the harness started. Never touches a game the user started. Needs the lease.")]
@@ -141,12 +143,12 @@ public sealed class HarnessTools(HarnessClient harness)
     public Task<string> Observe(int ticks, string[] checks, CancellationToken ct) => Call("observe", new { Ticks = ticks, Checks = checks }, ct);
 
     [McpServerTool(Name = "capture", ReadOnly = true)]
-    [Description("Screenshot the FFX window and UE5's play window (or the editor window, for a session playing in a viewport) together, with FFX's tick, into ffx-game-harness/run/captures. For asking the user a visual question; don't judge the images yourself. blank=true means the window couldn't be read. Works while the user plays.")]
+    [Description("Screenshot the FFX window and UE5's play window (or the editor window, for a session playing in a viewport) together, with FFX's tick, into ffx-game-harness/run/captures. For asking the user a visual question; don't judge the images yourself. blank=true means the window couldn't be read; not_displayed lists a game running with no window shown, as FFX runs unless started with native_display. Works while the user plays.")]
     public Task<string> Capture([Description("A few words for the capture folder name")] string? label = null, CancellationToken ct = default)
         => Call("capture", new { Label = label }, ct);
 
     [McpServerTool(Name = "start_recording", ReadOnly = true)]
-    [Description("Start recording windows as video, for showing the user something that moves, e.g. an attack: set the moment up first, start, drive it with your usual calls, then stop_recording. Returns once the windows' first frames are in (no_frame_yet lists any still waiting: a window that never changes sends none). It stops itself after seconds (wall clock, not ticks) unless stop_recording comes first. Needs the lease; ending the lease discards a recording still going.")]
+    [Description("Start recording windows as video, for showing the user something that moves, e.g. an attack: set the moment up first, start, drive it with your usual calls, then stop_recording. Returns once the windows' first frames are in (no_frame_yet lists any still waiting: a window that never changes sends none; not_displayed lists a game running with no window shown, as FFX runs unless started with native_display). It stops itself after seconds (wall clock, not ticks) unless stop_recording comes first. Needs the lease; ending the lease discards a recording still going.")]
     public Task<string> StartRecording([Description("Stop by itself after this many seconds, 1 to 60")] int seconds = RecordingService.MaxSeconds,
                                        [Description("Which windows: ue5 (UE5's play window, the default) and/or ffx")] string[]? windows = null,
                                        [Description("A few words for the recording's folder name")] string? label = null, CancellationToken ct = default)

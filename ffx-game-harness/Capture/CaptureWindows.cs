@@ -18,20 +18,23 @@ internal static class CaptureWindows
 
     public static IReadOnlyList<string> AllSources => [Ffx, Ue5];
 
-    public static (List<CaptureWindow> Found, List<string> NotRunning) Find(IEnumerable<string> sources)
+    public static (List<CaptureWindow> Found, List<string> NotRunning, List<string> NotDisplayed) Find(IEnumerable<string> sources)
     {
-        var found      = new List<CaptureWindow>();
-        var notRunning = new List<string>();
+        var found        = new List<CaptureWindow>();
+        var notRunning   = new List<string>();
+        var notDisplayed = new List<string>();
         foreach (string source in sources)
         {
             if (!ProcessBySource.TryGetValue(source, out string? process))
                 throw new HarnessException($"unknown window '{source}'; pick from {string.Join(", ", AllSources)}");
 
-            nint window = Process.GetProcessesByName(process).Select(WindowCapture.WindowToCapture).FirstOrDefault(h => h != 0);
-            if (window == 0) notRunning.Add(source);
-            else found.Add(new CaptureWindow(source, window));
+            Process[] running = Process.GetProcessesByName(process);
+            nint window = running.Select(WindowCapture.WindowToCapture).FirstOrDefault(h => h != 0);
+            if (window != 0) found.Add(new CaptureWindow(source, window));
+            else if (running.Length > 0) notDisplayed.Add(source);
+            else notRunning.Add(source);
         }
-        return (found, notRunning);
+        return (found, notRunning, notDisplayed);
     }
 
     public static string CreateFolder(HarnessPaths paths, string? label)

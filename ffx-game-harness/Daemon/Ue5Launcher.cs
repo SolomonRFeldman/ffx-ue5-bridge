@@ -23,7 +23,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
 
     public async Task<Ue5Start> StartAsync(Checkout checkout, CancellationToken ct)
     {
-        var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null);
+        var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null, null);
         if (ownership.Owned(ProcessName) is { } running && running.Build == build && await trace.IsPlayingAsync(ct))
             return new Ue5Start(running.Pid, true, 0, build);
 

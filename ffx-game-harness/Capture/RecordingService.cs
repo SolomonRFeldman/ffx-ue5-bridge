@@ -9,7 +9,8 @@ using System.Threading.Tasks;
 namespace FfxGameHarness;
 
 public sealed record RecordingStarted(string Directory, uint? FfxTick, double Seconds, IReadOnlyList<string> Recording,
-                                      IReadOnlyList<string> NoFrameYet, IReadOnlyList<string> NotRunning);
+                                      IReadOnlyList<string> NoFrameYet, IReadOnlyList<string> NotRunning,
+                                      IReadOnlyList<string> NotDisplayed);
 
 // Bot: Master is the full-quality recording (deleted by the next start_recording) and Ticks a CSV of seconds,tick for the
 // video's time; both are null on trims.
@@ -19,7 +20,8 @@ public sealed record RecordedVideo(string Source, string Path, int Width, int He
 // Bot: Frozen lists the windows that never changed while recorded, so have no video. FfxTickEnd is FFX's tick when the
 // recording stopped, null when FFX didn't tick during it or restarted.
 public sealed record RecordingResult(string Directory, uint? FfxTickStart, uint? FfxTickEnd, IReadOnlyList<RecordedVideo> Videos,
-                                     IReadOnlyList<string> Frozen, IReadOnlyList<string> NotRunning);
+                                     IReadOnlyList<string> Frozen, IReadOnlyList<string> NotRunning,
+                                     IReadOnlyList<string> NotDisplayed);
 
 public sealed record TrimResult(string Directory, ClipRange Range, IReadOnlyList<RecordedVideo> Videos);
 
@@ -64,8 +66,11 @@ internal sealed class RecordingService(HarnessPaths paths, FfxCommands ffx, Ffmp
             if (_current is { Finished.IsCompleted: true }) _current = null;
             if (_current is { } running) throw new HarnessException($"the recording into {running.Directory} is still going; stop_recording first");
 
-            (List<CaptureWindow> windows, List<string> notRunning) = CaptureWindows.Find(sources.Distinct());
-            if (windows.Count == 0) throw new HarnessException($"none of {string.Join(", ", sources)} is running");
+            (List<CaptureWindow> windows, List<string> notRunning, List<string> notDisplayed) = CaptureWindows.Find(sources.Distinct());
+            if (windows.Count == 0)
+                throw new HarnessException(notDisplayed.Count == 0
+                    ? $"none of {string.Join(", ", sources)} is running"
+                    : $"none of {string.Join(", ", sources)} shows a window ({string.Join(", ", notDisplayed)} runs with none{(notRunning.Count > 0 ? $", {string.Join(", ", notRunning)} isn't running" : "")})");
 
             FfxSnapshot? ffxStart = await TickingSnapshotAsync(ct);
             string dir   = CaptureWindows.CreateFolder(paths, label);
@@ -84,7 +89,7 @@ internal sealed class RecordingService(HarnessPaths paths, FfxCommands ffx, Ffmp
                 throw;
             }
 
-            var session = new RecordingSession(client, dir, ffxStart, recordings, notRunning, TimeSpan.FromSeconds(seconds), clock);
+            var session = new RecordingSession(client, dir, ffxStart, recordings, notRunning, notDisplayed, TimeSpan.FromSeconds(seconds), clock);
             session.Finished = FinishAsync(session);
             _current = session;
 
@@ -105,7 +110,7 @@ internal sealed class RecordingService(HarnessPaths paths, FfxCommands ffx, Ffmp
             }
             if (recordings.Any(r => r.FirstFrame.IsCompleted)) DeleteMastersOutside(dir);
             return new RecordingStarted(dir, ffxStart?.Tick, seconds, recordings.Select(r => r.Source).ToList(),
-                                        recordings.Where(r => !r.FirstFrame.IsCompleted).Select(r => r.Source).ToList(), notRunning);
+                                        recordings.Where(r => !r.FirstFrame.IsCompleted).Select(r => r.Source).ToList(), notRunning, notDisplayed);
         }
         finally
         {
@@ -234,7 +239,7 @@ internal sealed class RecordingService(HarnessPaths paths, FfxCommands ffx, Ffmp
             }
         }
         if (failures.Count > 0) throw new HarnessException(FailureMessage(failures, videos, session.Masters));
-        return new RecordingResult(session.Directory, session.FfxStart?.Tick, tickEnd, videos, frozen, session.NotRunning);
+        return new RecordingResult(session.Directory, session.FfxStart?.Tick, tickEnd, videos, frozen, session.NotRunning, session.NotDisplayed);
     }
 
     private static string FailureMessage(List<string> failures, List<RecordedVideo> videos, List<RecordedMaster> masters)
@@ -345,7 +350,7 @@ internal sealed class RecordingService(HarnessPaths paths, FfxCommands ffx, Ffmp
 // Bot: A recording in progress. Finished runs from the start: it samples ticks until the length is up or StopEarly,
 // then stops the windows and encodes, unless discarded. Masters fills as each window's master is probed.
 internal sealed class RecordingSession(string client, string directory, FfxSnapshot? ffxStart, List<WindowRecording> windows,
-                                       List<string> notRunning, TimeSpan length, Stopwatch clock)
+                                       List<string> notRunning, List<string> notDisplayed, TimeSpan length, Stopwatch clock)
 {
     private readonly CancellationTokenSource _stopEarly = new();
     private readonly CancellationTokenSource _discarded = new();
@@ -356,6 +361,7 @@ internal sealed class RecordingSession(string client, string directory, FfxSnaps
     public FfxSnapshot?          FfxStart       => ffxStart;
     public List<WindowRecording> Windows        => windows;
     public List<string>          NotRunning     => notRunning;
+    public List<string>          NotDisplayed   => notDisplayed;
     public TimeSpan              Length         => length;
     public Stopwatch             Clock          => clock;
     public CancellationToken     StopEarlyToken => _stopEarly.Token;

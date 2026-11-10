@@ -97,7 +97,7 @@ internal sealed class HarnessRequestHandler(HarnessOwnership ownership, HarnessL
         Checkout checkout = holder.Checkout;
         switch (method)
         {
-            case "start_ffx":     return await launcher.StartAsync(checkout, Bool(p, "debugger", false), ct);
+            case "start_ffx":     return await launcher.StartAsync(checkout, Bool(p, "debugger", false), Bool(p, "native_display", false), ct);
             case "stop_ffx":      return new { Stopped = launcher.Stop() };
             case "start_ue5":     return await ue5.StartAsync(checkout, ct);
             case "stop_ue5":      return new { Stopped = ue5.Stop() };
