@@ -15,20 +15,22 @@ public sealed record HarnessProcess(string Name, int Pid, string Owner, RunnerBu
 
 public sealed record UserHold(bool Holds, string? Reason);
 
-// Bot: Who the harness's processes belong to. A game or editor the harness didn't start is the user's, and while the user
-// has anything running, or has claimed the harness, agents keep their hands off.
+// Bot: Who the harness's processes belong to. A game, or an editor on the harness's project, that the harness didn't start
+// is the user's, and while the user has anything running, or has claimed the harness, agents keep their hands off.
 internal sealed class HarnessOwnership
 {
-    private static readonly string[] ProcessNames = ["FFX", "fhstage0", "UnrealEditor"];
+    private static readonly string[] ProcessNames = ["FFX", "fhstage0", HarnessProcesses.Editor];
 
     private readonly HarnessStateStore _store;
+    private readonly HarnessProcesses  _processes;
     private readonly HarnessState      _state;
     private readonly object            _lock = new();
 
-    public HarnessOwnership(HarnessStateStore store)
+    public HarnessOwnership(HarnessStateStore store, HarnessProcesses processes)
     {
-        _store = store;
-        _state = store.Load();
+        _store     = store;
+        _processes = processes;
+        _state     = store.Load();
     }
 
     public void Adopt(Process process, RunnerBuild build)
@@ -143,8 +145,8 @@ internal sealed class HarnessOwnership
         if (_state.Owned.RemoveAll(o => !running.Any(o.Is)) > 0) _store.Save(_state);
     }
 
-    private static IEnumerable<TrackedProcess> Running()
-        => ProcessNames.SelectMany(Process.GetProcessesByName).Select(TrackRunning).OfType<TrackedProcess>();
+    private IEnumerable<TrackedProcess> Running()
+        => ProcessNames.SelectMany(_processes.ByName).Select(TrackRunning).OfType<TrackedProcess>();
 
     // Bot: Null for a process that exited between being listed and being read.
     private static TrackedProcess? TrackRunning(Process process)

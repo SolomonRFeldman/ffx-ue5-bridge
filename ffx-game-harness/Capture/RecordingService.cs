@@ -34,7 +34,8 @@ internal sealed record RecordedMasters(string Directory, IReadOnlyList<RecordedM
 // other calls and stops itself after its length unless stop_recording comes first; stop_recording then hands over AV1
 // mp4s small enough to share, with frame strips and tick maps. The lease ending discards a recording still going. The
 // latest recording's masters stay, for trim_recording.
-internal sealed class RecordingService(HarnessPaths paths, FfxCommands ffx, Ffmpeg ffmpeg, ShareEncoder share, FrameStrip strips)
+internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses processes, FfxCommands ffx, Ffmpeg ffmpeg, ShareEncoder share,
+                                       FrameStrip strips)
 {
     public const int MaxSeconds = 60;
 
@@ -66,7 +67,7 @@ internal sealed class RecordingService(HarnessPaths paths, FfxCommands ffx, Ffmp
             if (_current is { Finished.IsCompleted: true }) _current = null;
             if (_current is { } running) throw new HarnessException($"the recording into {running.Directory} is still going; stop_recording first");
 
-            (List<CaptureWindow> windows, List<string> notRunning, List<string> notDisplayed) = CaptureWindows.Find(sources.Distinct());
+            (List<CaptureWindow> windows, List<string> notRunning, List<string> notDisplayed) = CaptureWindows.Find(processes, sources.Distinct());
             if (windows.Count == 0)
                 throw new HarnessException(notDisplayed.Count == 0
                     ? $"none of {string.Join(", ", sources)} is running"

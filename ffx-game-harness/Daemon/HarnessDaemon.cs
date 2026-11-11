@@ -23,7 +23,8 @@ internal static class HarnessDaemon
 
         HarnessPaths paths = HarnessPaths.Locate();
         var log = new DaemonLog(paths);
-        var ownership = new HarnessOwnership(new HarnessStateStore(paths));
+        var processes = new HarnessProcesses(paths);
+        var ownership = new HarnessOwnership(new HarnessStateStore(paths), processes);
         var stopper = new OwnedProcessStopper(ownership);
         using var driver = new GameHarnessClient();
         using var trace = new GameHarnessTraceClient();
@@ -34,7 +35,7 @@ internal static class HarnessDaemon
         var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModDeployer(paths, log), driver, log);
         var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, log), trace, log);
         var ffmpeg   = new Ffmpeg();
-        var recorder = new RecordingService(paths, ffx, ffmpeg, new ShareEncoder(ffmpeg), new FrameStrip(ffmpeg));
+        var recorder = new RecordingService(paths, processes, ffx, ffmpeg, new ShareEncoder(ffmpeg), new FrameStrip(ffmpeg));
         var lease = new HarnessLease(() =>
         {
             recorder.Discard();
@@ -46,7 +47,7 @@ internal static class HarnessDaemon
         var handler = new HarnessRequestHandler(ownership, lease, ffxLauncher, ue5Launcher, ffx,
                                             walker, new RoomLayout(ffx, walkmesh, exits),
                                             new ScenarioRunner(ffx, walker, new SessionRecorder(driver, trace), ownership, paths, log),
-                                            new CaptureService(paths, ffx), recorder,
+                                            new CaptureService(paths, processes, ffx), recorder,
                                             new CallJournal(paths, log), paths, log);
 
         using var shutdown = new CancellationTokenSource();

@@ -14,11 +14,12 @@ internal static class CaptureWindows
     public const string Ffx = "ffx";
     public const string Ue5 = "ue5";
 
-    private static readonly Dictionary<string, string> ProcessBySource = new() { [Ffx] = "FFX", [Ue5] = "UnrealEditor" };
+    private static readonly Dictionary<string, string> ProcessBySource = new() { [Ffx] = "FFX", [Ue5] = HarnessProcesses.Editor };
 
     public static IReadOnlyList<string> AllSources => [Ffx, Ue5];
 
-    public static (List<CaptureWindow> Found, List<string> NotRunning, List<string> NotDisplayed) Find(IEnumerable<string> sources)
+    public static (List<CaptureWindow> Found, List<string> NotRunning, List<string> NotDisplayed) Find(HarnessProcesses processes,
+                                                                                                      IEnumerable<string> sources)
     {
         var found        = new List<CaptureWindow>();
         var notRunning   = new List<string>();
@@ -28,7 +29,7 @@ internal static class CaptureWindows
             if (!ProcessBySource.TryGetValue(source, out string? process))
                 throw new HarnessException($"unknown window '{source}'; pick from {string.Join(", ", AllSources)}");
 
-            Process[] running = Process.GetProcessesByName(process);
+            Process[] running = processes.ByName(process);
             nint window = running.Select(WindowCapture.WindowToCapture).FirstOrDefault(h => h != 0);
             if (window != 0) found.Add(new CaptureWindow(source, window));
             else if (running.Length > 0) notDisplayed.Add(source);
