@@ -43,6 +43,8 @@ void AFFXBridgeHud::DrawHUD()
     DrawFullScreen(OverFadeTextures.IsValidIndex(Slot) ? OverFadeTextures[Slot].Get() : nullptr);
 }
 
+// Bot: The mod replays FFX's own colour blends into a cleared layer, so the layer's colour is already
+// multiplied by its coverage; composited as straight alpha, soft-edged art (the title's water banner) darkens by it twice.
 void AFFXBridgeHud::DrawFullScreen(UTexture* Texture)
 {
     if (!Texture)
@@ -50,7 +52,8 @@ void AFFXBridgeHud::DrawFullScreen(UTexture* Texture)
         return;
     }
 
-    DrawTexture(Texture, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY, 0.0f, 0.0f, 1.0f, 1.0f);
+    DrawTexture(Texture, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY, 0.0f, 0.0f, 1.0f, 1.0f,
+                FLinearColor::White, BLEND_AlphaComposite);
 }
 
 void AFFXBridgeHud::RetryAcquireTextures()
