@@ -34,7 +34,7 @@ internal sealed unsafe class EffectFrameSharedBuffer
 
     public bool EnsureCreated(ID3D11Device* device) => _resources.EnsureCreated(device);
 
-    public void Publish(
+    public bool Publish(
         ID3D11DeviceContext* deviceContext,
         ID3D11Buffer* streamOutBuffer,
         uint vertexCount,
@@ -42,19 +42,17 @@ internal sealed unsafe class EffectFrameSharedBuffer
         nint cameraConstantBuffer,
         SceneMaterialColourCapture materialColours)
     {
-        if (!_resources.IsCreated || deviceContext == null || streamOutBuffer == null) return;
+        if (!_resources.IsCreated || deviceContext == null || streamOutBuffer == null) return false;
 
         uint clampedCount = Math.Min(vertexCount, MaxVertices);
 
-        if (clampedCount == 0 && draws.Count == 0) return;
-
         ID3D11Device* device = null;
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
-        if (device == null) return;
+        if (device == null) return false;
 
         try
         {
-            if (!_resources.EnsureSourceShaderResourceView(device, streamOutBuffer)) return;
+            if (!_resources.EnsureSourceShaderResourceView(device, streamOutBuffer)) return false;
 
             _frameSerial++;
             uint drawCount = Math.Min((uint)draws.Count, MaxDraws);
@@ -75,6 +73,7 @@ internal sealed unsafe class EffectFrameSharedBuffer
             if (vertexRows > 0) CopyRows(deviceContext, HeaderRows, HeaderRows + vertexRows);
 
             CopyRows(deviceContext, 0, HeaderRows);
+            return true;
         }
         finally
         {

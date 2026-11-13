@@ -5,7 +5,8 @@ using Windows.Win32.Graphics.Direct3D11;
 namespace FfxUe5;
 
 // Bot: Publishes a finished frame's records and captured vertex stream to the shared buffer:
-// materials first, then the captured run with the frame camera.
+// materials first, then the captured run with the frame camera. UE5 shows the last frame published
+// until the next, so the first frame with nothing in it goes out empty and the rest stay unpublished.
 internal sealed unsafe class SceneFramePublisher
 {
     private readonly EffectFrameSharedBuffer _sharedBuffer;
@@ -14,6 +15,8 @@ internal sealed unsafe class SceneFramePublisher
     private readonly SceneCameraCapture _camera;
 
     private readonly Dictionary<nint, int> _renderTargetCounts = new();
+
+    private bool _shownFrameHasContent;
 
     public SceneFramePublisher(
         EffectFrameSharedBuffer sharedBuffer,
@@ -29,7 +32,8 @@ internal sealed unsafe class SceneFramePublisher
 
     public void Publish(ID3D11DeviceContext* deviceContext, List<SceneDrawRecord> records, uint appendOffsetBytes)
     {
-        if (_buffers.StreamOut == null || (appendOffsetBytes == 0 && records.Count == 0)) return;
+        bool hasContent = appendOffsetBytes != 0 || records.Count != 0;
+        if (_buffers.StreamOut == null || (!hasContent && !_shownFrameHasContent)) return;
 
         ID3D11Device* device = null;
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
@@ -42,8 +46,11 @@ internal sealed unsafe class SceneFramePublisher
             _materialColourCapture.Upload(deviceContext, (uint)records.Count);
 
             uint vertexCount = appendOffsetBytes / CanonicalVertex.StrideBytes;
-            _sharedBuffer.Publish(deviceContext, _buffers.StreamOut, vertexCount, DominantTargetRecords(records),
-                                  _camera.ConstantBuffer, _materialColourCapture);
+            if (_sharedBuffer.Publish(deviceContext, _buffers.StreamOut, vertexCount, DominantTargetRecords(records),
+                                      _camera.ConstantBuffer, _materialColourCapture))
+            {
+                _shownFrameHasContent = hasContent;
+            }
 
             _camera.ReleaseAfterPublish();
         }
