@@ -30,9 +30,11 @@ split three ways, and only the first group is a porting job:
 1. Fahrenheit's `DrawIndexed` hook fires **before** the game's draw (`invoke` then `chain_from`).
 2. `SceneEffectClassifier` decides effect-or-not from three gates, all required: the pixel shader
    hashes into `FfxEffectShaderTable` (naming the shading model and artwork register), the vertex
-   shader hashes into that table's world-space or screen-space set, and the draw is blended, depth
-   tested and does **not write depth**. FFX writes depth even for blended character surfaces, so the
-   absent depth write is what separates effects from ordinary translucency; the vertex gate is what
+   shader hashes into that table's world-space or screen-space set, and the draw is blended and does
+   **not write depth** (depth tested read-only, or not tested at all: the `vfxnz*` shaders, which D3D11
+   keeps from writing whatever their write mask says, and which UE5 draws without its depth test).
+   FFX writes depth even for blended character surfaces, so the absent depth write is what separates
+   effects from ordinary translucency; the vertex gate is what
    rejects the two depth clears, which run the same pixel shaders real particles do.
 3. `EffectCapture.hlsl` (a real GS, not the VS-passthrough the scene path uses) is bound with
    stream output. It passes every original output through untouched — the game renders normally —

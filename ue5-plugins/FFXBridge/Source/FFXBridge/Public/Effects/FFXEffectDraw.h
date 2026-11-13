@@ -27,10 +27,14 @@ struct FFXEffectDraw
     // Bot: FFX bound a copy of its own frame as artwork (distortion); UE5's frame is sampled instead.
     bool  bFrameCopy = false;
 
+    // Bot: FFX drew it with depth testing off, over everything already drawn.
+    bool  bIgnoresDepth = false;
+
     bool IsEffect() const { return Blend != EFFXEffectBlend::None; }
 
     // Bot: One float per draw in the effect table: blend bits 0-2, shading model 3-8, screen-space 9,
-    // soft-particle present 10, frozen-frame source 14, transition layer 15, frame-copy source 16.
+    // soft-particle present 10, frozen-frame source 14, transition layer 15, frame-copy source 16,
+    // depth ignored 17.
     // One of blend/model without the other is a torn entry, and stays not-an-effect. Soft-particle
     // constants ride the draw's material scalars.
     static FFXEffectDraw FromWireBits(uint32 Bits, const FLinearColor& Scalars)
@@ -50,6 +54,7 @@ struct FFXEffectDraw
         Draw.bFrozenFrame = (Bits & (1u << 14)) != 0;
         Draw.bTransitionLayer = (Bits & (1u << 15)) != 0;
         Draw.bFrameCopy = (Bits & (1u << 16)) != 0;
+        Draw.bIgnoresDepth = (Bits & (1u << 17)) != 0;
 
         if ((Bits & (1u << 10)) != 0)
         {

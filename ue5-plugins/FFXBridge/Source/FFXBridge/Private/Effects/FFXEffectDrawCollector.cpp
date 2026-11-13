@@ -29,6 +29,7 @@ namespace
             && Last.Blend                == Next.Blend
             && Last.Variant              == Next.Variant
             && Last.bScreenSpace         == Next.bScreenSpace
+            && Last.bIgnoresDepth        == Next.bIgnoresDepth
             && Last.bFrozenFrame         == Next.bFrozenFrame
             && Last.bFrameCopy           == Next.bFrameCopy
             && Last.Texture              == Next.Texture
@@ -157,6 +158,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
         Batch.Blend        = Effect.Blend;
         Batch.Variant      = Effect.Variant;
         Batch.bScreenSpace = bScreenSpace;
+        Batch.bIgnoresDepth = Effect.bIgnoresDepth;
 
         Batch.bSoftParticleEnabled = Effect.bSoftParticleEnabled
                                   && !bScreenSpace

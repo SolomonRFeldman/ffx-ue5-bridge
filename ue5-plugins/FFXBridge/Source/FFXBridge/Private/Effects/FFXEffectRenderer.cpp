@@ -83,7 +83,7 @@ namespace
         BatchParameters.FFXViewProjection     = Batch.bScreenSpace ? Spaces.ScreenToClip : Spaces.WorldToClip;
         BatchParameters.FFXPreViewTranslation = Batch.bScreenSpace ? FVector3f::ZeroVector
                                                                    : Spaces.PreViewTranslation;
-        BatchParameters.FFXDepthTestEnabled   = Batch.bScreenSpace ? 0.0f : 1.0f;
+        BatchParameters.FFXDepthTestEnabled   = Batch.bScreenSpace || Batch.bIgnoresDepth ? 0.0f : 1.0f;
 
         // Bot: An unresolved texture reads white, which the tint-only models want anyway.
         BatchParameters.FFXEffectVariant = static_cast<uint32>(Batch.Variant);

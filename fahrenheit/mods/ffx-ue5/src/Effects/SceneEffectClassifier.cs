@@ -16,6 +16,9 @@ internal readonly struct SceneEffectDraw
     // Bot: The vertex shader emitted NDC directly, so UE5 skips the unprojection.
     public required bool IsScreenSpace { get; init; }
 
+    // Bot: Drawn with depth testing off (FFX's vfxnz* shaders), so it lands over everything already drawn.
+    public required bool IgnoresDepth { get; init; }
+
     public bool IsEffect => Variant != FfxEffectVariant.None;
 
     public static SceneEffectDraw None => new()
@@ -24,6 +27,7 @@ internal readonly struct SceneEffectDraw
         Variant         = FfxEffectVariant.None,
         ArtworkRegister = -1,
         IsScreenSpace   = false,
+        IgnoresDepth    = false,
     };
 }
 
@@ -76,8 +80,9 @@ internal sealed unsafe class SceneEffectClassifier
 
         // Bot: The transition's shards depth-sort against each other, so they write where no other
         // effect does; the gate still stands for the rest.
+        EffectDepthUse depthUse = DepthUseOf(depthStencilState);
         bool writesDepthByDesign = main == FfxMainShader.Brokenscreen;
-        if (!writesDepthByDesign && !TestsWithoutWriting(depthStencilState)) return SceneEffectDraw.None;
+        if (!writesDepthByDesign && depthUse == EffectDepthUse.Writes) return SceneEffectDraw.None;
 
         if (!state.IsBlending) return SceneEffectDraw.None;
 
@@ -91,21 +96,27 @@ internal sealed unsafe class SceneEffectClassifier
             Variant         = pixel.Variant,
             ArtworkRegister = pixel.ArtworkRegister,
             IsScreenSpace   = screenSpace,
+            IgnoresDepth    = depthUse == EffectDepthUse.Ignores,
         };
     }
 
+    private enum EffectDepthUse { Writes, TestsOnly, Ignores }
+
     // Bot: FFX writes depth even for blended character surfaces, so the absent depth write is what
-    // separates world-space effects from ordinary translucency.
-    private static bool TestsWithoutWriting(nint depthStencilState)
+    // separates world-space effects from ordinary translucency. D3D11 writes no depth while the test
+    // is off, whatever the write mask says.
+    private static EffectDepthUse DepthUseOf(nint depthStencilState)
     {
         // Bot: Null is the D3D default state, which both tests and writes.
-        if (depthStencilState == 0) return false;
+        if (depthStencilState == 0) return EffectDepthUse.Writes;
 
         D3D11_DEPTH_STENCIL_DESC desc = default;
         FfxD3D11Calls.D3D11_ID3D11DepthStencilState_GetDesc(depthStencilState)
             .fnptr!(depthStencilState, &desc);
 
-        return desc.DepthEnable
-            && desc.DepthWriteMask == D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ZERO;
+        if (!desc.DepthEnable) return EffectDepthUse.Ignores;
+        return desc.DepthWriteMask == D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ZERO
+            ? EffectDepthUse.TestsOnly
+            : EffectDepthUse.Writes;
     }
 }

@@ -41,6 +41,8 @@ public:
         // Bot: Positions are already NDC - drawn with an identity transform rather than the view's.
         bool bScreenSpace = false;
 
+        bool bIgnoresDepth = false;
+
         // Bot: Null until the shared texture resolves; the shader reads white in the meantime.
         FTextureRHIRef Texture;
 
