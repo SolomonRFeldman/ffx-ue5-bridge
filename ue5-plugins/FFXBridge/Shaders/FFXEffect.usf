@@ -35,6 +35,19 @@ SamplerState FFXEffectSampler;
 Texture2D FFXPreviousFrame;
 float     FFXSamplesPreviousFrame;
 
+float4    FFXEffectConstants[3];
+Texture2D FFXSceneBeforeEffects;
+
+// Bot: The effect's scale (xy) and offset (zw) place the frame over the screen with v running up; here v runs down.
+float3 FFXSceneBeforeEffectsAt(float2 PixelUv)
+{
+    const float4 Placement = FFXEffectConstants[0];
+    const float2 Offset    = float2(Placement.z, 1.0f - Placement.y - Placement.w);
+
+    // Bot: Saturated because the batch's sampler wraps, as its artwork tiles; the frame must not.
+    return FFXSceneBeforeEffects.SampleLevel(FFXEffectSampler, saturate(PixelUv * Placement.xy + Offset), 0).xyz;
+}
+
 Texture2D FFXSceneDepth;
 
 int2 FFXSceneDepthTexel(float2 TargetPixel)
@@ -69,7 +82,7 @@ void MainVS(
 
 // Bot: The camera-fade permutations shade as their base model: doCameraFadeout reads 0 off cb0 for every
 // live variant, so the ramp resolves to 1 and carrying the constants would buy a multiply by one.
-float4 ShadeVariant(uint Variant, float4 Texel, float4 Tint, float SoftFade)
+float4 ShadeVariant(uint Variant, float4 Texel, float4 Tint, float SoftFade, float2 PixelUv)
 {
     switch (Variant)
     {
@@ -139,6 +152,17 @@ float4 ShadeVariant(uint Variant, float4 Texel, float4 Tint, float SoftFade)
     case EFFECT_VARIANT_TINT_EXTENDED_ALPHA_UPPER:
         return FFXEffectTintExtendedAlpha(Tint, SoftFade, true);
 
+    case EFFECT_VARIANT_CLUT:
+        return FFXEffectClut(Texel, Tint, SoftFade,
+            FFXEffectConstants[0], FFXEffectConstants[1], FFXEffectConstants[2].x, false);
+
+    case EFFECT_VARIANT_CLUT_REVERSED:
+        return FFXEffectClut(Texel, Tint, SoftFade,
+            FFXEffectConstants[0], FFXEffectConstants[1], FFXEffectConstants[2].x, true);
+
+    case EFFECT_VARIANT_SUBTRACT_TARGET:
+        return FFXEffectSubtractTarget(Texel, Tint, FFXSceneBeforeEffectsAt(PixelUv));
+
     // Bot: Recognised on the wire but not shaded here. Dropped rather than approximated with a neighbouring
     // model: a wrong effect is harder to notice than a missing one.
     default:
@@ -176,10 +200,11 @@ float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
     // texture reads white, which leaves their tint standing alone. A frame-copy batch samples as far
     // from its own pixel as FFX's sample lay from FFX's. Clip position is linear across the triangle,
     // so its divide is done per pixel: divided per vertex, the interpolation would bend it.
+    const float2 PixelUv = (Input.Position.xy - FFXTargetRectMinAndInvSize.xy) * FFXTargetRectMinAndInvSize.zw;
+
     float4 Texel;
     if (FFXSamplesPreviousFrame != 0.0f)
     {
-        const float2 PixelUv = (Input.Position.xy - FFXTargetRectMinAndInvSize.xy) * FFXTargetRectMinAndInvSize.zw;
         const float2 FfxNdc  = Input.FfxClip.xy / Input.FfxClip.z;
         const float2 FfxUv   = float2(FfxNdc.x * 0.5f + 0.5f, 0.5f - FfxNdc.y * 0.5f);
         Texel = FFXPreviousFrame.Sample(FFXEffectSampler, PixelUv + Input.Uv - FfxUv);
@@ -189,7 +214,7 @@ float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
         Texel = FFXEffectTexture.Sample(FFXEffectSampler, Input.Uv);
     }
 
-    const float4 Shaded = ShadeVariant(FFXEffectVariant, Texel, Input.Tint, Fade);
+    const float4 Shaded = ShadeVariant(FFXEffectVariant, Texel, Input.Tint, Fade, PixelUv);
 
     // Bot: Alpha only. FFX composited into an 8-bit UNORM target, so the hardware clamped its alpha
     // before the blender saw it; the vertex shaders that double COLOR0 push it past 1, which drives

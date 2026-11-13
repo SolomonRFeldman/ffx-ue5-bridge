@@ -29,6 +29,7 @@
          source of truth, so the two cannot drift. -->
     <ItemGroup>
         <CaptureShader Include="shaders\EffectCapture.hlsl" />
+        <CaptureShader Include="shaders\EffectScreenUvCapture.hlsl" />
         <CaptureShader Include="shaders\BrokenScreenCapture.hlsl" />
     </ItemGroup>
 

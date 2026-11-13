@@ -1,29 +1,8 @@
 #include "PostProcess/FFXPreviousFrame.h"
 
+#include "PostProcess/FFXViewRectCopy.h"
 #include "RenderGraphBuilder.h"
-#include "RenderGraphUtils.h"
 #include "SceneView.h"
-
-namespace
-{
-    // Bot: Exactly the view rect, so a texture coordinate over the screen addresses it directly.
-    FRDGTextureRef CopyViewRect(FRDGBuilder& GraphBuilder, const FScreenPassTexture& Finished)
-    {
-        const FIntRect Rect = Finished.ViewRect;
-
-        const FRDGTextureDesc Desc = FRDGTextureDesc::Create2D(
-            Rect.Size(), Finished.Texture->Desc.Format, FClearValueBinding::Black, TexCreate_ShaderResource);
-
-        FRDGTextureRef Copy = GraphBuilder.CreateTexture(Desc, TEXT("FFXPreviousFrame"));
-
-        FRHICopyTextureInfo CopyInfo;
-        CopyInfo.SourcePosition = FIntVector(Rect.Min.X, Rect.Min.Y, 0);
-        CopyInfo.Size           = FIntVector(Rect.Width(), Rect.Height(), 1);
-        AddCopyTexturePass(GraphBuilder, Finished.Texture, Copy, CopyInfo);
-
-        return Copy;
-    }
-}
 
 void FFXPreviousFrame::ForgetStale_RenderThread(uint32 FrameNumber)
 {
@@ -49,7 +28,8 @@ void FFXPreviousFrame::Keep_RenderThread(
     TUniquePtr<FKeptFrame>& Kept = KeptFrames.FindOrAdd(View.GetViewKey());
     if (!Kept.IsValid()) Kept = MakeUnique<FKeptFrame>();
 
-    GraphBuilder.QueueTextureExtraction(CopyViewRect(GraphBuilder, Finished), &Kept->Texture);
+    GraphBuilder.QueueTextureExtraction(
+        FFXViewRectCopy::Copy(GraphBuilder, Finished, TEXT("FFXPreviousFrame")), &Kept->Texture);
     Kept->FrameNumber = View.Family->FrameNumber;
     Kept->Size        = Finished.ViewRect.Size();
 }

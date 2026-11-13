@@ -26,15 +26,14 @@ internal static class CanonicalVertex
     public const uint   UvSemanticIndex       = 0;
 
     // Bot: Effect shaders emit no world position - SV_POSITION is the only position there is, and it is
-    // a system value stream-output never receives, so EffectCapture.hlsl republishes it here. Clip
-    // w rides in the colour slot, costing these draws their vertex colour.
-    public const string ClipPositionSemantic      = "TEXCOORD";
-    public const uint   ClipPositionSemanticIndex = 3;
+    // a system value stream-output never receives, so the capture shaders republish it as a TEXCOORD,
+    // at the index their profile names. Clip w rides in the colour slot, costing these draws their
+    // vertex colour.
+    public const string ClipPositionSemantic = "TEXCOORD";
 
-    // Bot: Its own register, not TEXCOORD3.w: naming one semantic twice in a stream-output declaration
-    // silently delivers only one of the entries.
-    public const string ClipWSemantic      = "TEXCOORD";
-    public const uint   ClipWSemanticIndex = 4;
+    // Bot: Its own register, not the clip position's .w: naming one semantic twice in a stream-output
+    // declaration silently delivers only one of the entries.
+    public const string ClipWSemantic = "TEXCOORD";
 }
 
 internal sealed class SoCaptureLayout
@@ -48,6 +47,10 @@ internal sealed record CaptureProfile
 {
     public required string ResourceName { get; init; }
     public required (uint Register, string Semantic, uint Index, uint Components)[] Expected { get; init; }
+
+    // Bot: The TEXCOORD indices the capture shader republishes clip xyz and clip w under.
+    public uint ClipPositionIndex { get; init; } = 3;
+    public uint ClipWIndex        { get; init; } = 4;
 }
 
 // One stream-output pseudo-GS per vertex shader, normalising its output to CanonicalVertex with
@@ -56,8 +59,19 @@ internal sealed unsafe class SoGeometryShaderCache
 {
     private const uint RasterizedStreamNormalRender = 0;
 
+    // Bot: First match wins, and a profile ignores outputs it does not list, so the screen-UV family
+    // comes before the plain effect family it is a superset of.
     private static readonly CaptureProfile[] Profiles =
     [
+        new CaptureProfile
+        {
+            ResourceName = "EffectScreenUvCapture.cso",
+            Expected = [ (0u, "SV_POSITION", 0u, 4u), (1u, "TEXCOORD", 1u, 4u),
+                         (2u, "TEXCOORD", 0u, 2u),    (2u, "TEXCOORD", 3u, 2u),
+                         (3u, "TEXCOORD", 2u, 3u) ],
+            ClipPositionIndex = 4,
+            ClipWIndex        = 5,
+        },
         new CaptureProfile
         {
             ResourceName = "EffectCapture.cso",
@@ -151,13 +165,13 @@ internal sealed unsafe class SoGeometryShaderCache
             }
 
             DxbcOutputElement? clip = FindElement(
-                gsSignature, CanonicalVertex.ClipPositionSemantic, CanonicalVertex.ClipPositionSemanticIndex,
+                gsSignature, CanonicalVertex.ClipPositionSemantic, profile.ClipPositionIndex,
                 CanonicalVertex.PositionComponents);
             DxbcOutputElement? uv = FindElement(
                 gsSignature, CanonicalVertex.UvSemantic, CanonicalVertex.UvSemanticIndex,
                 CanonicalVertex.UvComponents);
             DxbcOutputElement? clipW = FindElement(
-                gsSignature, CanonicalVertex.ClipWSemantic, CanonicalVertex.ClipWSemanticIndex, 1);
+                gsSignature, CanonicalVertex.ClipWSemantic, profile.ClipWIndex, 1);
 
             if (clip == null || uv == null || clipW == null)
             {

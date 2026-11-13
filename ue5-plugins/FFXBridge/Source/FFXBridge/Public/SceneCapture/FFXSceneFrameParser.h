@@ -11,7 +11,7 @@ class FFXBRIDGE_API FFXSceneFrameParser
 public:
     // Wire-format constants the transport's row arithmetic shares.
     static constexpr uint32 TexelsPerVertex = 2;
-    static constexpr uint32 FirstVertexRow  = 1;
+    static constexpr uint32 FirstVertexRow  = 2;
 
     uint32 LastFrameSerial() const { return LastSerial; }
 

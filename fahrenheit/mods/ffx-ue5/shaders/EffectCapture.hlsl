@@ -3,6 +3,8 @@
 // constant (0,0,-1,0)). This copies it into an ordinary TEXCOORD and passes every original output
 // through untouched, so the game renders exactly as before. One shader covers the whole family.
 
+#include "EffectCaptureCommon.hlsli"
+
 struct VertexOut
 {
     float4 Clip : SV_POSITION;
@@ -28,16 +30,7 @@ struct Captured
 [maxvertexcount(3)]
 void main(triangle VertexOut Input[3], inout TriangleStream<Captured> Stream)
 {
-    // Bot: Dormant vfx carry a zeroed WorldViewProjection, which puts every vertex at clip
-    // (0,0,-1,0). Nothing recovers a position from that, so w of exactly zero drops the triangle.
-    [unroll]
-    for (int c = 0; c < 3; ++c)
-    {
-        if (!(abs(Input[c].Clip.w) > 0.0f))   // Bot: also catches NaN
-        {
-            return;
-        }
-    }
+    if (!HasClipW(Input[0].Clip, Input[1].Clip, Input[2].Clip)) return;
 
     [unroll]
     for (int i = 0; i < 3; ++i)
@@ -48,17 +41,7 @@ void main(triangle VertexOut Input[3], inout TriangleStream<Captured> Stream)
         Output.Uv      = Input[i].Uv;
         Output.Nrm     = Input[i].Nrm;
         Output.ClipXyz = Input[i].Clip.xyzw;
-
-        // Bot: The 32-byte vertex has room for clip xyzw, uv and one more float - not three tint
-        // channels. Tint is COLOR0 * 2, so it is halved into 0..1, quantised to 8 bits and packed:
-        // r + g*256 + b*65536 peaks at 2^24-1, which float32 represents exactly.
-        float3 Tint   = saturate(Input[i].Tint.rgb * 0.5f);
-        float3 Quant  = floor(Tint * 255.0f + 0.5f);
-        float  Packed = Quant.r + Quant.g * 256.0f + Quant.b * 65536.0f;
-
-        // Bot: Alpha rides uncompressed: FFX fades every particle through it, so dropping it makes
-        // particles pop on and off at full strength instead of fading.
-        Output.ClipW = float4(Input[i].Clip.w, Packed, Input[i].Tint.a, 0.0f);
+        Output.ClipW   = ClipWAndPackedTint(Input[i].Clip, Input[i].Tint);
 
         Stream.Append(Output);
     }

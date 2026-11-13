@@ -8,6 +8,8 @@
 // the mesh path. Mirrors SceneEffectDraw in the mod, which owns the wire values.
 struct FFXEffectDraw
 {
+    static constexpr int32 EffectConstantBlocks = 3;
+
     EFFXEffectBlend   Blend   = EFFXEffectBlend::None;
     EFFXEffectVariant Variant = EFFXEffectVariant::None;
 
@@ -30,14 +32,19 @@ struct FFXEffectDraw
     // Bot: FFX drew it with depth testing off, over everything already drawn.
     bool  bIgnoresDepth = false;
 
+    // Bot: The shading model's own cb0 blocks, in the mod's EffectShadingConstants order: Clut's
+    // colBs, colSs, lv, or SubtractTarget's UvScaleBias. Zero when the draw carried none.
+    bool         bHasEffectConstants = false;
+    FLinearColor EffectConstants[EffectConstantBlocks] = {};
+
     bool IsEffect() const { return Blend != EFFXEffectBlend::None; }
 
     // Bot: One float per draw in the effect table: blend bits 0-2, shading model 3-8, screen-space 9,
     // soft-particle present 10, frozen-frame source 14, transition layer 15, frame-copy source 16,
-    // depth ignored 17.
+    // depth ignored 17, effect constants present 18.
     // One of blend/model without the other is a torn entry, and stays not-an-effect. Soft-particle
-    // constants ride the draw's material scalars.
-    static FFXEffectDraw FromWireBits(uint32 Bits, const FLinearColor& Scalars)
+    // constants ride the draw's material scalars; effect constants are the draw's three texels in row 1.
+    static FFXEffectDraw FromWireBits(uint32 Bits, const FLinearColor& Scalars, const FLinearColor* Constants)
     {
         const uint32 Blend   = Bits & 0x7u;
         const uint32 Variant = (Bits >> 3) & 0x3Fu;
@@ -55,6 +62,15 @@ struct FFXEffectDraw
         Draw.bTransitionLayer = (Bits & (1u << 15)) != 0;
         Draw.bFrameCopy = (Bits & (1u << 16)) != 0;
         Draw.bIgnoresDepth = (Bits & (1u << 17)) != 0;
+
+        if ((Bits & (1u << 18)) != 0)
+        {
+            Draw.bHasEffectConstants = true;
+            for (int32 Block = 0; Block < EffectConstantBlocks; ++Block)
+            {
+                Draw.EffectConstants[Block] = Constants[Block];
+            }
+        }
 
         if ((Bits & (1u << 10)) != 0)
         {

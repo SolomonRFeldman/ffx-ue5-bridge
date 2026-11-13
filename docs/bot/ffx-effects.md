@@ -9,14 +9,13 @@ from disassembly or measurement.
 Effects render in UE5 through **our own effect shaders**, drawn by a custom render pass — the
 only path now, the mesh/material path no longer carries them.
 
-34 of the 44 tabled pixel blobs are drawn. The models still dropped by `FFXEffect.usf`'s `default:`
-split three ways, and only the first group is a porting job:
+Clut, ClutReversed and SubtractTarget are drawn too (2026-11-13), on per-draw cb0 blocks the mod
+sends in the pack texture's row 1 (`EffectShadingConstants`). The models still dropped by
+`FFXEffect.usf`'s `default:` split three ways:
 
-- **Clut, ClutReversed, Yiq** need nothing but per-draw cb0 floats on the wire, and no palette texture. The
-  first two recolour the artwork between two colours; Yiq shifts its hue. All three blend as
-  `FFXEffectPremultiplied` does.
-- **SubtractTarget, GroundSpecial, Video, Logo** need a second source the pass does not bind:
-  scene colour at t1 addressed by a second UV set, a `CCTexture` read
+- **Yiq** needs nothing but two more cb0 names in `EffectShadingConstants.Sets` (`YIQscale`,
+  `YIQshift`): a hue shift that blends as `FFXEffectPremultiplied` does.
+- **GroundSpecial, Video, Logo** need a second source the pass does not bind: a `CCTexture` read
   by pixel coordinate, three Y/U/V planes, and two Y/CbCr planes respectively. Note the capture
   records one texture id from **t1**, which for Video is the *U* plane.
 - **WaterWithNormal, WaterWithNormalAdditive** are not composites at all — the first writes
@@ -39,6 +38,10 @@ split three ways, and only the first group is a porting job:
 3. `EffectCapture.hlsl` (a real GS, not the VS-passthrough the scene path uses) is bound with
    stream output. It passes every original output through untouched — the game renders normally —
    and republishes `SV_POSITION` as `TEXCOORD3`/`TEXCOORD4`. The game's own draw produces the data.
+   The subtract vertex shader (`c239776c`) emits its own `TEXCOORD3.zw` (screen position, packed
+   beside the UV), so it gets `EffectScreenUvCapture.hlsl`, which passes that through and moves the
+   copies to `TEXCOORD4`/`TEXCOORD5`; with the plain capture GS FFX's own subtract shader was
+   mislinked while captured.
 4. Per draw we record texture id (from **t1**), blend equation, vertex range.
 5. At Present a compute shader packs the SO buffer into the shared RGBA32F texture. The effect blend
    rides in a side table in row 0's slack (4 draws per texel) because the flags word is full.
@@ -47,6 +50,16 @@ split three ways, and only the first group is a porting job:
    `softParticleScale`/`Contrast`/`Enabled` alone. Measured across all 25 blobs that have them, the
    three are contiguous from offset 32, so one 16-byte block copy carries all three; the mod rejects
    any layout where they are not, rather than reading garbage.
+7. Shading models with constants of their own (Clut's `colBs`/`colSs`/`lv`, SubtractTarget's
+   `UvScaleBias`) send them as up to three 16-byte blocks in **row 1**, at the draw's three
+   draw-table texels, with effect bit 18 set. Vertex rows start at row 2. UE5 skips, and warns once
+   for, a Clut or SubtractTarget draw that arrives without them.
+8. SubtractTarget's `TargetTexture` is t1, a frame-sized render target (RGBA8). UE5 stands in a copy
+   of its frame taken before any effect draws; when FFX fills its own is not established. The intro's
+   F/F/X letters are SubtractTarget draws, and in FFX they are see-through, a lighter version of the
+   sky behind them. Measured in the intro logo: `UvScaleBias` is `(1,1,0,0)`, and Clut is the glint
+   across the big logo (`colSs` white at alpha 128, `colBs` zero, `lv` sweeping −251 → +222,
+   Additive).
 
 **Crossing:** D3D11 shared NT handles opened in UE5's D3D12 device via `ID3D12DynamicRHI`.
 
@@ -141,13 +154,10 @@ nor the magic DLLs, so dump the bytecode at `CreateVertexShader`/`CreatePixelSha
 
 ## Next steps, roughly in order
 
-1. **Per-draw cb0 floats on the wire, generalised.** Unblocks Clut, ClutReversed and Yiq in one go
-   (`colBs`, `colSs`, `lv`, `YIQscale`, `YIQshift`). Soft particles already ride the scalar texel
-   (below) and prove the mechanism; these need more than one 16-byte block per draw.
-2. **`SubtractTarget`** — needs UE5 scene colour bound at t1 and the second UV set carried.
-3. **Depth sorting between overlapping alpha-blended batches.** Additive is order-independent and
+1. **Yiq** — add its cb0 names to `EffectShadingConstants.Sets` and a case to the shader.
+2. **Depth sorting between overlapping alpha-blended batches.** Additive is order-independent and
    fine; the others render in FFX's capture order with no sorting.
-5. **Longer term: Niagara per spell**, keyed off the magic id. This vanilla path is the scaffold —
+3. **Longer term: Niagara per spell**, keyed off the magic id. This vanilla path is the scaffold —
    render vanilla by default, suppress per spell as Niagara systems are authored. Reimplementing
    the *vertex generation* instead would mean the PS2 particle VM across 581 DLLs. The running game
    already generates the vertices, so it is the expensive route to where Niagara arrives more cheaply.

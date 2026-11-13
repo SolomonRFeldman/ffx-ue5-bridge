@@ -17,6 +17,7 @@ namespace
     constexpr uint32 kMaxDraws         = 4096;
     constexpr uint32 kEffectsPerTexel  = 4;
     constexpr uint32 kEffectTableTexel = 1 + kMaxDraws * kTexelsPerDraw;
+    constexpr uint32 kEffectConstantsRow = 1;
 }
 
 bool FFXSceneFrameParser::Parse(
@@ -33,6 +34,7 @@ bool FFXSceneFrameParser::Parse(
     // Bot: Clamped to the table the producer actually writes, not to the row: the side tables sit
     // past the draw table, so a torn header claiming more draws would read off the end of row 0.
     const uint32 DrawCount   = FMath::Min(static_cast<uint32>(Header.A), kMaxDraws);
+    const FLinearColor* const EffectConstants = Texels + static_cast<uint64>(kEffectConstantsRow) * PitchInTexels;
 
     if (PitchInTexels == 0 || (VertexCount == 0 && StrideBytes == 0))
     {
@@ -94,8 +96,7 @@ bool FFXSceneFrameParser::Parse(
         const uint32 EffectBits = static_cast<uint32>(
             (&Texels[kEffectTableTexel + d / kEffectsPerTexel].R)[d % kEffectsPerTexel]);
 
-        Range.Effect = FFXEffectDraw::FromWireBits(EffectBits, Scalars);
-
+        Range.Effect = FFXEffectDraw::FromWireBits(EffectBits, Scalars, EffectConstants + d * kTexelsPerDraw);
         // Bot: Not FromWireBits - it drops entries with no shading model, which a backdrop never has.
         Range.BlendEquation = static_cast<EFFXEffectBlend>((EffectBits >> 11) & 0x7u);
 
@@ -127,7 +128,10 @@ bool FFXSceneFrameParser::Parse(
     FXxHash64Builder HashBuilder;
     HashBuilder.Update(&VertexCount, sizeof(VertexCount));
     HashBuilder.Update(&DrawCount, sizeof(DrawCount));
-    HashBuilder.Update(Texels + 1, static_cast<uint64>(DrawCount) * kBytesPerTexel);
+    HashBuilder.Update(Texels + 1, static_cast<uint64>(DrawCount) * kTexelsPerDraw * kBytesPerTexel);
+    HashBuilder.Update(Texels + kEffectTableTexel,
+                       static_cast<uint64>((DrawCount + kEffectsPerTexel - 1) / kEffectsPerTexel) * kBytesPerTexel);
+    HashBuilder.Update(EffectConstants, static_cast<uint64>(DrawCount) * kTexelsPerDraw * kBytesPerTexel);
 
     uint32 TexelsRemaining = VertexCount * kTexelsPerVertex;
     for (uint32 Row = kFirstVertexRow; TexelsRemaining > 0; ++Row)

@@ -2,6 +2,7 @@
 
 #include "Effects/FFXEffectBlendState.g.h"
 #include "FFXEffectShaders.h"
+#include "PostProcess/FFXViewRectCopy.h"
 #include "GlobalShader.h"
 #include "PipelineStateCache.h"
 #include "RHIStaticStates.h"
@@ -101,6 +102,11 @@ namespace
         BatchParameters.FFXSoftParticleScale    = Batch.SoftParticleScale;
         BatchParameters.FFXSoftParticleContrast = Batch.SoftParticleContrast;
 
+        for (int32 Block = 0; Block < FFXEffectDraw::EffectConstantBlocks; ++Block)
+        {
+            BatchParameters.FFXEffectConstants[Block] = FVector4f(Batch.EffectConstants[Block]);
+        }
+
         SetShaderParameters(RHICmdList, VertexShader, VertexShader.GetVertexShader(), BatchParameters);
         SetShaderParameters(RHICmdList, PixelShader, PixelShader.GetPixelShader(), BatchParameters);
 
@@ -196,8 +202,16 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
             ? PreviousFrame.Resolve_RenderThread(GraphBuilder, View, Output.ViewRect.Size())
             : nullptr;
 
+        const bool bAnySubtractTarget = RenderThreadData.Batches.ContainsByPredicate(
+            [](const FBatch& Batch) { return Batch.Variant == EFFXEffectVariant::SubtractTarget; });
+
+        FRDGTextureRef SceneBeforeEffectsTexture = bAnySubtractTarget
+            ? FFXViewRectCopy::Copy(
+                  GraphBuilder, FScreenPassTexture(Output.Texture, Output.ViewRect), TEXT("FFXSceneBeforeEffects"))
+            : nullptr;
+
         DrawBatches_RenderThread(
-            GraphBuilder, View, SceneDepth, Output, nullptr, PreviousFrameTexture,
+            GraphBuilder, View, SceneDepth, Output, nullptr, PreviousFrameTexture, SceneBeforeEffectsTexture,
             RenderThreadData.Batches, Vertices);
 
         if (bAnyFrameCopy)
@@ -214,7 +228,7 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
     if (bHasEffects)
     {
         DrawBatches_RenderThread(
-            GraphBuilder, View, SceneDepth, Output, FrozenFrame.GetRHITexture(), nullptr,
+            GraphBuilder, View, SceneDepth, Output, FrozenFrame.GetRHITexture(), nullptr, nullptr,
             RenderThreadData.TransitionBatches, Vertices);
     }
 
@@ -235,7 +249,7 @@ FScreenPassTexture FFXEffectRenderer::Compose_RenderThread(
 void FFXEffectRenderer::DrawBatches_RenderThread(
     FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth,
     const FScreenPassRenderTarget& Output, FRHITexture* FrozenTexture, FRDGTextureRef PreviousFrameTexture,
-    const TArray<FBatch>& Batches, const TSharedPtr<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>& Vertices)
+    FRDGTextureRef SceneBeforeEffectsTexture, const TArray<FBatch>& Batches, const TSharedPtr<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>& Vertices)
 {
     if (Batches.IsEmpty() || !Vertices.IsValid()) return;
 
@@ -269,18 +283,22 @@ void FFXEffectRenderer::DrawBatches_RenderThread(
     Parameters->FFXPreviousFrame        = PreviousFrameTexture ? PreviousFrameTexture
                                                                : GSystemTextures.GetBlackDummy(GraphBuilder);
     Parameters->FFXSamplesPreviousFrame = 0.0f;
+    Parameters->FFXSceneBeforeEffects     = SceneBeforeEffectsTexture ? SceneBeforeEffectsTexture
+                                                                  : GSystemTextures.GetBlackDummy(GraphBuilder);
     Parameters->FFXSceneDepth           = SceneDepth;
     Parameters->View                    = View.ViewUniformBuffer;
     Parameters->RenderTargets[0]        = FRenderTargetBinding(Output.Texture, Output.LoadAction);
 
     const ERHIFeatureLevel::Type FeatureLevel = View.GetFeatureLevel();
     const bool bHasPreviousFrame = PreviousFrameTexture != nullptr;
+    const bool bHasSceneBeforeEffects = SceneBeforeEffectsTexture != nullptr;
 
     GraphBuilder.AddPass(
         RDG_EVENT_NAME("FFXEffects(%d batches, %d verts)", Batches.Num(), Vertices->Num()),
         Parameters,
         ERDGPassFlags::Raster,
-        [Batches, Vertices, Parameters, Spaces, FeatureLevel, TargetRect, FrozenTexture, bHasPreviousFrame]
+        [Batches, Vertices, Parameters, Spaces, FeatureLevel, TargetRect, FrozenTexture, bHasPreviousFrame,
+         bHasSceneBeforeEffects]
         (FRHICommandList& RHICmdList)
         {
             FBufferRHIRef VertexBufferRHI =
@@ -307,6 +325,7 @@ void FFXEffectRenderer::DrawBatches_RenderThread(
                 if (Batch.VertexCount < 3) continue;
                 if (Batch.bFrozenFrame && !FrozenTexture) continue;
                 if (Batch.bFrameCopy && !bHasPreviousFrame) continue;
+                if (Batch.Variant == EFFXEffectVariant::SubtractTarget && !bHasSceneBeforeEffects) continue;
 
                 FRHIBlendState* Blend = FFXEffectBlendState(Batch.Blend);
                 if (Blend != CurrentBlend)

@@ -76,6 +76,11 @@ internal sealed unsafe class SceneDrawRecordBuilder
                 ? _materialSlots.CaptureSoftParticleBlock(device, slot, softParticleOffset)
                 : -1;
 
+        float[]? effectConstants = effect.IsEffect
+            && _materialParameters.TryGetEffectConstantOffsets(state.PixelShader, out uint[] effectConstantOffsets)
+            ? _materialSlots.CaptureEffectConstants(effectConstantOffsets)
+            : null;
+
         return new SceneDrawRecord
         {
             VertexCount  = vertexCount,
@@ -87,6 +92,7 @@ internal sealed unsafe class SceneDrawRecordBuilder
                 ? FfxEffectBlendTable.Classify(
                     state.Blend.SrcBlend, state.Blend.DestBlend, state.Blend.BlendOp)
                 : FfxEffectBlend.None,
+            EffectConstants = effectConstants,
             MaterialSlot = materialSlot,
             HasAlphaThreshold = hasAlphaThreshold,
             HasSoftParticle = hasSoftParticle && materialSlot >= 0,

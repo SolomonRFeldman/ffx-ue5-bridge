@@ -7,8 +7,9 @@
 
 // Bot: Receives FFX's captured effect, backdrop and shadow cards - de-indexed triangle lists in clip
 // space - via a shared RGBA32F texture. Each 32-byte vertex is two texels:
-//   row 0:          header texel, draw table (one texel per draw), camera tail (last 13 texels)
-//   row 1 onwards:  texel 2n+0 = position.xyz, uv.x | 2n+1 = uv.y, color.rgb
+//   row 0:          header texel, draw table (three texels per draw), effect table, camera tail (last 13 texels)
+//   row 1:          each draw's effect constants, at its three draw-table texels
+//   row 2 onwards:  texel 2n+0 = position.xyz, uv.x | 2n+1 = uv.y, color.rgb
 // World geometry never arrives here - the mod mirrors it as pixels instead. Reads run on a dedicated
 // thread over a private D3D12 copy queue (externally opened resources can't enter UE's RHI), paced by
 // the producer's publish rate. Torn frames are detected and rejected during parse; Poll only returns

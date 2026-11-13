@@ -65,6 +65,29 @@ internal sealed unsafe class SceneMaterialSlotCapture
         return slot;
     }
 
+    // Bot: Null when any block cannot be read; UE5 then leaves the shading models that need them undrawn.
+    public float[]? CaptureEffectConstants(uint[] blockOffsets)
+    {
+        nint constantBuffer = _pipeline.PixelConstantBuffer;
+        if (constantBuffer == 0 || !TrackConstantBuffer(constantBuffer, out uint byteWidth)) return null;
+
+        const uint blockBytes = EffectShadingConstants.BlockBytes;
+        var constants = new float[blockOffsets.Length * EffectShadingConstants.FloatsPerBlock];
+
+        fixed (float* destination = constants)
+        {
+            for (int i = 0; i < blockOffsets.Length; i++)
+            {
+                if (blockOffsets[i] + blockBytes > byteWidth) return null;
+
+                byte* block = (byte*)(destination + i * EffectShadingConstants.FloatsPerBlock);
+                if (!_shadow.TryRead(constantBuffer, blockOffsets[i], blockBytes, block)) return null;
+            }
+        }
+
+        return constants;
+    }
+
     private bool TrackConstantBuffer(nint constantBuffer, out uint byteWidth)
     {
         var buffer = (ID3D11Buffer*)constantBuffer;

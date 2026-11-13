@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "SceneViewExtension.h"
 #include "Effects/FFXEffectBlend.g.h"
+#include "Effects/FFXEffectDraw.h"
 #include "Effects/FFXEffectVariant.g.h"
 #include "PostProcess/FFXCrossFade.h"
 #include "PostProcess/FFXFrozenFrame.h"
@@ -56,6 +57,9 @@ public:
         float SoftParticleScale    = 0.0f;
         float SoftParticleContrast = 1.0f;
         bool  bSoftParticleEnabled = false;
+
+        // Bot: The shading model's own cb0 blocks (FFXEffectDraw::EffectConstants).
+        FLinearColor EffectConstants[FFXEffectDraw::EffectConstantBlocks] = {};
     };
 
     struct FFrameData
@@ -108,6 +112,7 @@ private:
         const FScreenPassRenderTarget& Output,
         FRHITexture* FrozenTexture,
         FRDGTextureRef PreviousFrameTexture,
+        FRDGTextureRef SceneBeforeEffectsTexture,
         const TArray<FBatch>& Batches,
         const TSharedPtr<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>& Vertices);
 

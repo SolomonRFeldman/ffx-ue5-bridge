@@ -22,6 +22,7 @@ internal sealed class SceneMaterialParameters
     private readonly Dictionary<nint, int> _materialColourOffsetByPixelShader = new();
     private readonly Dictionary<nint, int> _alphaThresholdOffsetByPixelShader = new();
     private readonly Dictionary<nint, int> _softParticleOffsetByPixelShader = new();
+    private readonly Dictionary<nint, uint[]> _effectConstantOffsetsByPixelShader = new();
 
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e)
     {
@@ -30,7 +31,35 @@ internal sealed class SceneMaterialParameters
         _materialColourOffsetByPixelShader[e.PixelShader] = FindOffset(e.Bytecode, MaterialColourName);
         _alphaThresholdOffsetByPixelShader[e.PixelShader]  = FindOffset(e.Bytecode, AlphaThresholdName);
         _softParticleOffsetByPixelShader[e.PixelShader]     = FindSoftParticleOffset(e.Bytecode);
+
+        uint[]? effectConstantOffsets = FindEffectConstantOffsets(e.Bytecode);
+        if (effectConstantOffsets != null) _effectConstantOffsetsByPixelShader[e.PixelShader] = effectConstantOffsets;
+        else _effectConstantOffsetsByPixelShader.Remove(e.PixelShader);
     }
+
+    // Bot: Blocks are read whole, so a set only counts when every member starts one.
+    private static uint[]? FindEffectConstantOffsets(ReadOnlySpan<byte> bytecode)
+    {
+        foreach (string[] names in EffectShadingConstants.Sets)
+        {
+            var offsets = new uint[names.Length];
+            bool complete = true;
+
+            for (int i = 0; i < names.Length && complete; i++)
+            {
+                int offset = FindOffset(bytecode, names[i]);
+                complete = offset != NotPresent && offset % EffectShadingConstants.BlockBytes == 0;
+                if (complete) offsets[i] = (uint)offset;
+            }
+
+            if (complete) return offsets;
+        }
+
+        return null;
+    }
+
+    public bool TryGetEffectConstantOffsets(nint pixelShader, out uint[] blockOffsets) =>
+        _effectConstantOffsetsByPixelShader.TryGetValue(pixelShader, out blockOffsets!);
 
     private static int FindSoftParticleOffset(ReadOnlySpan<byte> bytecode)
     {

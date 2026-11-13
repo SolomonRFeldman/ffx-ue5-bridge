@@ -23,6 +23,9 @@ internal sealed record SceneDrawRecord
     // Bot: Drawn over the painted-out screen rather than into the frame that was frozen.
     public required bool             IsTransitionLayer { get; init; }
 
+    // Bot: The shading model's own cb0 blocks (EffectShadingConstants), or null when it needs none.
+    public required float[]?         EffectConstants { get; init; }
+
     public required int              MaterialSlot { get; init; }
     public required bool             HasAlphaThreshold { get; init; }
     public required int              AlphaThresholdComponent { get; init; }

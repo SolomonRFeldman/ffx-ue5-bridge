@@ -4,7 +4,8 @@
 //   texel 0: position.xyz, uv.x
 //   texel 1: uv.y, color.rgb
 //
-// Row 0 is reserved for the header/draw table/camera tail; vertex texels begin at row 1.
+// Row 0 is reserved for the header/draw table/camera tail and row 1 for the effect constants the CPU
+// writes; vertex texels begin at row 2.
 
 ByteAddressBuffer   SourceVertices : register(t0);
 RWTexture2D<float4> Destination    : register(u0);
@@ -38,7 +39,7 @@ cbuffer CameraBlock : register(b1)
 };
 
 static const uint TexelsPerVertex  = 2;
-static const uint FirstVertexRow   = 1;
+static const uint FirstVertexRow   = 2;
 static const uint TexelsPerDraw    = 3;
 
 // Captured vertex data is untrusted: unwritten stream-output tails and zeroed-matrix draws can

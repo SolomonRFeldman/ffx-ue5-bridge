@@ -139,3 +139,28 @@ float4 FFXEffectDttSpecial(float4 Texel, float4 Tint, float SoftFade, bool bUppe
 {
     return FFXEffectAlphaHalf(Texel.xyz * Tint.xyz, Tint.w * SoftFade, 4.0f, bUpperHalf);
 }
+
+// Bot: Recolours the artwork: how far its red channel lies along a ramp blends RampStart into RampEnd, all in 0-255.
+// The ramp runs from 0 to just below Split + 256 when Split is negative, and from Split to 255 otherwise; past either
+// side the nearer colour holds. The reversed variant turns the channels around on the ramp only.
+float4 FFXEffectClut(
+    float4 Texel, float4 Tint, float SoftFade, float4 RampEnd, float4 RampStart, float Split, bool bReversed)
+{
+    const float Red = Texel.x * 255.0f;
+    const bool  bRampFirst = Split < 0.0f;
+    const float Length = max(bRampFirst ? Split + 256.0f : 255.0f - Split, 0.001f);
+    const float Along = bRampFirst ? 1.0f - (Split + 256.0f - Red) / Length : (Red - Split) / Length;
+    const bool  bOnRamp = bRampFirst ? Along < 1.0f : Along >= 0.0f;
+
+    const float4 Colour = lerp(RampStart, RampEnd, saturate(Along)) / 255.0f;
+    return FFXEffectPremultiplied(bReversed && bOnRamp ? Colour.abgr : Colour, Tint, SoftFade);
+}
+
+// Bot: vfxsubstractshader3: pushes the frame away from the artwork's colour, further the more opaque the artwork.
+// Target is the frame before the draw, where this pixel sits; the draw's alpha blend mixes the result back over it.
+float4 FFXEffectSubtractTarget(float4 Texel, float4 Tint, float3 Target)
+{
+    const float  Alpha = Texel.w * Tint.w;
+    const float3 Art   = min(Texel.xyz * Tint.xyz, 1.0f);
+    return float4(lerp(Art, Target, 1.0f + Alpha), Alpha);
+}

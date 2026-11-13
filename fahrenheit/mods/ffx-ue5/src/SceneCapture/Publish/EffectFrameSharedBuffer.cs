@@ -19,7 +19,7 @@ internal sealed unsafe class EffectFrameSharedBuffer
     public const uint TextureWidth = 16384;
 
     private const uint TexelsPerVertex = 2;
-    private const uint HeaderRows      = 1;
+    private const uint HeaderRows      = 2;
     private const uint ComputeThreadGroupSize = 64;
 
     public static uint TextureHeight =>
