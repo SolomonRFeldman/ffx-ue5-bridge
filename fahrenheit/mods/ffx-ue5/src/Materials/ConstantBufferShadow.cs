@@ -28,6 +28,11 @@ internal sealed unsafe class ConstantBufferShadow
 
     private bool _installed;
 
+    // Bot: Looked up once; see RenderingHooksModule.
+    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Map?               _mapNext;
+    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Unmap?             _unmapNext;
+    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_UpdateSubresource? _updateSubresourceNext;
+
     public ConstantBufferShadow(FhLogger logger) => _logger = logger;
 
     public void Install(FhModule owner, ID3D11DeviceContext* deviceContext)
@@ -52,8 +57,8 @@ internal sealed unsafe class ConstantBufferShadow
         uint                               mapFlags,
         FfxD3D11Calls.FfxMappedSubresource* mapped)
     {
-        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11DeviceContext_Map(deviceContext)
-            .chain_from(h_map).fnptr!(deviceContext, resource, subresource, mapType, mapFlags, mapped);
+        HRESULT hr = (_mapNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_Map(deviceContext)
+            .chain_from(h_map).fnptr!)(deviceContext, resource, subresource, mapType, mapFlags, mapped);
 
         if (hr != HRESULT.S_OK || subresource != 0 || mapped == null || mapped->pData == null) return hr;
 
@@ -86,8 +91,8 @@ internal sealed unsafe class ConstantBufferShadow
             }
         }
 
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_Unmap(deviceContext)
-            .chain_from(h_unmap).fnptr!(deviceContext, resource, subresource);
+        (_unmapNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_Unmap(deviceContext)
+            .chain_from(h_unmap).fnptr!)(deviceContext, resource, subresource);
     }
 
     // Bot: The path a USAGE_DEFAULT constant buffer takes. FFX never maps its pixel cb0 - measured,
@@ -113,9 +118,9 @@ internal sealed unsafe class ConstantBufferShadow
             Snapshot((nint)destination, (nint)source, offset, bytes);
         }
 
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
+        (_updateSubresourceNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
             .chain_from(h_update_subresource)
-            .fnptr!(deviceContext, destination, subresource, box, source, sourceRowPitch, sourceDepthPitch);
+            .fnptr!)(deviceContext, destination, subresource, box, source, sourceRowPitch, sourceDepthPitch);
     }
 
     private void Snapshot(nint buffer, nint data, uint offset, uint bytes)

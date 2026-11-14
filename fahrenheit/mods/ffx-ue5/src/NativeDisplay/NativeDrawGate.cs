@@ -29,6 +29,10 @@ internal sealed unsafe class NativeDrawGate
     private bool _installed;
     private bool _suppressedPendingDraw;
 
+    // Bot: Looked up once; see RenderingHooksModule.
+    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_DrawIndexed? _drawIndexedNext;
+    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Draw?        _drawNext;
+
     public NativeDrawGate(FhLogger logger, PipelineStateShadow pipeline, SoGeometryShaderCache captureShaders)
     {
         _logger = logger;
@@ -112,8 +116,8 @@ internal sealed unsafe class NativeDrawGate
         if (decision == NativeDraw.Skip) return;
 
         using var outputs = new OutputMergerScope(deviceContext, unbind: decision == NativeDraw.StreamOutOnly);
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
-            .chain_from(h_draw_indexed).fnptr!(deviceContext, indexCount, startIndexLocation, baseVertexLocation);
+        (_drawIndexedNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
+            .chain_from(h_draw_indexed).fnptr!)(deviceContext, indexCount, startIndexLocation, baseVertexLocation);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -123,8 +127,8 @@ internal sealed unsafe class NativeDrawGate
         if (decision == NativeDraw.Skip) return;
 
         using var outputs = new OutputMergerScope(deviceContext, unbind: decision == NativeDraw.StreamOutOnly);
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext)
-            .chain_from(h_draw).fnptr!(deviceContext, vertexCount, startVertexLocation);
+        (_drawNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext)
+            .chain_from(h_draw).fnptr!)(deviceContext, vertexCount, startVertexLocation);
     }
 
     private NativeDraw Decide(bool suppressed)

@@ -24,6 +24,9 @@ internal sealed unsafe class MeshIdentityTracker
     private readonly FhLogger _logger;
     private readonly MeshGeometryIdentity _geometry;
 
+    // Bot: Looked up once; see RenderingHooksModule.
+    private d_RenderMeshInstance? _renderMeshInstanceNext;
+
     public MeshIdentityTracker(FhLogger logger, MeshGeometryIdentity geometry)
     {
         _logger   = logger;
@@ -47,8 +50,8 @@ internal sealed unsafe class MeshIdentityTracker
     {
         Record(ptrInstance);
 
-        Handle.chain_from(h_render_mesh_instance)
-              .fnptr!(ptrThis, ptrInstance, ptrMaterialSet, instanceSegment, passId);
+        (_renderMeshInstanceNext ??= Handle.chain_from(h_render_mesh_instance)
+              .fnptr!)(ptrThis, ptrInstance, ptrMaterialSet, instanceSegment, passId);
     }
 
     private void Record(nint instance)

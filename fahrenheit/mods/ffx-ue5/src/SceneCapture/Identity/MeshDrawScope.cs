@@ -23,6 +23,10 @@ internal sealed class MeshDrawScope
 
     private readonly FhLogger _logger;
 
+    // Bot: Looked up once; see RenderingHooksModule.
+    private d_DrawCommand? _drawCommandNext;
+    private d_DrawCommand? _drawInstancedCommandNext;
+
     /// <summary>Bot: The segment being drawn, 0 outside a mesh command. Render thread only.</summary>
     public nint CurrentSegment { get; private set; }
 
@@ -50,7 +54,7 @@ internal sealed class MeshDrawScope
     {
         CurrentSegment = *(nint*)(command + CommandSegmentOffset);
 
-        DrawCommand.chain_from(h_draw_command).fnptr!(context, command);
+        (_drawCommandNext ??= DrawCommand.chain_from(h_draw_command).fnptr!)(context, command);
 
         CurrentSegment = 0;
     }
@@ -60,7 +64,7 @@ internal sealed class MeshDrawScope
     {
         CurrentSegment = *(nint*)(command + CommandSegmentOffset);
 
-        DrawInstancedCommand.chain_from(h_draw_instanced_command).fnptr!(context, command);
+        (_drawInstancedCommandNext ??= DrawInstancedCommand.chain_from(h_draw_instanced_command).fnptr!)(context, command);
 
         CurrentSegment = 0;
     }
