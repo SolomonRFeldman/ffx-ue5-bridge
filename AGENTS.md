@@ -10,7 +10,8 @@ to completely render the game in UE5. We will also drive the game's user input f
 Then we will begin replacing assets one by one with ones that take advantage of UE5's capabilities.
 
 # Guidance
-Ideally only change the ffx-ue5 mod, but we forked the Fahrenheit source in case it makes more sense to change things there.
+Only change the ffx-ue5 mod. `fahrenheit-src` is stock upstream Fahrenheit, pinned as a submodule; the mod runs on it unmodified,
+and changing it means an upstream PR, which needs the user's explicit yes.
 
 # Build & Deployment Commands
 
@@ -26,15 +27,15 @@ Location: `fahrenheit/mods/ffx-ue5/build.ps1`
 - `launch_fh.bat` (and the harness's `start_ffx`) copy `bin/` out to `fahrenheit/mods/ffx-ue5`, where Fahrenheit loads it
 
 ## Build Fahrenheit Core (fahrenheit-src)
+The mod build already compiles Fahrenheit's core (`ffx-ue5.csproj` references `fahrenheit-src/src/core/Fahrenheit.csproj`).
+The runtime FFX loads from `fahrenheit/bin` only needs rebuilding when the submodule moves to another upstream commit:
 ```powershell
-.\fahrenheit-src\build.ps1
-# or clean first:
-.\fahrenheit-src\build.ps1 -Clean
+cd fahrenheit-src
+dotnet build -c Release .\Fahrenheit.slnx
 ```
-Location: `fahrenheit-src/build.ps1`
-
-- Builds `Fahrenheit.csproj` (core, Release) -> `fh.dll`, `fhr.dll`
-- Copies core binaries to `fahrenheit/bin/` (where the game loads from)
+- The C++ Stage 0/1 loader projects fail under the dotnet CLI; that is expected, the managed projects still build
+- Output lands in `fahrenheit-src/artifacts/deploy/rel/bin`; copy it over `fahrenheit/bin`, which every FFX launch shares,
+  so only with the harness lease and no FFX running
 
 ## Build ffx-game-harness
 The user rebuilds the harness; an agent that needs it rebuilt asks the user.
@@ -81,7 +82,7 @@ The source code is a sub module under fahrenheit-src. It provides mappings to FF
 fahrenheit-src/src/core and for FFX specific functions, in fahrenheit-src/src/core/ffx.
 
 Try to find the functions we need in the Fahrenheit API first, if we can't find them, then resort to Ghidra.
-Once mappings and function calls are mapped out in Ghidra, update fahrenheit-src.
+Mappings worked out in Ghidra go in the mod; offering them to Fahrenheit upstream is the user's call.
 
 ## Ghidra MCP
 
