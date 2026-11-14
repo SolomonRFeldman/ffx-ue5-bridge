@@ -1,0 +1,193 @@
+using System;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Direct3D11;
+
+using Fahrenheit;
+
+namespace FfxUe5;
+
+// Bot: Takes the game's device, context and swap chain from D3D11CreateDeviceAndSwapChain and raises RenderingEvents
+// from hooks on their vtables. Its creation hook chains outside Fahrenheit's, so Fahrenheit binds first.
+[FhLoad(FhGameId.FFX | FhGameId.FFX2)]
+public sealed unsafe class RenderingHooksModule : FhModule
+{
+    private nint _swapChain;
+    private nint _boundPixelShader;
+
+    public override bool init(FhModContext mod_context, FileStream global_state_file)
+    {
+        bool hooked = FfxD3D11Calls.D3D11_D3D11CreateDeviceAndSwapChain.hook(this, h_create_device_and_swap_chain);
+        if (!hooked) _logger.Error("[rendering] D3D11CreateDeviceAndSwapChain hook failed");
+        return hooked;
+    }
+
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    private HRESULT h_create_device_and_swap_chain(
+        nint  pAdapter,
+        int   DriverType,
+        nint  Software,
+        uint  Flags,
+        nint  pFeatureLevels,
+        uint  FeatureLevels,
+        uint  SDKVersion,
+        nint  pSwapChainDesc,
+        nint* ppSwapChain,
+        nint* ppDevice,
+        nint  pFeatureLevel,
+        nint* ppImmediateContext)
+    {
+        HRESULT hr = FfxD3D11Calls.D3D11_D3D11CreateDeviceAndSwapChain.chain_from(h_create_device_and_swap_chain).fnptr!(
+            pAdapter, DriverType, Software, Flags, pFeatureLevels, FeatureLevels, SDKVersion,
+            pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel, ppImmediateContext);
+
+        if (hr != HRESULT.S_OK || ppSwapChain == null || ppDevice == null || ppImmediateContext == null) return hr;
+
+        Bind((ID3D11Device*)*ppDevice, (ID3D11DeviceContext*)*ppImmediateContext, *ppSwapChain);
+        return hr;
+    }
+
+    // Bot: Every hook goes in before PlatformBound is raised, so hooks its subscribers install run inside these ones.
+    private void Bind(ID3D11Device* device, ID3D11DeviceContext* deviceContext, nint swapChain)
+    {
+        _swapChain = swapChain;
+
+        bool hooked = FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext).hook(this, h_draw_indexed)
+                   && FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext).hook(this, h_draw)
+                   && FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShader(deviceContext).hook(this, h_ps_set_shader)
+                   && FfxD3D11Calls.D3D11_ID3D11Device_CreatePixelShader(device).hook(this, h_create_pixel_shader)
+                   && FfxD3D11Calls.D3D11_ID3D11Device_CreateVertexShader(device).hook(this, h_create_vertex_shader)
+                   && FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D(device).hook(this, h_create_texture2d)
+                   && FfxD3D11Calls.DXGI_IDXGISwapChain_Present(swapChain).hook(this, h_present);
+        if (!hooked) _logger.Error("[rendering] D3D11 vtable hooks failed; rendering events will be missing");
+
+        RenderingEvents.PlatformBound.Raise(new PlatformBoundEventArgs
+        {
+            Device        = (nint)device,
+            DeviceContext = (nint)deviceContext,
+            SwapChain     = swapChain,
+        });
+    }
+
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    private void h_draw_indexed(ID3D11DeviceContext* pDeviceContext, uint IndexCount, uint StartIndexLocation, int BaseVertexLocation)
+    {
+        RenderingEvents.DrawIndexed.Raise(new DrawIndexedEventArgs
+        {
+            IndexCount         = IndexCount,
+            StartIndexLocation = StartIndexLocation,
+            BaseVertexLocation = BaseVertexLocation,
+            BoundPixelShader   = _boundPixelShader,
+            DeviceContext      = (nint)pDeviceContext,
+        });
+
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(pDeviceContext)
+            .chain_from(h_draw_indexed).fnptr!(pDeviceContext, IndexCount, StartIndexLocation, BaseVertexLocation);
+    }
+
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    private void h_draw(ID3D11DeviceContext* pDeviceContext, uint VertexCount, uint StartVertexLocation)
+    {
+        RenderingEvents.Draw.Raise(new DrawEventArgs
+        {
+            VertexCount         = VertexCount,
+            StartVertexLocation = StartVertexLocation,
+            BoundPixelShader    = _boundPixelShader,
+            DeviceContext       = (nint)pDeviceContext,
+        });
+
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(pDeviceContext)
+            .chain_from(h_draw).fnptr!(pDeviceContext, VertexCount, StartVertexLocation);
+    }
+
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    private void h_ps_set_shader(ID3D11DeviceContext* pDeviceContext, void* pPixelShader, nint ppClassInstances, uint NumClassInstances)
+    {
+        _boundPixelShader = (nint)pPixelShader;
+
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShader(pDeviceContext)
+            .chain_from(h_ps_set_shader).fnptr!(pDeviceContext, pPixelShader, ppClassInstances, NumClassInstances);
+    }
+
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    private HRESULT h_create_pixel_shader(ID3D11Device* pDevice, void* pShaderBytecode, nuint BytecodeLength, nint pClassLinkage, void** ppPixelShader)
+    {
+        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreatePixelShader(pDevice)
+            .chain_from(h_create_pixel_shader).fnptr!(pDevice, pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader);
+
+        if (hr == HRESULT.S_OK && ppPixelShader != null && *ppPixelShader != null && pShaderBytecode != null)
+        {
+            RenderingEvents.PixelShaderCreated.Raise(new PixelShaderCreatedEventArgs
+            {
+                PixelShader = (nint)(*ppPixelShader),
+                Bytecode    = new ReadOnlySpan<byte>(pShaderBytecode, (int)BytecodeLength),
+            });
+        }
+
+        return hr;
+    }
+
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    private HRESULT h_create_vertex_shader(ID3D11Device* pDevice, void* pShaderBytecode, nuint BytecodeLength, nint pClassLinkage, void** ppVertexShader)
+    {
+        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateVertexShader(pDevice)
+            .chain_from(h_create_vertex_shader).fnptr!(pDevice, pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader);
+
+        if (hr == HRESULT.S_OK && ppVertexShader != null && *ppVertexShader != null && pShaderBytecode != null)
+        {
+            RenderingEvents.VertexShaderCreated.Raise(new VertexShaderCreatedEventArgs
+            {
+                VertexShader = (nint)(*ppVertexShader),
+                Bytecode     = new ReadOnlySpan<byte>(pShaderBytecode, (int)BytecodeLength),
+            });
+        }
+
+        return hr;
+    }
+
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    private HRESULT h_create_texture2d(ID3D11Device* pDevice, D3D11_TEXTURE2D_DESC* pDesc, void* pInitialData, ID3D11Texture2D** ppTexture2D)
+    {
+        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D(pDevice)
+            .chain_from(h_create_texture2d).fnptr!(pDevice, pDesc, pInitialData, ppTexture2D);
+
+        if (hr == HRESULT.S_OK && pDesc != null && ppTexture2D != null && *ppTexture2D != null)
+        {
+            var initialData = (D3D11_SUBRESOURCE_DATA*)pInitialData;
+
+            RenderingEvents.TextureCreated.Raise(new TextureCreatedEventArgs
+            {
+                Texture     = (nint)(*ppTexture2D),
+                Width       = pDesc->Width,
+                Height      = pDesc->Height,
+                Format      = (uint)pDesc->Format,
+                InitialData = initialData != null && initialData->pSysMem != null
+                    ? new ReadOnlySpan<byte>(initialData->pSysMem, Mip0ByteCount(pDesc, initialData))
+                    : ReadOnlySpan<byte>.Empty,
+            });
+        }
+
+        return hr;
+    }
+
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    private HRESULT h_present(nint pSwapChain, uint SyncInterval, uint Flags)
+    {
+        RenderingEvents.PresentCalled.Raise(new PresentCalledEventArgs());
+
+        return FfxD3D11Calls.DXGI_IDXGISwapChain_Present(_swapChain)
+            .chain_from(h_present).fnptr!(pSwapChain, SyncInterval, Flags);
+    }
+
+    // Bot: Block-compressed formats pitch by 4x4 block rows. DXGI 70..84 = BC1-BC5, 94..99 = BC6H/BC7.
+    private static int Mip0ByteCount(D3D11_TEXTURE2D_DESC* desc, D3D11_SUBRESOURCE_DATA* initialData)
+    {
+        uint format = (uint)desc->Format;
+        bool blockCompressed = (format >= 70 && format <= 84) || (format >= 94 && format <= 99);
+        uint rows = blockCompressed ? (desc->Height + 3) / 4 : desc->Height;
+        return (int)(initialData->SysMemPitch * rows);
+    }
+}

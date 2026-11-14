@@ -11,7 +11,7 @@ internal static unsafe class GameStateSource
 
     public static GameHarnessSnapshot Read(PadScript pad, SteerState steer, MenuChoice? choice)
     {
-        SaveData* save = Globals.save_data;
+        Fahrenheit.FFX.SaveData* save = Globals.save_data;
 
         return new GameHarnessSnapshot(
             SceneIdentitySource.ReadLevelName(),

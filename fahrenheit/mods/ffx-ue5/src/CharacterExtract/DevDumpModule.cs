@@ -34,8 +34,8 @@ public sealed class DevDumpModule : FhModule
         _skeletonDump = new ModelSkeletonDump(_logger, _capture, _readback, Path.Join(extract, "skeletons"));
         _channel.Open(_logger);
 
-        FhApi.Events.Common.Rendering.PlatformBound.subscribe(on_platform_bound);
-        FhApi.Events.Common.Rendering.DrawIndexed.subscribe(on_draw_indexed);
+        RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
+        RenderingEvents.DrawIndexed.Subscribe(on_draw_indexed);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return true;
     }
@@ -47,7 +47,7 @@ public sealed class DevDumpModule : FhModule
     }
 
     // Bot: An exception must not leave a draw callback: it would unwind into FFX and end the process.
-    private void on_draw_indexed(UiDrawIndexedEventArgs e)
+    private void on_draw_indexed(DrawIndexedEventArgs e)
     {
         try
         {

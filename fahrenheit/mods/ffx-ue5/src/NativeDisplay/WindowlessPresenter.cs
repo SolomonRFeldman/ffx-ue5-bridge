@@ -97,7 +97,7 @@ internal sealed unsafe class WindowlessPresenter
         }
     }
 
-    // Bot: Hooked after Fahrenheit's Present, so the PresentCalled event (the capture's frame end) still fires. The
+    // Bot: Runs inside RenderingHooksModule's Present, so the PresentCalled event (the capture's frame end) still fires. The
     // frame-boundary Present goes straight to DXGI's own when both swap chains share it, past every hook.
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
     private HRESULT h_present(nint swapChain, uint syncInterval, uint flags)

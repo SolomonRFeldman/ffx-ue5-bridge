@@ -2,7 +2,6 @@
 
 using Windows.Win32.Graphics.Direct3D11;
 
-using Fahrenheit.Events;
 
 namespace FfxUe5;
 

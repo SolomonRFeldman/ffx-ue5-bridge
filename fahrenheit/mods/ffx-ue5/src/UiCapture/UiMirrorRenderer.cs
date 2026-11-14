@@ -3,7 +3,6 @@ using System;
 using Windows.Win32.Graphics.Direct3D11;
 
 using Fahrenheit;
-using Fahrenheit.Events;
 using FhCall = Fahrenheit.FhCall;
 
 namespace FfxUe5;
@@ -38,7 +37,7 @@ internal sealed unsafe class UiMirrorRenderer
         _blendStates     = new UiLayerBlendStateCache(logger);
     }
 
-    public void OnDrawIndexed(UiDrawIndexedEventArgs e) =>
+    public void OnDrawIndexed(DrawIndexedEventArgs e) =>
         Mirror(e.DeviceContext, e.BoundPixelShader,
                new MirroredDraw(DrawKind.Indexed, e.IndexCount, e.StartIndexLocation, e.BaseVertexLocation));
 
@@ -95,10 +94,10 @@ internal sealed unsafe class UiMirrorRenderer
     private static void Reissue(ID3D11DeviceContext* deviceContext, in MirroredDraw draw)
     {
         if (draw.Kind == DrawKind.Indexed)
-            FhCall.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
                 .fnptr!(deviceContext, draw.Count, draw.Start, draw.BaseVertex);
         else
-            FhCall.D3D11_ID3D11DeviceContext_Draw(deviceContext)
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext)
                 .fnptr!(deviceContext, draw.Count, draw.Start);
     }
 }

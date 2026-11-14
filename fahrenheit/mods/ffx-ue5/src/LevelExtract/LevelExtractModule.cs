@@ -21,7 +21,7 @@ public sealed class LevelExtractModule : FhModule
         _extractor = new ClusterGeometryExtractor(_logger);
         _channel.Open(_logger);
 
-        FhApi.Events.Common.Rendering.PlatformBound.subscribe(on_platform_bound);
+        RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return true;
     }

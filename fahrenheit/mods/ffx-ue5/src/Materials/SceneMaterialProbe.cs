@@ -16,7 +16,7 @@ internal sealed unsafe class SceneMaterialProbe
 
     private int _nextTextureId;
 
-    public void OnTextureCreated(Fahrenheit.Events.TextureCreatedEventArgs e)
+    public void OnTextureCreated(TextureCreatedEventArgs e)
     {
         if (e.Texture == 0 || e.InitialData.IsEmpty) return;
 

@@ -51,7 +51,7 @@ internal sealed unsafe class SceneMirrorRenderer
             using var borrowed = MirrorDrawScope.Capture(deviceContext);
             borrowed.BindMirror(_target.RenderTargetView(slot), _target.DepthStencilView, null);
 
-            FhCall.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
                 .fnptr!(deviceContext, indexCount, startIndexLocation, baseVertexLocation);
         }
         finally

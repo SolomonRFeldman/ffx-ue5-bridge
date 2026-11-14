@@ -3,7 +3,6 @@ using System.IO;
 using Windows.Win32.Graphics.Direct3D11;
 
 using Fahrenheit;
-using Fahrenheit.Events;
 
 namespace FfxUe5;
 
@@ -22,10 +21,10 @@ public sealed unsafe class UiMirrorModule : FhModule
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        FhApi.Events.Common.Rendering.DrawIndexed.subscribe(on_draw_indexed);
-        FhApi.Events.Common.Rendering.Draw.subscribe(on_draw);
-        FhApi.Events.Common.Rendering.TextureCreated.subscribe(on_texture_created);
-        FhApi.Events.Common.Rendering.PixelShaderCreated.subscribe(on_pixel_shader_created);
+        RenderingEvents.DrawIndexed.Subscribe(on_draw_indexed);
+        RenderingEvents.Draw.Subscribe(on_draw);
+        RenderingEvents.TextureCreated.Subscribe(on_texture_created);
+        RenderingEvents.PixelShaderCreated.Subscribe(on_pixel_shader_created);
 
         _filter.Install(this);
         return true;
@@ -35,7 +34,7 @@ public sealed unsafe class UiMirrorModule : FhModule
 
     private void on_pixel_shader_created(PixelShaderCreatedEventArgs e) => _filter.OnPixelShaderCreated(e);
 
-    private void on_draw_indexed(UiDrawIndexedEventArgs e) => _uiMirror.OnDrawIndexed(e);
+    private void on_draw_indexed(DrawIndexedEventArgs e) => _uiMirror.OnDrawIndexed(e);
 
     private void on_draw(DrawEventArgs e) => _uiMirror.OnDraw(e);
 }

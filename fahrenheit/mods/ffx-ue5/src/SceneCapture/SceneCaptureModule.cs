@@ -7,7 +7,7 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Wires SceneDrawCapture into Fahrenheit's rendering events. Nothing here is asset- or
+// Wires SceneDrawCapture into RenderingEvents. Nothing here is asset- or
 // shader-specific: the GPU has already resolved skinning, and textures are whatever was bound.
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
 public sealed unsafe class SceneCaptureModule : FhModule
@@ -25,13 +25,13 @@ public sealed unsafe class SceneCaptureModule : FhModule
         _capture.Install(this);
         _suppression.Open(_logger);
 
-        FhApi.Events.Common.Rendering.DrawIndexed.subscribe(on_draw_indexed);
-        FhApi.Events.Common.Rendering.Draw.subscribe(on_draw);
-        FhApi.Events.Common.Rendering.VertexShaderCreated.subscribe(on_vertex_shader_created);
-        FhApi.Events.Common.Rendering.PixelShaderCreated.subscribe(on_pixel_shader_created);
-        FhApi.Events.Common.Rendering.TextureCreated.subscribe(on_texture_created);
-        FhApi.Events.Common.Rendering.PlatformBound.subscribe(on_platform_bound);
-        FhApi.Events.Common.Rendering.PresentCalled.subscribe(on_present_called);
+        RenderingEvents.DrawIndexed.Subscribe(on_draw_indexed);
+        RenderingEvents.Draw.Subscribe(on_draw);
+        RenderingEvents.VertexShaderCreated.Subscribe(on_vertex_shader_created);
+        RenderingEvents.PixelShaderCreated.Subscribe(on_pixel_shader_created);
+        RenderingEvents.TextureCreated.Subscribe(on_texture_created);
+        RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
+        RenderingEvents.PresentCalled.Subscribe(on_present_called);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return true;
     }
@@ -61,7 +61,7 @@ public sealed unsafe class SceneCaptureModule : FhModule
         _capture.OnDraw(e.BoundPixelShader);
     }
 
-    private void on_draw_indexed(UiDrawIndexedEventArgs e)
+    private void on_draw_indexed(DrawIndexedEventArgs e)
     {
         var deviceContext = (ID3D11DeviceContext*)e.DeviceContext;
 

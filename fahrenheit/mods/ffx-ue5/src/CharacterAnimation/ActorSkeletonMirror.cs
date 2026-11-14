@@ -56,7 +56,7 @@ internal sealed class ActorSkeletonMirror
         foreach (ushort modelId in _mirrored)
         {
             ModelPath.ToPath(modelId, out string cluster);
-            if (FhApi.Clusters.objects_of(ModelPath.AssetSuffix(cluster)).Count == 0) _released.Add(modelId);
+            if (ClusterSourceMap.Shared.ObjectsOf(ModelPath.AssetSuffix(cluster)).Count == 0) _released.Add(modelId);
         }
 
         foreach (ushort modelId in _released)

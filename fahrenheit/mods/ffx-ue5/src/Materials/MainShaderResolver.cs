@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 
-using Fahrenheit.Events;
 
 namespace FfxUe5;
 

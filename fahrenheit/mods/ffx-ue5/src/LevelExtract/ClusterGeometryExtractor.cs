@@ -77,7 +77,7 @@ internal sealed unsafe class ClusterGeometryExtractor
 
         try
         {
-            IReadOnlyList<nint> members = FhApi.Clusters.objects_of(clusterPath);
+            IReadOnlyList<nint> members = ClusterSourceMap.Shared.ObjectsOf(clusterPath);
             List<(nint Mesh, string Name)> instances = ClusterMeshInstances.Find(members);
 
             Dictionary<nint, List<ExtractedSegment>> segmentsByMesh = new();

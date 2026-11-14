@@ -10,7 +10,7 @@ using Fahrenheit;
 namespace FfxUe5;
 
 // Bot: FFX doesn't display itself unless launched with FFX_UE5_NATIVE_DISPLAY=1: its window is hidden and never presented, and draws
-// into targets only its window shows and draws of content UE5 replaced are dropped. Hooked after Fahrenheit's draw events, so the
+// into targets only its window shows and draws of content UE5 replaced are dropped. Its draw hooks run inside RenderingHooksModule's, so the
 // capture has decided before the draw reaches the driver. Effect captures keep drawing without targets: their stream
 // output is the capture. With the display on nothing is hooked.
 internal sealed unsafe class NativeDrawGate
@@ -67,8 +67,8 @@ internal sealed unsafe class NativeDrawGate
         }
 
         bool drawsHooked =
-            FhCall.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext).hook(owner, h_draw_indexed)
-         && FhCall.D3D11_ID3D11DeviceContext_Draw(deviceContext).hook(owner, h_draw);
+            FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext).hook(owner, h_draw_indexed)
+         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext).hook(owner, h_draw);
         if (!drawsHooked) _logger.Warning("[native-display] Could not hook the draws; FFX draws everything its window would show");
     }
 
@@ -112,7 +112,7 @@ internal sealed unsafe class NativeDrawGate
         if (decision == NativeDraw.Skip) return;
 
         using var outputs = new OutputMergerScope(deviceContext, unbind: decision == NativeDraw.StreamOutOnly);
-        FhCall.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
             .chain_from(h_draw_indexed).fnptr!(deviceContext, indexCount, startIndexLocation, baseVertexLocation);
     }
 
@@ -123,7 +123,7 @@ internal sealed unsafe class NativeDrawGate
         if (decision == NativeDraw.Skip) return;
 
         using var outputs = new OutputMergerScope(deviceContext, unbind: decision == NativeDraw.StreamOutOnly);
-        FhCall.D3D11_ID3D11DeviceContext_Draw(deviceContext)
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext)
             .chain_from(h_draw).fnptr!(deviceContext, vertexCount, startVertexLocation);
     }
 

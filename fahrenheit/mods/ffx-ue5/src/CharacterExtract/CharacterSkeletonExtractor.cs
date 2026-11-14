@@ -114,7 +114,7 @@ internal sealed unsafe class CharacterSkeletonExtractor
 
         if (_layout.MeshSegmentStride <= 0) return CharacterExtractResult.NotReady;
 
-        IReadOnlyList<nint> members = FhApi.Clusters.objects_of(clusterPath);
+        IReadOnlyList<nint> members = ClusterSourceMap.Shared.ObjectsOf(clusterPath);
         if (members.Count == 0) return CharacterExtractResult.NotReady;
 
         ReadMeshes(members, readBuffer, meshes);
@@ -129,7 +129,7 @@ internal sealed unsafe class CharacterSkeletonExtractor
         if (_layout.MeshSegmentStride <= 0 || _layout.DataBlockStride <= 0) return slots;
 
         HashSet<nint> seen = new();
-        foreach ((nint mesh, string _) in ClusterMeshInstances.Find(FhApi.Clusters.objects_of(clusterPath)))
+        foreach ((nint mesh, string _) in ClusterMeshInstances.Find(ClusterSourceMap.Shared.ObjectsOf(clusterPath)))
         {
             if (!seen.Add(mesh) || !PhyreLayout.TryReadArray(mesh + MeshSegments, out nint segments, out uint segmentCount)) continue;
 
@@ -162,7 +162,7 @@ internal sealed unsafe class CharacterSkeletonExtractor
 
         try
         {
-            IReadOnlyList<nint> members = FhApi.Clusters.objects_of(assetPath);
+            IReadOnlyList<nint> members = ClusterSourceMap.Shared.ObjectsOf(assetPath);
             int instances = ReadMeshes(members, slot => bufferBySlot.GetValueOrDefault(slot), meshes);
             if (meshes.Count > 0) return CharacterExtractResult.Success;
 

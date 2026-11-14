@@ -62,8 +62,7 @@ internal sealed unsafe class MeshIdentityTracker
 
         // Bot: Not cached - the cluster is what tells a live claim on a recycled address from a
         // stale one.
-        string cluster = FhApi.Clusters.try_get_source(mesh, out string? path) ? path : "<unresolved>";
-
+        string cluster = ClusterSourceMap.Shared.TryGetSource(mesh, out string? path) ? path : "<unresolved>";
         _geometry.Describe(mesh, cluster, ReadName(instance));
     }
 
