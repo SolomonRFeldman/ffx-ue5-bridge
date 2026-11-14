@@ -4,7 +4,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-/// <summary>Bot: Writes <see cref="FfxInput"/>'s state into FFX's input manager every frame.</summary>
+/// <summary>Bot: Writes <see cref="FfxInput"/>'s state into FFX's input manager every frame, and hands the pad to
+/// Fahrenheit's ImGui windows.</summary>
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
 public sealed class FfxInputDriverModule : FhModule
 {
@@ -18,6 +19,7 @@ public sealed class FfxInputDriverModule : FhModule
         => new(new FhCallLocation("FFX.exe", OFFSET_INPUT_COMMIT));
 
     private readonly DirectInputPadFocusGuard _padFocusGuard = new();
+    private readonly ImGuiPadFeed             _imGuiPadFeed  = new();
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
@@ -30,6 +32,8 @@ public sealed class FfxInputDriverModule : FhModule
         if (!Handle.hook(this, h_input_commit))
             _logger.Warning("Failed to hook the input manager commit; input driving disabled.");
 
+        RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
+
         if (!_padFocusGuard.Install(this))
             _logger.Warning("Failed to hook the Phyre device dispatch; a DirectInput pad will read D-pad Up while FFX is unfocused.");
 
@@ -38,7 +42,21 @@ public sealed class FfxInputDriverModule : FhModule
 
     private void h_input_commit(nint manager)
     {
-        FfxInput.Apply(new FfxInputManager(manager));
+        var inputManager = new FfxInputManager(manager);
+        FfxInput.Apply(inputManager);
+        _imGuiPadFeed.Capture(inputManager);
         Handle.chain_from(h_input_commit).fnptr!(manager);
+    }
+
+    private void on_platform_bound(PlatformBoundEventArgs e)
+    {
+        if (!ImGuiPadFeed.ImGuiRunning)
+        {
+            _logger.Info("Fahrenheit's ImGui is off; no ImGui windows to feed the pad to.");
+            return;
+        }
+
+        if (!_imGuiPadFeed.Install(this))
+            _logger.Error("Could not hook ImGui's NewFrame; ImGui windows get no pad input from UE5 or the harness.");
     }
 }
