@@ -25,10 +25,17 @@ public sealed unsafe class UiMirrorModule : FhModule
         RenderingEvents.Draw.Subscribe(on_draw);
         RenderingEvents.TextureCreated.Subscribe(on_texture_created);
         RenderingEvents.PixelShaderCreated.Subscribe(on_pixel_shader_created);
+        RenderingEvents.PresentCalled.Subscribe(on_present_called);
 
         _filter.Install(this);
         return true;
     }
+
+    // Bot: Fahrenheit calls this between ImGui's NewFrame and its draws; its Present hook wraps ours, so ours runs
+    // once ImGui has drawn.
+    public override void render_imgui() => _filter.BeginImGuiOverlay();
+
+    private void on_present_called(PresentCalledEventArgs e) => _filter.EndImGuiOverlay();
 
     private void on_texture_created(TextureCreatedEventArgs e) => _filter.OnTextureCreated(e);
 

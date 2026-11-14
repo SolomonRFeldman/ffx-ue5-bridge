@@ -31,6 +31,11 @@ internal sealed unsafe class UiDrawFilter
     // Which layer the last mirrored draw belonged to.
     public bool OverFade { get; private set; }
 
+    // Bot: Fahrenheit's ImGui overlay draws after FFX's frame, before Present; all of it is interface, wherever its
+    // textures come from. It draws over the fade without becoming the layer FFX's next unnamed draws inherit.
+    private bool _inImGuiOverlay;
+    private bool _overFadeBeforeImGui;
+
     public UiDrawFilter(FhLogger logger) => _assetPaths = new TextureAssetPaths(logger);
 
     public void Install(FhModule owner) => _assetPaths.Install(owner);
@@ -39,8 +44,28 @@ internal sealed unsafe class UiDrawFilter
 
     public void OnPixelShaderCreated(PixelShaderCreatedEventArgs e) => _mains.OnPixelShaderCreated(e);
 
+    public void BeginImGuiOverlay()
+    {
+        _overFadeBeforeImGui = OverFade;
+        _inImGuiOverlay      = true;
+    }
+
+    public void EndImGuiOverlay()
+    {
+        if (!_inImGuiOverlay) return;
+
+        _inImGuiOverlay = false;
+        OverFade        = _overFadeBeforeImGui;
+    }
+
     public bool ShouldMirror(ID3D11DeviceContext* deviceContext, nint pixelShader)
     {
+        if (_inImGuiOverlay)
+        {
+            OverFade = true;
+            return true;
+        }
+
         IggyDraw iggy = IggyDrawProbe.Classify(deviceContext);
 
         // An intermediate is a half-built surface at its own coordinates; the composite that samples
