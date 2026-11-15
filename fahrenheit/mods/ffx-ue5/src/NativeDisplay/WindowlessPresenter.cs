@@ -45,15 +45,15 @@ internal sealed unsafe class WindowlessPresenter
     private bool _sharesFfxPresent;
     private int _failedPresents;
 
-    // Bot: Looked up once; see RenderingHooksModule.
-    private FfxD3D11Calls.d_DXGI_IDXGISwapChain_Present? _presentNext;
+    private CachedCall<FfxD3D11Calls.d_DXGI_IDXGISwapChain_Present>? _present;
 
     public WindowlessPresenter(FhLogger logger) => _logger = logger;
 
     public bool Install(FhModule owner, nint swapChain)
     {
         if (!CreateFrameBoundary(swapChain)) return false;
-        if (FfxD3D11Calls.DXGI_IDXGISwapChain_Present(swapChain).hook(owner, h_present)) return true;
+        _present = new(() => FfxD3D11Calls.DXGI_IDXGISwapChain_Present(swapChain));
+        if (_present.Hook(owner, h_present)) return true;
 
         FfxD3D11Calls.ComRelease(_frameBoundary).fnptr!(_frameBoundary);
         _frameBoundary = 0;
@@ -106,7 +106,7 @@ internal sealed unsafe class WindowlessPresenter
     private HRESULT h_present(nint swapChain, uint syncInterval, uint flags)
     {
         HRESULT result = _sharesFfxPresent
-            ? (_presentNext ??= FfxD3D11Calls.DXGI_IDXGISwapChain_Present(swapChain).chain_from(h_present).fnptr!)(_frameBoundary, VsyncInterval, 0)
+            ? _present!.Next(_frameBoundary, VsyncInterval, 0)
             : (HRESULT)((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)(*(nint**)_frameBoundary)[PresentSlot])(_frameBoundary, VsyncInterval, 0);
 
         if (!result.Failed) return HRESULT.S_OK;

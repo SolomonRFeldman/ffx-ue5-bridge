@@ -10,6 +10,7 @@
 #include "FFXBridgeComponent.h"
 #include "Replacement/FFXReplacementMap.h"
 #include "Replacement/FFXReplacementSubsystem.h"
+#include "Replacement/FFXStandInRetirement.h"
 #include "SceneCapture/FFXWorldTransform.h"
 #include "UObject/UObjectIterator.h"
 
@@ -97,7 +98,7 @@ void UFFXActorHub::EndOccupancy(int32 Slot)
 {
     for (const TWeakObjectPtr<AActor>& Spawned : Slots[Slot].Spawned)
     {
-        if (AActor* Actor = Spawned.Get()) Actor->Destroy();
+        if (AActor* Actor = Spawned.Get()) FFXStandInRetirement::Retire(*Actor);
     }
     Slots[Slot].Spawned.Reset();
     Slots[Slot].ClipFeed.Reset();
@@ -114,18 +115,37 @@ void UFFXActorHub::RefreshReplacementIndex()
     if (Replacements->GetRevision() == IndexedRevision) return;
 
     IndexedRevision = Replacements->GetRevision();
+    const TMap<uint16, TArray<TSoftClassPtr<AActor>>> Previous = MoveTemp(ReplacedByModel);
     ReplacedByModel.Reset();
 
-    const UFFXReplacementMap* Map = Replacements->GetMap();
-    if (!Map) return;
-
-    for (const FFFXActorReplacement& Replacement : Map->ActorReplacements)
+    if (const UFFXReplacementMap* Map = Replacements->GetMap())
     {
-        uint16 ModelId = 0;
-        if (!Replacement.bEnabled || !ResolveModel(Replacement.Model, ModelId)) continue;
+        for (const FFFXActorReplacement& Replacement : Map->ActorReplacements)
+        {
+            uint16 ModelId = 0;
+            if (!Replacement.bEnabled || !ResolveModel(Replacement.Model, ModelId)) continue;
 
-        TArray<TSoftClassPtr<AActor>>& Classes = ReplacedByModel.FindOrAdd(ModelId);
-        if (!Replacement.ReplacedBy.IsNull()) Classes.Add(Replacement.ReplacedBy);
+            TArray<TSoftClassPtr<AActor>>& Classes = ReplacedByModel.FindOrAdd(ModelId);
+            if (!Replacement.ReplacedBy.IsNull()) Classes.Add(Replacement.ReplacedBy);
+        }
+    }
+    EndOccupanciesOfChangedModels(Previous);
+}
+
+void UFFXActorHub::EndOccupanciesOfChangedModels(const TMap<uint16, TArray<TSoftClassPtr<AActor>>>& Previous)
+{
+    const TArray<TSoftClassPtr<AActor>> None;
+    for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+    {
+        const int32 ModelId = Slots[Slot].ModelId;
+        if (ModelId == INDEX_NONE) continue;
+
+        const TArray<TSoftClassPtr<AActor>>* Before = Previous.Find(static_cast<uint16>(ModelId));
+        const TArray<TSoftClassPtr<AActor>>* After  = ReplacedByModel.Find(static_cast<uint16>(ModelId));
+        if ((Before ? *Before : None) == (After ? *After : None)) continue;
+
+        EndOccupancy(Slot);
+        Slots[Slot].ModelId = INDEX_NONE;
     }
 }
 

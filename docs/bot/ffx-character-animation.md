@@ -347,8 +347,9 @@ Model paths are `kind << 12 | number` (`FFXModelPath`), kinds from `FUN_00829c90
 
 `UFFXActorHub` (world subsystem) is the one reader of the actor channels. It keeps one occupant per slot
 of FFX's actor array, ending those past it when FFX shrinks it, and every occupant on a game restart. When a
-slot's occupant changes it destroys what it spawned, gives the slot a new generation and spawns deferred, so
-the actor is bound before BeginPlay. A self-destroyed instance isn't respawned until the occupant changes. Queries take an
+slot's occupant changes it retires what it spawned (`FFXStandInRetirement`: destroyed, or once its retiring components such as Effect Niagara have wound down), gives the slot a new generation and spawns deferred, so
+the actor is bound before BeginPlay. A ReplacementMap edit that changes a model's Replaced By classes ends
+its slots, so the next frame spawns the new ones. A self-destroyed instance isn't respawned until the occupant changes. Queries take an
 `FFFXActorHandle` (slot + generation + model): `GetBoundActor`, `GetActorsWithModel`, `GetPlacement`,
 `TryGetClipStart`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
 character source (profile skeleton, source mesh, pose mapper) per profile.

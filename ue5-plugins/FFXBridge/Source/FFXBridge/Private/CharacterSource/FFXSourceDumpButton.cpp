@@ -60,7 +60,7 @@ void FFXSourceDumpButton::Register()
 
     static FAutoConsoleCommand DumpCommand(
         TEXT("ffx.Dump"),
-        TEXT("Dump FFX: asks the running game for its models, animations and battle effect catalog, as the toolbar button does."),
+        TEXT("Dump FFX: asks the running game for its models, animations and effect catalogs, as the toolbar button does."),
         FConsoleCommandDelegate::CreateStatic(&OnDumpClicked));
 
     StartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateLambda([]()
@@ -74,7 +74,7 @@ void FFXSourceDumpButton::Register()
             "DumpFFXSource",
             FUIAction(FExecuteAction::CreateStatic(&OnDumpClicked)),
             INVTEXT("Dump FFX"),
-            INVTEXT("Saves from the running game every FFX model's mesh, skeleton and animations, so they can be mounted, and the battle effect catalog the FFX Effects tab lists."),
+            INVTEXT("Saves from the running game every FFX model's mesh, skeleton and animations, so they can be mounted, and the battle effect, spell and field effect catalogs the FFX Effects tab lists."),
             FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.Download")));
     }));
 }

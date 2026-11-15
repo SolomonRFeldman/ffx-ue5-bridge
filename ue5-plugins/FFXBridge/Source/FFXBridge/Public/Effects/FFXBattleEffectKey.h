@@ -4,6 +4,8 @@
 #include "ActorReplacement/FFXModelPath.h"
 #include "Effects/FFXBattleEffectRole.h"
 
+struct FFFXBattleEffectRuleKey;
+
 // Bot: Battle effect identities and rule keys, packed as the mod's BattleEffectKey packs them:
 // Source << 16 | Role << 12 | EffNo (12 bits). Source is the model whose own effect data it comes from (a party
 // member's weapon) or BattleCommon; a role key's EffNo is 0.
@@ -46,41 +48,12 @@ namespace FFXBattleEffectKey
         return SourceOf(Key) == BattleCommon ? Key : Pack(EveryModelRow, RoleOf(Key), EffNoOf(Key));
     }
 
-    inline bool UsesEffNo(EFFXBattleEffectSource Scope, EFFXBattleEffectRole Effect)
-    {
-        return Scope == EFFXBattleEffectSource::BattleCommon || Effect == EFFXBattleEffectRole::Number;
-    }
+    // Bot: A rule key's packed key; false when it names one model and its Model is not a model path such as
+    // chr/mon/m117, or when its EffNo is outside the 12 bits a key holds.
+    FFXBRIDGE_API bool TryPack(const FFFXBattleEffectRuleKey& Key, int32& OutKey);
 
-    // Bot: A rule's key; false when it names one model and Model is not a model path such as chr/mon/m117, or when
-    // its EffNo is outside the 12 bits a key holds.
-    inline bool TryRuleKey(EFFXBattleEffectSource Scope, const FString& Model, EFFXBattleEffectRole Effect, int32 EffNo, int32& OutKey)
-    {
-        if (UsesEffNo(Scope, Effect) && !IsEffNo(EffNo)) return false;
-
-        switch (Scope)
-        {
-            case EFFXBattleEffectSource::BattleCommon:
-                OutKey = Pack(BattleCommon, EFFXBattleEffectRole::Number, EffNo);
-                return true;
-            default:
-            {
-                uint16 ModelId;
-                if (!FFXModelPath::ToModelId(Model, ModelId)) return false;
-                OutKey = Pack(ModelId, Effect, Effect == EFFXBattleEffectRole::Number ? EffNo : 0);
-                return true;
-            }
-        }
-    }
-
-    // Bot: The rule fields that make Key, as TryRuleKey reads them.
-    inline void ToRule(int32 Key, EFFXBattleEffectSource& OutScope, FString& OutModel, EFFXBattleEffectRole& OutEffect, int32& OutEffNo)
-    {
-        const uint16 Source = SourceOf(Key);
-        OutScope  = Source == BattleCommon ? EFFXBattleEffectSource::BattleCommon : EFFXBattleEffectSource::OneModel;
-        OutModel  = OutScope == EFFXBattleEffectSource::OneModel ? FFXModelPath::Describe(Source) : FString();
-        OutEffect = RoleOf(Key);
-        OutEffNo  = EffNoOf(Key);
-    }
+    // Bot: The rule key TryPack packs into Key.
+    FFXBRIDGE_API FFFXBattleEffectRuleKey ToRuleKey(int32 Key);
 
     inline FString DescribeSource(uint16 Source)
     {

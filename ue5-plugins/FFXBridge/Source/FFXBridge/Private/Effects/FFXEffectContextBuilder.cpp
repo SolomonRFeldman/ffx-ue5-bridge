@@ -4,7 +4,6 @@
 #include "ActorReplacement/FFXModelPath.h"
 #include "Effects/FFXBattleEffectKey.h"
 #include "Effects/FFXModelPoint.h"
-#include "Replacement/FFXFieldEffectDefinition.h"
 #include "SceneCapture/FFXWorldTransform.h"
 
 namespace
@@ -22,7 +21,8 @@ namespace
         if (Out.bHasModel)
         {
             Out.Transform = UFFXActorHub::ToUnreal(Participant.RenderMatrix);
-            Out.Centre = FFXWorldTransform::PointMatrix().TransformPosition(Participant.Points[static_cast<int32>(EFFXModelPoint::BattleEffect)]);
+            for (const FVector& Point : Participant.Points) Out.Points.Add(FFXWorldTransform::PointMatrix().TransformPosition(Point));
+            Out.Centre = Out.Points[static_cast<int32>(EFFXModelPoint::BattleEffect)];
         }
         return Out;
     }
@@ -83,6 +83,14 @@ FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& 
     Context.BattleEffect.EffNo     = Effect.EffNo;
     Context.BattleEffect.Copy      = Effect.Copy;
     Context.BattleEffect.CopyCount = Effect.CopyCount;
+
+    Context.BattleEffect.bHasTrail = Effect.bHasTrail;
+    if (Effect.bHasTrail)
+    {
+        Context.BattleEffect.TrailStart  = FFXWorldTransform::PointMatrix().TransformPosition(Effect.TrailStart);
+        Context.BattleEffect.TrailEnd    = FFXWorldTransform::PointMatrix().TransformPosition(Effect.TrailEnd);
+        Context.BattleEffect.TrailColour = FLinearColor(Effect.TrailColour.R / 128.f, Effect.TrailColour.G / 128.f, Effect.TrailColour.B / 128.f, Effect.TrailColour.A / 128.f);
+    }
     return Context;
 }
 
@@ -102,13 +110,11 @@ FFFXEffectHit FFXEffectContextBuilder::BattleEffectHit(const FFFXBattleEffectHit
     return Hit;
 }
 
-FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, const FFFXBattleParticipant& PlacedOn)
+FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast)
 {
     FFFXEffectContext Context;
     Context.Family       = EFFXEffectFamily::Spell;
     Context.Instance     = Cast.Counter;
-    Context.bHasDrawnOn  = true;
-    Context.DrawnOn      = Model(PlacedOn);
     Context.bHasAttacker = true;
     Context.Attacker     = Model(Cast.Caster);
     for (const FFFXBattleParticipant& Target : Cast.Targets) Context.Targets.Add(Model(Target));
@@ -120,12 +126,25 @@ FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, cons
 
 FFFXEffectContext FFXEffectContextBuilder::FieldEffect(const FString& LevelName, const FFFXFieldEffectInstance& Instance)
 {
+    static const FMatrix FieldToUnreal = FFXWorldTransform::FieldPointMatrix();
+    static const FMatrix UnrealToField = FieldToUnreal.Inverse();
+
     FFFXEffectContext Context;
     Context.Family   = EFFXEffectFamily::FieldEffect;
     Context.Instance = Instance.Entry;
 
-    Context.FieldEffect.Level      = LevelName;
-    Context.FieldEffect.Entry      = Instance.Entry;
-    Context.FieldEffect.Definition = FFXFieldEffectDefinition::ToText(Instance.Definition);
+    Context.FieldEffect.Level         = LevelName;
+    Context.FieldEffect.Entry         = Instance.Entry;
+    Context.FieldEffect.RunState      = Instance.RunState;
+    Context.FieldEffect.bHasTransform = Instance.bHasWorldMatrix;
+    // Bot: Conjugated by the axis map, so its mirror cancels and the effect keeps FFX's own scale.
+    if (Instance.bHasWorldMatrix) Context.FieldEffect.Transform = FTransform(UnrealToField * Instance.WorldMatrix * FieldToUnreal);
     return Context;
+}
+
+FTransform FFXModelPointTransform(const FFFXEffectCharacter& Character, EFFXModelPoint Point)
+{
+    FTransform Transform = Character.Transform;
+    Transform.SetLocation(Character.Points[static_cast<int32>(Point)]);
+    return Transform;
 }

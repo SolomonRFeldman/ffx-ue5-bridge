@@ -1,17 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 using Fahrenheit;
 
 namespace FfxUe5;
 
-internal sealed record ExtractedFieldEffect(FieldParticleEntry Entry, ulong Definition, ushort Reach, string Kind);
+internal sealed record ExtractedFieldEffect(FpEntryPlacement Placement, ulong Definition, ushort Reach, string Kind, string[] Models);
 
-// Bot: The loaded room's field effect entries with their definition keys, for the editor's proxies.
-// Only the room FFX has loaded can be read, so a cluster from another room yields none.
+// Bot: A level's field effect entries with their definition keys and authored placement, for the editor's proxies,
+// read from the level's map file so any room works with FFX booted. The reach of each definition needs every level,
+// so the field effect catalog is read on the first extraction.
 internal sealed class FieldEffectExtractor
 {
     private readonly FhLogger _logger;
+    private readonly FieldEffectKeyReader _reader = new();
+    private FieldEffectCatalog? _catalog;
 
     public FieldEffectExtractor(FhLogger logger)
     {
@@ -20,31 +24,29 @@ internal sealed class FieldEffectExtractor
 
     public IReadOnlyList<ExtractedFieldEffect> Extract(string clusterPath)
     {
-        string level = SceneIdentitySource.ReadLevelName();
-        if (level.Length == 0 || !string.Equals(LevelOf(clusterPath), level, StringComparison.OrdinalIgnoreCase))
-        {
-            _logger.Warning($"[level-extract] {clusterPath} is not the loaded room ({level}); no field effects extracted.");
-            return Array.Empty<ExtractedFieldEffect>();
-        }
+        string level = LevelOf(clusterPath);
+        _catalog ??= ReadCatalog();
 
-        int entryCount = FieldParticleTable.EntryCount;
-        if (entryCount == 0) return Array.Empty<ExtractedFieldEffect>();
+        // Bot: The catalog leaves out levels with no fp entries.
+        if (_catalog.LevelOf(level) is not LevelFieldEffects levelEffects) return Array.Empty<ExtractedFieldEffect>();
 
-        if (!FfxFieldEffectDefinitions.TryGetEntries(level, out ulong[] definitionByEntry)
-            || definitionByEntry.Length != entryCount)
+        var effects = new List<ExtractedFieldEffect>(levelEffects.DefinitionByEntry.Length);
+        for (int entry = 0; entry < levelEffects.DefinitionByEntry.Length; entry++)
         {
-            _logger.Error($"[level-extract] {level} runs {entryCount} field effects with no matching definition table; none extracted.");
-            return Array.Empty<ExtractedFieldEffect>();
-        }
-
-        var effects = new List<ExtractedFieldEffect>(entryCount);
-        for (int entry = 0; entry < entryCount; entry++)
-        {
-            ulong definition = definitionByEntry[entry];
-            (string kind, ushort reach) = FfxFieldEffectDefinitions.Describe(definition);
-            effects.Add(new ExtractedFieldEffect(FieldParticleTable.ReadEntry(entry), definition, reach, kind));
+            ulong definition = levelEffects.DefinitionByEntry[entry];
+            effects.Add(new ExtractedFieldEffect(levelEffects.PlacementByEntry[entry], definition, (ushort)_catalog.ReachOf(definition),
+                                                 levelEffects.KindByDefinition[definition], levelEffects.ModelsByEntry[entry]));
         }
         return effects;
+    }
+
+    private FieldEffectCatalog ReadCatalog()
+    {
+        var timer = Stopwatch.StartNew();
+        FieldEffectCatalog catalog = FieldEffectCatalogReader.Read(_reader);
+        _logger.Info($"[level-extract] field effect catalog: {catalog.Levels.Count} levels, {catalog.Definitions.Count} definitions, read in {timer.ElapsedMilliseconds} ms");
+        foreach (string unresolved in catalog.Unresolved) _logger.Error($"[level-extract] field effect catalog: {unresolved}");
+        return catalog;
     }
 
     // Bot: "/ffx_data/gamedata/ps3data/btlmap/bsil/bsil05_a/mdl/d3d11/bsil05_a.dae.phyre" -> "btlmap/bsil/bsil05_a",

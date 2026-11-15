@@ -25,7 +25,7 @@ namespace FFXWorldTransform
     }
 
     // Bot: The same map for FFX field space (y down: game logic and the fp system), which is render
-    // space with x and y negated, as the mod's ActorPlacement.ToRenderSpace applies.
+    // space with x and y negated, as the mod's RenderSpace.FromField applies.
     inline FMatrix FieldPointMatrix()
     {
         return FScaleMatrix(FVector(-1.0, -1.0, 1.0)) * PointMatrix();

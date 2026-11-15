@@ -10,11 +10,12 @@ namespace FfxUe5;
 // segment: material index, vertex/index counts, attribute flags (1 normals, 2 colours, 4 uvs), then
 // positions f32x3, [normals f32x3], [colours f32x4], [uvs f32x2], indices u16. Then the room's field
 // effect entries: count; per entry: entry index u16, definition u64, reach u16, script ID u16,
-// position, euler rotation and scale f32x3 each, kind label.
+// position (field units), rotation (radians) and scale f32x3 each, kind label, u16 model count and the names of
+// the models the room's event scripts attach the entry to.
 internal static class LevelPayloadWriter
 {
     private const uint Magic   = 0x564C5846; // 'FXLV'
-    private const uint Version = 2;
+    private const uint Version = 3;
 
     private const uint FlagNormals = 1;
     private const uint FlagColours = 2;
@@ -61,14 +62,16 @@ internal static class LevelPayloadWriter
         writer.Write(fieldEffects.Count);
         foreach (ExtractedFieldEffect effect in fieldEffects)
         {
-            writer.Write((ushort)effect.Entry.Index);
+            writer.Write((ushort)effect.Placement.Index);
             writer.Write(effect.Definition);
             writer.Write(effect.Reach);
-            writer.Write(effect.Entry.ScriptId);
-            WriteVector(writer, effect.Entry.Position);
-            WriteVector(writer, effect.Entry.Rotation);
-            WriteVector(writer, effect.Entry.Scale);
+            writer.Write(effect.Placement.ScriptId);
+            WriteVector(writer, effect.Placement.Position);
+            WriteVector(writer, effect.Placement.Rotation);
+            WriteVector(writer, effect.Placement.Scale);
             WriteString(writer, effect.Kind);
+            writer.Write((ushort)effect.Models.Length);
+            foreach (string model in effect.Models) WriteString(writer, model);
         }
     }
 

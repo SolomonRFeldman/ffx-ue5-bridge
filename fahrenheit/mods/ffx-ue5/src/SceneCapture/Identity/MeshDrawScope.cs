@@ -23,9 +23,8 @@ internal sealed class MeshDrawScope
 
     private readonly FhLogger _logger;
 
-    // Bot: Looked up once; see RenderingHooksModule.
-    private d_DrawCommand? _drawCommandNext;
-    private d_DrawCommand? _drawInstancedCommandNext;
+    private readonly CachedCall<d_DrawCommand> _drawCommand          = CachedCall<d_DrawCommand>.InFfx(DrawCommandRva);
+    private readonly CachedCall<d_DrawCommand> _drawInstancedCommand = CachedCall<d_DrawCommand>.InFfx(DrawInstancedCommandRva);
 
     /// <summary>Bot: The segment being drawn, 0 outside a mesh command. Render thread only.</summary>
     public nint CurrentSegment { get; private set; }
@@ -34,7 +33,7 @@ internal sealed class MeshDrawScope
 
     public bool Install(FhModule owner)
     {
-        if (DrawCommand.hook(owner, h_draw_command) && DrawInstancedCommand.hook(owner, h_draw_instanced_command))
+        if (_drawCommand.Hook(owner, h_draw_command) && _drawInstancedCommand.Hook(owner, h_draw_instanced_command))
         {
             return true;
         }
@@ -43,18 +42,12 @@ internal sealed class MeshDrawScope
         return false;
     }
 
-    private static FhCallHandle<d_DrawCommand> DrawCommand
-        => new(new FhCallLocation("FFX.exe", DrawCommandRva));
-
-    private static FhCallHandle<d_DrawCommand> DrawInstancedCommand
-        => new(new FhCallLocation("FFX.exe", DrawInstancedCommandRva));
-
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
     private unsafe void h_draw_command(nint context, nint command)
     {
         CurrentSegment = *(nint*)(command + CommandSegmentOffset);
 
-        (_drawCommandNext ??= DrawCommand.chain_from(h_draw_command).fnptr!)(context, command);
+        _drawCommand.Next(context, command);
 
         CurrentSegment = 0;
     }
@@ -64,7 +57,7 @@ internal sealed class MeshDrawScope
     {
         CurrentSegment = *(nint*)(command + CommandSegmentOffset);
 
-        (_drawInstancedCommandNext ??= DrawInstancedCommand.chain_from(h_draw_instanced_command).fnptr!)(context, command);
+        _drawInstancedCommand.Next(context, command);
 
         CurrentSegment = 0;
     }

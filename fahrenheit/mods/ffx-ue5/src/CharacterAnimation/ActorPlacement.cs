@@ -26,7 +26,7 @@ internal struct ActorPlacement
 }
 
 // Bot: Reads placements as FFX's character pass (FUN_0082fe00) builds them: the matrix at +0x1D0 scaled
-// by 1000, then x and y negated (FUN_0066d810). Drawn mirrors that pass's gate: enabled, +0x180 clear,
+// by 1000, then taken to render space. Drawn mirrors that pass's gate: enabled, +0x180 clear,
 // +0x198 bit 5 clear, non-zero transparency, a graphic instance at +0x830.
 internal static unsafe class ActorPlacementReader
 {
@@ -61,7 +61,6 @@ internal static unsafe class ActorPlacementReader
     public static Matrix4x4 ReadRenderMatrix(byte* actor)
     {
         Matrix4x4 scaled = Matrix4x4.CreateScale(ModelScale) * *(Matrix4x4*)(actor + RenderMatrixOffset);
-        Matrix4x4 negateXY = Matrix4x4.CreateScale(-1.0f, -1.0f, 1.0f);
-        return scaled * negateXY;
+        return RenderSpace.FromField(scaled);
     }
 }

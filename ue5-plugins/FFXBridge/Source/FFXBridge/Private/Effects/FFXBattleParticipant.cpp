@@ -2,7 +2,6 @@
 
 #include "ActorReplacement/FFXActorHub.h"
 #include "Engine/World.h"
-#include "SceneCapture/FFXWorldTransform.h"
 
 namespace
 {
@@ -40,23 +39,13 @@ void FFXBattleParticipantLayout::Read(const uint8* Bytes, FFFXBattleParticipant&
     }
 }
 
-FTransform FFXModelPointPlacer::Place(const UWorld& World, const FFFXBattleParticipant& Participant, EFFXModelPoint Anchor, const TCHAR* Tag)
-{
-    ReportUnmappedReplacement(World, Participant, Anchor, Tag);
-
-    FTransform Transform = UFFXActorHub::ToUnreal(Participant.RenderMatrix);
-    Transform.SetLocation(FFXWorldTransform::PointMatrix().TransformPosition(Participant.Points[static_cast<int32>(Anchor)]));
-    return Transform;
-}
-
-void FFXModelPointPlacer::ReportUnmappedReplacement(const UWorld& World, const FFFXBattleParticipant& Participant, EFFXModelPoint Anchor,
-                                                        const TCHAR* Tag)
+void FFXUnmappedPointReport::ReportOnce(const UWorld& World, const FFFXBattleParticipant& Participant, const TCHAR* Tag)
 {
     const UFFXActorHub* Actors = World.GetSubsystem<UFFXActorHub>();
-    if (!Actors || !Actors->IsReplaced(Participant.ActorSlot) || ReportedUnmapped.Contains(Participant.ActorSlot)) return;
+    if (!Actors || !Actors->IsReplaced(Participant.ActorSlot) || Reported.Contains(Participant.ActorSlot)) return;
 
-    ReportedUnmapped.Add(Participant.ActorSlot);
-    UE_LOG(LogTemp, Error, TEXT("%s chr %u is shown by a UE5 actor, and UE5 actors have no model point mapping yet; its "
-                                "stand-in sits at FFX's %s, placed for FFX's model."),
-           Tag, Participant.Chr, *UEnum::GetDisplayValueAsText(Anchor).ToString());
+    Reported.Add(Participant.ActorSlot);
+    UE_LOG(LogTemp, Error, TEXT("%s chr %u is shown by a UE5 actor, and UE5 actors have no model point mapping yet; stand-ins on "
+                                "it sit at FFX's model points, placed for FFX's model."),
+           Tag, Participant.Chr);
 }

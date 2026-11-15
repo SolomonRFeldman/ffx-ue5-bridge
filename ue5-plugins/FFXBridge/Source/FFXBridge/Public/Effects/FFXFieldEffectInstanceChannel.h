@@ -1,24 +1,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Effects/FFXEffectContext.h"
 #include "FFXSharedMemoryChannel.h"
 
-enum class EFFXFieldEffectRunState : uint8
-{
-    Stopped = 0,
-    Waiting = 1,
-    Running = 2,
-    Hidden  = 3,
-};
-
-// Bot: One replaced fp entry of the loaded room, as the mod's FieldEffectInstanceChannel.cs publishes it.
+// Bot: One fp entry of the loaded room, as the mod's FieldEffectInstanceChannel.cs publishes it.
 // WorldMatrix is FFX's row-vector world matrix in field space (y down), meaningful only with bHasWorldMatrix.
 struct FFFXFieldEffectInstance
 {
     uint16                  Entry = 0;
     EFFXFieldEffectRunState RunState = EFFXFieldEffectRunState::Stopped;
     bool                    bHasWorldMatrix = false;
-    uint64                  Definition = 0;
     FMatrix                 WorldMatrix = FMatrix::Identity;
 };
 
@@ -28,7 +20,7 @@ struct FFFXFieldEffectSnapshot
     TArray<FFFXFieldEffectInstance> Instances;
 };
 
-// Bot: Seqlock reader for FFX_UE5_FieldEffects: the loaded room's replaced fp entries, republished every game tick.
+// Bot: Seqlock reader for FFX_UE5_FieldEffects: every fp entry of the loaded room, republished every game tick.
 class FFXBRIDGE_API FFXFieldEffectInstanceChannel
 {
 public:

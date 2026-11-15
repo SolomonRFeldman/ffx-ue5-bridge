@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Effects/FFXBattleEffectRole.h"
-#include "UObject/Interface.h"
+#include "Effects/FFXModelPoint.h"
 #include "FFXEffectContext.generated.h"
 
 // Bot: A weapon's elements, as FFX keeps them (ChrRam elem_wpn).
@@ -25,6 +25,16 @@ enum class EFFXEffectFamily : uint8
     FieldEffect,
     Spell,
     BattleEffect,
+};
+
+// Bot: Where an fp entry is in FFX's run of it (the values are the mod's FieldEffectRunState).
+UENUM(BlueprintType)
+enum class EFFXFieldEffectRunState : uint8
+{
+    Stopped = 0,
+    Waiting = 1,
+    Running = 2,
+    Hidden  = 3,
 };
 
 // Bot: The battle character's effect state while FFX's magic DLL plays the spell (the values are FFX's).
@@ -58,6 +68,10 @@ struct FFXBRIDGE_API FFFXEffectCharacter
     // Bot: Its Battle Effect Centre model point, where FFX attaches battle effects to it.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FVector Centre = FVector::ZeroVector;
+
+    // Bot: Every model point, by EFFXModelPoint, as FFX computes it for its model; empty without a model.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    TArray<FVector> Points;
 
     // Bot: False when the channel that published it carries only the model (spells); then the fields below say nothing.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
@@ -141,7 +155,7 @@ struct FFXBRIDGE_API FFFXEffectHit
     int32 CtbDamage = 0;
 };
 
-// Bot: Which fp entry of which room a field effect stand-in replaces.
+// Bot: One fp entry of the loaded room, as FFX runs it.
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXFieldEffectDetails
 {
@@ -155,9 +169,15 @@ struct FFXBRIDGE_API FFFXFieldEffectDetails
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 Entry = 0;
 
-    // Bot: The definition key its rule matched, 16 hex digits.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    FString Definition;
+    EFFXFieldEffectRunState RunState = EFFXFieldEffectRunState::Stopped;
+
+    // Bot: False until FFX has placed it; then Transform is its world matrix, at FFX's own scale.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    bool bHasTransform = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    FTransform Transform;
 };
 
 USTRUCT(BlueprintType)
@@ -194,6 +214,20 @@ struct FFXBRIDGE_API FFFXBattleEffectDetails
 
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 CopyCount = 1;
+
+    // Bot: Whether FFX has stretched a weapon trail's ribbon; then TrailStart and TrailEnd are its newest points.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    bool bHasTrail = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    FVector TrailStart = FVector::ZeroVector;
+
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    FVector TrailEnd = FVector::ZeroVector;
+
+    // Bot: FFX's 0x80 is 1.0, so a channel can go over.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    FLinearColor TrailColour = FLinearColor::White;
 };
 
 // Bot: What FFX's effect knows, for the stand-in replacing it, whichever kind of effect it is. Family says which of
@@ -212,8 +246,8 @@ struct FFXBRIDGE_API FFFXEffectContext
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 Instance = 0;
 
-    // Bot: The character the stand-in sits on and follows: a battle effect's drawn-on character, the spell target (or
-    // caster) its rule places it on. False for field effects; then DrawnOn says nothing.
+    // Bot: The character it is on: the one FFX draws a battle effect on; for a spell stand-in, the target it sits on
+    // (a spell itself is on no one). False for field effects; then DrawnOn says nothing.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bHasDrawnOn = false;
 
@@ -245,34 +279,5 @@ struct FFXBRIDGE_API FFFXEffectContext
     FFFXBattleEffectDetails BattleEffect;
 };
 
-UINTERFACE(BlueprintType, Blueprintable)
-class FFXBRIDGE_API UFFXEffectStandIn : public UInterface
-{
-    GENERATED_BODY()
-};
-
-// Bot: An actor a field effect, spell or battle effect rule spawns (Replaced By) gets these as FFX's effect plays:
-// Started once after it spawns, Updated every tick after, Hit each time FFX applies a hit (battle effects so far),
-// and Ended just before it is destroyed.
-class FFXBRIDGE_API IFFXEffectStandIn
-{
-    GENERATED_BODY()
-
-public:
-    UFUNCTION(BlueprintNativeEvent, Category = "FFX")
-    void OnFFXEffectStarted(const FFFXEffectContext& Context);
-
-    UFUNCTION(BlueprintNativeEvent, Category = "FFX")
-    void OnFFXEffectUpdated(const FFFXEffectContext& Context);
-
-    UFUNCTION(BlueprintNativeEvent, Category = "FFX")
-    void OnFFXEffectHit(const FFFXEffectContext& Context, const FFFXEffectHit& Hit);
-
-    UFUNCTION(BlueprintNativeEvent, Category = "FFX")
-    void OnFFXEffectEnded(const FFFXEffectContext& Context);
-
-    virtual void OnFFXEffectStarted_Implementation(const FFFXEffectContext& Context) {}
-    virtual void OnFFXEffectUpdated_Implementation(const FFFXEffectContext& Context) {}
-    virtual void OnFFXEffectHit_Implementation(const FFFXEffectContext& Context, const FFFXEffectHit& Hit) {}
-    virtual void OnFFXEffectEnded_Implementation(const FFFXEffectContext& Context) {}
-};
+// Bot: Where a model point of Character is, rotated and scaled as FFX draws its model. Character must have a model.
+FFXBRIDGE_API FTransform FFXModelPointTransform(const FFFXEffectCharacter& Character, EFFXModelPoint Point);

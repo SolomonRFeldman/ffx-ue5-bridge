@@ -7,20 +7,23 @@
 #include "GameFramework/Actor.h"
 
 class FFFXCatalogReplacements;
+class FMenuBuilder;
 class SWidget;
 
-// Bot: The Replace column's Blueprint picker: a checklist of every actor Blueprint under /Game. Each
-// checked one spawns on every actor of the model.
+// Bot: The Replaced By picker of the Source Catalog's Replace column and the FFX Effects tab: a checklist of every
+// actor Blueprint under /Game. Each checked one spawns in place of the model or effect.
 namespace FFXReplacedByMenu
 {
-    struct FActorBlueprint
-    {
-        FText Name;
-        TSoftClassPtr<AActor> Class;
-    };
+    // Bot: A class as the pickers name it: its asset name without "_C".
+    FString ClassName(const TSoftClassPtr<AActor>& Class);
 
-    // Bot: Every actor Blueprint under /Game by name, read from the asset registry so none loads.
-    TArray<FActorBlueprint> ActorBlueprints();
+    // Bot: e.g. "BP_BladeTrail + BP_Sparks".
+    FString JoinNames(TConstArrayView<TSoftClassPtr<AActor>> Classes);
+
+    // Bot: One toggle per actor Blueprint, after the Picked classes the list lacks (C++ or plugin classes, deleted
+    // Blueprints, marked missing), so each can still be unticked.
+    void AddChecklist(FMenuBuilder& Menu, TConstArrayView<TSoftClassPtr<AActor>> Picked, TFunction<bool(const TSoftClassPtr<AActor>&)> IsTicked,
+                      TFunction<void(const TSoftClassPtr<AActor>&, bool)> SetTicked);
 
     TSharedRef<SWidget> Make(const FString& ModelPath, TSharedRef<FFFXCatalogReplacements> Replacements);
 

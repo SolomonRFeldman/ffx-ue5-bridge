@@ -5,7 +5,7 @@ using System.Threading;
 namespace FfxUe5;
 
 // Bot: Spells' magic ids UE5 replaces. A rule is global: it covers the spell whoever casts it.
-internal sealed class SuppressedIds
+internal sealed class SpellSuppression
 {
     private FrozenSet<int> _ids = FrozenSet<int>.Empty;
 

@@ -111,22 +111,16 @@ internal static unsafe class BattleCharacterBodyReader
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate uint d_Ground(nint actor);
 
-    private static FhCallHandle<d_ChrLength> Height => new(new FhCallLocation("FFX.exe", HeightRva));
-    private static FhCallHandle<d_ChrLength> Width  => new(new FhCallLocation("FFX.exe", WidthRva));
-    private static FhCallHandle<d_Ground>    Ground => new(new FhCallLocation("FFX.exe", GroundRva));
-
-    // Bot: Resolved on first use: an FhCallHandle resolves its address and takes Fahrenheit's call-table lock each
-    // time one is made, which costs more than these per-frame calls. A hook's next link is fixed once installed.
-    private static d_ChrLength? _height;
-    private static d_ChrLength? _width;
-    private static d_Ground? _ground;
+    private static readonly CachedCall<d_ChrLength> Height = CachedCall<d_ChrLength>.InFfx(HeightRva);
+    private static readonly CachedCall<d_ChrLength> Width  = CachedCall<d_ChrLength>.InFfx(WidthRva);
+    private static readonly CachedCall<d_Ground>    Ground = CachedCall<d_Ground>.InFfx(GroundRva);
 
     public static BattleCharacterBody Read(byte chr, Chr* character)
     {
-        float height = (_height ??= Height.fnptr!)(chr);
-        float width  = (_width ??= Width.fnptr!)(chr);
+        float height = Height.Function(chr);
+        float width  = Width.Function(chr);
         nint  actor  = FhUtil.get_at<nint>(EtActorsRva + chr * nint.Size);
-        sbyte ground = actor == 0 ? BattleCharacterBody.NoGround : (sbyte)(_ground ??= Ground.fnptr!)(actor);
+        sbyte ground = actor == 0 ? BattleCharacterBody.NoGround : (sbyte)Ground.Function(actor);
         return new BattleCharacterBody(height, width, Math.Max(height, width) / SizeBaseline, character->flying,
                                        *(float*)((byte*)character + ChrHoverHeight), ground);
     }

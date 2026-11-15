@@ -1,7 +1,5 @@
 using System.Collections.Generic;
 
-using Fahrenheit.Atel;
-
 namespace FfxUe5;
 
 // Bot: An atel call that plays a battle effect, sets an effect property or uses a command, with its arguments in
@@ -24,17 +22,10 @@ internal enum AtelEffectCallKind
     UseCommand,
 }
 
-// Bot: Decodes an atel script chunk's code in order and reports its effect calls. An instruction is an opcode
-// byte with a 16-bit operand when bit 7 is set; a call's arguments are the instructions just before it, read as
-// constants only when each is a PUSHII.
+// Bot: Reports the effect calls of an atel script chunk's code; a call's arguments are read as constants only when
+// each was pushed by a PUSHII.
 internal static unsafe class AtelEffectCallScanner
 {
-    private const byte OpPushII   = 0xAE;
-    private const byte OpCall     = 0xB5;
-    private const byte OpCallPopA = 0xD8;
-    private const byte OperandBit = 0x80;
-    private const int  WideSize   = 3;
-
     // Bot: Call ids seen playing effects or using commands in battle scripts, and their argument counts.
     private static readonly Dictionary<ushort, (AtelEffectCallKind Kind, int Args)> EffectCalls = new()
     {
@@ -56,41 +47,14 @@ internal static unsafe class AtelEffectCallScanner
     // Bot: Null when the chunk's code does not fit in the file.
     public static List<AtelEffectCall>? Scan(byte* file, int length, int chunkOffset)
     {
-        if (chunkOffset < 0 || chunkOffset + sizeof(AtelScriptChunk) > length) return null;
-
-        AtelScriptChunk* chunk = (AtelScriptChunk*)(file + chunkOffset);
-        long codeStart = chunkOffset + (long)chunk->offset_code;
-        long codeEnd   = codeStart + chunk->code_length;
-        if (codeEnd > length) return null;
+        List<AtelCallSite>? sites = AtelCallDecoder.Calls(file, length, chunkOffset);
+        if (sites == null) return null;
 
         var calls = new List<AtelEffectCall>();
-        var recent = new List<int?>();
-        for (long at = codeStart; at < codeEnd;)
+        foreach (AtelCallSite site in sites)
         {
-            byte op = file[at];
-            bool wide = (op & OperandBit) != 0;
-            if (wide && at + WideSize > codeEnd) return null;
-            short operand = wide ? *(short*)(file + at + 1) : (short)0;
-
-            if (op is OpCall or OpCallPopA)
-            {
-                if (EffectCalls.TryGetValue((ushort)operand, out var call)) calls.Add(new AtelEffectCall(call.Kind, (ushort)operand, LastArgs(recent, call.Args)));
-                recent.Clear();
-            }
-            else
-            {
-                recent.Add(op == OpPushII ? operand : null);
-            }
-            at += wide ? WideSize : 1;
+            if (EffectCalls.TryGetValue(site.CallId, out var call)) calls.Add(new AtelEffectCall(call.Kind, site.CallId, site.LastArgs(call.Args)));
         }
         return calls;
-    }
-
-    private static int?[] LastArgs(List<int?> recent, int count)
-    {
-        var args = new int?[count];
-        int first = recent.Count - count;
-        for (int i = 0; i < count; i++) args[i] = first + i >= 0 ? recent[first + i] : null;
-        return args;
     }
 }

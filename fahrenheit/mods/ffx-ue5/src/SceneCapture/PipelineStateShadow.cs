@@ -31,16 +31,15 @@ internal sealed unsafe class PipelineStateShadow
 
     private bool _installed;
 
-    // Bot: Looked up once; see RenderingHooksModule.
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_VSSetShader?                               _vsSetShaderNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_GSSetShader?                               _gsSetShaderNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_IASetPrimitiveTopology?                    _iaSetPrimitiveTopologyNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_OMSetBlendState?                           _omSetBlendStateNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_OMSetDepthStencilState?                    _omSetDepthStencilStateNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_OMSetRenderTargets?                        _omSetRenderTargetsNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews? _omSetRenderTargetsAndUavsNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_PSSetConstantBuffers?                      _psSetConstantBuffersNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_PSSetShaderResources?                      _psSetShaderResourcesNext;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_VSSetShader>?                               _vsSetShader;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_GSSetShader>?                               _gsSetShader;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_IASetPrimitiveTopology>?                    _iaSetPrimitiveTopology;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_OMSetBlendState>?                           _omSetBlendState;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_OMSetDepthStencilState>?                    _omSetDepthStencilState;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_OMSetRenderTargets>?                        _omSetRenderTargets;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews>? _omSetRenderTargetsAndUavs;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_PSSetConstantBuffers>?                      _psSetConstantBuffers;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_PSSetShaderResources>?                      _psSetShaderResources;
 
     public PipelineStateShadow(FhLogger logger) => _logger = logger;
 
@@ -51,16 +50,27 @@ internal sealed unsafe class PipelineStateShadow
         if (_installed || deviceContext == null) return;
         _installed = true;
 
+        nint context = (nint)deviceContext;
+        _vsSetShader               = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_VSSetShader((ID3D11DeviceContext*)context));
+        _gsSetShader               = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader((ID3D11DeviceContext*)context));
+        _iaSetPrimitiveTopology    = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_IASetPrimitiveTopology((ID3D11DeviceContext*)context));
+        _omSetBlendState           = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetBlendState((ID3D11DeviceContext*)context));
+        _omSetDepthStencilState    = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetDepthStencilState((ID3D11DeviceContext*)context));
+        _omSetRenderTargets        = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargets((ID3D11DeviceContext*)context));
+        _omSetRenderTargetsAndUavs = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews((ID3D11DeviceContext*)context));
+        _psSetConstantBuffers      = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetConstantBuffers((ID3D11DeviceContext*)context));
+        _psSetShaderResources      = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShaderResources((ID3D11DeviceContext*)context));
+
         IsTracking =
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_VSSetShader(deviceContext).hook(owner, h_vs_set_shader)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext).hook(owner, h_gs_set_shader)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_IASetPrimitiveTopology(deviceContext).hook(owner, h_ia_set_primitive_topology)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetBlendState(deviceContext).hook(owner, h_om_set_blend_state)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetDepthStencilState(deviceContext).hook(owner, h_om_set_depth_stencil_state)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargets(deviceContext).hook(owner, h_om_set_render_targets)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews(deviceContext).hook(owner, h_om_set_render_targets_and_uavs)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetConstantBuffers(deviceContext).hook(owner, h_ps_set_constant_buffers)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShaderResources(deviceContext).hook(owner, h_ps_set_shader_resources);
+            _vsSetShader.Hook(owner, h_vs_set_shader)
+         && _gsSetShader.Hook(owner, h_gs_set_shader)
+         && _iaSetPrimitiveTopology.Hook(owner, h_ia_set_primitive_topology)
+         && _omSetBlendState.Hook(owner, h_om_set_blend_state)
+         && _omSetDepthStencilState.Hook(owner, h_om_set_depth_stencil_state)
+         && _omSetRenderTargets.Hook(owner, h_om_set_render_targets)
+         && _omSetRenderTargetsAndUavs.Hook(owner, h_om_set_render_targets_and_uavs)
+         && _psSetConstantBuffers.Hook(owner, h_ps_set_constant_buffers)
+         && _psSetShaderResources.Hook(owner, h_ps_set_shader_resources);
 
         if (!IsTracking) _logger.Warning("[state-shadow] Could not hook the pipeline setters; captured draws will be misclassified");
     }
@@ -71,8 +81,7 @@ internal sealed unsafe class PipelineStateShadow
     {
         VertexShader = shader;
 
-        (_vsSetShaderNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_VSSetShader(deviceContext)
-            .chain_from(h_vs_set_shader).fnptr!)(deviceContext, shader, classInstances, classInstanceCount);
+        _vsSetShader!.Next(deviceContext, shader, classInstances, classInstanceCount);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -81,8 +90,7 @@ internal sealed unsafe class PipelineStateShadow
     {
         GeometryShader = shader;
 
-        (_gsSetShaderNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_GSSetShader(deviceContext)
-            .chain_from(h_gs_set_shader).fnptr!)(deviceContext, shader, classInstances, classInstanceCount);
+        _gsSetShader!.Next(deviceContext, shader, classInstances, classInstanceCount);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -90,8 +98,7 @@ internal sealed unsafe class PipelineStateShadow
     {
         PrimitiveTopology = topology;
 
-        (_iaSetPrimitiveTopologyNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_IASetPrimitiveTopology(deviceContext)
-            .chain_from(h_ia_set_primitive_topology).fnptr!)(deviceContext, topology);
+        _iaSetPrimitiveTopology!.Next(deviceContext, topology);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -100,8 +107,7 @@ internal sealed unsafe class PipelineStateShadow
     {
         BlendState = blendState;
 
-        (_omSetBlendStateNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetBlendState(deviceContext)
-            .chain_from(h_om_set_blend_state).fnptr!)(deviceContext, blendState, blendFactor, sampleMask);
+        _omSetBlendState!.Next(deviceContext, blendState, blendFactor, sampleMask);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -110,8 +116,7 @@ internal sealed unsafe class PipelineStateShadow
     {
         DepthStencilState = depthStencilState;
 
-        (_omSetDepthStencilStateNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetDepthStencilState(deviceContext)
-            .chain_from(h_om_set_depth_stencil_state).fnptr!)(deviceContext, depthStencilState, stencilRef);
+        _omSetDepthStencilState!.Next(deviceContext, depthStencilState, stencilRef);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -124,9 +129,7 @@ internal sealed unsafe class PipelineStateShadow
         RenderTargetView = numViews > 0 && renderTargetViews != null ? (nint)renderTargetViews[0] : 0;
         DepthStencilView = (nint)depthStencilView;
 
-        (_omSetRenderTargetsNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargets(deviceContext)
-            .chain_from(h_om_set_render_targets)
-            .fnptr!)(deviceContext, numViews, renderTargetViews, depthStencilView);
+        _omSetRenderTargets!.Next(deviceContext, numViews, renderTargetViews, depthStencilView);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -142,9 +145,7 @@ internal sealed unsafe class PipelineStateShadow
             DepthStencilView = depthStencilView;
         }
 
-        (_omSetRenderTargetsAndUavsNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews(deviceContext)
-            .chain_from(h_om_set_render_targets_and_uavs)
-            .fnptr!)(deviceContext, numRenderTargets, renderTargetViews, depthStencilView,
+        _omSetRenderTargetsAndUavs!.Next(deviceContext, numRenderTargets, renderTargetViews, depthStencilView,
                     uavStartSlot, numUavs, unorderedAccessViews, uavInitialCounts);
     }
 
@@ -155,9 +156,7 @@ internal sealed unsafe class PipelineStateShadow
         if (startSlot == 0 && numBuffers > 0)
             PixelConstantBuffer = constantBuffers != null ? constantBuffers[0] : 0;
 
-        (_psSetConstantBuffersNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetConstantBuffers(deviceContext)
-            .chain_from(h_ps_set_constant_buffers)
-            .fnptr!)(deviceContext, startSlot, numBuffers, constantBuffers);
+        _psSetConstantBuffers!.Next(deviceContext, startSlot, numBuffers, constantBuffers);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -172,9 +171,7 @@ internal sealed unsafe class PipelineStateShadow
             PixelShaderResources[slot] = shaderResourceViews != null ? shaderResourceViews[i] : 0;
         }
 
-        (_psSetShaderResourcesNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShaderResources(deviceContext)
-            .chain_from(h_ps_set_shader_resources)
-            .fnptr!)(deviceContext, startSlot, numViews, shaderResourceViews);
+        _psSetShaderResources!.Next(deviceContext, startSlot, numViews, shaderResourceViews);
     }
 
     public nint PixelShaderResource(int slot) =>

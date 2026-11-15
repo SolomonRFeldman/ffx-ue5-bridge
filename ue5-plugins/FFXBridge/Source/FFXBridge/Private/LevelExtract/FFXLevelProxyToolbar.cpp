@@ -6,6 +6,7 @@
 #include "LevelExtract/FFXLevelProxyImport.h"
 
 #include "Editor.h"
+#include "HAL/IConsoleManager.h"
 #include "Styling/AppStyle.h"
 #include "ToolMenus.h"
 
@@ -14,6 +15,7 @@ namespace
     const FName OwnerName(TEXT("FFXBridge"));
 
     FDelegateHandle StartupHandle;
+    TUniquePtr<FAutoConsoleCommand> ImportCommand;
 
     void OnImportClicked(FFXLevelExtractClient& Client)
     {
@@ -34,6 +36,11 @@ namespace
 
 void FFXLevelProxyToolbar::Register(FFXLevelExtractClient& Client)
 {
+    ImportCommand = MakeUnique<FAutoConsoleCommand>(
+        TEXT("ffx.Proxies"),
+        TEXT("FFX Proxies: imports the open room's geometry and field effect markers from the running game, as the toolbar button does."),
+        FConsoleCommandDelegate::CreateLambda([&Client]() { OnImportClicked(Client); }));
+
     StartupHandle = UToolMenus::RegisterStartupCallback(
         FSimpleMulticastDelegate::FDelegate::CreateLambda([&Client]()
         {
@@ -53,6 +60,7 @@ void FFXLevelProxyToolbar::Register(FFXLevelExtractClient& Client)
 
 void FFXLevelProxyToolbar::Unregister()
 {
+    ImportCommand.Reset();
     UToolMenus::UnRegisterStartupCallback(StartupHandle);
 
     if (UToolMenus* Menus = UToolMenus::TryGet())

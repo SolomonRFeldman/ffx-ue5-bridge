@@ -24,8 +24,7 @@ internal sealed unsafe class MeshIdentityTracker
     private readonly FhLogger _logger;
     private readonly MeshGeometryIdentity _geometry;
 
-    // Bot: Looked up once; see RenderingHooksModule.
-    private d_RenderMeshInstance? _renderMeshInstanceNext;
+    private readonly CachedCall<d_RenderMeshInstance> _renderMeshInstance = CachedCall<d_RenderMeshInstance>.InFfx(RenderMeshInstanceRva);
 
     public MeshIdentityTracker(FhLogger logger, MeshGeometryIdentity geometry)
     {
@@ -35,14 +34,11 @@ internal sealed unsafe class MeshIdentityTracker
 
     public bool Install(FhModule owner)
     {
-        if (Handle.hook(owner, h_render_mesh_instance)) return true;
+        if (_renderMeshInstance.Hook(owner, h_render_mesh_instance)) return true;
 
         _logger.Warning("renderMeshInstance hook failed; captured draws stay anonymous.");
         return false;
     }
-
-    private static FhCallHandle<d_RenderMeshInstance> Handle
-        => new(new FhCallLocation("FFX.exe", RenderMeshInstanceRva));
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvThiscall) ])]
     private void h_render_mesh_instance(
@@ -50,8 +46,7 @@ internal sealed unsafe class MeshIdentityTracker
     {
         Record(ptrInstance);
 
-        (_renderMeshInstanceNext ??= Handle.chain_from(h_render_mesh_instance)
-              .fnptr!)(ptrThis, ptrInstance, ptrMaterialSet, instanceSegment, passId);
+        _renderMeshInstance.Next(ptrThis, ptrInstance, ptrMaterialSet, instanceSegment, passId);
     }
 
     private void Record(nint instance)

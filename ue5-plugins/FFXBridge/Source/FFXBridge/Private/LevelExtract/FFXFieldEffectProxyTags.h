@@ -4,8 +4,8 @@
 #include "GameFramework/Actor.h"
 
 // Bot: The tags a field effect proxy carries: FFXFieldEffect, the level name, then the entry index,
-// definition and kind under fixed prefixes. The proxy importer writes them; the replacement actions
-// read them back.
+// definition and kind under fixed prefixes. The proxy importer writes them; the FFX Effects tab reads
+// them back to show a selected proxy's row.
 namespace FFXFieldEffectProxyTags
 {
     inline const FName Marker(TEXT("FFXFieldEffect"));

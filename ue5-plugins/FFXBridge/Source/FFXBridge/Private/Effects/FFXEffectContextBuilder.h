@@ -11,6 +11,7 @@ namespace FFXEffectContextBuilder
 {
     FFFXEffectContext BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleEffectCharacter>& Characters);
     FFFXEffectHit BattleEffectHit(const FFFXBattleEffectHitRecord& Record, const TArray<FFFXBattleEffectCharacter>& Characters);
-    FFFXEffectContext Spell(const FFFXSpellCast& Cast, const FFFXBattleParticipant& PlacedOn);
+    // Bot: A spell itself is drawn on no one; UFFXEffectRegistry gives each of its stand-ins its target as DrawnOn.
+    FFFXEffectContext Spell(const FFFXSpellCast& Cast);
     FFFXEffectContext FieldEffect(const FString& LevelName, const FFFXFieldEffectInstance& Instance);
 }

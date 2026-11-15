@@ -42,15 +42,9 @@ internal sealed unsafe class EffectOwnership
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
     private delegate nint d_VfxLookup(nint table, uint keyLow, uint keyHigh);
 
-    private static FhCallHandle<d_VfxCreate> Create => new(new FhCallLocation("FFX.exe", 0x244DE0));
-    private static FhCallHandle<d_VfxUpdate> Update => new(new FhCallLocation("FFX.exe", 0x2458A0));
-    private static FhCallHandle<d_VfxLookup> Lookup => new(new FhCallLocation("FFX.exe", 0x29F620));
-
-    // Bot: Resolved on first use: an FhCallHandle resolves its address and takes Fahrenheit's call-table lock each
-    // time one is made, which costs more than these per-frame calls. A hook's next link is fixed once installed.
-    private d_VfxCreate? _nextCreate;
-    private d_VfxUpdate? _nextUpdate;
-    private d_VfxLookup? _lookup;
+    private readonly CachedCall<d_VfxCreate> _create = CachedCall<d_VfxCreate>.InFfx(0x244DE0);
+    private readonly CachedCall<d_VfxUpdate> _update = CachedCall<d_VfxUpdate>.InFfx(0x2458A0);
+    private readonly CachedCall<d_VfxLookup> _lookup = CachedCall<d_VfxLookup>.InFfx(0x29F620);
 
     private readonly FhLogger _logger;
     private readonly BattleEffectTracker _battleEffects;
@@ -73,7 +67,7 @@ internal sealed unsafe class EffectOwnership
 
     public void Install(FhModule owner)
     {
-        if (!Create.hook(owner, h_create) || !Update.hook(owner, h_update))
+        if (!_create.Hook(owner, h_create) || !_update.Hook(owner, h_update))
             _logger.Error("[effects] VFX hooks failed; effects cannot be suppressed.");
     }
 
@@ -91,14 +85,14 @@ internal sealed unsafe class EffectOwnership
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
     private void h_create(uint keyLow, uint keyHigh, uint flags)
     {
-        (_nextCreate ??= Create.chain_from(h_create).fnptr!)(keyLow, keyHigh, flags);
+        _create.Next(keyLow, keyHigh, flags);
         Record(keyLow, keyHigh);
     }
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
     private void h_update(uint keyLow, uint keyHigh)
     {
-        (_nextUpdate ??= Update.chain_from(h_update).fnptr!)(keyLow, keyHigh);
+        _update.Next(keyLow, keyHigh);
         if (TrackUpdates) Record(keyLow, keyHigh);
     }
 
@@ -111,7 +105,7 @@ internal sealed unsafe class EffectOwnership
 
         for (uint k = 0; k < MaxSubObjects; k++)
         {
-            nint geometry = (_lookup ??= Lookup.fnptr!)(table, keyLow + k * SubObjectKeyStep, keyHigh);
+            nint geometry = _lookup.Function(table, keyLow + k * SubObjectKeyStep, keyHigh);
             if (geometry == 0)
             {
                 if (k > 0) break;

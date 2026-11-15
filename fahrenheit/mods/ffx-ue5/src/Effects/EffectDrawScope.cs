@@ -21,24 +21,19 @@ internal sealed unsafe class EffectDrawScope
     private delegate void d_RenderSegment(
         nint self, nint context, nint meshInstance, nint segment, nint streams, nint indexBlock, uint flag);
 
-    private static FhCallHandle<d_RenderSegment> RenderSegment
-        => new(new FhCallLocation("FFX.exe", RenderSegmentRva));
-
-    // Bot: Resolved on first use: an FhCallHandle resolves its address and takes Fahrenheit's call-table lock each
-    // time one is made, which costs more than these per-frame calls. A hook's next link is fixed once installed.
-    private d_RenderSegment? _nextRenderSegment;
+    private readonly CachedCall<d_RenderSegment> _renderSegment = CachedCall<d_RenderSegment>.InFfx(RenderSegmentRva);
 
     [ThreadStatic] private static bool _drawSuppressed;
 
     private readonly FhLogger _logger;
     private readonly EffectOwnership _ownership;
     private readonly FieldEffectSuppression _fieldEffects;
-    private readonly SuppressedIds _spells;
+    private readonly SpellSuppression _spells;
     private readonly BattleEffectSuppression _battleEffects;
 
     private nint _imageBase;
 
-    public EffectDrawScope(FhLogger logger, EffectOwnership ownership, FieldEffectSuppression fieldEffects, SuppressedIds spells,
+    public EffectDrawScope(FhLogger logger, EffectOwnership ownership, FieldEffectSuppression fieldEffects, SpellSuppression spells,
                            BattleEffectSuppression battleEffects)
     {
         _logger        = logger;
@@ -53,7 +48,7 @@ internal sealed unsafe class EffectDrawScope
     public void Install(FhModule owner)
     {
         _imageBase = (nint)FhUtil.ptr_at<byte>(0);
-        if (!RenderSegment.hook(owner, h_render_segment))
+        if (!_renderSegment.Hook(owner, h_render_segment))
             _logger.Error("[effects] segment hook failed; effects cannot be suppressed.");
     }
 
@@ -63,7 +58,7 @@ internal sealed unsafe class EffectDrawScope
     {
         _drawSuppressed = (_fieldEffects.HasSuppressedEntries || _spells.HasRules || _battleEffects.HasRules)
                        && BelongsToSuppressedEffect(meshInstance);
-        (_nextRenderSegment ??= RenderSegment.chain_from(h_render_segment).fnptr!)(self, context, meshInstance, segment, streams, indexBlock, flag);
+        _renderSegment.Next(self, context, meshInstance, segment, streams, indexBlock, flag);
         _drawSuppressed = false;
     }
 

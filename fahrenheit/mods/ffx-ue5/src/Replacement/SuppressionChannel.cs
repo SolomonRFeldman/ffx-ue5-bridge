@@ -9,13 +9,13 @@ namespace FfxUe5;
 
 internal sealed record SuppressionSnapshot(
     List<(string Cluster, string Shape)> Shapes,
-    List<ulong> FieldEffectDefinitions,
+    Dictionary<string, List<int>> FieldEffectEntriesByLevel,
     List<int> SpellMagicIds,
     List<int> BattleEffectKeys);
 
 // Bot: Reads the UE5-published suppression snapshot: seqlock version (odd while writing), shape entry
-// count, then u16-length-prefixed UTF-8 (cluster path, shape name) pairs; then the field effect
-// definition count and that many u64 definition keys; then the spell count and that many i32 magic ids; then
+// count, then u16-length-prefixed UTF-8 (cluster path, shape name) pairs; then the field effect room count and per
+// room a u16-length-prefixed UTF-8 level name, a u16 entry count and that many u16 fp entry indices; then the spell count and that many i32 magic ids; then
 // the battle effect count and that many i32 packed battle effect rule keys (BattleEffectKey: source << 16 | role << 12 |
 // effNo). A read that races a write is discarded and retried next tick.
 internal sealed class SuppressionChannel
@@ -35,7 +35,7 @@ internal sealed class SuppressionChannel
 
     public bool TryReadSnapshot(out SuppressionSnapshot snapshot)
     {
-        snapshot = new SuppressionSnapshot(new List<(string, string)>(), new List<ulong>(), new List<int>(), new List<int>());
+        snapshot = new SuppressionSnapshot(new List<(string, string)>(), new Dictionary<string, List<int>>(), new List<int>(), new List<int>());
         if (!_channel.IsOpen) return false;
 
         uint before = _channel.ReadUInt32(OffVersion);
@@ -43,7 +43,7 @@ internal sealed class SuppressionChannel
 
         int offset = OffEntries;
         if (!TryReadShapes(ref offset, snapshot.Shapes)) return false;
-        if (!TryReadFieldEffectDefinitions(ref offset, snapshot.FieldEffectDefinitions)) return false;
+        if (!TryReadFieldEffectEntries(ref offset, snapshot.FieldEffectEntriesByLevel)) return false;
         if (!TryReadIds(ref offset, snapshot.SpellMagicIds)) return false;
         if (!TryReadIds(ref offset, snapshot.BattleEffectKeys)) return false;
 
@@ -76,18 +76,36 @@ internal sealed class SuppressionChannel
         return true;
     }
 
-    private bool TryReadFieldEffectDefinitions(ref int offset, List<ulong> definitions)
+    private bool TryReadFieldEffectEntries(ref int offset, Dictionary<string, List<int>> entriesByLevel)
     {
         if (offset + 4 > MmfSize) return false;
 
-        int count = (int)_channel.ReadUInt32(offset);
+        int roomCount = (int)_channel.ReadUInt32(offset);
         offset += 4;
-        if (count < 0 || count > (MmfSize - offset) / 8) return false;
+        if (roomCount < 0 || roomCount > (MmfSize - offset) / 4) return false;
 
-        byte[] keys = new byte[count * 8];
-        _channel.ReadBytes(offset, keys, keys.Length);
-        for (int i = 0; i < count; i++) definitions.Add(BitConverter.ToUInt64(keys, i * 8));
-        offset += keys.Length;
+        for (int room = 0; room < roomCount; room++)
+        {
+            if (offset + 2 > MmfSize) return false;
+            int levelLength = _channel.ReadUInt16(offset);
+            if (offset + 2 + levelLength + 2 > MmfSize) return false;
+
+            byte[] level = new byte[levelLength];
+            _channel.ReadBytes(offset + 2, level, levelLength);
+            offset += 2 + levelLength;
+
+            int entryCount = _channel.ReadUInt16(offset);
+            offset += 2;
+            if (offset + entryCount * 2 > MmfSize) return false;
+
+            byte[] entryBytes = new byte[entryCount * 2];
+            _channel.ReadBytes(offset, entryBytes, entryBytes.Length);
+            offset += entryBytes.Length;
+
+            var entries = new List<int>(entryCount);
+            for (int i = 0; i < entryCount; i++) entries.Add(BitConverter.ToUInt16(entryBytes, i * 2));
+            entriesByLevel[Encoding.UTF8.GetString(level)] = entries;
+        }
         return true;
     }
 

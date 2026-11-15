@@ -1,11 +1,8 @@
 #include "Replacement/FFXReplacementSubsystem.h"
 
-#include "Replacement/FFXBattleEffectRules.h"
-#include "Replacement/FFXFieldEffectDefinition.h"
 #include "Replacement/FFXReplacementMap.h"
 
 #if WITH_EDITOR
-#include "Algo/Count.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
@@ -36,9 +33,10 @@ UFFXReplacementMap* UFFXReplacementSubsystem::GetMap()
 void UFFXReplacementSubsystem::Publish()
 {
     TArray<TPair<FString, FString>> Union;
-    TArray<uint64> FieldEffectDefinitions;
-    TArray<int32> SpellMagicIds;
-    TArray<int32> BattleEffectKeys;
+    TMap<FString, TArray<uint16>> FieldEffectEntriesByLevel;
+    FieldEffectRules  = {};
+    SpellRules        = {};
+    BattleEffectRules = {};
 
     if (const UFFXReplacementMap* Current = GetMap())
     {
@@ -56,39 +54,20 @@ void UFFXReplacementSubsystem::Publish()
             if (Replacement.bEnabled) Union.AddUnique(TPair<FString, FString>(Replacement.Model, FString()));
         }
 
-        for (const FFFXFieldEffectReplacement& Replacement : Current->FieldEffectReplacements)
+        FieldEffectRules  = FFXEffectRules::FieldEffects(*Current);
+        SpellRules        = FFXEffectRules::Spells(*Current);
+        BattleEffectRules = FFXEffectRules::BattleEffects(*Current);
+        for (const TArray<FString>* Problems : { &FieldEffectRules.Problems, &SpellRules.Problems, &BattleEffectRules.Problems })
         {
-            if (!Replacement.bEnabled) continue;
-
-            uint64 Definition;
-            if (!FFXFieldEffectDefinition::TryParse(Replacement.Definition, Definition))
-            {
-                UE_LOG(LogTemp, Error,
-                       TEXT("FFXBridge: [replacement] field effect replacement '%s' has definition '%s', not 16 hex digits; skipped."),
-                       *Replacement.Name, *Replacement.Definition);
-                continue;
-            }
-            FieldEffectDefinitions.AddUnique(Definition);
+            for (const FString& Problem : *Problems) UE_LOG(LogTemp, Error, TEXT("FFXBridge: [replacement] %s"), *Problem);
         }
-
-        for (const FFFXSpellReplacement& Replacement : Current->SpellReplacements)
-        {
-            if (!Replacement.bEnabled) continue;
-
-            if (Replacement.MagicId <= 0)
-            {
-                UE_LOG(LogTemp, Error, TEXT("FFXBridge: [replacement] spell replacement '%s' has no magic id; skipped."), *Replacement.Name);
-                continue;
-            }
-            SpellMagicIds.AddUnique(Replacement.MagicId);
-        }
-
-        const FFFXBattleEffectRules BattleEffectRules = FFFXBattleEffectRules::Of(*Current);
-        for (const FString& Problem : BattleEffectRules.Problems) UE_LOG(LogTemp, Error, TEXT("FFXBridge: [replacement] %s"), *Problem);
-        BattleEffectRules.RulesByKey.GetKeys(BattleEffectKeys);
     }
 
-    Channel.Publish(Union, FieldEffectDefinitions, SpellMagicIds, BattleEffectKeys);
+    for (const FFFXFieldEffectEntry& Entry : FieldEffectRules.EnabledKeys())
+    {
+        FieldEffectEntriesByLevel.FindOrAdd(Entry.LevelName).Add(static_cast<uint16>(Entry.Entry));
+    }
+    Channel.Publish(Union, FieldEffectEntriesByLevel, SpellRules.EnabledKeys(), BattleEffectRules.EnabledKeys());
     ++Revision;
 }
 
@@ -181,157 +160,13 @@ TArray<FString> UFFXReplacementSubsystem::ReplacementNames(const FString& LevelN
     return Names;
 }
 
-void UFFXReplacementSubsystem::SetActorReplacementsEnabled(const FString& Model, bool bEnabled)
+void UFFXReplacementSubsystem::EditMap(TFunctionRef<bool(UFFXReplacementMap&)> Edit)
 {
-    UFFXReplacementMap* Target = bEnabled ? GetOrCreateMap() : GetMap();
-    if (!Target) return;
+    // Bot: With no map yet, the edit runs on a scratch map first, so one that changes nothing creates no asset.
+    if (!GetMap() && !Edit(*NewObject<UFFXReplacementMap>())) return;
 
-    bool bChanged = false;
-    for (FFFXActorReplacement& Entry : Target->ActorReplacements)
-    {
-        if (Entry.Model != Model || Entry.bEnabled == bEnabled) continue;
-        Entry.bEnabled = bEnabled;
-        bChanged = true;
-    }
-    if (bEnabled && !Target->ActorReplacements.ContainsByPredicate([&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model; }))
-    {
-        Target->ActorReplacements.AddDefaulted_GetRef().Model = Model;
-        bChanged = true;
-    }
-    if (!bChanged) return;
-
-    SaveMap();
-    Publish();
-}
-
-void UFFXReplacementSubsystem::SetBattleEffects(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
-                                                const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
-{
     UFFXReplacementMap* Target = GetOrCreateMap();
-    if (!Target) return;
-
-    FFXBattleEffectRuleEdits::Join(Target->BattleEffectReplacements, Effects, Name, Niagara, ReplacedBy);
-    SaveMap();
-    Publish();
-}
-
-void UFFXReplacementSubsystem::AddBattleEffectStandIn(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
-                                                      const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
-{
-    UFFXReplacementMap* Target = GetOrCreateMap();
-    if (!Target || !FFXBattleEffectRuleEdits::AddStandIn(Target->BattleEffectReplacements, Effects, Name, Niagara, ReplacedBy)) return;
-
-    SaveMap();
-    Publish();
-}
-
-void UFFXReplacementSubsystem::RemoveBattleEffectStandIn(const TArray<FFFXBattleEffectRuleKey>& Effects, const FString& Name,
-                                                         const TSoftObjectPtr<UNiagaraSystem>& Niagara, const TSoftClassPtr<AActor>& ReplacedBy)
-{
-    UFFXReplacementMap* Target = GetMap();
-    if (!Target || !FFXBattleEffectRuleEdits::RemoveStandIn(Target->BattleEffectReplacements, Effects, Name, Niagara, ReplacedBy)) return;
-
-    SaveMap();
-    Publish();
-}
-
-void UFFXReplacementSubsystem::RemoveBattleEffects(const TArray<FFFXBattleEffectRuleKey>& Effects)
-{
-    UFFXReplacementMap* Target = GetMap();
-    if (!Target || !FFXBattleEffectRuleEdits::Take(Target->BattleEffectReplacements, Effects)) return;
-
-    SaveMap();
-    Publish();
-}
-
-void UFFXReplacementSubsystem::AddActorReplacedBy(const FString& Model, const TSoftClassPtr<AActor>& ReplacedBy)
-{
-    UFFXReplacementMap* Target = GetOrCreateMap();
-    if (!Target) return;
-
-    TArray<FFFXActorReplacement>& Entries = Target->ActorReplacements;
-    if (Entries.ContainsByPredicate([&](const FFFXActorReplacement& Entry) { return Entry.Model == Model && Entry.ReplacedBy == ReplacedBy; })) return;
-
-    if (FFFXActorReplacement* Empty = Entries.FindByPredicate([&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model && Entry.ReplacedBy.IsNull(); }))
-    {
-        Empty->ReplacedBy = ReplacedBy;
-    }
-    else
-    {
-        const bool bAnyOfModel = Entries.ContainsByPredicate([&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model; });
-        const bool bAnyEnabled = Entries.ContainsByPredicate([&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model && Entry.bEnabled; });
-        FFFXActorReplacement& Added = Entries.AddDefaulted_GetRef();
-        Added.Model      = Model;
-        Added.ReplacedBy = ReplacedBy;
-        Added.bEnabled   = !bAnyOfModel || bAnyEnabled;
-    }
-
-    SaveMap();
-    Publish();
-}
-
-void UFFXReplacementSubsystem::RemoveActorReplacedBy(const FString& Model, const TSoftClassPtr<AActor>& ReplacedBy)
-{
-    UFFXReplacementMap* Target = GetMap();
-    if (!Target) return;
-
-    TArray<FFFXActorReplacement>& Entries = Target->ActorReplacements;
-    bool bChanged = false;
-    for (int32 Index = Entries.Num() - 1; Index >= 0; --Index)
-    {
-        if (Entries[Index].Model != Model || Entries[Index].ReplacedBy != ReplacedBy) continue;
-        const int32 OfModel = Algo::CountIf(Entries, [&Model](const FFFXActorReplacement& Entry) { return Entry.Model == Model; });
-        if (OfModel > 1) Entries.RemoveAt(Index);
-        else             Entries[Index].ReplacedBy.Reset();
-        bChanged = true;
-    }
-    if (!bChanged) return;
-
-    SaveMap();
-    Publish();
-}
-
-void UFFXReplacementSubsystem::AddFieldEffectReplacements(const TMap<FString, FString>& NamesByDefinition)
-{
-    UFFXReplacementMap* Target = GetOrCreateMap();
-    if (!Target) return;
-
-    TArray<FFFXFieldEffectReplacement>& Entries = Target->FieldEffectReplacements;
-    bool bChanged = false;
-    for (const TPair<FString, FString>& DefinitionName : NamesByDefinition)
-    {
-        const FString& Definition = DefinitionName.Key;
-
-        bool bFound = false;
-        for (FFFXFieldEffectReplacement& Entry : Entries)
-        {
-            if (Entry.Definition != Definition) continue;
-            bFound = true;
-            if (Entry.bEnabled) continue;
-            Entry.bEnabled = true;
-            bChanged = true;
-        }
-        if (bFound) continue;
-
-        FFFXFieldEffectReplacement& Added = Entries.AddDefaulted_GetRef();
-        Added.Definition = Definition;
-        Added.Name       = DefinitionName.Value;
-        bChanged = true;
-    }
-    if (!bChanged) return;
-
-    SaveMap();
-    Publish();
-}
-
-void UFFXReplacementSubsystem::RemoveFieldEffectReplacements(const TArray<FString>& Definitions)
-{
-    UFFXReplacementMap* Target = GetMap();
-    if (!Target) return;
-
-    const int32 Removed = Target->FieldEffectReplacements.RemoveAll(
-        [&Definitions](const FFFXFieldEffectReplacement& Entry) { return Definitions.Contains(Entry.Definition); });
-    if (Removed == 0) return;
+    if (!Target || !Edit(*Target)) return;
 
     SaveMap();
     Publish();

@@ -2,6 +2,7 @@
 
 #if WITH_EDITOR
 
+#include "EffectCatalog/FFXModelLabel.h"
 #include "LevelExtract/FFXFieldEffectProxyTags.h"
 #include "LevelExtract/FFXLevelPayload.h"
 #include "SceneCapture/FFXWorldTransform.h"
@@ -99,7 +100,8 @@ namespace
     }
 
     // Bot: A field effect proxy is a screen-sized billboard at the entry's position: FFX's own transform
-    // sizes the effect's particles, not the marker. Rotation and scale are left unused.
+    // sizes the effect's particles, not the marker. Rotation and scale are left unused. An entry the map file
+    // leaves at the origin has no authored spot (FFX places it at run time), so it goes in a folder of its own.
     bool SpawnFieldEffectProxy(UWorld* World, const FString& LevelName, const FFXLevelFieldEffectEntry& Entry, UTexture2D* Sprite)
     {
         FActorSpawnParameters Params;
@@ -124,8 +126,10 @@ namespace
         Identity.Kind       = Entry.Kind;
 
         Actor->Tags = FFXFieldEffectProxyTags::Make(Identity);
-        Actor->SetActorLabel(FString::Printf(TEXT("fx %d %s (%d rooms)"), Entry.EntryIndex, *Entry.Kind, Entry.Reach));
-        Actor->SetFolderPath(FName(*(TEXT("FFXProxies/") + LevelName + TEXT("/FieldEffects"))));
+        const FString What = Entry.Models.IsEmpty() ? Entry.Kind : FString::Printf(TEXT("%s · %s"), *FFXModelLabel::Of(Entry.Models[0]), *Entry.Kind);
+        Actor->SetActorLabel(FString::Printf(TEXT("fx %d %s (%d rooms)"), Entry.EntryIndex, *What, Entry.Reach));
+        const TCHAR* Folder = Entry.Position.IsZero() ? TEXT("/FieldEffects/AtOrigin") : TEXT("/FieldEffects");
+        Actor->SetFolderPath(FName(*(TEXT("FFXProxies/") + LevelName + Folder)));
         return true;
     }
 }

@@ -29,9 +29,8 @@ internal sealed unsafe class NativeDrawGate
     private bool _installed;
     private bool _suppressedPendingDraw;
 
-    // Bot: Looked up once; see RenderingHooksModule.
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_DrawIndexed? _drawIndexedNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Draw?        _drawNext;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_DrawIndexed>? _drawIndexed;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Draw>?        _draw;
 
     public NativeDrawGate(FhLogger logger, PipelineStateShadow pipeline, SoGeometryShaderCache captureShaders)
     {
@@ -70,9 +69,13 @@ internal sealed unsafe class NativeDrawGate
             return;
         }
 
+        nint context = (nint)deviceContext;
+        _drawIndexed = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed((ID3D11DeviceContext*)context));
+        _draw        = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw((ID3D11DeviceContext*)context));
+
         bool drawsHooked =
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext).hook(owner, h_draw_indexed)
-         && FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext).hook(owner, h_draw);
+            _drawIndexed.Hook(owner, h_draw_indexed)
+         && _draw.Hook(owner, h_draw);
         if (!drawsHooked) _logger.Warning("[native-display] Could not hook the draws; FFX draws everything its window would show");
     }
 
@@ -116,8 +119,7 @@ internal sealed unsafe class NativeDrawGate
         if (decision == NativeDraw.Skip) return;
 
         using var outputs = new OutputMergerScope(deviceContext, unbind: decision == NativeDraw.StreamOutOnly);
-        (_drawIndexedNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext)
-            .chain_from(h_draw_indexed).fnptr!)(deviceContext, indexCount, startIndexLocation, baseVertexLocation);
+        _drawIndexed!.Next(deviceContext, indexCount, startIndexLocation, baseVertexLocation);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -127,8 +129,7 @@ internal sealed unsafe class NativeDrawGate
         if (decision == NativeDraw.Skip) return;
 
         using var outputs = new OutputMergerScope(deviceContext, unbind: decision == NativeDraw.StreamOutOnly);
-        (_drawNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext)
-            .chain_from(h_draw).fnptr!)(deviceContext, vertexCount, startVertexLocation);
+        _draw!.Next(deviceContext, vertexCount, startVertexLocation);
     }
 
     private NativeDraw Decide(bool suppressed)

@@ -15,12 +15,10 @@ internal static unsafe class AsyncMapLoad
     private const string CdRoot = "host0:/ffx/master/jppc/";
     private const string MapFile = "/bin/mapout.vpa";
 
-    // Bot: "" when no load is pending. A path not shaped like a map file is returned whole, so it finds no
-    // definition table and is reported as one.
-    public static string Level()
-    {
-        string path = Marshal.PtrToStringAnsi((nint)FhUtil.ptr_at<byte>(FileNameRva)) ?? "";
-        if (path.StartsWith(CdRoot) && path.EndsWith(MapFile)) return path[CdRoot.Length..^MapFile.Length];
-        return path;
-    }
+    // Bot: The CD path of the pending load; "" when none is pending.
+    public static string PendingPath() => Marshal.PtrToStringAnsi((nint)FhUtil.ptr_at<byte>(FileNameRva)) ?? "";
+
+    // Bot: The level a map file's CD path names; null for a path not shaped like a map file.
+    public static string? LevelOf(string path)
+        => path.StartsWith(CdRoot) && path.EndsWith(MapFile) ? path[CdRoot.Length..^MapFile.Length] : null;
 }

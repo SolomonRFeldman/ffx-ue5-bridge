@@ -14,6 +14,7 @@
 #include "HAL/FileManager.h"
 #include "Replacement/FFXReplacementMap.h"
 #include "Replacement/FFXReplacementSubsystem.h"
+#include "Replacement/FFXRuleEdits.h"
 #include "UObject/UObjectHash.h"
 
 namespace
@@ -191,7 +192,7 @@ int32 FFFXCatalogReplacements::NumEnabled() const
 
 void FFFXCatalogReplacements::SetEnabled(const FString& ModelPath, bool bEnabled)
 {
-    GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->SetActorReplacementsEnabled(ModelPath, bEnabled);
+    GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->EditMap([&](UFFXReplacementMap& Map) { return FFXActorRuleEdits::SetEnabled(Map, ModelPath, bEnabled); });
     Update();
 }
 
@@ -209,9 +210,10 @@ bool FFFXCatalogReplacements::IsReplacedByMatching(const FString& ModelPath, con
 
 void FFFXCatalogReplacements::SetReplacedBy(const FString& ModelPath, const TSoftClassPtr<AActor>& ReplacedBy, bool bReplacing)
 {
-    UFFXReplacementSubsystem* Subsystem = GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>();
-    if (bReplacing) Subsystem->AddActorReplacedBy(ModelPath, ReplacedBy);
-    else            Subsystem->RemoveActorReplacedBy(ModelPath, ReplacedBy);
+    GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->EditMap([&](UFFXReplacementMap& Map)
+    {
+        return bReplacing ? FFXActorRuleEdits::AddStandIn(Map, ModelPath, ReplacedBy) : FFXActorRuleEdits::RemoveStandIn(Map, ModelPath, ReplacedBy);
+    });
     Update();
 }
 

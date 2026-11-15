@@ -5,117 +5,117 @@
 #include "UObject/WeakObjectPtrTemplates.h"
 
 class AActor;
-class UNiagaraComponent;
-struct FFFXEffectContext;
-struct FFFXEffectHit;
-class UNiagaraSystem;
+class UFFXEffectRegistry;
+struct FFFXEffectHandle;
 class UWorld;
 
-// Bot: What a replacement rule spawns in place of an FFX effect: a Niagara system or an actor, never both.
+// Bot: What a replacement rule spawns in place of an FFX effect.
 struct FFXBRIDGE_API FFFXEffectStandInSource
 {
     FString Name;
-    TSoftObjectPtr<UNiagaraSystem> Niagara;
     TSoftClassPtr<AActor> ReplacedBy;
 
-    bool SpawnsAnything() const { return !Niagara.IsNull() || !ReplacedBy.IsNull(); }
-    bool SpawnsBoth() const { return !Niagara.IsNull() && !ReplacedBy.IsNull(); }
-    bool SpawnsSameAs(const FFFXEffectStandInSource& Other) const { return Niagara == Other.Niagara && ReplacedBy == Other.ReplacedBy; }
+    bool SpawnsAnything() const { return !ReplacedBy.IsNull(); }
+    bool SpawnsSameAs(const FFFXEffectStandInSource& Other) const { return ReplacedBy == Other.ReplacedBy; }
 };
 
-// Bot: The newest points FFX stretched a weapon trail's ribbon between, in UE5 world space, and its colour (FFX's
-// 0x80 is 1.0, so a channel can go over).
-struct FFFXEffectTrail
-{
-    FVector Start = FVector::ZeroVector;
-    FVector End = FVector::ZeroVector;
-    FLinearColor Colour = FLinearColor::White;
-};
-
-// Bot: What UE5 shows for one live FFX effect instance: its rule's Niagara system or Replaced By actor. One
-// whose asset fails to load or spawn holds nothing, so the failure is reported once per instance.
+// Bot: The actor UE5 shows for one live FFX effect instance: its rule's Replaced By, spawned bound to its effect in
+// UFFXEffectRegistry. It follows, plays and hears the effect itself with UFFXEffectPlacementComponent,
+// UFFXEffectNiagaraComponent and UFFXEffectStateComponent, as an actor replacement uses its own components. One whose
+// class fails to load or spawn holds nothing, so the failure is reported once per instance.
 class FFXBRIDGE_API FFXEffectStandIn
 {
 public:
-    // Bot: Source must spawn exactly one of Niagara and ReplacedBy.
-    static FFXEffectStandIn Spawn(UWorld& World, const FFFXEffectStandInSource& Source, const FTransform& Transform);
+    // Bot: PlacedOn is the target chr a spell stand-in sits on, else INDEX_NONE.
+    static FFXEffectStandIn Spawn(UWorld& World, const FFFXEffectStandInSource& Source, const FFFXEffectHandle& Effect, int32 PlacedOn);
 
     bool IsSpawnedFrom(const FFFXEffectStandInSource& Other) const { return Source.SpawnsSameAs(Other); }
-    bool HoldsAnything() const { return Niagara.IsValid() || Actor.IsValid(); }
-    const FString& GetName() const { return Source.Name; }
 
-    void Place(const FTransform& Transform) const;
-
-    // Bot: Sets the Niagara system's user parameters: FFXTrailStart, FFXTrailEnd and FFXTrailCentre (Position),
-    // FFXTrailSide (Vector, Start to End, normalized), FFXTrailWidth (Float), FFXTrailColour (Linear Color). A system
-    // uses the ones it exposes; the rest do nothing.
-    void SetTrail(const FFFXEffectTrail& Trail) const;
-
-    // Bot: Tells the stand-in what FFX's effect knows; bStarted on its first tick. A Niagara system gets user
-    // parameters: FFXAttackerPosition, FFXTargetPosition (the first target's) and FFXTargetCentre (all targets')
-    // (Position, each a character's Battle Effect Centre; the drawn-on character's when there is none, or the
-    // stand-in's own location without one), FFXHasAttacker (Bool), FFXTargetCount, FFXHitCount and FFXWeaponElements
-    // (the attacker's EFFXElement bits) (Int); for the drawn-on character FFXSizeScale (Float), FFXFlying (Bool) and
-    // FFXGround (Int); for battle effects FFXCopy and FFXCopyCount (Int); for spells FFXSpellPhase (Int, EFFXSpellPhase).
-    // An actor implementing IFFXEffectStandIn gets OnFFXEffectStarted, then OnFFXEffectUpdated.
-    void SetContext(const FFFXEffectContext& Context, bool bStarted) const;
-
-    // Bot: Niagara: FFXLastHitPosition (Position, the target's Battle Effect Centre) and FFXLastHitDamage (Int, HP).
-    // An actor implementing IFFXEffectStandIn: OnFFXEffectHit.
-    void NotifyHit(const FFFXEffectContext& Context, const FFFXEffectHit& Hit) const;
-
-    // Bot: An actor implementing IFFXEffectStandIn: OnFFXEffectEnded, before Retire destroys it.
-    void NotifyEnded(const FFFXEffectContext& Context) const;
-
-    // Bot: Niagara stops emitting and goes once its live particles have; an actor goes at once.
+    // Bot: Unbinds it from its effect and retires it as an actor replacement's actor (FFXStandInRetirement).
     void Retire() const;
 
+    // Bot: For a world going away, which takes the registry with it.
     void DestroyNow() const;
 
 private:
     explicit FFXEffectStandIn(const FFFXEffectStandInSource& InSource) : Source(InSource) {}
 
-    void SpawnNiagara(UWorld& World, const FTransform& Transform);
-    void SpawnActor(UWorld& World, const FTransform& Transform);
-
     FFFXEffectStandInSource Source;
-    TWeakObjectPtr<UNiagaraComponent> Niagara;
     TWeakObjectPtr<AActor> Actor;
+    TWeakObjectPtr<UFFXEffectRegistry> Registry;
 };
 
-// Bot: Replacement rules that spawn something, by the FFX effect identity they key on: every one at a key spawns, side
-// by side, as every actor replacement of a model does. A rule setting both Niagara and Replaced By is reported and
-// spawns nothing. RuleType carries its FFFXEffectStandInSource as Source, with whatever else its family places by.
-template <typename KeyType, typename RuleType>
-class TFFXEffectStandInRules
+// Bot: One stand-in an FFX effect instance should have: what spawns, and the target chr a spell stand-in sits on,
+// else INDEX_NONE.
+struct FFFXWantedStandIn
+{
+    const FFFXEffectStandInSource* Source = nullptr;
+    int32 PlacedOn = INDEX_NONE;
+};
+
+// Bot: One effect family's stand-ins, by the FFX effect instance they replace: one per rule spawning for it.
+template <typename KeyType>
+class TFFXEffectStandIns
 {
 public:
-    void Reset() { RulesByKey.Reset(); }
-
-    // Bot: Tag prefixes the log lines, e.g. "[spells]"; KeyLabel names the key in them.
-    void Add(const KeyType& Key, const FString& KeyLabel, const RuleType& Rule, const TCHAR* Tag)
+    // Bot: Keeps one stand-in per entry of Wanted for Key, in order, standing in for Effect: each spawned the first time,
+    // or anew when the rule in its place now spawns something else; the rest of Key's retire.
+    void Keep(UWorld& World, const KeyType& Key, TConstArrayView<FFFXWantedStandIn> Wanted, const FFFXEffectHandle& Effect)
     {
-        Add(TConstArrayView<KeyType>(&Key, 1), KeyLabel, Rule, Tag);
-    }
-
-    // Bot: One rule at each of Keys, reported once; RuleLabel names it in the log lines.
-    void Add(TConstArrayView<KeyType> Keys, const FString& RuleLabel, const RuleType& Rule, const TCHAR* Tag)
-    {
-        if (!Rule.Source.SpawnsAnything()) return;
-        if (Rule.Source.SpawnsBoth())
+        if (Wanted.IsEmpty())
         {
-            UE_LOG(LogTemp, Error, TEXT("%s '%s' (%s) sets both Niagara and Replaced By; nothing is spawned for it."), Tag, *Rule.Source.Name, *RuleLabel);
+            Retire(Key);
             return;
         }
-        for (const KeyType& Key : Keys) RulesByKey.FindOrAdd(Key).Add(Rule);
+
+        TArray<FFXEffectStandIn>& Shown = StandIns.FindOrAdd(Key);
+        for (int32 Index = 0; Index < Wanted.Num(); ++Index)
+        {
+            const FFFXWantedStandIn& Want = Wanted[Index];
+            if (Shown.IsValidIndex(Index) && Shown[Index].IsSpawnedFrom(*Want.Source)) continue;
+
+            FFXEffectStandIn Spawned = FFXEffectStandIn::Spawn(World, *Want.Source, Effect, Want.PlacedOn);
+            if (!Shown.IsValidIndex(Index))
+            {
+                Shown.Add(MoveTemp(Spawned));
+                continue;
+            }
+            Shown[Index].Retire();
+            Shown[Index] = MoveTemp(Spawned);
+        }
+        for (int32 Index = Wanted.Num(); Index < Shown.Num(); ++Index) Shown[Index].Retire();
+        Shown.RemoveAt(Wanted.Num(), Shown.Num() - Wanted.Num());
     }
 
-    TConstArrayView<RuleType> Find(const KeyType& Key) const
+    void Retire(const KeyType& Key)
     {
-        const TArray<RuleType>* Rules = RulesByKey.Find(Key);
-        return Rules ? TConstArrayView<RuleType>(*Rules) : TConstArrayView<RuleType>();
+        if (const TArray<FFXEffectStandIn>* Shown = StandIns.Find(Key))
+        {
+            for (const FFXEffectStandIn& StandIn : *Shown) StandIn.Retire();
+            StandIns.Remove(Key);
+        }
+    }
+
+    // Bot: Retires the stand-ins of instances no longer in their channel.
+    void RetireAllBut(const TSet<KeyType>& Present)
+    {
+        for (auto It = StandIns.CreateIterator(); It; ++It)
+        {
+            if (Present.Contains(It->Key)) continue;
+            for (const FFXEffectStandIn& StandIn : It->Value) StandIn.Retire();
+            It.RemoveCurrent();
+        }
+    }
+
+    void DestroyAll()
+    {
+        for (const TPair<KeyType, TArray<FFXEffectStandIn>>& Shown : StandIns)
+        {
+            for (const FFXEffectStandIn& StandIn : Shown.Value) StandIn.DestroyNow();
+        }
+        StandIns.Reset();
     }
 
 private:
-    TMap<KeyType, TArray<RuleType>> RulesByKey;
+    TMap<KeyType, TArray<FFXEffectStandIn>> StandIns;
 };

@@ -26,16 +26,14 @@ namespace FFXBattleParticipantLayout
     FFXBRIDGE_API void Read(const uint8* Bytes, FFFXBattleParticipant& Out);
 }
 
-// Bot: Places effect stand-ins at a model point of a battle character, as FFX computes the point. A character
-// shown by a UE5 actor still gets FFX's point, which fits FFX's model; that is reported once per actor slot.
-class FFXBRIDGE_API FFXModelPointPlacer
+// Bot: Effect stand-ins on a battle character sit at FFX's model points, which fit FFX's model; a character shown by a
+// UE5 actor has no mapping of them yet, which this reports once per actor slot.
+class FFXBRIDGE_API FFXUnmappedPointReport
 {
 public:
     // Bot: Tag prefixes the log line, e.g. "[spells]".
-    FTransform Place(const UWorld& World, const FFFXBattleParticipant& Participant, EFFXModelPoint Anchor, const TCHAR* Tag);
+    void ReportOnce(const UWorld& World, const FFFXBattleParticipant& Participant, const TCHAR* Tag);
 
 private:
-    void ReportUnmappedReplacement(const UWorld& World, const FFFXBattleParticipant& Participant, EFFXModelPoint Anchor, const TCHAR* Tag);
-
-    TSet<int32> ReportedUnmapped;
+    TSet<int32> Reported;
 };

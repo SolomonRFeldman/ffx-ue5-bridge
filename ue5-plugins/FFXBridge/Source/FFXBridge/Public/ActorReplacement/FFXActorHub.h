@@ -18,7 +18,8 @@ class UFFXBridgeComponent;
 class UFFXSkeletonProfile;
 
 // Reads FFX's actor state in a play world, spawns the ReplacementMap's Replaced By classes on replaced
-// models' actors, and answers queries by handle. A spawned actor that destroys itself isn't respawned.
+// models' actors, and answers queries by handle. An occupancy's end retires them (FFXStandInRetirement). A spawned
+// actor that destroys itself isn't respawned.
 UCLASS()
 class FFXBRIDGE_API UFFXActorHub : public UTickableWorldSubsystem
 {
@@ -88,6 +89,8 @@ private:
     void EndOccupancy(int32 Slot);
     // Bot: Rebuilds ReplacedByModel when the ReplacementMap has changed, reporting bad model paths once.
     void RefreshReplacementIndex();
+    // Bot: Ends the slots whose model's Replaced By classes changed, so their next update spawns the new ones.
+    void EndOccupanciesOfChangedModels(const TMap<uint16, TArray<TSoftClassPtr<AActor>>>& Previous);
     void SpawnReplacements(int32 Slot, const FFFXActorPlacement& Placement);
     FFFXActorHandle HandleFor(int32 Slot) const;
     bool ResolveModel(const FString& Model, uint16& OutModelId);

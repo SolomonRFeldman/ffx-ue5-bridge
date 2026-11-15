@@ -18,20 +18,20 @@ public sealed unsafe class RenderingHooksModule : FhModule
     private nint _swapChain;
     private nint _boundPixelShader;
 
-    // Bot: The rest of each hook's chain, looked up once: chain_from takes Fahrenheit's registry lock every call, and
-    // the link (a trampoline that later hooks patch in place) never moves.
-    private FfxD3D11Calls.d_D3D11_D3D11CreateDeviceAndSwapChain?   _createDeviceAndSwapChainNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_DrawIndexed? _drawIndexedNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Draw?        _drawNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_PSSetShader? _psSetShaderNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11Device_CreateShader?       _createPixelShaderNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11Device_CreateShader?       _createVertexShaderNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11Device_CreateTexture2D?    _createTexture2dNext;
-    private FfxD3D11Calls.d_DXGI_IDXGISwapChain_Present?           _presentNext;
+    private readonly CachedCall<FfxD3D11Calls.d_D3D11_D3D11CreateDeviceAndSwapChain> _createDeviceAndSwapChain
+        = new(() => FfxD3D11Calls.D3D11_D3D11CreateDeviceAndSwapChain);
+
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_DrawIndexed>? _drawIndexed;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Draw>?        _draw;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_PSSetShader>? _psSetShader;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11Device_CreateShader>?       _createPixelShader;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11Device_CreateShader>?       _createVertexShader;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11Device_CreateTexture2D>?    _createTexture2d;
+    private CachedCall<FfxD3D11Calls.d_DXGI_IDXGISwapChain_Present>?           _present;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        bool hooked = FfxD3D11Calls.D3D11_D3D11CreateDeviceAndSwapChain.hook(this, h_create_device_and_swap_chain);
+        bool hooked = _createDeviceAndSwapChain.Hook(this, h_create_device_and_swap_chain);
         if (!hooked) _logger.Error("[rendering] D3D11CreateDeviceAndSwapChain hook failed");
         return hooked;
     }
@@ -51,7 +51,7 @@ public sealed unsafe class RenderingHooksModule : FhModule
         nint  pFeatureLevel,
         nint* ppImmediateContext)
     {
-        HRESULT hr = (_createDeviceAndSwapChainNext ??= FfxD3D11Calls.D3D11_D3D11CreateDeviceAndSwapChain.chain_from(h_create_device_and_swap_chain).fnptr!)(
+        HRESULT hr = _createDeviceAndSwapChain.Next(
             pAdapter, DriverType, Software, Flags, pFeatureLevels, FeatureLevels, SDKVersion,
             pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel, ppImmediateContext);
 
@@ -66,13 +66,22 @@ public sealed unsafe class RenderingHooksModule : FhModule
     {
         _swapChain = swapChain;
 
-        bool hooked = FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(deviceContext).hook(this, h_draw_indexed)
-                   && FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(deviceContext).hook(this, h_draw)
-                   && FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShader(deviceContext).hook(this, h_ps_set_shader)
-                   && FfxD3D11Calls.D3D11_ID3D11Device_CreatePixelShader(device).hook(this, h_create_pixel_shader)
-                   && FfxD3D11Calls.D3D11_ID3D11Device_CreateVertexShader(device).hook(this, h_create_vertex_shader)
-                   && FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D(device).hook(this, h_create_texture2d)
-                   && FfxD3D11Calls.DXGI_IDXGISwapChain_Present(swapChain).hook(this, h_present);
+        nint context = (nint)deviceContext, boundDevice = (nint)device;
+        _drawIndexed        = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed((ID3D11DeviceContext*)context));
+        _draw               = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw((ID3D11DeviceContext*)context));
+        _psSetShader        = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShader((ID3D11DeviceContext*)context));
+        _createPixelShader  = new(() => FfxD3D11Calls.D3D11_ID3D11Device_CreatePixelShader((ID3D11Device*)boundDevice));
+        _createVertexShader = new(() => FfxD3D11Calls.D3D11_ID3D11Device_CreateVertexShader((ID3D11Device*)boundDevice));
+        _createTexture2d    = new(() => FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D((ID3D11Device*)boundDevice));
+        _present            = new(() => FfxD3D11Calls.DXGI_IDXGISwapChain_Present(swapChain));
+
+        bool hooked = _drawIndexed.Hook(this, h_draw_indexed)
+                   && _draw.Hook(this, h_draw)
+                   && _psSetShader.Hook(this, h_ps_set_shader)
+                   && _createPixelShader.Hook(this, h_create_pixel_shader)
+                   && _createVertexShader.Hook(this, h_create_vertex_shader)
+                   && _createTexture2d.Hook(this, h_create_texture2d)
+                   && _present.Hook(this, h_present);
         if (!hooked) _logger.Error("[rendering] D3D11 vtable hooks failed; rendering events will be missing");
 
         RenderingEvents.PlatformBound.Raise(new PlatformBoundEventArgs
@@ -95,8 +104,7 @@ public sealed unsafe class RenderingHooksModule : FhModule
             DeviceContext      = (nint)pDeviceContext,
         });
 
-        (_drawIndexedNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed(pDeviceContext)
-            .chain_from(h_draw_indexed).fnptr!)(pDeviceContext, IndexCount, StartIndexLocation, BaseVertexLocation);
+        _drawIndexed!.Next(pDeviceContext, IndexCount, StartIndexLocation, BaseVertexLocation);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -110,8 +118,7 @@ public sealed unsafe class RenderingHooksModule : FhModule
             DeviceContext       = (nint)pDeviceContext,
         });
 
-        (_drawNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw(pDeviceContext)
-            .chain_from(h_draw).fnptr!)(pDeviceContext, VertexCount, StartVertexLocation);
+        _draw!.Next(pDeviceContext, VertexCount, StartVertexLocation);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
@@ -119,15 +126,13 @@ public sealed unsafe class RenderingHooksModule : FhModule
     {
         _boundPixelShader = (nint)pPixelShader;
 
-        (_psSetShaderNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShader(pDeviceContext)
-            .chain_from(h_ps_set_shader).fnptr!)(pDeviceContext, pPixelShader, ppClassInstances, NumClassInstances);
+        _psSetShader!.Next(pDeviceContext, pPixelShader, ppClassInstances, NumClassInstances);
     }
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
     private HRESULT h_create_pixel_shader(ID3D11Device* pDevice, void* pShaderBytecode, nuint BytecodeLength, nint pClassLinkage, void** ppPixelShader)
     {
-        HRESULT hr = (_createPixelShaderNext ??= FfxD3D11Calls.D3D11_ID3D11Device_CreatePixelShader(pDevice)
-            .chain_from(h_create_pixel_shader).fnptr!)(pDevice, pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader);
+        HRESULT hr = _createPixelShader!.Next(pDevice, pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader);
 
         if (hr == HRESULT.S_OK && ppPixelShader != null && *ppPixelShader != null && pShaderBytecode != null)
         {
@@ -144,8 +149,7 @@ public sealed unsafe class RenderingHooksModule : FhModule
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
     private HRESULT h_create_vertex_shader(ID3D11Device* pDevice, void* pShaderBytecode, nuint BytecodeLength, nint pClassLinkage, void** ppVertexShader)
     {
-        HRESULT hr = (_createVertexShaderNext ??= FfxD3D11Calls.D3D11_ID3D11Device_CreateVertexShader(pDevice)
-            .chain_from(h_create_vertex_shader).fnptr!)(pDevice, pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader);
+        HRESULT hr = _createVertexShader!.Next(pDevice, pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader);
 
         if (hr == HRESULT.S_OK && ppVertexShader != null && *ppVertexShader != null && pShaderBytecode != null)
         {
@@ -162,8 +166,7 @@ public sealed unsafe class RenderingHooksModule : FhModule
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
     private HRESULT h_create_texture2d(ID3D11Device* pDevice, D3D11_TEXTURE2D_DESC* pDesc, void* pInitialData, ID3D11Texture2D** ppTexture2D)
     {
-        HRESULT hr = (_createTexture2dNext ??= FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D(pDevice)
-            .chain_from(h_create_texture2d).fnptr!)(pDevice, pDesc, pInitialData, ppTexture2D);
+        HRESULT hr = _createTexture2d!.Next(pDevice, pDesc, pInitialData, ppTexture2D);
 
         if (hr == HRESULT.S_OK && pDesc != null && ppTexture2D != null && *ppTexture2D != null)
         {
@@ -189,8 +192,7 @@ public sealed unsafe class RenderingHooksModule : FhModule
     {
         RenderingEvents.PresentCalled.Raise(new PresentCalledEventArgs());
 
-        return (_presentNext ??= FfxD3D11Calls.DXGI_IDXGISwapChain_Present(_swapChain)
-            .chain_from(h_present).fnptr!)(pSwapChain, SyncInterval, Flags);
+        return _present!.Next(pSwapChain, SyncInterval, Flags);
     }
 
     // Bot: Block-compressed formats pitch by 4x4 block rows. DXGI 70..84 = BC1-BC5, 94..99 = BC6H/BC7.

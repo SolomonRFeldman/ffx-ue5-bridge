@@ -35,17 +35,14 @@ internal sealed unsafe class ImGuiPadFeed
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void d_NewFrame();
 
-    private static FhCallHandle<d_NewFrame> NewFrame => new(new FhCallLocation("cimgui.dll", "igNewFrame"));
+    private readonly CachedCall<d_NewFrame> _newFrame = new(() => new FhCallHandle<d_NewFrame>(new FhCallLocation("cimgui.dll", "igNewFrame")));
 
     private uint _committed;
-
-    // Bot: Looked up once; see RenderingHooksModule.
-    private d_NewFrame? _newFrameNext;
 
     // Bot: Fahrenheit creates its ImGui context at platform bind, before PlatformBound is raised.
     public static bool ImGuiRunning => !ImGui.GetCurrentContext().IsNull;
 
-    public bool Install(FhModule owner) => NewFrame.hook(owner, h_new_frame);
+    public bool Install(FhModule owner) => _newFrame.Hook(owner, h_new_frame);
 
     // Bot: Game thread, at FFX's input commit, after every pad source applied.
     public void Capture(FfxInputManager manager)
@@ -68,7 +65,7 @@ internal sealed unsafe class ImGuiPadFeed
     {
         DropQueuedGamepadEvents(ImGui.GetCurrentContext());
         Feed(ImGui.GetIO());
-        (_newFrameNext ??= NewFrame.chain_from(h_new_frame).fnptr!)();
+        _newFrame.Next();
     }
 
     private static void DropQueuedGamepadEvents(ImGuiContextPtr context)

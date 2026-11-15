@@ -3,17 +3,17 @@
 namespace
 {
     constexpr int32 SnapshotHeaderSize = 8;
-    constexpr int32 DefinitionCountSize = 4;
-    constexpr int32 DefinitionSize = 8;
+    constexpr int32 RoomCountSize = 4;
     constexpr int32 IdCountSize = 4;
     constexpr int32 IdSize = 4;
-    // Bot: Spells and battle effects get fixed shares, so field effect definitions can never crowd them out.
+    // Bot: Spells and battle effects get fixed shares, so field effect entries can never crowd them out.
     constexpr int32 MaxSpellMagicIds = 1024;
-    constexpr int32 MaxBattleEffectKeys = 1024;
-    constexpr int32 MaxFieldEffectDefinitions =
-        (FFXSuppressionChannel::ChannelSize - SnapshotHeaderSize - DefinitionCountSize
-         - 2 * IdCountSize - (MaxSpellMagicIds + MaxBattleEffectKeys) * IdSize)
-        / DefinitionSize;
+    constexpr int32 MaxBattleEffectKeys = 16384;
+    constexpr int32 MaxFieldEffectBytes =
+        FFXSuppressionChannel::ChannelSize - SnapshotHeaderSize - RoomCountSize
+        - 2 * IdCountSize - (MaxSpellMagicIds + MaxBattleEffectKeys) * IdSize;
+
+    int32 RoomBytes(const FString& Level, const TArray<uint16>& Entries) { return 4 + FTCHARToUTF8(*Level).Length() + Entries.Num() * 2; }
 
     int32 CappedCount(const TArray<int32>& Ids, int32 Max, const TCHAR* What)
     {
@@ -23,7 +23,7 @@ namespace
     }
 }
 
-bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shapes, const TArray<uint64>& FieldEffectDefinitions,
+bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shapes, const TMap<FString, TArray<uint16>>& FieldEffectEntriesByLevel,
                                     const TArray<int32>& SpellMagicIds, const TArray<int32>& BattleEffectKeys)
 {
     if (!Channel.IsOpen() && !Channel.Open(ChannelName, ChannelSize, true))
@@ -31,19 +31,24 @@ bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shape
         return false;
     }
 
-    int32 DefinitionCount = FieldEffectDefinitions.Num();
-    if (DefinitionCount > MaxFieldEffectDefinitions)
+    TArray<const TPair<FString, TArray<uint16>>*> Rooms;
+    int32 FieldEffectBytes = 0;
+    for (const TPair<FString, TArray<uint16>>& Room : FieldEffectEntriesByLevel)
     {
-        UE_LOG(LogTemp, Error,
-               TEXT("FFXBridge: [suppression] %d field effect definitions overflow the %d-byte channel; truncated to %d."),
-               DefinitionCount, ChannelSize, MaxFieldEffectDefinitions);
-        DefinitionCount = MaxFieldEffectDefinitions;
+        if (FieldEffectBytes + RoomBytes(Room.Key, Room.Value) > MaxFieldEffectBytes)
+        {
+            UE_LOG(LogTemp, Error, TEXT("FFXBridge: [suppression] field effect entries of %d rooms overflow the %d-byte channel; truncated to %d rooms."),
+                   FieldEffectEntriesByLevel.Num(), ChannelSize, Rooms.Num());
+            break;
+        }
+        FieldEffectBytes += RoomBytes(Room.Key, Room.Value);
+        Rooms.Add(&Room);
     }
 
     const int32 MagicIdCount = CappedCount(SpellMagicIds, MaxSpellMagicIds, TEXT("spells"));
     const int32 EffNoCount   = CappedCount(BattleEffectKeys, MaxBattleEffectKeys, TEXT("battle effects"));
 
-    const int32 ShapeLimit = ChannelSize - DefinitionCountSize - DefinitionCount * DefinitionSize
+    const int32 ShapeLimit = ChannelSize - RoomCountSize - FieldEffectBytes
                            - 2 * IdCountSize - (MagicIdCount + EffNoCount) * IdSize;
 
     // Bot: The reader retries while the version is odd or changes under it, so writes need no lock.
@@ -80,12 +85,21 @@ bool FFXSuppressionChannel::Publish(const TArray<TPair<FString, FString>>& Shape
 
     Channel.WriteUInt32(4, static_cast<uint32>(Written));
 
-    Channel.WriteUInt32(Offset, static_cast<uint32>(DefinitionCount));
-    Offset += DefinitionCountSize;
-    for (int32 Index = 0; Index < DefinitionCount; ++Index)
+    Channel.WriteUInt32(Offset, static_cast<uint32>(Rooms.Num()));
+    Offset += RoomCountSize;
+    for (const TPair<FString, TArray<uint16>>* Room : Rooms)
     {
-        Channel.WriteUInt64(Offset, FieldEffectDefinitions[Index]);
-        Offset += DefinitionSize;
+        const FTCHARToUTF8 Level(*Room->Key);
+        Channel.WriteUInt16(Offset, static_cast<uint16>(Level.Length()));
+        Channel.WriteBytes(Offset + 2, reinterpret_cast<const uint8*>(Level.Get()), Level.Length());
+        Offset += 2 + Level.Length();
+        Channel.WriteUInt16(Offset, static_cast<uint16>(Room->Value.Num()));
+        Offset += 2;
+        for (const uint16 Entry : Room->Value)
+        {
+            Channel.WriteUInt16(Offset, Entry);
+            Offset += 2;
+        }
     }
 
     const auto WriteIds = [this, &Offset](const TArray<int32>& Ids, int32 Count)

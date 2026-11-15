@@ -3,7 +3,7 @@
 namespace
 {
     const TCHAR*     SectionName   = TEXT("FFX_UE5_FieldEffects");
-    constexpr uint32 LayoutVersion = 1;
+    constexpr uint32 LayoutVersion = 2;
     constexpr int32  ReadAttempts  = 4;
 
     constexpr int32 OffSequence    = 0;
@@ -13,15 +13,14 @@ namespace
     constexpr int32 OffLevelName   = 16;
     constexpr int32 MaxLevelName   = 48;
     constexpr int32 OffInstances   = 64;
-    constexpr int32 InstanceStride = 80;
+    constexpr int32 InstanceStride = 72;
     constexpr int32 MaxInstances   = 128;
     constexpr int32 SectionSize    = OffInstances + MaxInstances * InstanceStride;
 
     constexpr int32 InstanceEntry      = 0;
     constexpr int32 InstanceRunState   = 2;
     constexpr int32 InstanceHasMatrix  = 3;
-    constexpr int32 InstanceDefinition = 8;
-    constexpr int32 InstanceMatrix     = 16;
+    constexpr int32 InstanceMatrix     = 8;
     constexpr int32 MatrixElementSize  = 4;
 
     template <typename T>
@@ -89,7 +88,6 @@ bool FFXFieldEffectInstanceChannel::Decode(FFFXFieldEffectSnapshot& Out)
         Instance.Entry           = ReadAt<uint16>(Copy, At + InstanceEntry);
         Instance.RunState        = static_cast<EFFXFieldEffectRunState>(RunState);
         Instance.bHasWorldMatrix = ReadAt<uint8>(Copy, At + InstanceHasMatrix) != 0;
-        Instance.Definition      = ReadAt<uint64>(Copy, At + InstanceDefinition);
         for (int32 Row = 0; Row < 4; ++Row)
         {
             for (int32 Column = 0; Column < 4; ++Column)

@@ -28,10 +28,9 @@ internal sealed unsafe class ConstantBufferShadow
 
     private bool _installed;
 
-    // Bot: Looked up once; see RenderingHooksModule.
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Map?               _mapNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Unmap?             _unmapNext;
-    private FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_UpdateSubresource? _updateSubresourceNext;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Map>?               _map;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Unmap>?             _unmap;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_UpdateSubresource>? _updateSubresource;
 
     public ConstantBufferShadow(FhLogger logger) => _logger = logger;
 
@@ -40,10 +39,14 @@ internal sealed unsafe class ConstantBufferShadow
         if (_installed || deviceContext == null) return;
         _installed = true;
 
-        bool ok = FfxD3D11Calls.D3D11_ID3D11DeviceContext_Map(deviceContext).hook(owner, h_map)
-               && FfxD3D11Calls.D3D11_ID3D11DeviceContext_Unmap(deviceContext).hook(owner, h_unmap)
-               && FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
-                      .hook(owner, h_update_subresource);
+        nint context = (nint)deviceContext;
+        _map               = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_Map((ID3D11DeviceContext*)context));
+        _unmap             = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_Unmap((ID3D11DeviceContext*)context));
+        _updateSubresource = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource((ID3D11DeviceContext*)context));
+
+        bool ok = _map.Hook(owner, h_map)
+               && _unmap.Hook(owner, h_unmap)
+               && _updateSubresource.Hook(owner, h_update_subresource);
 
         if (!ok) _logger.Warning("[cb-shadow] Could not hook the constant buffer write path; materials will not resolve");
     }
@@ -57,8 +60,7 @@ internal sealed unsafe class ConstantBufferShadow
         uint                               mapFlags,
         FfxD3D11Calls.FfxMappedSubresource* mapped)
     {
-        HRESULT hr = (_mapNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_Map(deviceContext)
-            .chain_from(h_map).fnptr!)(deviceContext, resource, subresource, mapType, mapFlags, mapped);
+        HRESULT hr = _map!.Next(deviceContext, resource, subresource, mapType, mapFlags, mapped);
 
         if (hr != HRESULT.S_OK || subresource != 0 || mapped == null || mapped->pData == null) return hr;
 
@@ -91,8 +93,7 @@ internal sealed unsafe class ConstantBufferShadow
             }
         }
 
-        (_unmapNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_Unmap(deviceContext)
-            .chain_from(h_unmap).fnptr!)(deviceContext, resource, subresource);
+        _unmap!.Next(deviceContext, resource, subresource);
     }
 
     // Bot: The path a USAGE_DEFAULT constant buffer takes. FFX never maps its pixel cb0 - measured,
@@ -118,9 +119,7 @@ internal sealed unsafe class ConstantBufferShadow
             Snapshot((nint)destination, (nint)source, offset, bytes);
         }
 
-        (_updateSubresourceNext ??= FfxD3D11Calls.D3D11_ID3D11DeviceContext_UpdateSubresource(deviceContext)
-            .chain_from(h_update_subresource)
-            .fnptr!)(deviceContext, destination, subresource, box, source, sourceRowPitch, sourceDepthPitch);
+        _updateSubresource!.Next(deviceContext, destination, subresource, box, source, sourceRowPitch, sourceDepthPitch);
     }
 
     private void Snapshot(nint buffer, nint data, uint offset, uint bytes)

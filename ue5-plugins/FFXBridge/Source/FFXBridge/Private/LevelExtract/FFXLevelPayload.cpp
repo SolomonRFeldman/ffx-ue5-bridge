@@ -5,7 +5,7 @@
 namespace
 {
     constexpr uint32 PayloadMagic   = 0x564C5846; // 'FXLV'
-    constexpr uint32 PayloadVersion = 2;
+    constexpr uint32 PayloadVersion = 3;
 
     constexpr uint32 FlagNormals = 1;
     constexpr uint32 FlagColours = 2;
@@ -150,6 +150,9 @@ bool FFXLevelPayload::Load(const FString& FilePath, FFXLevelPayload& Out, FStrin
         Entry.Rotation   = Reader.Read<FVector3f>();
         Entry.Scale      = Reader.Read<FVector3f>();
         Entry.Kind       = Reader.ReadString();
+
+        const uint16 ModelCount = Reader.Read<uint16>();
+        for (uint16 m = 0; m < ModelCount && !Reader.HasFailed(); ++m) Entry.Models.Add(Reader.ReadString());
 
         if (Reader.HasFailed())
         {
