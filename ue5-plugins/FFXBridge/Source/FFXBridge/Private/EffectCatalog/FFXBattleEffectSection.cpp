@@ -189,9 +189,10 @@ FFFXEffectLiveChange FFFXBattleEffectSection::ReadLive()
     PlayingByKey.Reset();
 
     FFFXEffectLiveChange Change;
-    if (!Channel.TryRead(Live, LiveCharacters)) return Change;
+    const UFFXBattleEffectHub* Hub = FindPlaySubsystem<UFFXBattleEffectHub>();
+    if (!Hub) return Change;
 
-    for (const FFFXBattleEffect& Effect : Live)
+    for (const FFFXBattleEffect& Effect : Hub->GetEffects())
     {
         Change.bRowsAdded |= Seen.Add(EffectKey::Pack(Effect.Source, Effect.Role, Effect.EffNo));
 

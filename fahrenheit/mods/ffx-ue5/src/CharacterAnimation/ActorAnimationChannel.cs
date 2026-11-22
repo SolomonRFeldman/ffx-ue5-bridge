@@ -1,19 +1,18 @@
 using System;
 using System.Text;
-using System.Threading;
 
 using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Publishes the clip each FFX actor last started, one seqlocked record per actor slot, plus the game
-// tick, read by the plugin's FFXActorAnimationChannel.h. Each actor array FFX allocates gets its own
+// Bot: Publishes the clip each FFX actor last started, one record per actor slot, plus the game tick, read by the
+// plugin's FFXActorAnimationChannel.h while FFX waits at the frame gate. Each actor array FFX allocates gets its own
 // generation, sized to it and with no clips; versions keep counting so none repeats.
 internal sealed class ActorAnimationChannel
 {
     public const string AnchorName = "FFX_UE5_ActorAnimation";
 
-    private const uint LayoutVersion = 4;
+    private const uint LayoutVersion = 5;
 
     private const int OffTick       = 0;
     private const int OffActorCount = 4;
@@ -43,14 +42,14 @@ internal sealed class ActorAnimationChannel
 
     public void Open(FhLogger logger) => _section.Open(logger);
 
+    // Bot: Game thread at PreUpdate: the tick of the game update about to run.
     public void AdvanceTick()
     {
         FollowActorArray();
         _section.WriteUInt32(OffTick, ++_tick);
     }
 
-    // Bot: Stamped with the tick the current game update will publish, so elapsed frames read 0 on
-    // the first tick UE5 sees the new clip.
+    // Bot: Stamped with the current game update's tick, so elapsed frames read 0 on the first tick UE5 sees the new clip.
     public void PublishClipStart(in ActorClipStart start)
     {
         byte[] key = Encoding.ASCII.GetBytes(start.BankKey);
@@ -61,10 +60,8 @@ internal sealed class ActorAnimationChannel
 
         int at = OffRecords + start.Slot * RecordStride;
 
-        _section.WriteUInt32(at + RecVersion, _version + 1);
-        Thread.MemoryBarrier();
-
-        _section.WriteUInt32(at + RecStartTick,   _tick + 1);
+        _section.WriteUInt32(at + RecVersion,     ++_version);
+        _section.WriteUInt32(at + RecStartTick,   _tick);
         _section.WriteUInt16(at + RecModelId,     start.ModelId);
         _section.WriteInt16 (at + RecClipIndex,   (short)start.ClipIndex);
         _section.WriteUInt32(at + RecStartFrame,  (uint)start.StartFrame);
@@ -74,13 +71,10 @@ internal sealed class ActorAnimationChannel
         _section.WriteUInt32(at + RecMotionId,    (uint)start.MotionId);
         _section.WriteByte  (at + RecKeyLength,   (byte)key.Length);
         _section.WriteBytes (at + RecKey, key, key.Length);
-
-        Thread.MemoryBarrier();
-        _version += 2;
-        _section.WriteUInt32(at + RecVersion, _version);
     }
 
-    private void FollowActorArray()
+    // Bot: Game thread, also at PostUpdate, so an actor array FFX allocated during the update shows before UE5 reads.
+    public void FollowActorArray()
     {
         (nint Base, int Count) actorArray = ActorArray.Shape;
         if (actorArray == _actorArray) return;

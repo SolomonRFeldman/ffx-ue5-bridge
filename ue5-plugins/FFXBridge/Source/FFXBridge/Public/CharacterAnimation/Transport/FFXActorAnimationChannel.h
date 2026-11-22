@@ -7,7 +7,7 @@
 // clip started (its ActorClipStart). Frames are clip frames; FFX plays one per tick.
 struct FFFXActorClipStart
 {
-    // Bot: Changes each time FFX starts a clip on the actor; compare it to spot a new one.
+    // Bot: Changes each time FFX starts a clip on the actor; compare it to spot a new one. 0 is no clip.
     uint32  Version = 0;
     uint32  StartTick = 0;
     uint16  ModelId = 0;
@@ -25,8 +25,8 @@ struct FFFXActorClipStart
     FString ClipKey() const { return FString::Printf(TEXT("%s/c%d"), *BankKey, ClipIndex); }
 };
 
-// Bot: Reads FFX_UE5_ActorAnimation: the current tick, and one seqlocked record per slot of FFX's actor array,
-// in a generation per array FFX allocates.
+// Bot: Reads FFX_UE5_ActorAnimation: the current tick, and one record per slot of FFX's actor array, in a generation
+// per array FFX allocates. Read only while FFX waits at the frame gate (UFFXBridgeComponent::IsFrameFresh).
 class FFXBRIDGE_API FFXActorAnimationChannel
 {
 public:
@@ -37,8 +37,8 @@ public:
 
     uint32 ReadTick() const;
 
-    // Bot: False if the slot holds no clip from FFX's current actor array or a write kept racing the read.
-    bool ReadSlot(int32 Slot, FFFXActorClipStart& Out) const;
+    // Bot: One per slot; a slot with no clip from FFX's current actor array has Version 0.
+    void ReadSlots(TArray<FFFXActorClipStart>& Out) const;
 
 private:
     FFXGenerationalSection Section;

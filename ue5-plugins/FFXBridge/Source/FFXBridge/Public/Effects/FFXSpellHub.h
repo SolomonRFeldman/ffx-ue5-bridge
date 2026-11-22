@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Effects/FFXEffectRegistry.h"
 #include "Effects/FFXEffectStandIn.h"
+#include "FFXBridgeLink.h"
 #include "Effects/FFXSpellCastChannel.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXSpellHub.generated.h"
@@ -39,10 +40,14 @@ public:
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override;
 
+    // Bot: The casts playing as of the last FFX update the bridge selected.
+    const TArray<FFFXSpellCast>& GetCasts() const { return Casts; }
+
 private:
     // Bot: Shows the stand-ins of the cast's rules on one of its targets.
     void Follow(const FFFXSpellCast& Cast, const FFFXEffectHandle& Effect, const FFFXBattleParticipant& Target, TSet<FFFXSpellStandInKey>& Present);
 
+    FFXBridgeLink Bridge;
     FFXSpellCastChannel Channel;
     TArray<FFFXSpellCast> Casts;
 

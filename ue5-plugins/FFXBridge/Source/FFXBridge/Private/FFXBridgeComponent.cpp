@@ -57,7 +57,6 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
 {
     if (World != GetWorld()) return;
 
-    FrameClock.Heartbeat();
     if (bForwardInput && InputForwarder.IsConnected())
     {
         InputForwarder.Update(GetPlayerController());
@@ -135,6 +134,7 @@ namespace
 
 void UFFXBridgeComponent::SelectReleasedFrame(const FFFXEarlyFrame& Frame)
 {
+    FreshOnFrame = GFrameCounter;
     bool bHasCamera = false;
     const FFXStreamCamera Camera = ReadCamera(Frame, bHasCamera);
     Select(Frame.FrameId, bHasCamera, Camera);

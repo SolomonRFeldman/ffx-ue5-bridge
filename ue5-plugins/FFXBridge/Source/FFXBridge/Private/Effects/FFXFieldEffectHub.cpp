@@ -25,7 +25,7 @@ void UFFXFieldEffectHub::Deinitialize()
 
 void UFFXFieldEffectHub::Tick(float DeltaTime)
 {
-    if (!Channel.TryRead(Snapshot)) return;
+    if (!Bridge.IsFrameFresh(GetWorld()) || !Channel.TryRead(Snapshot)) return;
 
     UFFXEffectRegistry& Registry = *GetWorld()->GetSubsystem<UFFXEffectRegistry>();
     TSet<FFFXFieldEffectEntry> Present;

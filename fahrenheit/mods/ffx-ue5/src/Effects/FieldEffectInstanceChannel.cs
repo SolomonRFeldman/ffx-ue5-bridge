@@ -7,21 +7,19 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Publishes every fp entry of the loaded room once per game update, replaced or not, read by the
-// plugin's FFXFieldEffectInstanceChannel. Sequence-locked: the sequence is odd while a write is in
-// progress. Header: sequence u32, layout version u32, instance count u32, level name length u16, then
-// the level name (UTF-8) at OffLevelName. Per instance (InstanceStride bytes from OffInstances): entry
-// index u16, run state u8, has-matrix u8, pad u32, then FFX's row-vector world matrix
-// (16 x f32, FFX world units, y down), meaningful only with has-matrix set.
+// Bot: Publishes every fp entry of the loaded room once per game update, replaced or not, read by the plugin's
+// FFXFieldEffectInstanceChannel while FFX waits at the frame gate. Header: layout version u32, instance count u32,
+// level name length u16, then the level name (UTF-8) at OffLevelName. Per instance (InstanceStride bytes from
+// OffInstances): entry index u16, run state u8, has-matrix u8, pad u32, then FFX's row-vector world matrix (16 x f32,
+// FFX world units, y down), meaningful only with has-matrix set.
 internal sealed class FieldEffectInstanceChannel
 {
     public const string MmfName = "FFX_UE5_FieldEffects";
     public const int    MmfSize = OffInstances + MaxInstances * InstanceStride;
 
-    private const uint LayoutVersion   = 2;
-    private const int  OffSequence     = 0;
-    private const int  OffLayout       = 4;
-    private const int  OffCount        = 8;
+    private const uint LayoutVersion   = 3;
+    private const int  OffLayout       = 0;
+    private const int  OffCount        = 4;
     private const int  OffLevelLength  = 12;
     private const int  OffLevelName    = 16;
     private const int  MaxLevelName    = 48;
@@ -32,7 +30,6 @@ internal sealed class FieldEffectInstanceChannel
     private readonly SharedMemoryChannel _channel = new();
     private readonly FhLogger _logger;
 
-    private uint _sequence;
     private bool _publishedEmpty;
 
     public FieldEffectInstanceChannel(FhLogger logger)
@@ -60,8 +57,6 @@ internal sealed class FieldEffectInstanceChannel
             _publishedEmpty = false;
         }
 
-        _channel.WriteUInt32(OffSequence, ++_sequence);
-
         byte[] levelBytes = Encoding.UTF8.GetBytes(level);
         int levelLength = Math.Min(levelBytes.Length, MaxLevelName);
         _channel.WriteUInt16(OffLevelLength, (ushort)levelLength);
@@ -79,6 +74,5 @@ internal sealed class FieldEffectInstanceChannel
         }
 
         _channel.WriteUInt32(OffCount, (uint)entryCount);
-        _channel.WriteUInt32(OffSequence, ++_sequence);
     }
 }

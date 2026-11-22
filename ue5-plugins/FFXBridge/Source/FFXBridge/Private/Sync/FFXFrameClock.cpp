@@ -15,6 +15,7 @@ namespace
     constexpr int32 OffFfxHeartbeat = 20;
 
     constexpr uint32 HeartbeatStaleMilliseconds = 250;
+    constexpr float  HeartbeatIntervalSeconds   = 0.05f;
     constexpr double SecondsPerCadenceUnit      = 1.0 / 59.94005994005994;
 }
 
@@ -22,11 +23,37 @@ bool FFXFrameClock::Open()
 {
     BackgroundThrottle.Suspend();
     ReleaseEvent = CreateEventW(nullptr, false, false, TEXT("FFX_UE5_FrameGate_Release"));
-    return Channel.Open(TEXT("FFX_UE5_FrameGate"), SectionSize, true) && ReleaseEvent;
+    if (!Channel.Open(TEXT("FFX_UE5_FrameGate"), SectionSize, true) || !ReleaseEvent) return false;
+
+    bHeartbeating = true;
+    HeartbeatThread = MakeUnique<FThread>(TEXT("FFXFrameGateHeartbeat"), [this]()
+    {
+        while (bHeartbeating)
+        {
+            Heartbeat();
+            FPlatformProcess::Sleep(HeartbeatIntervalSeconds);
+        }
+    });
+    return true;
+}
+
+FFXFrameClock::~FFXFrameClock()
+{
+    StopHeartbeat();
+}
+
+void FFXFrameClock::StopHeartbeat()
+{
+    bHeartbeating = false;
+    if (!HeartbeatThread) return;
+
+    HeartbeatThread->Join();
+    HeartbeatThread.Reset();
 }
 
 void FFXFrameClock::Close()
 {
+    StopHeartbeat();
     BackgroundThrottle.Restore();
     Channel.Close();
     if (ReleaseEvent)
@@ -104,33 +131,18 @@ bool FFXFrameClock::AwaitReleasedFrame(FFXEarlyFrameChannel& Frames, FFFXEarlyFr
     const double Start    = FPlatformTime::Seconds();
     const double Deadline = LatestReleased == GivenUpRelease ? Start : Start + AwaitCapSeconds;
 
-    bool bNewer = false;
-    bool bReachedLatest = false;
     do
     {
-        FFFXEarlyFrame Frame;
-        if (Frames.TryRead(Frame) && static_cast<int32>(Frame.Step - SelectedStep) > 0)
+        if (Frames.TryRead(Out) && static_cast<int32>(Out.Step - LatestReleased) >= 0)
         {
-            Out = Frame;
-            bNewer = true;
-            if (static_cast<int32>(Frame.Step - LatestReleased) >= 0)
-            {
-                bReachedLatest = true;
-                break;
-            }
+            SelectedStep = Out.Step;
+            LastAwaitSeconds = FPlatformTime::Seconds() - Start;
+            return true;
         }
         FPlatformProcess::YieldThread();
     } while (FPlatformTime::Seconds() < Deadline);
 
-    if (bReachedLatest)
-    {
-        LastAwaitSeconds = FPlatformTime::Seconds() - Start;
-    }
-    else
-    {
-        GivenUpRelease = LatestReleased;
-        LastAwaitSeconds = 0.0;
-    }
-    if (bNewer) SelectedStep = Out.Step;
-    return bNewer;
+    GivenUpRelease = LatestReleased;
+    LastAwaitSeconds = 0.0;
+    return false;
 }

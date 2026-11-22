@@ -18,11 +18,8 @@ public:
 private:
     void Place();
     void Apply(const FFFXActorPlacementState& Placement);
-    void Fail(const FString& Reason);
 
     FFFXActorHandle FfxActor;
     FDelegateHandle FrameReadHandle;
-    uint32 LastFrameId = 0;
     TOptional<bool> LastDrawn;
-    FString LastFailure;
 };

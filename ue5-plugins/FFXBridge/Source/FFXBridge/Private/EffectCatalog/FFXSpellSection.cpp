@@ -109,9 +109,10 @@ FFFXEffectLiveChange FFFXSpellSection::ReadLive()
     PlayingByMagicId.Reset();
 
     FFFXEffectLiveChange Change;
-    if (!Channel.TryRead(Live)) return Change;
+    const UFFXSpellHub* Hub = FindPlaySubsystem<UFFXSpellHub>();
+    if (!Hub) return Change;
 
-    for (const FFFXSpellCast& Cast : Live)
+    for (const FFFXSpellCast& Cast : Hub->GetCasts())
     {
         ++PlayingByMagicId.FindOrAdd(Cast.MagicId);
         bool bAlreadyPlayed = false;

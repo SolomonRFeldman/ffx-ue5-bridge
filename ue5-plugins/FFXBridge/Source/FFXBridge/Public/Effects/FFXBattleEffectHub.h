@@ -6,6 +6,7 @@
 #include "Effects/FFXBattleParticipant.h"
 #include "Effects/FFXEffectRegistry.h"
 #include "Effects/FFXEffectStandIn.h"
+#include "FFXBridgeLink.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXBattleEffectHub.generated.h"
 
@@ -25,6 +26,9 @@ public:
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override;
 
+    // Bot: The battle effects as of the last FFX update the bridge selected.
+    const TArray<FFFXBattleEffect>& GetEffects() const { return Effects; }
+
 private:
     void Follow(UFFXEffectRegistry& Registry, const FFFXBattleEffect& Effect);
     // Bot: Every rule spawning something for the effect, at any of its rule keys, once each.
@@ -34,6 +38,7 @@ private:
     // Bot: Adds the hits FFX applied since the last tick to the effect's, in order.
     void CollectHits(const FFFXBattleEffect& Effect);
 
+    FFXBridgeLink Bridge;
     FFXBattleEffectChannel Channel;
     TArray<FFFXBattleEffect> Effects;
     TArray<FFFXBattleEffectCharacter> Characters;

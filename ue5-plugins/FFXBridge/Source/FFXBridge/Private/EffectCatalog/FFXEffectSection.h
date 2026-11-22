@@ -5,6 +5,8 @@
 #if WITH_EDITOR
 
 #include "EffectCatalog/FFXEffectRule.h"
+#include "Editor.h"
+#include "Engine/World.h"
 
 class AActor;
 
@@ -42,8 +44,16 @@ struct FFFXEffectLiveChange
     bool bNewlyPlayed = false;
 };
 
+// Bot: A world subsystem of the editor's play session, where the effect hubs read FFX; null outside play.
+template <typename T>
+const T* FindPlaySubsystem()
+{
+    const UWorld* World = GEditor ? GEditor->PlayWorld.Get() : nullptr;
+    return World ? World->GetSubsystem<T>() : nullptr;
+}
+
 // Bot: One family of the FFX Effects tab (battle effects, spells, field effects): its rows from Dump FFX's catalog
-// and, when FFX publishes them, which are playing.
+// and, while a play session follows FFX, which are playing.
 class IFFXEffectSection
 {
 public:

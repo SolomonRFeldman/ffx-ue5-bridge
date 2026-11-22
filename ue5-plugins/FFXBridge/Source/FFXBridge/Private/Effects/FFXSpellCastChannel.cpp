@@ -3,12 +3,8 @@
 namespace
 {
     const TCHAR*     SectionName   = TEXT("FFX_UE5_Spells");
-    constexpr uint32 LayoutVersion = 2;
-    constexpr int32  ReadAttempts  = 4;
+    constexpr uint32 LayoutVersion = 3;
 
-    constexpr int32 OffSequence       = 0;
-    constexpr int32 OffLayout         = 4;
-    constexpr int32 OffCount          = 8;
     constexpr int32 OffCasts          = 16;
     constexpr int32 MaxCasts          = 4;
     constexpr int32 MaxTargets        = 8;
@@ -21,51 +17,36 @@ namespace
     constexpr int32 CastMagicId     = 4;
     constexpr int32 CastCounter     = 8;
 
-    template <typename T>
-    T ReadAt(const TArray<uint8>& Bytes, int32 Offset)
-    {
-        T Value;
-        FMemory::Memcpy(&Value, Bytes.GetData() + Offset, sizeof(T));
-        return Value;
-    }
-
     bool IsPhase(uint8 Phase)
     {
         return Phase >= static_cast<uint8>(EFFXSpellPhase::Start) && Phase <= static_cast<uint8>(EFFXSpellPhase::Finish);
     }
 }
 
+FFXSpellCastChannel::FFXSpellCastChannel()
+    : Reader(SectionName, SectionSize)
+{
+}
+
 bool FFXSpellCastChannel::TryRead(TArray<FFFXSpellCast>& Out)
 {
-    if (!Section.IsOpen() && !Section.Open(SectionName, SectionSize, false)) return false;
+    TArray<FFFXSpellCast> Decoded;
+    if (!Reader.IsPublished() || !Decode(Decoded)) return false;
 
-    Copy.SetNumUninitialized(SectionSize);
-    for (int32 Attempt = 0; Attempt < ReadAttempts; ++Attempt)
-    {
-        const uint32 SequenceBefore = Section.ReadUInt32(OffSequence);
-        if (SequenceBefore == 0) return false;
-        if (SequenceBefore & 1u) continue;
-
-        FPlatformMisc::MemoryBarrier();
-        Section.ReadBytes(0, Copy.GetData(), SectionSize);
-        FPlatformMisc::MemoryBarrier();
-
-        if (Section.ReadUInt32(OffSequence) != SequenceBefore) continue;
-        return Decode(Out);
-    }
-    return false;
+    Out = MoveTemp(Decoded);
+    return true;
 }
 
 bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out)
 {
-    const uint32 Layout = ReadAt<uint32>(Copy, OffLayout);
+    const uint32 Layout = Reader.Layout();
     if (Layout != LayoutVersion)
     {
         ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, LayoutVersion));
         return false;
     }
 
-    const uint32 Count = ReadAt<uint32>(Copy, OffCount);
+    const uint32 Count = Reader.Count();
     if (Count > MaxCasts)
     {
         ReportLayout(FString::Printf(TEXT("%u casts"), Count));
@@ -76,8 +57,8 @@ bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out)
     for (uint32 Index = 0; Index < Count; ++Index)
     {
         const int32 At          = OffCasts + static_cast<int32>(Index) * CastStride;
-        const uint8 Phase       = ReadAt<uint8>(Copy, At + CastPhase);
-        const uint8 TargetCount = ReadAt<uint8>(Copy, At + CastTargetCount);
+        const uint8 Phase       = Reader.ReadAt<uint8>(At + CastPhase);
+        const uint8 TargetCount = Reader.ReadAt<uint8>(At + CastTargetCount);
         if (!IsPhase(Phase) || TargetCount > MaxTargets)
         {
             ReportLayout(FString::Printf(TEXT("phase %u with %u targets"), Phase, TargetCount));
@@ -85,15 +66,15 @@ bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out)
         }
 
         FFFXSpellCast& Cast = Out[Index];
-        Cast.MagicId = ReadAt<int32>(Copy, At + CastMagicId);
+        Cast.MagicId = Reader.ReadAt<int32>(At + CastMagicId);
         Cast.Phase   = static_cast<EFFXSpellPhase>(Phase);
-        Cast.Counter = ReadAt<int32>(Copy, At + CastCounter);
-        FFXBattleParticipantLayout::Read(Copy.GetData() + At + OffCaster, Cast.Caster);
+        Cast.Counter = Reader.ReadAt<int32>(At + CastCounter);
+        FFXBattleParticipantLayout::Read(Reader.BytesAt(At + OffCaster), Cast.Caster);
 
         Cast.Targets.SetNum(TargetCount);
         for (int32 Target = 0; Target < TargetCount; ++Target)
         {
-            FFXBattleParticipantLayout::Read(Copy.GetData() + At + OffCaster + (1 + Target) * FFXBattleParticipantLayout::Stride,
+            FFXBattleParticipantLayout::Read(Reader.BytesAt(At + OffCaster + (1 + Target) * FFXBattleParticipantLayout::Stride),
                                              Cast.Targets[Target]);
         }
     }

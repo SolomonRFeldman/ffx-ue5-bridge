@@ -29,15 +29,18 @@ public sealed class ActorAnimationModule : FhModule
         _skeletons.Open();
         if (!_channel.IsOpen || !_banks.IsOpen || !_skeletons.IsOpen) return false;
 
+        FhApi.Events.Common.GameLoop.PreUpdate.subscribe(on_pre_update);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return new MotionBankRegistrationHook(_logger).Install(this)
             && new ClipStartHook(_logger, on_clip_start).Install(this);
     }
 
+    private void on_pre_update(UpdateLoopEventArgs e) => _channel.AdvanceTick();
+
     private void on_post_update(UpdateLoopEventArgs e)
     {
         SyncMirrors();
-        _channel.AdvanceTick();
+        _channel.FollowActorArray();
     }
 
     private void SyncMirrors()

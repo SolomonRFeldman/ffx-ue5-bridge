@@ -23,18 +23,6 @@ namespace
         return FString::Printf(TEXT("[%.6f,%.6f,%.6f,%.6f]"), Q.X, Q.Y, Q.Z, Q.W);
     }
 
-    const TCHAR* PlacementResultName(UFFXActorHub::EPlacementResult Result)
-    {
-        switch (Result)
-        {
-        case UFFXActorHub::EPlacementResult::Found:        return TEXT("found");
-        case UFFXActorHub::EPlacementResult::NoFrame:      return TEXT("no_frame");
-        case UFFXActorHub::EPlacementResult::FrameMissing: return TEXT("frame_missing");
-        case UFFXActorHub::EPlacementResult::ActorGone:    return TEXT("actor_gone");
-        }
-        return TEXT("unknown");
-    }
-
     // Bot: Replaced By classes per model path, as the ReplacementMap lists them.
     TMap<FString, int32> CountReplacedBy()
     {
@@ -65,11 +53,7 @@ namespace
     FString DescribePlacement(UFFXActorHub& Hub, const FFFXActorHandle& Handle)
     {
         FFFXActorPlacementState Placement;
-        const UFFXActorHub::EPlacementResult Result = Hub.GetPlacement(Handle, Placement);
-        if (Result != UFFXActorHub::EPlacementResult::Found)
-        {
-            return FString::Printf(TEXT("{\"result\":\"%s\"}"), PlacementResultName(Result));
-        }
+        if (!Hub.TryGetPlacement(Handle, Placement)) return TEXT("{\"result\":\"actor_gone\"}");
         return FString::Printf(TEXT("{\"result\":\"found\",\"frame\":%u,\"loc\":%s,\"rot\":%s,\"drawn\":%s}"),
             Placement.FrameId, *Vector(Placement.Transform.GetLocation()), *Quat(Placement.Transform.GetRotation()),
             Placement.bDrawn ? TEXT("true") : TEXT("false"));

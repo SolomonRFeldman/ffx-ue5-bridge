@@ -43,6 +43,10 @@ public:
     const FFXStreamCamera& GetFrameCamera() const { return SelectedCamera; }
     uint32 GetFrameId() const { return SelectedFrameId; }
 
+    // Bot: True on the UE5 frame that selected a new FFX update: FFX waits at the gate for the rest of it, so its
+    // channels hold that update and are read in place. Readers keep what they read on every other frame.
+    bool IsFrameFresh() const { return FreshOnFrame == GFrameCounter; }
+
 private:
     FFXInputForwarder InputForwarder;
     FFXFrameClock FrameClock;
@@ -78,6 +82,7 @@ private:
 
     FFXStreamCamera SelectedCamera;
     uint32 SelectedFrameId = 0;
+    uint64 FreshOnFrame = 0;
     bool bHasSelectedCamera = false;
 
     FFXScreenFilterFrame LastFilterFrame;

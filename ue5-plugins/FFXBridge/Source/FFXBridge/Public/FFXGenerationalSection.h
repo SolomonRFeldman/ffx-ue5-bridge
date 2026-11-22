@@ -4,7 +4,7 @@
 #include "FFXSharedMemoryChannel.h"
 
 // Bot: Follows shared memory the mod's GenerationalSection.cs replaces rather than resizes. The anchor names the
-// current section; the one before it stays mapped for readers finishing with it. Game thread only.
+// current section, which stays mapped until its successor opens. Game thread only.
 class FFXBRIDGE_API FFXGenerationalSection
 {
 public:
@@ -20,7 +20,6 @@ public:
     EChange Refresh();
 
     const FFXSharedMemoryChannel& Current() const { return Sections[CurrentIndex]; }
-    const FFXSharedMemoryChannel& Previous() const { return Sections[1 - CurrentIndex]; }
     uint32 GetSession() const { return Session; }
 
 private:

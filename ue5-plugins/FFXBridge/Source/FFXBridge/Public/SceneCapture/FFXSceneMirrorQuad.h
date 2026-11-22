@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/StaticMeshComponent.h"
+#include "FFXBridgeLink.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXSceneMirrorQuad.generated.h"
 
@@ -37,8 +38,6 @@ private:
 
     class FFXExposureMask* ResolveExposureMask() const;
 
-    class UFFXBridgeComponent* ResolveBridge();
-
     void FaceCamera();
 
     UPROPERTY(Transient)
@@ -50,7 +49,7 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UFFXMirrorTexture>> DepthTextures;
 
-    TWeakObjectPtr<class UFFXBridgeComponent> Bridge;
+    FFXBridgeLink Bridge;
 
     bool bWarnedMaterialMissing = false;
 };

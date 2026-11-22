@@ -26,18 +26,7 @@ void UFFXActorPlacementComponent::EndPlay(const EEndPlayReason::Type EndPlayReas
 void UFFXActorPlacementComponent::Place()
 {
     FFFXActorPlacementState Placement;
-    switch (GetWorld()->GetSubsystem<UFFXActorHub>()->GetPlacement(FfxActor, Placement))
-    {
-    case UFFXActorHub::EPlacementResult::Found:
-        if (Placement.FrameId != LastFrameId) Apply(Placement);
-        return;
-    case UFFXActorHub::EPlacementResult::FrameMissing:
-        Fail(TEXT("FFX's placements for the shown frame are missing"));
-        return;
-    case UFFXActorHub::EPlacementResult::NoFrame:
-    case UFFXActorHub::EPlacementResult::ActorGone:
-        return;
-    }
+    if (GetWorld()->GetSubsystem<UFFXActorHub>()->TryGetPlacement(FfxActor, Placement)) Apply(Placement);
 }
 
 void UFFXActorPlacementComponent::Apply(const FFFXActorPlacementState& Placement)
@@ -50,14 +39,4 @@ void UFFXActorPlacementComponent::Apply(const FFFXActorPlacementState& Placement
         LastDrawn = Placement.bDrawn;
         Owner->SetActorHiddenInGame(!Placement.bDrawn);
     }
-
-    LastFrameId = Placement.FrameId;
-    LastFailure.Reset();
-}
-
-void UFFXActorPlacementComponent::Fail(const FString& Reason)
-{
-    if (Reason == LastFailure) return;
-    LastFailure = Reason;
-    UE_LOG(LogTemp, Error, TEXT("[actor-placement] %s stays where it is: %s"), *GetNameSafe(GetOwner()), *Reason);
 }

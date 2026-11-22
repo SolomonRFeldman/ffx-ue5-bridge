@@ -34,7 +34,7 @@ void UFFXBattleEffectHub::Deinitialize()
 
 void UFFXBattleEffectHub::Tick(float DeltaTime)
 {
-    if (!Channel.TryRead(Effects, Characters)) return;
+    if (!Bridge.IsFrameFresh(GetWorld()) || !Channel.TryRead(Effects, Characters)) return;
 
     UFFXEffectRegistry& Registry = *GetWorld()->GetSubsystem<UFFXEffectRegistry>();
     TSet<int32> Present;

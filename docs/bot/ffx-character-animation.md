@@ -292,12 +292,12 @@ resized. A fixed 16-byte anchor `{name}` (layout, session, generation) names the
 mapped for readers finishing with it. The session is random per game run, so the plugin sees a restart as
 `NewSession` and drops everything of the last run.
 
-**`FFX_UE5_ActorAnimation`** (layout 4), written from the clip-start hook: a generation per actor array FFX
+**`FFX_UE5_ActorAnimation`** (layout 5), written from the clip-start hook: a generation per actor array FFX
 allocates (`ActorArray.Shape`: base and count, which change on each event jump), holding the tick, the actor
-count and one seqlocked 64-byte record per actor slot (start tick, model, clip index, start/end frame, loop
+count and one 64-byte record per actor slot (start tick, model, clip index, start/end frame, loop
 mode, blend frames, motion id, bank key). A new generation starts with no clips; versions count on across
-generations so none repeats. The tick increments once per game update. State, not events, so UE5 can join
-any time.
+generations so none repeats. The tick increments at each game update's PreUpdate. State, not events, so UE5 can
+join at any update.
 
 **Mirror stores** (`MirrorStore.cs` / `FFXMirrorStore`, layout 2): each payload its own section
 `{store}_{session}_p{id}`, listed by key in a directory that is a generational section, replaced whole on
@@ -310,10 +310,10 @@ each `Commit` and read without a seqlock. A withdrawn payload is freed once a di
   data, from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its
   asset (polled every 30 updates).
 
-**`FFX_UE5_ActorPlacement`** (layout 2): at Present, a generation per actor array like the animation
-channel, holding a ring of 16 records stamped with the camera latch's frameId, each with every slot's model,
-enabled and drawn flags and render matrix. A record's stamp is 0 while it is rewritten. The hub reads the
-frame the bridge camera shows, from the current generation or the one before, with no fallback.
+**`FFX_UE5_ActorPlacement`** (layout 3): at PostUpdate, a generation per actor array like the animation
+channel, holding one record stamped with the update's frameId: every slot's model, enabled and drawn flags and
+render matrix. The hub reads both actor channels once, on the UE5 frame that selects the update (FFX then waits at
+the frame gate), and holds them until the next; a record under another frameId is reported, not used.
 
 FFX sizes its actor array per event: `max(36, chunk[0x36] − chunk[0x14] − chunk[0x16] − chunk[0x1C] +
 area[+4] + 8)` from the event's script chunk (`FUN_00875510` → `FUN_0083b460` → `FUN_00825670`). Across the

@@ -18,7 +18,6 @@
 #include "SceneCapture/FFXWorldTransform.h"
 #include "SceneCapture/FFXStreamCamera.h"
 #include "UObject/ConstructorHelpers.h"
-#include "UObject/UObjectIterator.h"
 
 namespace
 {
@@ -152,24 +151,6 @@ FFXExposureMask* UFFXSceneMirrorQuad::ResolveExposureMask() const
     return Subsystem ? Subsystem->GetExposureMask().Get() : nullptr;
 }
 
-UFFXBridgeComponent* UFFXSceneMirrorQuad::ResolveBridge()
-{
-    if (UFFXBridgeComponent* Cached = Bridge.Get())
-    {
-        return Cached;
-    }
-
-    for (TObjectIterator<UFFXBridgeComponent> It; It; ++It)
-    {
-        if (It->GetWorld() == GetWorld())
-        {
-            Bridge = *It;
-            return *It;
-        }
-    }
-    return nullptr;
-}
-
 void UFFXSceneMirrorQuad::FaceCamera()
 {
     APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(this, 0);
@@ -199,7 +180,7 @@ void UFFXSceneMirrorQuad::TickComponent(
 
     if (!EnsureMaterial()) return;
 
-    UFFXBridgeComponent* BridgeComponent = ResolveBridge();
+    UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
     if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !EnsureTextures())
     {
         if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();

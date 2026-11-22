@@ -5,6 +5,7 @@
 #include "ActorReplacement/FFXCharacterSource.h"
 #include "CharacterAnimation/Transport/FFXActorAnimationChannel.h"
 #include "CharacterAnimation/Transport/FFXActorPlacementChannel.h"
+#include "FFXBridgeLink.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "UObject/SoftObjectPtr.h"
 #include "FFXActorHub.generated.h"
@@ -13,12 +14,12 @@ class FFFXActorClipFeed;
 class FFFXActorMotionCache;
 class FFFXActorPoseSource;
 class FFFXMotionClipLibrary;
-class UFFXBridgeComponent;
 class UFFXSkeletonProfile;
 
-// Reads FFX's actor state in a play world at the start of each frame, before any actor ticks, spawns the
-// ReplacementMap's Replaced By classes on replaced models' actors, and answers queries by handle. An occupancy's end
-// retires them (FFXStandInRetirement). A spawned actor that destroys itself isn't respawned.
+// Reads FFX's actor state in a play world at the start of each frame that selects a new FFX update, before any actor
+// ticks, and holds it until the next one. Spawns the ReplacementMap's Replaced By classes on replaced models' actors,
+// and answers queries by handle. An occupancy's end retires them (FFXStandInRetirement). A spawned actor that destroys
+// itself isn't respawned.
 UCLASS()
 class FFXBRIDGE_API UFFXActorHub : public UWorldSubsystem
 {
@@ -29,7 +30,7 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
 
-    // Bot: Broadcast each frame once the hub has read the FFX frame the bridge shows, before any actor ticks.
+    // Bot: Broadcast once the hub has read a new FFX update, before any actor ticks.
     DECLARE_MULTICAST_DELEGATE(FOnFrameRead);
     FOnFrameRead OnFrameRead;
 
@@ -45,9 +46,8 @@ public:
     // Bot: FFX's game tick, once per 30 Hz update.
     int64 GetTick() const;
 
-    // Bot: The placement in the frame the bridge camera shows.
-    enum class EPlacementResult { Found, NoFrame, FrameMissing, ActorGone };
-    EPlacementResult GetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPlacementState& Placement);
+    // Bot: The placement in the frame the bridge camera shows; false once the FFX actor is gone.
+    bool TryGetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPlacementState& Placement) const;
 
     bool TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const;
 
@@ -78,8 +78,7 @@ private:
     };
 
     void OnWorldPreActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds);
-    void ReadFrame();
-    UFFXBridgeComponent* GetBridge();
+    bool ReadFrame();
     bool IsActorValid(const FFFXActorHandle& FfxActor) const;
     bool EnsureChannels();
     // Bot: Maps the channels' new generations. After a game restart every FFX actor is new, so every occupancy ends.
@@ -104,15 +103,18 @@ private:
     bool bChannelsFailed = false;
 
     FDelegateHandle PreActorTickHandle;
-    TWeakObjectPtr<UFFXBridgeComponent> Bridge;
-    uint32 LastFrameId = 0;
+    FFXBridgeLink Bridge;
 
     uint32 IndexedRevision = 0;
     TMap<uint16, TArray<TSoftClassPtr<AActor>>> ReplacedByModel;
 
     // Bot: One per slot of FFX's actor array, which FFX reallocates on each event jump.
     TArray<FSlotOccupant> Slots;
+    // Bot: FFX's actors as of the last update the bridge selected.
     TArray<FFFXActorPlacement> FramePlacements;
+    TArray<FFFXActorClipStart> FrameClipStarts;
+    uint32 PlacementFrameId = 0;
+    int64 FrameTick = 0;
     uint32 LastGeneration = 0;
     TMap<TWeakObjectPtr<const AActor>, FFFXActorHandle> Bindings;
 

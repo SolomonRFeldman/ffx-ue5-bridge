@@ -3,12 +3,8 @@
 namespace
 {
     const TCHAR*     SectionName   = TEXT("FFX_UE5_FieldEffects");
-    constexpr uint32 LayoutVersion = 2;
-    constexpr int32  ReadAttempts  = 4;
+    constexpr uint32 LayoutVersion = 3;
 
-    constexpr int32 OffSequence    = 0;
-    constexpr int32 OffLayout      = 4;
-    constexpr int32 OffCount       = 8;
     constexpr int32 OffLevelLength = 12;
     constexpr int32 OffLevelName   = 16;
     constexpr int32 MaxLevelName   = 48;
@@ -22,62 +18,47 @@ namespace
     constexpr int32 InstanceHasMatrix  = 3;
     constexpr int32 InstanceMatrix     = 8;
     constexpr int32 MatrixElementSize  = 4;
+}
 
-    template <typename T>
-    T ReadAt(const TArray<uint8>& Bytes, int32 Offset)
-    {
-        T Value;
-        FMemory::Memcpy(&Value, Bytes.GetData() + Offset, sizeof(T));
-        return Value;
-    }
+FFXFieldEffectInstanceChannel::FFXFieldEffectInstanceChannel()
+    : Reader(SectionName, SectionSize)
+{
 }
 
 bool FFXFieldEffectInstanceChannel::TryRead(FFFXFieldEffectSnapshot& Out)
 {
-    if (!Section.IsOpen() && !Section.Open(SectionName, SectionSize, false)) return false;
+    FFFXFieldEffectSnapshot Decoded;
+    if (!Reader.IsPublished() || !Decode(Decoded)) return false;
 
-    Copy.SetNumUninitialized(SectionSize);
-    for (int32 Attempt = 0; Attempt < ReadAttempts; ++Attempt)
-    {
-        const uint32 SequenceBefore = Section.ReadUInt32(OffSequence);
-        if (SequenceBefore == 0) return false;
-        if (SequenceBefore & 1u) continue;
-
-        FPlatformMisc::MemoryBarrier();
-        Section.ReadBytes(0, Copy.GetData(), SectionSize);
-        FPlatformMisc::MemoryBarrier();
-
-        if (Section.ReadUInt32(OffSequence) != SequenceBefore) continue;
-        return Decode(Out);
-    }
-    return false;
+    Out = MoveTemp(Decoded);
+    return true;
 }
 
 bool FFXFieldEffectInstanceChannel::Decode(FFFXFieldEffectSnapshot& Out)
 {
-    const uint32 Layout = ReadAt<uint32>(Copy, OffLayout);
+    const uint32 Layout = Reader.Layout();
     if (Layout != LayoutVersion)
     {
         ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, LayoutVersion));
         return false;
     }
 
-    const uint32 Count       = ReadAt<uint32>(Copy, OffCount);
-    const uint16 LevelLength = ReadAt<uint16>(Copy, OffLevelLength);
+    const uint32 Count       = Reader.Count();
+    const uint16 LevelLength = Reader.ReadAt<uint16>(OffLevelLength);
     if (Count > MaxInstances || LevelLength > MaxLevelName)
     {
         ReportLayout(FString::Printf(TEXT("%u instances and a %u byte level name"), Count, LevelLength));
         return false;
     }
 
-    const FUTF8ToTCHAR Level(reinterpret_cast<const ANSICHAR*>(Copy.GetData() + OffLevelName), LevelLength);
+    const FUTF8ToTCHAR Level(reinterpret_cast<const ANSICHAR*>(Reader.BytesAt(OffLevelName)), LevelLength);
     Out.LevelName = FString(Level.Length(), Level.Get());
 
     Out.Instances.SetNum(Count);
     for (uint32 Index = 0; Index < Count; ++Index)
     {
         const int32 At = OffInstances + static_cast<int32>(Index) * InstanceStride;
-        const uint8 RunState = ReadAt<uint8>(Copy, At + InstanceRunState);
+        const uint8 RunState = Reader.ReadAt<uint8>(At + InstanceRunState);
         if (RunState > static_cast<uint8>(EFFXFieldEffectRunState::Hidden))
         {
             ReportLayout(FString::Printf(TEXT("run state %u"), RunState));
@@ -85,14 +66,14 @@ bool FFXFieldEffectInstanceChannel::Decode(FFFXFieldEffectSnapshot& Out)
         }
 
         FFFXFieldEffectInstance& Instance = Out.Instances[Index];
-        Instance.Entry           = ReadAt<uint16>(Copy, At + InstanceEntry);
+        Instance.Entry           = Reader.ReadAt<uint16>(At + InstanceEntry);
         Instance.RunState        = static_cast<EFFXFieldEffectRunState>(RunState);
-        Instance.bHasWorldMatrix = ReadAt<uint8>(Copy, At + InstanceHasMatrix) != 0;
+        Instance.bHasWorldMatrix = Reader.ReadAt<uint8>(At + InstanceHasMatrix) != 0;
         for (int32 Row = 0; Row < 4; ++Row)
         {
             for (int32 Column = 0; Column < 4; ++Column)
             {
-                Instance.WorldMatrix.M[Row][Column] = ReadAt<float>(Copy, At + InstanceMatrix + (Row * 4 + Column) * MatrixElementSize);
+                Instance.WorldMatrix.M[Row][Column] = Reader.ReadAt<float>(At + InstanceMatrix + (Row * 4 + Column) * MatrixElementSize);
             }
         }
     }

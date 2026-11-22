@@ -6,7 +6,7 @@
 
 #include "EffectCatalog/FFXEffectSection.h"
 #include "EffectCatalog/FFXFieldEffectCatalog.h"
-#include "Effects/FFXFieldEffectInstanceChannel.h"
+#include "Effects/FFXFieldEffectHub.h"
 #include "Replacement/FFXReplacementMap.h"
 
 // Bot: The FFX Effects tab's field effects: the definitions shared by many rooms, then every room and battle map by
@@ -45,8 +45,6 @@ private:
     TMap<FString, int32> LevelIndexByName;
     TMap<uint64, TArray<FFFXFieldEffectEntry>> EntriesByDefinition;
 
-    FFXFieldEffectInstanceChannel Channel;
-    FFFXFieldEffectSnapshot Live;
     TMap<FString, int32> PlayingById;
     TSet<FString> PlayedIds;
 };

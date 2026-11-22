@@ -238,7 +238,9 @@ FFFXEffectLiveChange FFFXFieldEffectSection::ReadLive()
     PlayingById.Reset();
 
     FFFXEffectLiveChange Change;
-    if (!Channel.TryRead(Live)) return Change;
+    const UFFXFieldEffectHub* Hub = FindPlaySubsystem<UFFXFieldEffectHub>();
+    if (!Hub) return Change;
+    const FFFXFieldEffectSnapshot& Live = Hub->GetSnapshot();
 
     const int32* LevelIndex = LevelIndexByName.Find(Live.LevelName);
     if (!LevelIndex) return Change;

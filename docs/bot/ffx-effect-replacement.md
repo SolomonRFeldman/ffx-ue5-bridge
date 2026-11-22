@@ -460,13 +460,13 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     matrix into `g_pppWorldMtx` (bone and map-part bindings included), and keeps every entry's
     matrix. Run state comes from `FpPart+0` (-0x1000 stopped, >= 0 start-delay countdown,
     other negative running) and `FpBind` flag 0x10 (hidden).
-  - `FieldEffectInstanceChannel` (`FFX_UE5_FieldEffects`, seqlock) publishes every entry of the
-    room every game update, replaced or not (layout 2): entry, run state, matrix (FFX field space,
+  - `FieldEffectInstanceChannel` (`FFX_UE5_FieldEffects`) publishes every entry of the
+    room every game update, replaced or not (layout 3): entry, run state, matrix (FFX field space,
     y down). UE5's field effect hub spawns stand-ins at the entries its rules list; the FFX
-    Effects tab lights the rows of running entries through the catalog.
+    Effects tab lights the rows of running entries through the catalog, from the play session's hub.
   - The suppression snapshot carries replaced magic ids after the field effect entries. `SpellCastReader`
     reads every battle character whose effect state is Start/Hit/Finish, with its cast counter and
-    targets; `SpellCastChannel` (`FFX_UE5_Spells`, seqlock, layout 2) publishes every playing cast with the
+    targets; `SpellCastChannel` (`FFX_UE5_Spells`, layout 3) publishes every playing cast with the
     caster's and each target's actor slot, render matrix (as actor placement reads it) and 22 model
     points (`ModelPointReader`, FFX's own `FUN_008354F0`, fallbacks included).
   - `EffectReplacement` groups all of the above for `SceneDrawCapture`.
@@ -591,7 +591,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     started it (for an enemy's death, the attacker). An effect is published only once it has drawn.
     `EffectOwnership` attributes a VFX object to the battle effect whose unit is running (walking
     children to their root), and `EffectDrawScope` skips the replaced ones. `BattleEffectChannel`
-    (`FFX_UE5_BattleEffects`, seqlock, layout 6, 64 effects) publishes every live one with its source,
+    (`FFX_UE5_BattleEffects`, layout 7, 64 effects) publishes every live one with its source,
     effNo and character as a participant (the spell channel's layout, shared through
     `BattleParticipantLayout`). The suppression snapshot carries the packed keys the enabled rules list (see
     Rule keys above) after the magic ids.

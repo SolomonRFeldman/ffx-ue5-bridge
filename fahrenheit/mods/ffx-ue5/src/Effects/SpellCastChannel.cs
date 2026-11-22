@@ -5,19 +5,18 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Publishes every spell playing once per game update, read by the plugin's FFXSpellCastChannel.
-// Sequence-locked: the sequence is odd while a write is in progress. Header: sequence u32, layout version u32,
-// cast count u32. Per cast (CastStride bytes from OffCasts): phase u8, target count u8, pad u16, magic id i32,
-// counter i32, pad u32, then the caster and MaxTargets targets as BattleParticipantLayout participants.
+// Bot: Publishes every spell playing once per game update, read by the plugin's FFXSpellCastChannel while FFX waits at
+// the frame gate. Header: layout version u32, cast count u32. Per cast (CastStride bytes from OffCasts): phase u8,
+// target count u8, pad u16, magic id i32, counter i32, pad u32, then the caster and MaxTargets targets as
+// BattleParticipantLayout participants.
 internal sealed class SpellCastChannel
 {
     public const string MmfName = "FFX_UE5_Spells";
     public const int    MmfSize = OffCasts + MaxCasts * CastStride;
 
-    private const uint LayoutVersion     = 2;
-    private const int  OffSequence       = 0;
-    private const int  OffLayout         = 4;
-    private const int  OffCount          = 8;
+    private const uint LayoutVersion     = 3;
+    private const int  OffLayout         = 0;
+    private const int  OffCount          = 4;
     private const int  OffCasts          = 16;
     private const int  MaxCasts          = 4;
     private const int  MaxTargets        = 8;
@@ -27,7 +26,6 @@ internal sealed class SpellCastChannel
     private readonly SharedMemoryChannel _channel = new();
     private readonly FhLogger _logger;
 
-    private uint _sequence;
     private bool _publishedEmpty;
     private bool _reportedOverflow;
 
@@ -58,8 +56,6 @@ internal sealed class SpellCastChannel
 
         ReportOverflow(casts);
 
-        _channel.WriteUInt32(OffSequence, ++_sequence);
-
         int count = 0;
         foreach (SpellCast cast in casts)
         {
@@ -69,7 +65,6 @@ internal sealed class SpellCastChannel
         }
 
         _channel.WriteUInt32(OffCount, (uint)count);
-        _channel.WriteUInt32(OffSequence, ++_sequence);
     }
 
     private void WriteCast(int at, SpellCast cast)

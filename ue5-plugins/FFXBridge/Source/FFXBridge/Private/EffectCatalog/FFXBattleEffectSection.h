@@ -6,7 +6,7 @@
 
 #include "EffectCatalog/FFXBattleEffectCatalog.h"
 #include "EffectCatalog/FFXEffectSection.h"
-#include "Effects/FFXBattleEffectChannel.h"
+#include "Effects/FFXBattleEffectHub.h"
 
 // Bot: The FFX Effects tab's battle effects: every one the mod's catalog knows and every one seen playing, grouped as
 // every model, each party member's weapon looks, aeons, monsters and battle common. An every-model row sets that role or
@@ -35,9 +35,6 @@ private:
     FString CatalogProblem;
     FFFXSeenBattleEffects Seen;
 
-    FFXBattleEffectChannel Channel;
-    TArray<FFFXBattleEffect> Live;
-    TArray<FFFXBattleEffectCharacter> LiveCharacters;
     TMap<int32, int32> PlayingByKey;
     TSet<int32> PlayedKeys;
 };

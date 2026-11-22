@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Effects/FFXBattleEffectRole.h"
 #include "Effects/FFXBattleParticipant.h"
-#include "FFXSharedMemoryChannel.h"
+#include "Effects/FFXEffectChannelReader.h"
 
 // Bot: A hit FFX applied while an effect played, as the hit record has it; Number counts the effect's hits from 0.
 struct FFFXBattleEffectHitRecord
@@ -61,13 +61,15 @@ struct FFFXBattleEffect
     TArray<FFFXBattleEffectHitRecord, TInlineAllocator<8>> Hits;
 };
 
-// Bot: Seqlock reader for FFX_UE5_BattleEffects: every live battle effect, republished every game tick.
+// Bot: Reader for FFX_UE5_BattleEffects: every live battle effect, republished every game tick.
 class FFXBRIDGE_API FFXBattleEffectChannel
 {
 public:
+    FFXBattleEffectChannel();
+
     static constexpr int32 CharacterCount = 0x1F;
 
-    // Bot: False when FFX hasn't published, no consistent copy could be taken, or the layout is not this
+    // Bot: Only while UFFXBridgeComponent::IsFrameFresh. False when FFX hasn't published or the layout is not this
     // reader's (logged once). OutCharacters is by chr.
     bool TryRead(TArray<FFFXBattleEffect>& Out, TArray<FFFXBattleEffectCharacter>& OutCharacters);
 
@@ -77,7 +79,6 @@ private:
     void DecodeHits(int32 At, FFFXBattleEffect& Effect) const;
     void ReportLayout(const FString& Problem);
 
-    FFXSharedMemoryChannel Section;
-    TArray<uint8> Copy;
+    FFXEffectChannelReader Reader;
     bool bReportedLayout = false;
 };

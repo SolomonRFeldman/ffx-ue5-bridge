@@ -13,8 +13,9 @@ struct FFFXActorPlacement
     FMatrix RenderMatrix = FMatrix::Identity;
 };
 
-// Bot: Reads FFX_UE5_ActorPlacement: a ring of per-frame records, each stamped with the mirror's frameId, one
-// placement per slot of FFX's actor array, in a generation per array FFX allocates.
+// Bot: Reads FFX_UE5_ActorPlacement: one placement per slot of FFX's actor array under the frameId of the update that
+// wrote them, in a generation per array FFX allocates. Read only while FFX waits at the frame gate
+// (UFFXBridgeComponent::IsFrameFresh).
 class FFXBRIDGE_API FFXActorPlacementChannel
 {
 public:
@@ -23,24 +24,8 @@ public:
     bool Open() { return Section.Open(); }
     FFXGenerationalSection::EChange Refresh() { return Section.Refresh(); }
 
-    enum class EResult { Found, FrameMissing, SlotMissing };
-
-    // Bot: One frame's record, in the generation that holds it. Valid until the next Refresh.
-    struct FRecord
-    {
-        const FFXSharedMemoryChannel* Section = nullptr;
-        int32 At = 0;
-        int32 ActorCount = 0;
-    };
-
-    // Bot: The record stamped FrameId, in the current generation or the one before. No fallback to a
-    // neighbouring frame.
-    bool FindFrame(uint32 FrameId, FRecord& Out) const;
-
-    // Bot: One slot of the record FindFrame returned; FrameMissing if the writer has lapped it since.
-    EResult ReadSlot(const FRecord& Record, uint32 FrameId, int32 Slot, FFFXActorPlacement& Out) const;
-
-    EResult TryGet(uint32 FrameId, int32 Slot, FFFXActorPlacement& Out) const;
+    // Bot: Every slot's placement, false when the section holds another frame's.
+    bool ReadFrame(uint32 FrameId, TArray<FFFXActorPlacement>& Out) const;
 
 private:
     FFXGenerationalSection Section;

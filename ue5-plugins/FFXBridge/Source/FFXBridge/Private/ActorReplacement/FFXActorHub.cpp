@@ -12,7 +12,6 @@
 #include "Replacement/FFXReplacementSubsystem.h"
 #include "Replacement/FFXStandInRetirement.h"
 #include "SceneCapture/FFXWorldTransform.h"
-#include "UObject/UObjectIterator.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXActorHub)
 
@@ -42,49 +41,37 @@ void UFFXActorHub::OnWorldPreActorTick(UWorld* World, ELevelTick TickType, float
 {
     if (World != GetWorld()) return;
 
-    ReadFrame();
-    OnFrameRead.Broadcast();
+    if (ReadFrame()) OnFrameRead.Broadcast();
 }
 
-void UFFXActorHub::ReadFrame()
+bool UFFXActorHub::ReadFrame()
 {
-    UFFXBridgeComponent* BridgeComponent = GetBridge();
-    if (!BridgeComponent) return;
-
-    const uint32 FrameId = BridgeComponent->GetFrameId();
-    if (FrameId == 0 || FrameId == LastFrameId || !EnsureChannels()) return;
+    const UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
+    if (!BridgeComponent || !BridgeComponent->IsFrameFresh() || !EnsureChannels()) return false;
 
     RefreshReplacementIndex();
     Motion->ForgetUnloaded();
     FollowChannels();
 
-    FFXActorPlacementChannel::FRecord Record;
-    if (!PlacementChannel.FindFrame(FrameId, Record))
+    const uint32 FrameId = BridgeComponent->GetFrameId();
+    if (!PlacementChannel.ReadFrame(FrameId, FramePlacements))
     {
         Fail(HubMissingFrameReason);
-        return;
+        return false;
     }
+    PlacementFrameId = FrameId;
+    FrameTick = AnimationChannel.ReadTick();
+    AnimationChannel.ReadSlots(FrameClipStarts);
 
-    // Bot: Every slot is read before any changes, so a frame the writer laps mid-read changes nothing.
-    FramePlacements.SetNum(Record.ActorCount);
-    for (int32 Slot = 0; Slot < Record.ActorCount; ++Slot)
-    {
-        if (PlacementChannel.ReadSlot(Record, FrameId, Slot, FramePlacements[Slot]) == FFXActorPlacementChannel::EResult::FrameMissing)
-        {
-            Fail(HubMissingFrameReason);
-            return;
-        }
-    }
-    LastFrameId = FrameId;
+    for (int32 Slot = FramePlacements.Num(); Slot < Slots.Num(); ++Slot) EndOccupancy(Slot);
+    Slots.SetNum(FramePlacements.Num());
 
-    for (int32 Slot = Record.ActorCount; Slot < Slots.Num(); ++Slot) EndOccupancy(Slot);
-    Slots.SetNum(Record.ActorCount);
-
-    for (int32 Slot = 0; Slot < Record.ActorCount; ++Slot)
+    for (int32 Slot = 0; Slot < FramePlacements.Num(); ++Slot)
     {
         const FFFXActorPlacement& Placement = FramePlacements[Slot];
         UpdateOccupant(Slot, Placement.bEnabled ? Placement.ModelId : INDEX_NONE, Placement);
     }
+    return true;
 }
 
 void UFFXActorHub::FollowChannels()
@@ -233,40 +220,31 @@ bool UFFXActorHub::IsActorValid(const FFFXActorHandle& FfxActor) const
     return Occupant.Generation == FfxActor.Generation && Occupant.ModelId == FfxActor.ModelId;
 }
 
-UFFXActorHub::EPlacementResult UFFXActorHub::GetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPlacementState& Placement)
+bool UFFXActorHub::TryGetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPlacementState& Placement) const
 {
-    if (!IsActorValid(FfxActor)) return EPlacementResult::ActorGone;
+    if (!IsActorValid(FfxActor)) return false;
 
-    UFFXBridgeComponent* BridgeComponent = GetBridge();
-    const uint32 FrameId = BridgeComponent ? BridgeComponent->GetFrameId() : 0;
-    if (FrameId == 0 || !bChannelsOpen) return EPlacementResult::NoFrame;
-
-    FFFXActorPlacement Raw;
-    switch (PlacementChannel.TryGet(FrameId, FfxActor.Slot, Raw))
-    {
-    case FFXActorPlacementChannel::EResult::FrameMissing: return EPlacementResult::FrameMissing;
-    case FFXActorPlacementChannel::EResult::SlotMissing:  return EPlacementResult::ActorGone;
-    case FFXActorPlacementChannel::EResult::Found:        break;
-    }
-
-    if (!Raw.bEnabled || Raw.ModelId != FfxActor.ModelId) return EPlacementResult::ActorGone;
-
+    const FFFXActorPlacement& Raw = FramePlacements[FfxActor.Slot];
     Placement.Transform = ToUnreal(Raw.RenderMatrix);
-
-    Placement.bDrawn  = Raw.bDrawn;
-    Placement.FrameId = FrameId;
-    return EPlacementResult::Found;
+    Placement.bDrawn    = Raw.bDrawn;
+    Placement.FrameId   = PlacementFrameId;
+    return true;
 }
 
 bool UFFXActorHub::TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const
 {
-    return IsActorValid(FfxActor) && bChannelsOpen
-        && AnimationChannel.ReadSlot(FfxActor.Slot, Start) && Start.ModelId == FfxActor.ModelId;
+    if (!IsActorValid(FfxActor) || !FrameClipStarts.IsValidIndex(FfxActor.Slot)) return false;
+
+    const FFFXActorClipStart& Read = FrameClipStarts[FfxActor.Slot];
+    if (Read.Version == 0 || Read.ModelId != FfxActor.ModelId) return false;
+
+    Start = Read;
+    return true;
 }
 
 int64 UFFXActorHub::GetTick() const
 {
-    return bChannelsOpen ? AnimationChannel.ReadTick() : 0;
+    return FrameTick;
 }
 
 TSharedPtr<FFFXMotionClipLibrary> UFFXActorHub::GetMotionLibrary(uint16 ModelId)
@@ -303,20 +281,6 @@ TSharedPtr<FFFXActorPoseSource> UFFXActorHub::MakePoseSource(const FFFXActorHand
 
     return MakeShared<FFFXActorPoseSource>(Source->SourceMesh, Source->PoseMapper.ToSharedRef(),
                                            [SharedFeed = Feed.ToSharedRef()]() -> const FFFXActorClipPose& { return SharedFeed->CurrentPose(); });
-}
-
-UFFXBridgeComponent* UFFXActorHub::GetBridge()
-{
-    if (UFFXBridgeComponent* Cached = Bridge.Get()) return Cached;
-
-    for (TObjectIterator<UFFXBridgeComponent> It; It; ++It)
-    {
-        if (It->GetWorld() != GetWorld()) continue;
-
-        Bridge = *It;
-        return *It;
-    }
-    return nullptr;
 }
 
 bool UFFXActorHub::EnsureChannels()

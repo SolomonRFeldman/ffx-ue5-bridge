@@ -3,8 +3,7 @@
 namespace
 {
     const TCHAR*     AnchorName      = TEXT("FFX_UE5_ActorAnimation");
-    constexpr uint32 LayoutVersion   = 4;
-    constexpr int32  MaxReadAttempts = 4;
+    constexpr uint32 LayoutVersion = 5;
 
     constexpr int32 OffTick       = 0;
     constexpr int32 OffActorCount = 4;
@@ -35,41 +34,32 @@ uint32 FFXActorAnimationChannel::ReadTick() const
     return Section.Current().ReadUInt32(OffTick);
 }
 
-bool FFXActorAnimationChannel::ReadSlot(int32 Slot, FFFXActorClipStart& Out) const
+void FFXActorAnimationChannel::ReadSlots(TArray<FFFXActorClipStart>& Out) const
 {
-    check(Slot >= 0);
-
     const FFXSharedMemoryChannel& Channel = Section.Current();
-    if (Slot >= static_cast<int32>(Channel.ReadUInt32(OffActorCount))) return false;
 
-    const int32 At = OffRecords + Slot * RecordStride;
-
-    for (int32 Attempt = 0; Attempt < MaxReadAttempts; ++Attempt)
+    Out.Reset();
+    Out.SetNum(static_cast<int32>(Channel.ReadUInt32(OffActorCount)));
+    for (int32 Slot = 0; Slot < Out.Num(); ++Slot)
     {
-        const uint32 Before = Channel.ReadUInt32(At + RecVersion);
-        if (Before == 0) return false;
-        if (Before & 1) continue;
+        const int32 At = OffRecords + Slot * RecordStride;
+        FFFXActorClipStart& Start = Out[Slot];
 
-        FPlatformMisc::MemoryBarrier();
+        Start.Version = Channel.ReadUInt32(At + RecVersion);
+        if (Start.Version == 0) continue;
 
-        Out.Version     = Before;
-        Out.StartTick   = Channel.ReadUInt32(At + RecStartTick);
-        Out.ModelId     = Channel.ReadUInt16(At + RecModelId);
-        Out.ClipIndex   = Channel.ReadInt16(At + RecClipIndex);
-        Out.StartFrame  = static_cast<int32>(Channel.ReadUInt32(At + RecStartFrame));
-        Out.EndFrame    = static_cast<int32>(Channel.ReadUInt32(At + RecEndFrame));
-        Out.LoopMode    = Channel.ReadInt16(At + RecLoopMode);
-        Out.BlendFrames = Channel.ReadInt16(At + RecBlendFrames);
-        Out.MotionId    = static_cast<int32>(Channel.ReadUInt32(At + RecMotionId));
+        Start.StartTick   = Channel.ReadUInt32(At + RecStartTick);
+        Start.ModelId     = Channel.ReadUInt16(At + RecModelId);
+        Start.ClipIndex   = Channel.ReadInt16(At + RecClipIndex);
+        Start.StartFrame  = static_cast<int32>(Channel.ReadUInt32(At + RecStartFrame));
+        Start.EndFrame    = static_cast<int32>(Channel.ReadUInt32(At + RecEndFrame));
+        Start.LoopMode    = Channel.ReadInt16(At + RecLoopMode);
+        Start.BlendFrames = Channel.ReadInt16(At + RecBlendFrames);
+        Start.MotionId    = static_cast<int32>(Channel.ReadUInt32(At + RecMotionId));
 
         const int32 KeyLength = FMath::Min<int32>(Channel.ReadByte(At + RecKeyLength), RecKeyCapacity);
         ANSICHAR Key[RecKeyCapacity + 1] = {};
         Channel.ReadBytes(At + RecKey, reinterpret_cast<uint8*>(Key), KeyLength);
-        Out.BankKey = ANSI_TO_TCHAR(Key);
-
-        FPlatformMisc::MemoryBarrier();
-
-        if (Channel.ReadUInt32(At + RecVersion) == Before) return true;
+        Start.BankKey = ANSI_TO_TCHAR(Key);
     }
-    return false;
 }

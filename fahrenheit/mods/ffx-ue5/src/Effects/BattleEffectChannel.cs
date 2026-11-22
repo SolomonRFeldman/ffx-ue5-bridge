@@ -5,27 +5,25 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Publishes every live battle effect once per game update, read by the plugin's FFXBattleEffectChannel.
-// Sequence-locked: the sequence is odd while a write is in progress. Header: sequence u32, layout version u32,
-// effect count u32. Per effect (EffectStride bytes from OffEffects): instance i32, effNo i32, source u16 (a model
-// id, or 0xFFFF for battle common), has-trail u8, role u8 (BattleEffectRole), trail colour u32 at +12, trail start
-// and end (f32 xyz) at +16, its anchor as a BattleParticipantLayout participant at +40, then its owner: attacker
-// chr u8 (0xFF for none), target count u8, 8 target chrs, its copy u8 and copy count u8 (BattleEffect.Copy), and the
-// hits FFX applied while it ran: the count u32 and
-// the newest MaxHits, hit n at slot n % MaxHits (HitStride each: target chr u8, reaction i8, outcome i8, pad,
+// Bot: Publishes every live battle effect once per game update, read by the plugin's FFXBattleEffectChannel while FFX
+// waits at the frame gate. Header: layout version u32, effect count u32. Per effect (EffectStride bytes from
+// OffEffects): instance i32, effNo i32, source u16 (a model id, or 0xFFFF for battle common), has-trail u8, role u8
+// (BattleEffectRole), trail colour u32 at +12, trail start and end (f32 xyz) at +16, its anchor as a
+// BattleParticipantLayout participant at +40, then its owner: attacker chr u8 (0xFF for none), target count u8, 8
+// target chrs, its copy u8 and copy count u8 (BattleEffect.Copy), and the hits FFX applied while it ran: the count u32
+// and the newest MaxHits, hit n at slot n % MaxHits (HitStride each: target chr u8, reaction i8, outcome i8, pad,
 // damage mask u16, pad, hp i32, mp i32, ctb i32). After the effects, one entry per battle character (CharacterStride
-// from OffCharacters, by chr): involved u8 (1 when a live effect involves it this update), pad, weapon look u16
-// (0xFFFF for none), weapon elements u8, flying u8, ground i8 (-1 for none), pad, its participant at +8, then its
-// body (BattleCharacterBody): height, width, size scale and hover height, f32 each.
+// from OffCharacters, by chr): involved u8 (1 when a live effect involves it this update), pad, weapon look u16 (0xFFFF
+// for none), weapon elements u8, flying u8, ground i8 (-1 for none), pad, its participant at +8, then its body
+// (BattleCharacterBody): height, width, size scale and hover height, f32 each.
 internal sealed class BattleEffectChannel
 {
     public const string MmfName = "FFX_UE5_BattleEffects";
     public const int    MmfSize = OffCharacters + BattleParticipantReader.ChrCount * CharacterStride;
 
-    private const uint LayoutVersion = 6;
-    private const int  OffSequence   = 0;
-    private const int  OffLayout     = 4;
-    private const int  OffCount      = 8;
+    private const uint LayoutVersion = 7;
+    private const int  OffLayout     = 0;
+    private const int  OffCount      = 4;
     private const int  OffEffects    = 16;
     private const int  MaxEffects    = 64;
     private const int  OffHasTrail   = 10;
@@ -60,7 +58,6 @@ internal sealed class BattleEffectChannel
     private readonly SharedMemoryChannel _channel = new();
     private readonly FhLogger _logger;
 
-    private uint _sequence;
     private bool _publishedEmpty;
     private bool _reportedOverflow;
 
@@ -95,15 +92,12 @@ internal sealed class BattleEffectChannel
             _logger.Error($"[battle-effects] {effects.Count} battle effects are live, more than {MaxEffects}; UE5 does not see the rest.");
         }
 
-        _channel.WriteUInt32(OffSequence, ++_sequence);
-
         int count = System.Math.Min(effects.Count, MaxEffects);
         for (int i = 0; i < count; i++) WriteEffect(OffEffects + i * EffectStride, effects[i]);
         for (int chr = 0; chr < BattleParticipantReader.ChrCount; chr++)
             WriteCharacter(OffCharacters + chr * CharacterStride, characters.TryGetValue((byte)chr, out BattleCharacter character) ? character : null);
 
         _channel.WriteUInt32(OffCount, (uint)count);
-        _channel.WriteUInt32(OffSequence, ++_sequence);
     }
 
     private void WriteEffect(int at, BattleEffect effect)

@@ -25,7 +25,7 @@ void UFFXSpellHub::Deinitialize()
 
 void UFFXSpellHub::Tick(float DeltaTime)
 {
-    if (!Channel.TryRead(Casts)) return;
+    if (!Bridge.IsFrameFresh(GetWorld()) || !Channel.TryRead(Casts)) return;
 
     UFFXEffectRegistry& Registry = *GetWorld()->GetSubsystem<UFFXEffectRegistry>();
     TSet<TPair<uint8, int32>> PresentCasts;
