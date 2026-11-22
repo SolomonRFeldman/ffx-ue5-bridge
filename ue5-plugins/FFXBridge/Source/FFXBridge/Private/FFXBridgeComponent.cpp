@@ -17,8 +17,7 @@ UFFXBridgeComponent::UFFXBridgeComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.bStartWithTickEnabled = true;
-    // Bot: Late in the frame, after UE5's own game work, so a clock-released FFX tick runs alongside it. The player
-    // camera manager reads the camera after TG_PostPhysics.
+    // Bot: Late in the frame, giving the selected frame's filters, which FFX sends with its Present, the most time to arrive.
     PrimaryComponentTick.TickGroup = TG_PostPhysics;
 }
 
@@ -41,9 +40,6 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
     if (bDriveCamera) EnsureCamera();
-
-    FFFXEarlyFrame Frame;
-    if (FrameClock.AwaitReleasedFrame(EarlyFrames, Frame)) SelectReleasedFrame(Frame);
 
     DriveFrameAccurateFilters(DeltaTime);
 }
@@ -68,6 +64,10 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     }
 
     if (FrameClock.TakeTickDue()) FrameClock.Release();
+
+    // Bot: Waiting here, before anything ticks, means everything UE5 does this frame sees the FFX frame it shows.
+    FFFXEarlyFrame Frame;
+    if (FrameClock.AwaitReleasedFrame(EarlyFrames, Frame)) SelectReleasedFrame(Frame);
 }
 
 void UFFXBridgeComponent::EnsureCamera()

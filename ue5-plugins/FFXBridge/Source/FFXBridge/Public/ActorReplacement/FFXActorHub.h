@@ -13,22 +13,25 @@ class FFFXActorClipFeed;
 class FFFXActorMotionCache;
 class FFFXActorPoseSource;
 class FFFXMotionClipLibrary;
-class UActorComponent;
 class UFFXBridgeComponent;
 class UFFXSkeletonProfile;
 
-// Reads FFX's actor state in a play world, spawns the ReplacementMap's Replaced By classes on replaced
-// models' actors, and answers queries by handle. An occupancy's end retires them (FFXStandInRetirement). A spawned
-// actor that destroys itself isn't respawned.
+// Reads FFX's actor state in a play world at the start of each frame, before any actor ticks, spawns the
+// ReplacementMap's Replaced By classes on replaced models' actors, and answers queries by handle. An occupancy's end
+// retires them (FFXStandInRetirement). A spawned actor that destroys itself isn't respawned.
 UCLASS()
-class FFXBRIDGE_API UFFXActorHub : public UTickableWorldSubsystem
+class FFXBRIDGE_API UFFXActorHub : public UWorldSubsystem
 {
     GENERATED_BODY()
 
 public:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
-    virtual void Tick(float DeltaTime) override;
-    virtual TStatId GetStatId() const override;
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
+
+    // Bot: Broadcast each frame once the hub has read the FFX frame the bridge shows, before any actor ticks.
+    DECLARE_MULTICAST_DELEGATE(FOnFrameRead);
+    FOnFrameRead OnFrameRead;
 
     // Bot: The FFX actor the hub spawned Actor for; unset for anything it did not spawn.
     FFFXActorHandle GetBoundActor(const AActor* Actor) const;
@@ -42,13 +45,9 @@ public:
     // Bot: FFX's game tick, once per 30 Hz update.
     int64 GetTick() const;
 
-    // Bot: The placement in the frame the bridge camera shows. Read it from a component set up with
-    // TickAfterBridge, or it is the previous frame's and lags the camera by one.
+    // Bot: The placement in the frame the bridge camera shows.
     enum class EPlacementResult { Found, NoFrame, FrameMissing, ActorGone };
     EPlacementResult GetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPlacementState& Placement);
-
-    // Bot: Makes Component tick after the bridge picks the frame it shows. Logged once without a bridge.
-    void TickAfterBridge(UActorComponent& Component);
 
     bool TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const;
 
@@ -78,6 +77,8 @@ private:
         TSharedPtr<FFFXActorClipFeed> ClipFeed;
     };
 
+    void OnWorldPreActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds);
+    void ReadFrame();
     UFFXBridgeComponent* GetBridge();
     bool IsActorValid(const FFFXActorHandle& FfxActor) const;
     bool EnsureChannels();
@@ -102,6 +103,7 @@ private:
     bool bChannelsOpen = false;
     bool bChannelsFailed = false;
 
+    FDelegateHandle PreActorTickHandle;
     TWeakObjectPtr<UFFXBridgeComponent> Bridge;
     uint32 LastFrameId = 0;
 

@@ -26,12 +26,27 @@ bool UFFXActorHub::DoesSupportWorldType(const EWorldType::Type WorldType) const
     return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 
-TStatId UFFXActorHub::GetStatId() const
+void UFFXActorHub::Initialize(FSubsystemCollectionBase& Collection)
 {
-    RETURN_QUICK_DECLARE_CYCLE_STAT(UFFXActorHub, STATGROUP_Tickables);
+    Super::Initialize(Collection);
+    PreActorTickHandle = FWorldDelegates::OnWorldPreActorTick.AddUObject(this, &UFFXActorHub::OnWorldPreActorTick);
 }
 
-void UFFXActorHub::Tick(float DeltaTime)
+void UFFXActorHub::Deinitialize()
+{
+    FWorldDelegates::OnWorldPreActorTick.Remove(PreActorTickHandle);
+    Super::Deinitialize();
+}
+
+void UFFXActorHub::OnWorldPreActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds)
+{
+    if (World != GetWorld()) return;
+
+    ReadFrame();
+    OnFrameRead.Broadcast();
+}
+
+void UFFXActorHub::ReadFrame()
 {
     UFFXBridgeComponent* BridgeComponent = GetBridge();
     if (!BridgeComponent) return;
@@ -241,17 +256,6 @@ UFFXActorHub::EPlacementResult UFFXActorHub::GetPlacement(const FFFXActorHandle&
     Placement.bDrawn  = Raw.bDrawn;
     Placement.FrameId = FrameId;
     return EPlacementResult::Found;
-}
-
-void UFFXActorHub::TickAfterBridge(UActorComponent& Component)
-{
-    UFFXBridgeComponent* BridgeComponent = GetBridge();
-    if (!BridgeComponent)
-    {
-        Fail(TEXT("no FFX Bridge camera in the level, so FFX actors can't be placed"));
-        return;
-    }
-    Component.AddTickPrerequisiteComponent(BridgeComponent);
 }
 
 bool UFFXActorHub::TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const

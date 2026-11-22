@@ -6,31 +6,25 @@
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXActorPlacementComponent)
 
-UFFXActorPlacementComponent::UFFXActorPlacementComponent()
-{
-    PrimaryComponentTick.bCanEverTick = true;
-    PrimaryComponentTick.bStartWithTickEnabled = true;
-}
-
 void UFFXActorPlacementComponent::BeginPlay()
 {
     Super::BeginPlay();
 
     UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
     FfxActor = Hub ? Hub->GetBoundActor(GetOwner()) : FFFXActorHandle();
-    if (!FfxActor.IsSet())
-    {
-        SetComponentTickEnabled(false);
-        return;
-    }
+    if (!FfxActor.IsSet()) return;
 
-    Hub->TickAfterBridge(*this);
+    FrameReadHandle = Hub->OnFrameRead.AddUObject(this, &UFFXActorPlacementComponent::Place);
 }
 
-void UFFXActorPlacementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+void UFFXActorPlacementComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+    if (UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>()) Hub->OnFrameRead.Remove(FrameReadHandle);
+    Super::EndPlay(EndPlayReason);
+}
 
+void UFFXActorPlacementComponent::Place()
+{
     FFFXActorPlacementState Placement;
     switch (GetWorld()->GetSubsystem<UFFXActorHub>()->GetPlacement(FfxActor, Placement))
     {

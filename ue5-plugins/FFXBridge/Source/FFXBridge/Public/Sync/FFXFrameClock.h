@@ -6,9 +6,8 @@
 #include "Sync/FFXEditorBackgroundThrottle.h"
 
 // Bot: Keeps FFX's time on UE5's clock: releases a tick when one is due at FFX's own rate through the gate FFX waits at
-// (the mod's FrameGateModule) at the start of UE5's frame, at most one per frame. Just before UE5 uses FFX's frame it waits a
-// bounded time for the end of the released update, whose early record carries the camera and the frameId the mirror
-// pixels will arrive under.
+// (the mod's FrameGateModule) at the start of UE5's frame, at most one per frame, then waits a bounded time for the end of
+// the released update, whose early record carries the camera and the frameId the mirror pixels will arrive under.
 class FFXBRIDGE_API FFXFrameClock
 {
 public:
