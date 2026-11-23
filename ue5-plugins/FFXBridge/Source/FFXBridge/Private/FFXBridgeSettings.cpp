@@ -5,6 +5,7 @@
 UFFXBridgeSettings::UFFXBridgeSettings()
 {
     GameDirectory.Path = TEXT("C:/Program Files (x86)/Steam/steamapps/common/FINAL FANTASY FFX&FFX-2 HD Remaster");
+    PlaySessionConsoleCommands = { TEXT("stat fps"), TEXT("stat unit") };
 }
 
 FString UFFXBridgeSettings::ExtractDirectory() const

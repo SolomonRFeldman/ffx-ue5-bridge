@@ -36,6 +36,10 @@ public:
     UPROPERTY(config, EditAnywhere, Category = "Mounted FFX Actors")
     TArray<FFFXLibraryMount> LibraryMounts;
 
+    // Bot: Run in each play-in-editor session's viewport as it starts.
+    UPROPERTY(config, EditAnywhere, Category = "Play Sessions")
+    TArray<FString> PlaySessionConsoleCommands;
+
     // Bot: Where the mod writes skeleton and motion dumps.
     FString ExtractDirectory() const;
 
