@@ -10,7 +10,7 @@ public sealed record Ue5Start(int Pid, bool AlreadyRunning, double BootSeconds, 
 
 // Bot: Starts and stops the UE5 editor the harness owns, straight into a play session in its own window on the project's startup map, after
 // deploying the caller's checkout's plugin and building it; starting leaves the harness's editor running when it is
-// playing that plugin source already, else restarts it. It never stops an editor it didn't start. Ready means the plugin's trace channel answers from a play world.
+// playing that plugin source with the same UE5 mods already, else restarts it. It never stops an editor it didn't start. Ready means the plugin's trace channel answers from a play world.
 internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, PluginDeployer deployer,
                                   PluginBuilder builder, GameHarnessTraceClient trace, DaemonLog log)
 {
@@ -21,22 +21,23 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan StopTimeout  = TimeSpan.FromSeconds(60);
 
-    public async Task<Ue5Start> StartAsync(Checkout checkout, CancellationToken ct)
+    public async Task<Ue5Start> StartAsync(Checkout checkout, IReadOnlyList<string> requestedMods, CancellationToken ct)
     {
-        var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null, null);
+        HarnessConfig config = HarnessConfig.Load(paths);
+        Ue5ModSelection mods = Ue5ModSelection.Resolve(config, requestedMods);
+        var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null, null, mods.Key);
         if (ownership.Owned(ProcessName) is { } running && running.Build == build && await trace.IsPlayingAsync(ct))
             return new Ue5Start(running.Pid, true, 0, build);
 
         Stop();
 
         DesktopSession.Require("the UE5 editor");
-        HarnessConfig config = HarnessConfig.Load(paths);
         deployer.Deploy(checkout, config.Ue5PluginDir);
-        await builder.BuildAsync(config, ct);
+        await builder.BuildAsync(config, mods, ct);
 
         var clock = Stopwatch.StartNew();
 
-        Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{config.Ue5Project}\" -ExecCmds=\"{PlayCommand}\"")
+        Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{config.Ue5Project}\"{mods.EditorArgument} -ExecCmds=\"{PlayCommand}\"")
         {
             UseShellExecute = true,
         }) ?? throw new HarnessException("the UE5 editor didn't start");

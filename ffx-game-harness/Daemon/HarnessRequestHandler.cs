@@ -99,7 +99,7 @@ internal sealed class HarnessRequestHandler(HarnessOwnership ownership, HarnessL
         {
             case "start_ffx":     return await launcher.StartAsync(checkout, Bool(p, "debugger", false), Bool(p, "native_display", false), ct);
             case "stop_ffx":      return new { Stopped = launcher.Stop() };
-            case "start_ue5":     return await ue5.StartAsync(checkout, ct);
+            case "start_ue5":     return await ue5.StartAsync(checkout, StrArray(p, "mods"), ct);
             case "stop_ue5":      return new { Stopped = ue5.Stop() };
             case "hold":          return await ffx.HoldMeasuredAsync(StrArray(p, "buttons"), Sticks(p), UInt(p, "ticks"), ct);
             case "press":         return await ffx.PressAsync(Str(p, "button"), UInt(p, "ticks", 3), ct);

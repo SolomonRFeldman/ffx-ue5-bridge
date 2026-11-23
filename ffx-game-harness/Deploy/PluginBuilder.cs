@@ -13,7 +13,7 @@ internal sealed class PluginBuilder(HarnessPaths paths, DaemonLog log)
 {
     private const int ErrorLinesShown = 10;
 
-    public async Task BuildAsync(HarnessConfig config, CancellationToken ct)
+    public async Task BuildAsync(HarnessConfig config, Ue5ModSelection mods, CancellationToken ct)
     {
         string buildBat = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(config.Ue5Editor)!, "..", "..", "Build", "BatchFiles", "Build.bat"));
         if (!File.Exists(buildBat)) throw new HarnessException($"no {buildBat} beside the configured editor");
@@ -23,7 +23,7 @@ internal sealed class PluginBuilder(HarnessPaths paths, DaemonLog log)
         var errors = new List<string>();
         using var build = new Process
         {
-            StartInfo = new ProcessStartInfo(buildBat, $"{target} Win64 Development -Project=\"{config.Ue5Project}\" -WaitMutex")
+            StartInfo = new ProcessStartInfo(buildBat, $"{target} Win64 Development -Project=\"{config.Ue5Project}\"{mods.BuildArgument} -WaitMutex")
             {
                 UseShellExecute        = false,
                 CreateNoWindow         = true,
