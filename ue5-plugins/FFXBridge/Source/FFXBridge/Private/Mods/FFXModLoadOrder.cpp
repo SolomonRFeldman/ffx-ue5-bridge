@@ -23,6 +23,13 @@ FString FFXModLoadOrder::FilePath()
     return FPaths::Combine(FPaths::ProjectModsDir(), TEXT("loadorder"));
 }
 
+TArray<FString> FFXModLoadOrder::Roots() const
+{
+    TArray<FString> Roots{ ProjectRoot };
+    Roots.Append(Mods);
+    return Roots;
+}
+
 TOptional<int32> FFXModLoadOrder::PriorityOfPackage(const FString& PackageName) const
 {
     const FString Root = MountRootOf(PackageName);
@@ -49,4 +56,9 @@ FString FFXModLoadOrder::MountRootOf(const FSoftObjectPath& Path)
 bool FFXModLoadOrder::IsInRoot(const FSoftObjectPath& Path, const FString& Root)
 {
     return MountRootOf(Path).Equals(Root, ESearchCase::IgnoreCase);
+}
+
+FString FFXModLoadOrder::LabelOf(const FString& Root)
+{
+    return Root.Equals(ProjectRoot, ESearchCase::IgnoreCase) ? FString(TEXT("Project")) : Root;
 }

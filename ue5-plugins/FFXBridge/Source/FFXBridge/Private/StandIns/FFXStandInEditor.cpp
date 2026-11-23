@@ -74,17 +74,19 @@ namespace
 
 void FFXStandInEditor::EditAuthoring(TFunctionRef<void(FFXStandInEditor&)> Edit)
 {
-    FFXStandInEditor Editor;
+    FFXStandInEditor Editor(UFFXReplacementSubsystem::Get().GetAuthoringRoot());
     Edit(Editor);
     Editor.Commit();
 }
 
-UBlueprint* FFXStandInEditor::BlueprintInProject(const TSoftClassPtr<AActor>& Class)
+FFXStandInEditor::FFXStandInEditor(FString InRoot) : Root(MoveTemp(InRoot)) {}
+
+UBlueprint* FFXStandInEditor::BlueprintInRoot(const TSoftClassPtr<AActor>& Class)
 {
     const FSoftObjectPath ClassPath = Class.ToSoftObjectPath();
-    if (!FFXModLoadOrder::IsInRoot(ClassPath, FFXModLoadOrder::ProjectRoot))
+    if (!FFXModLoadOrder::IsInRoot(ClassPath, Root))
     {
-        Fail(FString::Printf(TEXT("%s isn't in /%s; make a child Blueprint of it there to stand in with it"), *ClassPath.ToString(), FFXModLoadOrder::ProjectRoot));
+        Fail(FString::Printf(TEXT("%s isn't in /%s; make a child Blueprint of it there to stand in with it"), *ClassPath.ToString(), *Root));
         return nullptr;
     }
 
@@ -141,7 +143,7 @@ UFFXStandInComponent* FFXStandInEditor::ComponentOn(UBlueprint& Blueprint, bool 
 
 UFFXStandInComponent* FFXStandInEditor::OwnComponent(const TSoftClassPtr<AActor>& Class, bool bCreate)
 {
-    UBlueprint* Blueprint = BlueprintInProject(Class);
+    UBlueprint* Blueprint = BlueprintInRoot(Class);
     return Blueprint ? ComponentOn(*Blueprint, bCreate) : nullptr;
 }
 

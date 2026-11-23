@@ -11,9 +11,9 @@ class AActor;
 class UBlueprint;
 class UFFXStandInComponent;
 
-// Edits the project's stand-in Blueprints, as the catalogs' Replaced By checklists show them: ticking a Blueprint
+// Edits the authoring root's stand-in Blueprints, as the catalogs' Replaced By checklists show them: ticking a Blueprint
 // adds the key to its own claims (adding its FFX Stand-In component when it has none), unticking takes it off. A key's
-// stand-ins add up, each spawning its own; with none left FFX's own shows. Only the project's own Blueprints stand in. Each
+// stand-ins add up, each spawning its own; with none left FFX's own shows. Only the root's own Blueprints stand in. Each
 // edit compiles and saves what changed, republishes, and shows a toast when anything failed.
 class FFXBRIDGE_API FFXStandInEditor
 {
@@ -29,22 +29,24 @@ public:
     void SetBattleEffectStandIn(const TArray<int32>& Keys, const TSoftClassPtr<AActor>& Class, bool bStandsIn);
 
 private:
-    FFXStandInEditor() = default;
+    // Bot: Root is a mount root (FFXModLoadOrder::Roots).
+    explicit FFXStandInEditor(FString InRoot);
 
     void Commit();
 
     // Bot: Key edits of one claims list (FFXStandInEditor.cpp's families).
     template <typename TFamily> void SetStandIn(const TArray<typename TFamily::FKey>& Keys, const TSoftClassPtr<AActor>& Class, bool bStandsIn);
 
-    // Bot: The component on Class's Blueprint in the project that this edits, made when bCreate; null, logged, when there
+    // Bot: The component on Class's Blueprint in the root that this edits, made when bCreate; null, logged, when there
     // is none or the Blueprint can't be edited.
     UFFXStandInComponent* OwnComponent(const TSoftClassPtr<AActor>& Class, bool bCreate);
 
-    UBlueprint* BlueprintInProject(const TSoftClassPtr<AActor>& Class);
+    UBlueprint* BlueprintInRoot(const TSoftClassPtr<AActor>& Class);
     UFFXStandInComponent* ComponentOn(UBlueprint& Blueprint, bool bCreate);
     void Touch(UFFXStandInComponent& Component);
     void Fail(const FString& Reason);
 
+    FString Root;
     TSet<UBlueprint*> Touched;
     TArray<FString> Failures;
 };

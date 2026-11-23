@@ -5,11 +5,12 @@
 #include "Replacement/FFXEffectRules.h"
 #include "StandIns/FFXStandInDiscovery.h"
 
-// Bot: One stand-in Blueprint on one FFX model; a null ReplacedBy only claims it.
+// Bot: One stand-in Blueprint on one FFX model: what spawns (null when it only claims it) and the Blueprint itself.
 struct FFFXActorStandIn
 {
     FString Model;
     TSoftClassPtr<AActor> ReplacedBy;
+    TSoftClassPtr<AActor> StandIn;
 };
 
 // The stand-ins of the project and every listed mod folded into one, with the shapes their room levels' replacements

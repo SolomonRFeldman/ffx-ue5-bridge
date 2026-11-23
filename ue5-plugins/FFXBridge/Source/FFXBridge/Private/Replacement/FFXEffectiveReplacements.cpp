@@ -59,12 +59,12 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
         {
             if (!bReplaces)
             {
-                if (!StandIn.Summary.bClaimsOnly) Effective.ActorAdditions.Add({ Model, StandIn.Class });
+                if (!StandIn.Summary.bClaimsOnly) Effective.ActorAdditions.Add({ Model, StandIn.Class, StandIn.Class });
                 continue;
             }
             if (!ModelOwners.Owns(Model, StandIn.Priority)) continue;
 
-            Effective.ActorReplacements.Add({ Model, StandIn.Spawned() });
+            Effective.ActorReplacements.Add({ Model, StandIn.Spawned(), StandIn.Class });
             // Bot: An empty shape name tells the mod to match every shape in the model.
             Effective.Suppression.AddUnique(TPair<FString, FString>(Model, FString()));
         }

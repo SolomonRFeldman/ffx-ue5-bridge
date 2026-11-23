@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/EngineSubsystem.h"
+#include "Mods/FFXModLoadOrder.h"
 #include "Replacement/FFXEffectiveReplacements.h"
 #include "Replacement/FFXSuppressionChannel.h"
 #include "StandIns/FFXStandInDiscovery.h"
@@ -41,7 +42,15 @@ public:
     void CheckLoadedStandIn(const UClass& Loaded);
 
 #if WITH_EDITOR
-    // Bot: The project's own stand-ins and their effect rules (RuleIndex is the index in
+    // Bot: The mount root the editor's catalogs show and edit (FFXModLoadOrder::Roots).
+    const FString& GetAuthoringRoot() const { return AuthoringRoot; }
+    void SetAuthoringRoot(const FString& Root);
+    bool IsInAuthoringRoot(const FSoftObjectPath& Path) const;
+
+    // Bot: Bumped on every Publish and authoring root change, so the catalogs can tell what they show changed.
+    uint32 GetAuthoringRevision() const { return AuthoringRevision; }
+
+    // Bot: The authoring root's own stand-ins and their effect rules (RuleIndex is the index in
     // GetAuthoringStandIns): what the editor's catalogs show and edit.
     const TArray<FFXStandInAsset>& GetAuthoringStandIns() const { return AuthoringStandIns; }
     const TFFXEffectRules<FFFXFieldEffectEntry>& GetAuthoringFieldEffectRules() const { return AuthoringFieldEffectRules; }
@@ -64,6 +73,8 @@ private:
 #if WITH_EDITOR
     void GatherAuthoring();
 
+    FString AuthoringRoot = FFXModLoadOrder::ProjectRoot;
+    uint32 AuthoringRevision = 0;
     TArray<FFXStandInAsset> AuthoringStandIns;
     TFFXEffectRules<FFFXFieldEffectEntry> AuthoringFieldEffectRules;
     TFFXEffectRules<int32> AuthoringSpellRules;

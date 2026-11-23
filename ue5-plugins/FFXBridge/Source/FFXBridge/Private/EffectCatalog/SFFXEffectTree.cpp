@@ -4,6 +4,7 @@
 
 #include "EffectCatalog/FFXStandInMenu.h"
 #include "Engine/Engine.h"
+#include "Mods/SFFXAuthoringRootPicker.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 #include "Styling/AppStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -27,7 +28,7 @@ namespace
 
     ECheckBoxState EffectTreeCheckState(bool bChecked) { return bChecked ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; }
 
-    uint32 RuleRevision() { return UFFXReplacementSubsystem::Get().GetRevision(); }
+    uint32 RuleRevision() { return UFFXReplacementSubsystem::Get().GetAuthoringRevision(); }
 
     // Bot: The rows from a root down to the row with Id; an Id is its parent's Id, a slash, then its own part.
     bool PathTo(const TArray<FFFXEffectItemPtr>& Items, const FString& Id, TArray<FFFXEffectItemPtr>& Path)
@@ -114,7 +115,9 @@ namespace
                         .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
                         .Text_Lambda([Target]
                         {
-                            return Target->OwnRules().IsEmpty() ? Target->InheritedLabel() : FText::FromString(Target->Describe());
+                            const FString Own = Target->OwnRules().IsEmpty() ? Target->InheritedLabel().ToString() : Target->Describe();
+                            const FString InGame = Target->InGame();
+                            return FText::FromString(InGame.IsEmpty() ? Own : FString::Printf(TEXT("%s · %s"), *Own, *InGame));
                         })
                         .ColorAndOpacity_Lambda([Target] { return Target->OwnRules().IsEmpty() ? FSlateColor::UseSubduedForeground() : FSlateColor::UseForeground(); })
                 ]
@@ -143,6 +146,10 @@ void SFFXEffectTree::Construct(const FArguments& InArgs)
         + SVerticalBox::Slot().AutoHeight().Padding(4.0f)
         [
             SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 8.0f, 0.0f).VAlign(VAlign_Center)
+            [
+                SNew(SFFXAuthoringRootPicker)
+            ]
             + SHorizontalBox::Slot().FillWidth(1.0f)
             [
                 SAssignNew(SearchBox, SSearchBox)

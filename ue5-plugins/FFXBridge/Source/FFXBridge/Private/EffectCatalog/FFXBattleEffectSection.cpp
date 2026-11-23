@@ -55,6 +55,7 @@ namespace
 
     protected:
         virtual const TFFXEffectRules<int32>& Rules() const override { return UFFXReplacementSubsystem::Get().GetAuthoringBattleEffectRules(); }
+        virtual const TFFXEffectRules<int32>& PlayingRules() const override { return UFFXReplacementSubsystem::Get().GetBattleEffectRules(); }
 
     private:
         // Bot: e.g. "NS_FFXHitBurst, from chr/wep/w007's hit".

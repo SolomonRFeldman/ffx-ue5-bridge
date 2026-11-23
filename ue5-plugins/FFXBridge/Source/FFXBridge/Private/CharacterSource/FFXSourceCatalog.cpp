@@ -161,15 +161,28 @@ void FFXSourceCatalog::SetProfile(const FString& ModelPath, TSubclassOf<UFFXSkel
 void FFFXCatalogReplacements::Update()
 {
     const UFFXReplacementSubsystem& Subsystem = UFFXReplacementSubsystem::Get();
-    if (Revision.IsSet() && *Revision == Subsystem.GetRevision()) return;
+    if (Revision.IsSet() && *Revision == Subsystem.GetAuthoringRevision()) return;
 
-    Revision = Subsystem.GetRevision();
+    Revision = Subsystem.GetAuthoringRevision();
     States.Reset();
 
     for (const FFXStandInAsset& StandIn : Subsystem.GetAuthoringStandIns())
     {
         for (const FString& Model : StandIn.Summary.Claims.Models) States.FindOrAdd(Model).ReplacedBy.Add(StandIn.Class);
     }
+
+    ElsewhereByModel.Reset();
+    for (const FFFXActorStandIn& Playing : Subsystem.GetActorReplacements())
+    {
+        if (Subsystem.IsInAuthoringRoot(Playing.StandIn.ToSoftObjectPath())) continue;
+        ElsewhereByModel.FindOrAdd(Playing.Model).AddUnique(Playing.StandIn);
+    }
+}
+
+TConstArrayView<TSoftClassPtr<AActor>> FFFXCatalogReplacements::PlayingElsewhere(const FString& ModelPath) const
+{
+    const TArray<TSoftClassPtr<AActor>>* Elsewhere = ElsewhereByModel.Find(ModelPath);
+    return Elsewhere ? TConstArrayView<TSoftClassPtr<AActor>>(*Elsewhere) : TConstArrayView<TSoftClassPtr<AActor>>();
 }
 
 bool FFFXCatalogReplacements::IsReplacedBy(const FString& ModelPath, const TSoftClassPtr<AActor>& ReplacedBy) const

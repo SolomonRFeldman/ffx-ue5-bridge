@@ -16,12 +16,21 @@ public:
 
     static FString FilePath();
 
+    // Bot: Lowest priority first.
+    const TArray<FString>& GetMods() const { return Mods; }
+
+    // Bot: ProjectRoot, then each mod, lowest priority first.
+    TArray<FString> Roots() const;
+
     // Unset for a mod the player has not listed.
     TOptional<int32> PriorityOfPackage(const FString& PackageName) const;
 
     static FString MountRootOf(const FString& PackageName);
     static FString MountRootOf(const FSoftObjectPath& Path);
     static bool IsInRoot(const FSoftObjectPath& Path, const FString& Root);
+
+    // Bot: "Project" for ProjectRoot, else the mod's name.
+    static FString LabelOf(const FString& Root);
 
 private:
     TArray<FString> Mods;

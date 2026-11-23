@@ -5,7 +5,6 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
-#include "Mods/FFXModLoadOrder.h"
 
 UFFXReplacementSubsystem& UFFXReplacementSubsystem::Get()
 {
@@ -89,9 +88,22 @@ void UFFXReplacementSubsystem::PublishIfReplacementSource(const FAssetData& Asse
 
 #if WITH_EDITOR
 
+void UFFXReplacementSubsystem::SetAuthoringRoot(const FString& Root)
+{
+    if (Root.Equals(AuthoringRoot, ESearchCase::IgnoreCase)) return;
+
+    AuthoringRoot = Root;
+    GatherAuthoring();
+}
+
+bool UFFXReplacementSubsystem::IsInAuthoringRoot(const FSoftObjectPath& Path) const
+{
+    return FFXModLoadOrder::IsInRoot(Path, AuthoringRoot);
+}
+
 void UFFXReplacementSubsystem::GatherAuthoring()
 {
-    AuthoringStandIns = StandIns.FilterByPredicate([](const FFXStandInAsset& StandIn) { return FFXModLoadOrder::IsInRoot(StandIn.Class.ToSoftObjectPath(), FFXModLoadOrder::ProjectRoot); });
+    AuthoringStandIns = StandIns.FilterByPredicate([this](const FFXStandInAsset& StandIn) { return IsInAuthoringRoot(StandIn.Class.ToSoftObjectPath()); });
     AuthoringFieldEffectRules  = {};
     AuthoringSpellRules        = {};
     AuthoringBattleEffectRules = {};
@@ -101,6 +113,7 @@ void UFFXReplacementSubsystem::GatherAuthoring()
         FFXEffectRules::AddSpells(AuthoringSpellRules, AuthoringStandIns[Index], Index);
         FFXEffectRules::AddBattleEffects(AuthoringBattleEffectRules, AuthoringStandIns[Index], Index);
     }
+    ++AuthoringRevision;
 }
 
 #endif

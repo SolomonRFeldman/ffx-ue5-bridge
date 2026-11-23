@@ -4,6 +4,7 @@
 
 #if WITH_EDITOR
 
+#include "CharacterSource/FFXReplacedByMenu.h"
 #include "Replacement/FFXEffectRules.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
@@ -49,6 +50,9 @@ public:
     // Bot: What the row's own rules do. Only called when it has some.
     virtual FString Describe() const { return FFXEffectRule::Describe(OwnRules()); }
 
+    // Bot: What other roots' stand-ins play at the row (FFXReplacedByMenu::InGameNote); empty when none do.
+    virtual FString InGame() const { return FString(); }
+
     // Bot: What decides the row with no rule of its own.
     virtual FText InheritedLabel() const { return INVTEXT("FFX's effect"); }
 
@@ -56,7 +60,8 @@ public:
     virtual void SetStandIn(const TSoftClassPtr<AActor>& Class, bool bStandsIn) = 0;
 };
 
-// Bot: A row whose rules are its family's authoring rules listing any of its Keys. One and Many name a key in Describe.
+// Bot: A row whose rules are its family's authoring rules listing any of its Keys, beside the merged rules that play
+// there. One and Many name a key in Describe.
 template <typename KeyType>
 class TFFXKeyedStandInTarget : public IFFXStandInTarget
 {
@@ -72,8 +77,16 @@ public:
 
     virtual FString Describe() const override { return FFXEffectRule::DescribeAt(Rules(), TConstArrayView<KeyType>(Keys), One, Many); }
 
+    virtual FString InGame() const override
+    {
+        TArray<TSoftClassPtr<AActor>> Playing;
+        for (const FFFXEffectRule* Rule : PlayingRules().Listing(Keys)) Playing.AddUnique(Rule->StandIn);
+        return FFXReplacedByMenu::InGameNote(Playing);
+    }
+
 protected:
     virtual const TFFXEffectRules<KeyType>& Rules() const = 0;
+    virtual const TFFXEffectRules<KeyType>& PlayingRules() const = 0;
 
     TArray<KeyType> Keys;
 

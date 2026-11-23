@@ -7,6 +7,8 @@
 #include "Engine/Blueprint.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Misc/PackageName.h"
+#include "Mods/FFXModLoadOrder.h"
+#include "Replacement/FFXReplacementSubsystem.h"
 #include "StandIns/FFXStandInDiscovery.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -25,8 +27,8 @@ namespace
         return !Class.Get() && !FPackageName::DoesPackageExist(Class.ToSoftObjectPath().GetLongPackageName());
     }
 
-    // Bot: Every actor Blueprint under /Game by name, read from the asset registry so none loads.
-    TArray<FActorBlueprint> ActorBlueprints()
+    // Bot: Every actor Blueprint under /Root by name, read from the asset registry so none loads.
+    TArray<FActorBlueprint> ActorBlueprints(const FString& Root)
     {
         const IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 
@@ -36,7 +38,7 @@ namespace
         FARFilter Filter;
         Filter.ClassPaths.Add(UBlueprint::StaticClass()->GetClassPathName());
         Filter.bRecursiveClasses = true;
-        Filter.PackagePaths.Add(TEXT("/Game"));
+        Filter.PackagePaths.Add(*(TEXT("/") + Root));
         Filter.bRecursivePaths = true;
         TArray<FAssetData> Assets;
         Registry.GetAssets(Filter, Assets);
@@ -65,10 +67,25 @@ FString FFXReplacedByMenu::JoinNames(TConstArrayView<TSoftClassPtr<AActor>> Clas
     return FString::JoinBy(Classes, TEXT(" + "), [](const TSoftClassPtr<AActor>& Class) { return ClassName(Class); });
 }
 
+FString FFXReplacedByMenu::InGameNote(TConstArrayView<TSoftClassPtr<AActor>> Playing)
+{
+    TArray<FString> Names;
+    for (const TSoftClassPtr<AActor>& Class : Playing)
+    {
+        const FSoftObjectPath Path = Class.ToSoftObjectPath();
+        if (!UFFXReplacementSubsystem::Get().IsInAuthoringRoot(Path))
+        {
+            Names.AddUnique(FString::Printf(TEXT("%s (%s)"), *ClassName(Class), *FFXModLoadOrder::LabelOf(FFXModLoadOrder::MountRootOf(Path))));
+        }
+    }
+    return Names.IsEmpty() ? FString() : TEXT("in game: ") + FString::Join(Names, TEXT(" + "));
+}
+
 void FFXReplacedByMenu::AddChecklist(FMenuBuilder& Menu, TConstArrayView<TSoftClassPtr<AActor>> Picked, TFunction<bool(const TSoftClassPtr<AActor>&)> IsTicked,
                                      TFunction<void(const TSoftClassPtr<AActor>&, bool)> SetTicked)
 {
-    const TArray<FActorBlueprint> Blueprints = ActorBlueprints();
+    const FString& Root = UFFXReplacementSubsystem::Get().GetAuthoringRoot();
+    const TArray<FActorBlueprint> Blueprints = ActorBlueprints(Root);
 
     const auto AddToggle = [&Menu, &IsTicked, &SetTicked](const FText& Name, const TSoftClassPtr<AActor>& Class)
     {
@@ -86,8 +103,8 @@ void FFXReplacedByMenu::AddChecklist(FMenuBuilder& Menu, TConstArrayView<TSoftCl
         AddToggle(FText::FromString(IsMissing(Class) ? ClassName(Class) + TEXT(" (missing)") : ClassName(Class)), Class);
     }
 
-    Menu.BeginSection(NAME_None, INVTEXT("Project Blueprints"));
-    if (Blueprints.IsEmpty()) Menu.AddWidget(SNew(STextBlock).Text(INVTEXT("No actor Blueprints in /Game.")), FText::GetEmpty());
+    Menu.BeginSection(NAME_None, FText::FromString(FString::Printf(TEXT("%s Blueprints"), *FFXModLoadOrder::LabelOf(Root))));
+    if (Blueprints.IsEmpty()) Menu.AddWidget(SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("No actor Blueprints in /%s."), *Root))), FText::GetEmpty());
     for (const FActorBlueprint& Blueprint : Blueprints) AddToggle(Blueprint.Name, Blueprint.Class);
     Menu.EndSection();
 }
@@ -105,7 +122,9 @@ TSharedRef<SWidget> FFXReplacedByMenu::Make(const FString& ModelPath, TSharedRef
 FText FFXReplacedByMenu::Label(const FString& ModelPath, const FFFXCatalogReplacements& Replacements)
 {
     const FFFXCatalogReplacements::FState* State = Replacements.Find(ModelPath);
-    return State ? FText::FromString(JoinNames(State->ReplacedBy)) : INVTEXT("FFX's actor");
+    const FString Own = State ? JoinNames(State->ReplacedBy) : FString(TEXT("FFX's actor"));
+    const FString InGame = InGameNote(Replacements.PlayingElsewhere(ModelPath));
+    return FText::FromString(InGame.IsEmpty() ? Own : FString::Printf(TEXT("%s · %s"), *Own, *InGame));
 }
 
 #endif

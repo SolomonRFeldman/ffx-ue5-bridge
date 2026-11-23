@@ -34,6 +34,7 @@ namespace
 
     protected:
         virtual const TFFXEffectRules<int32>& Rules() const override { return UFFXReplacementSubsystem::Get().GetAuthoringSpellRules(); }
+        virtual const TFFXEffectRules<int32>& PlayingRules() const override { return UFFXReplacementSubsystem::Get().GetSpellRules(); }
 
     private:
         int32 MagicId;

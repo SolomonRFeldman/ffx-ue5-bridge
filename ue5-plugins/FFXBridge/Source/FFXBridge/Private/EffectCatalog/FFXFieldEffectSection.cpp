@@ -37,6 +37,7 @@ namespace
 
     protected:
         virtual const TFFXEffectRules<FFFXFieldEffectEntry>& Rules() const override { return UFFXReplacementSubsystem::Get().GetAuthoringFieldEffectRules(); }
+        virtual const TFFXEffectRules<FFFXFieldEffectEntry>& PlayingRules() const override { return UFFXReplacementSubsystem::Get().GetFieldEffectRules(); }
     };
 
     // Bot: Where a level's rows sit: "map/bsil/bsil05" is Rooms > bsil > bsil05, "btlmap/bsil/bsil05_a" Battle maps > bsil > bsil05_a.

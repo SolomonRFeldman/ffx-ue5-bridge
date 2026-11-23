@@ -11,6 +11,7 @@
 #include "ContentBrowserModule.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "IContentBrowserSingleton.h"
+#include "Mods/SFFXAuthoringRootPicker.h"
 #include "Styling/AppStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
@@ -163,6 +164,10 @@ void SFFXSourceCatalog::Construct(const FArguments& InArgs)
         + SVerticalBox::Slot().AutoHeight().Padding(4.0f)
         [
             SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 8.0f, 0.0f).VAlign(VAlign_Center)
+            [
+                SNew(SFFXAuthoringRootPicker)
+            ]
             + SHorizontalBox::Slot().FillWidth(1.0f)
             [
                 SNew(SSearchBox)

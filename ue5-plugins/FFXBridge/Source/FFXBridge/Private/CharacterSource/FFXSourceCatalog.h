@@ -47,11 +47,12 @@ namespace FFXSourceCatalog
     void SetProfile(const FString& ModelPath, TSubclassOf<UFFXSkeletonProfile> Profile);
 }
 
-// Bot: Each model's stand-ins in the project, re-read when the stand-ins are republished.
+// Bot: Each model's replacing stand-ins in the authoring root, and those of other roots that play, re-read when the
+// stand-ins are republished.
 class FFFXCatalogReplacements
 {
 public:
-    // Bot: The project's stand-ins listing the model, replacing or adding.
+    // Bot: The authoring root's stand-ins listing the model, replacing or adding.
     struct FState
     {
         TArray<TSoftClassPtr<AActor>> ReplacedBy;
@@ -60,6 +61,8 @@ public:
     void Update();
     const FState* Find(const FString& ModelPath) const { return States.Find(ModelPath); }
 
+    // Bot: The Blueprints of other roots that replace the model in game; empty when the authoring root's own do.
+    TConstArrayView<TSoftClassPtr<AActor>> PlayingElsewhere(const FString& ModelPath) const;
     bool HasStandIns(const FString& ModelPath) const { return States.Contains(ModelPath); }
     int32 NumWithStandIns() const { return States.Num(); }
 
@@ -74,6 +77,7 @@ public:
 
 private:
     TMap<FString, FState> States;
+    TMap<FString, TArray<TSoftClassPtr<AActor>>> ElsewhereByModel;
     TOptional<uint32> Revision;
 };
 
