@@ -23,9 +23,35 @@ if (-not (Test-Path $descriptor)) { throw "no mod at $descriptor" }
 $logs = Join-Path $modDir "Saved"
 New-Item -ItemType Directory -Force $logs | Out-Null
 
+# Bot: Mods are off by default, so every editor run and the cook enable this one; the plugin manager enables the mods
+# it depends on with it.
+$enableMod = "-EnablePlugins=$Mod"
+
+function Get-ModDependencies([string] $name, [System.Collections.Generic.HashSet[string]] $found) {
+    $uplugin = Get-Content (Join-Path $modsDir "$name\$name.uplugin") -Raw | ConvertFrom-Json
+    foreach ($dependency in @($uplugin.Plugins | ForEach-Object Name)) {
+        if ((Test-Path (Join-Path $modsDir "$dependency\$dependency.uplugin")) -and $found.Add($dependency)) {
+            Get-ModDependencies $dependency $found
+        }
+    }
+}
+
+$dependencies = [System.Collections.Generic.HashSet[string]]::new()
+Get-ModDependencies $Mod $dependencies
+
+# Bot: The project's own builds leave disabled mods' modules out, so a mod with code (or building on one) gets its
+# modules built here before the editor loads them.
+$modsWithCode = @(@($Mod) + @($dependencies) | Where-Object { Test-Path (Join-Path $modsDir "$_\Source") })
+if ($modsWithCode) {
+    $buildLog = Join-Path $logs "build.log"
+    & "$Engine\Engine\Build\BatchFiles\Build.bat" "${projectName}Editor" Win64 Development "-Project=$Project" "-EnablePlugin=$Mod" `
+        -WaitMutex *> $buildLog
+    if ($LASTEXITCODE -ne 0) { throw "building $($modsWithCode -join ', ') failed ($LASTEXITCODE); see $buildLog" }
+}
+
 function Invoke-EditorPython([string] $script, [string] $log, [string] $rendering) {
     # Bot: The engine reads "\u" in a command-line path as an escape, so the script path goes with forward slashes.
-    & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -run=pythonscript "-script=$($script -replace '\\', '/')" `
+    & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project $enableMod -run=pythonscript "-script=$($script -replace '\\', '/')" `
         -unattended -nosplash $rendering -stdout *> $log
     # Bot: The editor's exit code also counts unrelated startup errors (e.g. a plugin's port held by an open editor).
     if (-not (Select-String -Path $log -Pattern "LogPythonScriptCommandlet: Display: Python script executed successfully" -Quiet)) {
@@ -54,7 +80,7 @@ if ($Generate) {
     foreach ($level in $partitioned) {
         $package = "/$Mod/" + ($level.FullName.Substring($content.Length + 1) -replace '\.umap$', '' -replace '\\', '/')
         $builderLog = Join-Path $logs "mesh_partition_$($level.BaseName).log"
-        & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project $package -run=WorldPartitionBuilderCommandlet `
+        & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project $package $enableMod -run=WorldPartitionBuilderCommandlet `
             -Builder=WorldPartitionMeshPartitionBuilder -SCCProvider=None -AllowCommandletRendering -unattended -nosplash -stdout *> $builderLog
         if (-not (Select-String -Path $builderLog -Pattern "LogInit: Display: Success - 0 error\(s\)" -Quiet)) {
             throw "Mesh Partition build of $package failed; see $builderLog"
@@ -63,35 +89,33 @@ if ($Generate) {
 }
 
 $log = Join-Path $logs "cook-$Release.log"
-function Get-ModDependencies([string] $name, [System.Collections.Generic.HashSet[string]] $found) {
-    $uplugin = Get-Content (Join-Path $modsDir "$name\$name.uplugin") -Raw | ConvertFrom-Json
-    foreach ($dependency in @($uplugin.Plugins | ForEach-Object Name)) {
-        if ((Test-Path (Join-Path $modsDir "$dependency\$dependency.uplugin")) -and $found.Add($dependency)) {
-            Get-ModDependencies $dependency $found
-        }
-    }
-}
 
 # Bot: Mods this one builds on ship their own content, so the cook treats their packages as already released instead
 # of copying them into this mod's pak. The list file lives in TEMP because its path can't hold spaces.
-$dependencies = [System.Collections.Generic.HashSet[string]]::new()
-Get-ModDependencies $Mod $dependencies
-$cookerOptions = @()
+$cookerOptions = @($enableMod)
 if ($dependencies.Count) {
     $dependencyAssets = Join-Path $env:TEMP "ffx-mod-$Mod-dependency-assets.txt"
     @($dependencies | ForEach-Object { Get-ChildItem -Recurse -File (Join-Path $modsDir "$_\Content") -Include *.uasset, *.umap } |
         ForEach-Object FullName) | Set-Content $dependencyAssets
-    $cookerOptions += "-additionalcookeroptions=-ExtraReleaseVersionAssets=$dependencyAssets"
+    $cookerOptions += "-ExtraReleaseVersionAssets=$dependencyAssets"
     Write-Host "Building on: $($dependencies -join ', ')"
 }
 
 & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -platform=Win64 -clientconfig=Development `
-    -cook -stage -pak "-DLCName=$descriptor" "-BasedOnReleaseVersion=$Release" -DLCIncludeEngineContent @cookerOptions `
-    -nocompileeditor -skipbuild -nop4 -utf8output -unattended *> $log
+    -cook -stage -pak "-DLCName=$descriptor" "-BasedOnReleaseVersion=$Release" -DLCIncludeEngineContent `
+    "-additionalcookeroptions=$($cookerOptions -join ' ')" -nocompileeditor -skipbuild -nop4 -utf8output -unattended *> $log
 if ($LASTEXITCODE -ne 0) { throw "mod cook failed ($LASTEXITCODE); see $log" }
 
 $staged = Join-Path $modDir "Saved\StagedBuilds\Windows\$projectName\Mods\$Mod"
 if (-not (Test-Path $staged)) { throw "no staged mod at $staged; see $log" }
+
+# Bot: Off by default is for the project's Mods folder; in the packaged game an installed mod mounts, and the player's
+# loadorder decides whether it applies.
+$stagedDescriptor = Join-Path $staged "$Mod.uplugin"
+$stagedText = Get-Content $stagedDescriptor -Raw
+$enabledText = $stagedText -replace '("EnabledByDefault"\s*:\s*)false', '${1}true'
+if ($enabledText -eq $stagedText) { throw "$stagedDescriptor has no `"EnabledByDefault`": false to turn on" }
+Set-Content $stagedDescriptor $enabledText -NoNewline
 Write-Host "Staged $Mod for release $Release at $staged"
 
 if ($InstallTo) {
