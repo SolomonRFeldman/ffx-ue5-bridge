@@ -1,205 +1,105 @@
 #include "Replacement/FFXReplacementSubsystem.h"
 
-#include "Replacement/FFXReplacementMap.h"
-
-#if WITH_EDITOR
 #include "AssetRegistry/AssetRegistryModule.h"
-#include "Misc/PackageName.h"
-#include "UObject/Package.h"
-#include "UObject/SavePackage.h"
-#endif
+#include "Engine/Blueprint.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Levels/FFXRoomLevelDiscovery.h"
+#include "Mods/FFXModLoadOrder.h"
 
-namespace
+UFFXReplacementSubsystem& UFFXReplacementSubsystem::Get()
 {
-    const TCHAR* MapPackagePath = TEXT("/Game/FFX/ReplacementMap");
-    const TCHAR* MapObjectPath  = TEXT("/Game/FFX/ReplacementMap.ReplacementMap");
+    return *GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>();
 }
 
 void UFFXReplacementSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+
+    IAssetRegistry& Registry = IAssetRegistry::GetChecked();
+    Registry.WaitForPremadeAssetRegistry();
+    Registry.OnFilesLoaded().AddUObject(this, &UFFXReplacementSubsystem::Publish);
+    Registry.OnAssetAdded().AddUObject(this, &UFFXReplacementSubsystem::PublishIfReplacementSource);
+    Registry.OnAssetRemoved().AddUObject(this, &UFFXReplacementSubsystem::PublishIfReplacementSource);
+    Registry.OnAssetUpdated().AddUObject(this, &UFFXReplacementSubsystem::PublishIfReplacementSource);
+
     Publish();
 }
 
-UFFXReplacementMap* UFFXReplacementSubsystem::GetMap()
+void UFFXReplacementSubsystem::Deinitialize()
 {
-    if (!Map)
+    if (IAssetRegistry* Registry = IAssetRegistry::Get())
     {
-        Map = LoadObject<UFFXReplacementMap>(nullptr, MapObjectPath);
+        Registry->OnFilesLoaded().RemoveAll(this);
+        Registry->OnAssetAdded().RemoveAll(this);
+        Registry->OnAssetRemoved().RemoveAll(this);
+        Registry->OnAssetUpdated().RemoveAll(this);
     }
-    return Map;
+    Super::Deinitialize();
 }
 
 void UFFXReplacementSubsystem::Publish()
 {
-    TArray<TPair<FString, FString>> Union;
+    StandIns = Discovery.Gather();
+    Effective = FFXEffectiveReplacements::Merge(StandIns, FFXRoomLevelDiscovery::FindAll());
+
+    PublishedSummaries.Reset();
+    CheckedStandIns.Reset();
+    for (const FFXStandInAsset& StandIn : StandIns) PublishedSummaries.Add(StandIn.Class.ToSoftObjectPath(), StandIn.Summary);
+
+    TArray<FSoftObjectPath> StandInClasses = Effective.FieldEffectRules.SpawnedClasses();
+    for (const FSoftObjectPath& Class : Effective.SpellRules.SpawnedClasses()) StandInClasses.AddUnique(Class);
+    for (const FSoftObjectPath& Class : Effective.BattleEffectRules.SpawnedClasses()) StandInClasses.AddUnique(Class);
+    StandInPreloader.Preload(StandInClasses);
+
     TMap<FString, TArray<uint16>> FieldEffectEntriesByLevel;
-    FieldEffectRules  = {};
-    SpellRules        = {};
-    BattleEffectRules = {};
-
-    if (const UFFXReplacementMap* Current = GetMap())
-    {
-        for (const FFFXReplacement& Replacement : Current->Replacements)
-        {
-            for (const FString& ShapeName : Replacement.ShapeNames)
-            {
-                Union.AddUnique(TPair<FString, FString>(Replacement.LevelName, ShapeName));
-            }
-        }
-
-        // Bot: An empty shape name tells the mod to match every shape in the model.
-        for (const FFFXActorReplacement& Replacement : Current->ActorReplacements)
-        {
-            if (Replacement.bEnabled) Union.AddUnique(TPair<FString, FString>(Replacement.Model, FString()));
-        }
-
-        FieldEffectRules  = FFXEffectRules::FieldEffects(*Current);
-        SpellRules        = FFXEffectRules::Spells(*Current);
-        BattleEffectRules = FFXEffectRules::BattleEffects(*Current);
-        for (const TArray<FString>* Problems : { &FieldEffectRules.Problems, &SpellRules.Problems, &BattleEffectRules.Problems })
-        {
-            for (const FString& Problem : *Problems) UE_LOG(LogTemp, Error, TEXT("FFXBridge: [replacement] %s"), *Problem);
-        }
-    }
-
-    for (const FFFXFieldEffectEntry& Entry : FieldEffectRules.EnabledKeys())
+    for (const FFFXFieldEffectEntry& Entry : Effective.FieldEffectRules.HiddenKeys())
     {
         FieldEffectEntriesByLevel.FindOrAdd(Entry.LevelName).Add(static_cast<uint16>(Entry.Entry));
     }
-    Channel.Publish(Union, FieldEffectEntriesByLevel, SpellRules.EnabledKeys(), BattleEffectRules.EnabledKeys());
+    Channel.Publish(Effective.Suppression, FieldEffectEntriesByLevel, Effective.SpellRules.HiddenKeys(), Effective.BattleEffectRules.HiddenKeys());
     ++Revision;
+
+#if WITH_EDITOR
+    GatherAuthoring();
+#endif
+}
+
+void UFFXReplacementSubsystem::CheckLoadedStandIn(const UClass& Loaded)
+{
+    const FSoftObjectPath Path(&Loaded);
+    if (CheckedStandIns.Contains(Path)) return;
+    CheckedStandIns.Add(Path);
+
+    const FFXStandInSummary* Published = PublishedSummaries.Find(Path);
+    if (Published && FFXStandInSummary::Of(Loaded) == *Published) return;
+
+    UE_LOG(LogTemp, Error, TEXT("FFXBridge: [stand-ins] %s stands in for something other than it was saved with; save it"), *Path.ToString());
+}
+
+void UFFXReplacementSubsystem::PublishIfReplacementSource(const FAssetData& Asset)
+{
+    if (IAssetRegistry::GetChecked().IsLoadingAssets()) return;
+
+    const bool bStandIn = Asset.FindTag(FFXStandInSummary::Tag) || Asset.IsInstanceOf(UBlueprint::StaticClass());
+    const bool bRoomLevel = Asset.AssetClassPath == UWorld::StaticClass()->GetClassPathName()
+        && FFXRoomLevelDiscovery::IsRoomLevel(Asset.PackageName.ToString());
+    if (bStandIn || bRoomLevel) Publish();
 }
 
 #if WITH_EDITOR
 
-bool UFFXReplacementSubsystem::AddToReplacement(
-    const FString& Name, const FString& LevelName,
-    const TArray<FString>& ShapeNames, const TArray<FSoftObjectPath>& ReplacedBy)
+void UFFXReplacementSubsystem::GatherAuthoring()
 {
-    UFFXReplacementMap* Target = GetOrCreateMap();
-    if (!Target) return false;
-
-    // Bot: A replacement's identity is (level, name) - every room may have its own "Skybox". A
-    // selection of placed art alone carries no level, so it names a group by Name across rooms
-    // and must be unambiguous.
-    TArray<FFFXReplacement*> Candidates;
-    for (FFFXReplacement& Candidate : Target->Replacements)
+    AuthoringStandIns = StandIns.FilterByPredicate([](const FFXStandInAsset& StandIn) { return FFXModLoadOrder::IsInRoot(StandIn.Class.ToSoftObjectPath(), FFXModLoadOrder::ProjectRoot); });
+    AuthoringFieldEffectRules  = {};
+    AuthoringSpellRules        = {};
+    AuthoringBattleEffectRules = {};
+    for (int32 Index = 0; Index < AuthoringStandIns.Num(); ++Index)
     {
-        if (Candidate.Name != Name) continue;
-        if (LevelName.IsEmpty() || Candidate.LevelName == LevelName) Candidates.Add(&Candidate);
-    }
-
-    if (LevelName.IsEmpty() && Candidates.Num() > 1)
-    {
-        UE_LOG(LogTemp, Warning,
-               TEXT("FFXBridge: [replacement] '%s' exists in %d rooms; select a proxy to say which."),
-               *Name, Candidates.Num());
-        return false;
-    }
-
-    FFFXReplacement* Replacement = Candidates.IsEmpty() ? nullptr : Candidates[0];
-
-    if (!Replacement)
-    {
-        Replacement = &Target->Replacements.AddDefaulted_GetRef();
-        Replacement->Name = Name;
-        Replacement->LevelName = LevelName;
-    }
-
-    for (const FString& ShapeName : ShapeNames)
-    {
-        Replacement->ShapeNames.AddUnique(ShapeName);
-    }
-    for (const FSoftObjectPath& Actor : ReplacedBy)
-    {
-        Replacement->ReplacedBy.AddUnique(Actor);
-    }
-
-    SaveMap();
-    Publish();
-    return true;
-}
-
-void UFFXReplacementSubsystem::RemoveShapes(const FString& LevelName, const TArray<FString>& ShapeNames)
-{
-    UFFXReplacementMap* Target = GetMap();
-    if (!Target) return;
-
-    bool bChanged = false;
-    for (FFFXReplacement& Replacement : Target->Replacements)
-    {
-        if (Replacement.LevelName != LevelName) continue;
-
-        bChanged |= Replacement.ShapeNames.RemoveAll(
-            [&ShapeNames](const FString& ShapeName) { return ShapeNames.Contains(ShapeName); }) > 0;
-    }
-
-    if (!bChanged) return;
-
-    Target->Replacements.RemoveAll(
-        [](const FFFXReplacement& Replacement) { return Replacement.ShapeNames.IsEmpty(); });
-
-    SaveMap();
-    Publish();
-}
-
-TArray<FString> UFFXReplacementSubsystem::ReplacementNames(const FString& LevelName)
-{
-    TArray<FString> Names;
-    if (const UFFXReplacementMap* Current = GetMap())
-    {
-        for (const FFFXReplacement& Replacement : Current->Replacements)
-        {
-            if (LevelName.IsEmpty() || Replacement.LevelName == LevelName)
-            {
-                Names.Add(Replacement.Name);
-            }
-        }
-    }
-    return Names;
-}
-
-void UFFXReplacementSubsystem::EditMap(TFunctionRef<bool(UFFXReplacementMap&)> Edit)
-{
-    // Bot: With no map yet, the edit runs on a scratch map first, so one that changes nothing creates no asset.
-    if (!GetMap() && !Edit(*NewObject<UFFXReplacementMap>())) return;
-
-    UFFXReplacementMap* Target = GetOrCreateMap();
-    if (!Target || !Edit(*Target)) return;
-
-    SaveMap();
-    Publish();
-}
-
-UFFXReplacementMap* UFFXReplacementSubsystem::GetOrCreateMap()
-{
-    if (UFFXReplacementMap* Existing = GetMap()) return Existing;
-
-    UPackage* Package = CreatePackage(MapPackagePath);
-    Map = NewObject<UFFXReplacementMap>(Package, TEXT("ReplacementMap"), RF_Public | RF_Standalone);
-    FAssetRegistryModule::AssetCreated(Map);
-    SaveMap();
-    return Map;
-}
-
-void UFFXReplacementSubsystem::SaveMap()
-{
-    if (!Map) return;
-
-    UPackage* Package = Map->GetOutermost();
-    Package->MarkPackageDirty();
-
-    const FString FileName =
-        FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
-
-    FSavePackageArgs SaveArgs;
-    SaveArgs.TopLevelFlags = RF_Public | RF_Standalone;
-    if (!UPackage::SavePackage(Package, Map, *FileName, SaveArgs))
-    {
-        UE_LOG(LogTemp, Warning,
-               TEXT("FFXBridge: [replacement] save failed for %s (entries still applied this session)"),
-               *Package->GetName());
+        FFXEffectRules::AddFieldEffects(AuthoringFieldEffectRules, AuthoringStandIns[Index], Index);
+        FFXEffectRules::AddSpells(AuthoringSpellRules, AuthoringStandIns[Index], Index);
+        FFXEffectRules::AddBattleEffects(AuthoringBattleEffectRules, AuthoringStandIns[Index], Index);
     }
 }
 

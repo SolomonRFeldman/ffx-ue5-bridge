@@ -1,0 +1,52 @@
+#include "Mods/FFXModLoadOrder.h"
+
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "UObject/SoftObjectPath.h"
+
+FFXModLoadOrder FFXModLoadOrder::Read()
+{
+    FFXModLoadOrder LoadOrder;
+
+    TArray<FString> Lines;
+    FFileHelper::LoadFileToStringArray(Lines, *FilePath());
+    for (FString& Line : Lines)
+    {
+        Line.TrimStartAndEndInline();
+        if (!Line.IsEmpty()) LoadOrder.Mods.Add(Line);
+    }
+    return LoadOrder;
+}
+
+FString FFXModLoadOrder::FilePath()
+{
+    return FPaths::Combine(FPaths::ProjectModsDir(), TEXT("loadorder"));
+}
+
+TOptional<int32> FFXModLoadOrder::PriorityOfPackage(const FString& PackageName) const
+{
+    const FString Root = MountRootOf(PackageName);
+    if (Root.Equals(ProjectRoot, ESearchCase::IgnoreCase)) return ProjectPriority;
+
+    const int32 Index = Mods.IndexOfByPredicate([&Root](const FString& Mod) { return Mod.Equals(Root, ESearchCase::IgnoreCase); });
+    if (Index == INDEX_NONE) return {};
+    return ProjectPriority + 1 + Index;
+}
+
+FString FFXModLoadOrder::MountRootOf(const FString& PackageName)
+{
+    FString Root = PackageName.RightChop(1);
+    int32 Slash = INDEX_NONE;
+    if (Root.FindChar(TEXT('/'), Slash)) Root.LeftInline(Slash);
+    return Root;
+}
+
+FString FFXModLoadOrder::MountRootOf(const FSoftObjectPath& Path)
+{
+    return MountRootOf(Path.GetLongPackageName());
+}
+
+bool FFXModLoadOrder::IsInRoot(const FSoftObjectPath& Path, const FString& Root)
+{
+    return MountRootOf(Path).Equals(Root, ESearchCase::IgnoreCase);
+}

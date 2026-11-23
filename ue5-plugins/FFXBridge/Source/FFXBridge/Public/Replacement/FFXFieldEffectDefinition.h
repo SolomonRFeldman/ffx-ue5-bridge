@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 // Bot: A field effect definition key's text form: 16 lowercase hex digits, as the FFX Proxies import
-// labels it and the ReplacementMap stores it.
+// labels it.
 namespace FFXFieldEffectDefinition
 {
     inline FString ToText(uint64 Definition)

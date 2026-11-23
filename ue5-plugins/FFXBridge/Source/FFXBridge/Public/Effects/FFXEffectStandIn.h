@@ -9,10 +9,9 @@ class UFFXEffectRegistry;
 struct FFFXEffectHandle;
 class UWorld;
 
-// Bot: What a replacement rule spawns in place of an FFX effect.
+// Bot: What a stand-in's rule spawns for an FFX effect.
 struct FFXBRIDGE_API FFFXEffectStandInSource
 {
-    FString Name;
     TSoftClassPtr<AActor> ReplacedBy;
 
     bool SpawnsAnything() const { return !ReplacedBy.IsNull(); }

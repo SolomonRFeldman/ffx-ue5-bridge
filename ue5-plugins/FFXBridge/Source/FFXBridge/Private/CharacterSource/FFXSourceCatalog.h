@@ -47,27 +47,25 @@ namespace FFXSourceCatalog
     void SetProfile(const FString& ModelPath, TSubclassOf<UFFXSkeletonProfile> Profile);
 }
 
-// Bot: Each model's actor replacements in the ReplacementMap, re-read when the map is republished.
+// Bot: Each model's stand-ins in the project, re-read when the stand-ins are republished.
 class FFFXCatalogReplacements
 {
 public:
-    // Bot: One ReplacedBy per actor replacement of the model; null ones hide it with nothing spawned.
-    // bEnabled when any of them is on.
+    // Bot: The project's stand-ins listing the model, replacing or adding.
     struct FState
     {
         TArray<TSoftClassPtr<AActor>> ReplacedBy;
-        bool bEnabled = false;
     };
 
     void Update();
     const FState* Find(const FString& ModelPath) const { return States.Find(ModelPath); }
-    bool IsEnabled(const FString& ModelPath) const;
-    int32 NumEnabled() const;
 
-    // Bot: The ReplacementMap revision States were read at; changes with every republish.
+    bool HasStandIns(const FString& ModelPath) const { return States.Contains(ModelPath); }
+    int32 NumWithStandIns() const { return States.Num(); }
+
+    // Bot: The stand-in revision States were read at; changes with every republish.
     uint32 GetRevision() const { return Revision.Get(0); }
 
-    void SetEnabled(const FString& ModelPath, bool bEnabled);
     bool IsReplacedBy(const FString& ModelPath, const TSoftClassPtr<AActor>& ReplacedBy) const;
 
     // Bot: Whether any of the model's ReplacedBy paths contains Text, deleted Blueprints included.

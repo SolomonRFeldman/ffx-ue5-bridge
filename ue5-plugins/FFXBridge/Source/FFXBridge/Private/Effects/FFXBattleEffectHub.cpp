@@ -74,9 +74,9 @@ void UFFXBattleEffectHub::Follow(UFFXEffectRegistry& Registry, const FFFXBattleE
 
 TArray<const FFFXEffectRule*> UFFXBattleEffectHub::RulesFor(const FFFXBattleEffect& Effect)
 {
-    const TFFXEffectRules<int32>& Rules = GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->GetBattleEffectRules();
+    const TFFXEffectRules<int32>& Rules = UFFXReplacementSubsystem::Get().GetBattleEffectRules();
     TArray<const FFFXEffectRule*> Covering = Rules.Listing(FFXBattleEffectKey::RuleKeysOf(Effect.Source, Effect.Role, Effect.EffNo));
-    Covering.RemoveAll([](const FFFXEffectRule* Rule) { return !Rule->Spawns(); });
+    Covering.RemoveAll([](const FFFXEffectRule* Rule) { return !Rule->SpawnsAnything(); });
     return Covering;
 }
 

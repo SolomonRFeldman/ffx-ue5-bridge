@@ -3,11 +3,11 @@
 #if WITH_EDITOR
 
 #include "AssetRegistry/AssetRegistryModule.h"
-#include "Blueprint/BlueprintSupport.h"
 #include "CharacterSource/FFXSourceCatalog.h"
 #include "Engine/Blueprint.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Misc/PackageName.h"
+#include "StandIns/FFXStandInDiscovery.h"
 #include "Widgets/Text/STextBlock.h"
 
 namespace
@@ -44,9 +44,9 @@ namespace
         TArray<FActorBlueprint> Blueprints;
         for (const FAssetData& Asset : Assets)
         {
-            const FTopLevelAssetPath GeneratedClass(FPackageName::ExportTextPathToObjectPath(Asset.GetTagValueRef<FString>(FBlueprintTags::GeneratedClassPath)));
-            if (!GeneratedClass.IsValid() || !ActorClasses.Contains(GeneratedClass)) continue;
-            Blueprints.Add({ FText::FromName(Asset.AssetName), TSoftClassPtr<AActor>(FSoftObjectPath(GeneratedClass)) });
+            const FSoftObjectPath GeneratedClass = FFXStandInDiscovery::GeneratedClassOf(Asset);
+            if (!GeneratedClass.IsValid() || !ActorClasses.Contains(GeneratedClass.GetAssetPath())) continue;
+            Blueprints.Add({ FText::FromName(Asset.AssetName), TSoftClassPtr<AActor>(GeneratedClass) });
         }
         Blueprints.Sort([](const FActorBlueprint& A, const FActorBlueprint& B) { return A.Name.CompareTo(B.Name) < 0; });
         return Blueprints;
@@ -68,24 +68,28 @@ FString FFXReplacedByMenu::JoinNames(TConstArrayView<TSoftClassPtr<AActor>> Clas
 void FFXReplacedByMenu::AddChecklist(FMenuBuilder& Menu, TConstArrayView<TSoftClassPtr<AActor>> Picked, TFunction<bool(const TSoftClassPtr<AActor>&)> IsTicked,
                                      TFunction<void(const TSoftClassPtr<AActor>&, bool)> SetTicked)
 {
-    TArray<FActorBlueprint> Blueprints = ActorBlueprints();
-    for (const TSoftClassPtr<AActor>& Class : Picked)
-    {
-        const bool bListed = Blueprints.ContainsByPredicate([&Class](const FActorBlueprint& Listed) { return Listed.Class == Class; });
-        if (Class.IsNull() || bListed) continue;
-        Blueprints.Insert({ FText::FromString(IsMissing(Class) ? ClassName(Class) + TEXT(" (missing)") : ClassName(Class)), Class }, 0);
-    }
-    if (Blueprints.IsEmpty()) Menu.AddWidget(SNew(STextBlock).Text(INVTEXT("No actor Blueprints in /Game.")), FText::GetEmpty());
+    const TArray<FActorBlueprint> Blueprints = ActorBlueprints();
 
-    for (const FActorBlueprint& Blueprint : Blueprints)
+    const auto AddToggle = [&Menu, &IsTicked, &SetTicked](const FText& Name, const TSoftClassPtr<AActor>& Class)
     {
-        const TSoftClassPtr<AActor> Class = Blueprint.Class;
-        Menu.AddMenuEntry(Blueprint.Name, FText::FromString(Class.ToString()), FSlateIcon(),
+        Menu.AddMenuEntry(Name, FText::FromString(Class.ToString()), FSlateIcon(),
                           FUIAction(FExecuteAction::CreateLambda([IsTicked, SetTicked, Class] { SetTicked(Class, !IsTicked(Class)); }),
                                     FCanExecuteAction(),
                                     FIsActionChecked::CreateLambda([IsTicked, Class] { return IsTicked(Class); })),
                           NAME_None, EUserInterfaceActionType::ToggleButton);
+    };
+
+    for (const TSoftClassPtr<AActor>& Class : Picked)
+    {
+        const bool bListed = Blueprints.ContainsByPredicate([&Class](const FActorBlueprint& Listed) { return Listed.Class == Class; });
+        if (bListed) continue;
+        AddToggle(FText::FromString(IsMissing(Class) ? ClassName(Class) + TEXT(" (missing)") : ClassName(Class)), Class);
     }
+
+    Menu.BeginSection(NAME_None, INVTEXT("Project Blueprints"));
+    if (Blueprints.IsEmpty()) Menu.AddWidget(SNew(STextBlock).Text(INVTEXT("No actor Blueprints in /Game.")), FText::GetEmpty());
+    for (const FActorBlueprint& Blueprint : Blueprints) AddToggle(Blueprint.Name, Blueprint.Class);
+    Menu.EndSection();
 }
 
 TSharedRef<SWidget> FFXReplacedByMenu::Make(const FString& ModelPath, TSharedRef<FFFXCatalogReplacements> Replacements)
@@ -101,10 +105,7 @@ TSharedRef<SWidget> FFXReplacedByMenu::Make(const FString& ModelPath, TSharedRef
 FText FFXReplacedByMenu::Label(const FString& ModelPath, const FFFXCatalogReplacements& Replacements)
 {
     const FFFXCatalogReplacements::FState* State = Replacements.Find(ModelPath);
-    const TArray<TSoftClassPtr<AActor>> Classes = State
-        ? State->ReplacedBy.FilterByPredicate([](const TSoftClassPtr<AActor>& Class) { return !Class.IsNull(); })
-        : TArray<TSoftClassPtr<AActor>>();
-    return Classes.IsEmpty() ? INVTEXT("None") : FText::FromString(JoinNames(Classes));
+    return State ? FText::FromString(JoinNames(State->ReplacedBy)) : INVTEXT("FFX's actor");
 }
 
 #endif

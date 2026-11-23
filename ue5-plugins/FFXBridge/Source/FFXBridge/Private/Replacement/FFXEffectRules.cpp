@@ -1,84 +1,63 @@
 #include "Replacement/FFXEffectRules.h"
 
 #include "Effects/FFXBattleEffectKey.h"
+#include "StandIns/FFXStandInDiscovery.h"
 
 namespace
 {
-    template <typename TReplacement>
-    FFFXEffectRule RuleOf(const TReplacement& Replacement, int32 RuleIndex)
+    FFFXEffectRule RuleOf(const FFXStandInAsset& StandIn, int32 RuleIndex)
     {
         FFFXEffectRule Rule;
-        Rule.Name       = Replacement.Name;
-        Rule.ReplacedBy = Replacement.ReplacedBy;
-        Rule.bEnabled   = Replacement.bEnabled;
+        Rule.StandIn    = StandIn.Class;
+        Rule.ReplacedBy = StandIn.Spawned();
+        Rule.bHides     = StandIn.Summary.Claims.Role == EFFXStandInRole::Replaces;
         Rule.RuleIndex  = RuleIndex;
         return Rule;
     }
 
-    FString UnpackableProblem(const FFFXBattleEffectReplacement& Rule, const FFFXBattleEffectRuleKey& Effect)
+    FString UnpackableProblem(const FFFXBattleEffectRuleKey& Effect)
     {
         if (Effect.UsesEffNo() && !FFXBattleEffectKey::IsEffNo(Effect.EffNo))
         {
-            return FString::Printf(TEXT("battle effect replacement '%s' lists effect number %d, outside 0..%d; that effect is skipped."),
-                                   *Rule.Name, Effect.EffNo, FFXBattleEffectKey::MaxEffNo);
+            return FString::Printf(TEXT("Battle effect number %d is outside 0..%d; that effect is skipped."), Effect.EffNo, FFXBattleEffectKey::MaxEffNo);
         }
-        return FString::Printf(TEXT("battle effect replacement '%s' lists model '%s', not a model path such as chr/mon/m117 or chr/wep/w007; that effect is skipped."),
-                               *Rule.Name, *Effect.Model);
+        return FString::Printf(TEXT("Battle effect model '%s' isn't a model path such as chr/mon/m117 or chr/wep/w007; that effect is skipped."), *Effect.Model);
     }
 }
 
-TFFXEffectRules<FFFXFieldEffectEntry> FFXEffectRules::FieldEffects(const UFFXReplacementMap& Map)
+void FFXEffectRules::AddFieldEffects(TFFXEffectRules<FFFXFieldEffectEntry>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex)
 {
-    TFFXEffectRules<FFFXFieldEffectEntry> Rules;
-    for (int32 RuleIndex = 0; RuleIndex < Map.FieldEffectReplacements.Num(); ++RuleIndex)
-    {
-        const FFFXFieldEffectReplacement& Replacement = Map.FieldEffectReplacements[RuleIndex];
-        if (Replacement.bEnabled && Replacement.Entries.IsEmpty())
-        {
-            Rules.Problems.Add(FString::Printf(TEXT("field effect replacement '%s' (%s) lists no entries, so it replaces nothing; set it again in the FFX Effects tab."),
-                                               *Replacement.Name, *Replacement.Definition));
-        }
-        for (const FFFXFieldEffectEntry& Entry : Replacement.Entries) Rules.Add(Entry, RuleOf(Replacement, RuleIndex));
-    }
-    return Rules;
+    for (const FFFXFieldEffectEntry& Entry : StandIn.Summary.Claims.FieldEffectEntries) Rules.Add(Entry, RuleOf(StandIn, RuleIndex));
 }
 
-TFFXEffectRules<int32> FFXEffectRules::Spells(const UFFXReplacementMap& Map)
+void FFXEffectRules::AddSpells(TFFXEffectRules<int32>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex)
 {
-    TFFXEffectRules<int32> Rules;
-    for (int32 RuleIndex = 0; RuleIndex < Map.SpellReplacements.Num(); ++RuleIndex)
+    for (const int32 MagicId : StandIn.Summary.Claims.SpellMagicIds)
     {
-        const FFFXSpellReplacement& Replacement = Map.SpellReplacements[RuleIndex];
-        if (Replacement.MagicId > 0)
-        {
-            Rules.Add(Replacement.MagicId, RuleOf(Replacement, RuleIndex));
-            continue;
-        }
-        if (Replacement.bEnabled) Rules.Problems.Add(FString::Printf(TEXT("spell replacement '%s' has no magic id; skipped."), *Replacement.Name));
+        if (MagicId > 0) Rules.Add(MagicId, RuleOf(StandIn, RuleIndex));
     }
-    return Rules;
 }
 
-TFFXEffectRules<int32> FFXEffectRules::BattleEffects(const UFFXReplacementMap& Map)
+void FFXEffectRules::AddBattleEffects(TFFXEffectRules<int32>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex)
 {
-    TFFXEffectRules<int32> Rules;
-    for (int32 RuleIndex = 0; RuleIndex < Map.BattleEffectReplacements.Num(); ++RuleIndex)
+    for (const FFFXBattleEffectRuleKey& Effect : StandIn.Summary.Claims.BattleEffects)
     {
-        const FFFXBattleEffectReplacement& Replacement = Map.BattleEffectReplacements[RuleIndex];
-        if (Replacement.bEnabled && Replacement.Effects.IsEmpty())
-        {
-            Rules.Problems.Add(FString::Printf(TEXT("battle effect replacement '%s' lists no effects, so it replaces nothing."), *Replacement.Name));
-        }
-        for (const FFFXBattleEffectRuleKey& Effect : Replacement.Effects)
-        {
-            int32 Key;
-            if (FFXBattleEffectKey::TryPack(Effect, Key))
-            {
-                Rules.Add(Key, RuleOf(Replacement, RuleIndex));
-                continue;
-            }
-            if (Replacement.bEnabled) Rules.Problems.Add(UnpackableProblem(Replacement, Effect));
-        }
+        int32 Key;
+        if (FFXBattleEffectKey::TryPack(Effect, Key)) Rules.Add(Key, RuleOf(StandIn, RuleIndex));
     }
-    return Rules;
+}
+
+TArray<FString> FFXEffectRules::ProblemsOf(const FFFXStandInClaims& Claims)
+{
+    TArray<FString> Problems;
+    for (const int32 MagicId : Claims.SpellMagicIds)
+    {
+        if (MagicId <= 0) Problems.Add(FString::Printf(TEXT("Spell magic id %d is below 1; it is skipped."), MagicId));
+    }
+    for (const FFFXBattleEffectRuleKey& Effect : Claims.BattleEffects)
+    {
+        int32 Key;
+        if (!FFXBattleEffectKey::TryPack(Effect, Key)) Problems.Add(UnpackableProblem(Effect));
+    }
+    return Problems;
 }

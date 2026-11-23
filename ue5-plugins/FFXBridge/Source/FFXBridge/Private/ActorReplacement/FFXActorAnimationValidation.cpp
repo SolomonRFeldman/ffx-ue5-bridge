@@ -11,7 +11,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Blueprint.h"
 #include "Engine/BlueprintGeneratedClass.h"
-#include "Engine/Engine.h"
 #include "Engine/InheritableComponentHandler.h"
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
@@ -19,23 +18,18 @@
 #include "GameFramework/Actor.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
-#include "Replacement/FFXReplacementMap.h"
-#include "Replacement/FFXReplacementSubsystem.h"
 #include "Retargeter/IKRetargeter.h"
+#include "StandIns/FFXStandInSummary.h"
 
 namespace
 {
-    TArray<FString> ModelsReplacedBy(const UClass& ActorClass)
+    TArray<FString> ModelsClaimedBy(const UClass& ActorClass)
     {
         TArray<FString> Models;
-        const UFFXReplacementMap* Map = GEngine ? GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->GetMap() : nullptr;
-        if (!Map) return Models;
+        const TOptional<FFXStandInSummary> Summary = FFXStandInSummary::Of(ActorClass);
+        if (!Summary) return Models;
 
-        const FSoftObjectPath ClassPath(&ActorClass);
-        for (const FFFXActorReplacement& Replacement : Map->ActorReplacements)
-        {
-            if (Replacement.ReplacedBy.ToSoftObjectPath() == ClassPath) Models.AddUnique(Replacement.Model);
-        }
+        for (const FString& Model : Summary->Claims.Models) Models.AddUnique(Model);
         return Models;
     }
 
@@ -123,7 +117,7 @@ const UClass* FFXActorAnimationValidation::ActorClassOf(const UActorComponent& C
     const AActor* Actor = Component.GetTypedOuter<AActor>();
     const UClass* Class = Actor ? Actor->GetClass() : Component.GetTypedOuter<UClass>();
 
-    // Bot: Component templates can sit on the Blueprint's skeleton class, which no ReplacementMap names.
+    // Bot: Component templates can sit on the Blueprint's skeleton class, which no stand-in names.
     const UBlueprint* Blueprint = Class ? UBlueprint::GetBlueprintFromClass(Class) : nullptr;
     return Blueprint && Blueprint->GeneratedClass ? Blueprint->GeneratedClass.Get() : Class;
 }
@@ -134,7 +128,7 @@ FFFXAnimationCheck FFXActorAnimationValidation::Check(const UClass& ActorClass, 
     const USkeletalMesh* TargetMesh = TargetComponent ? TargetComponent->GetSkeletalMeshAsset() : nullptr;
 
     FFFXAnimationCheck Result;
-    for (const FString& ModelPath : ModelsReplacedBy(ActorClass))
+    for (const FString& ModelPath : ModelsClaimedBy(ActorClass))
     {
         if (!Profile) Result.Problems.Add(FString::Printf(TEXT("%s: Source Skeleton is empty"), *ModelPath));
         else if (TargetMeshVariable.IsNone()) Result.Problems.Add(FString::Printf(TEXT("%s: Target Mesh is empty"), *ModelPath));

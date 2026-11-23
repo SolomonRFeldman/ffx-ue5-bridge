@@ -26,7 +26,7 @@ inline uint32 GetTypeHash(const FFFXSpellStandInKey& Key)
     return HashCombine(HashCombine(::GetTypeHash(Key.Caster), ::GetTypeHash(Key.Counter)), ::GetTypeHash(Key.PlacedOn));
 }
 
-// Bot: Follows every spell FFX plays into UFFXEffectRegistry, by cast. Spawns each ReplacementMap spell rule's stand-in
+// Bot: Follows every spell FFX plays into UFFXEffectRegistry, by cast. Spawns each spell rule's stand-in
 // on every target of a matching cast that has a model (every rule of its magic id its own) while the cast plays,
 // and retires it when the cast ends or its rule changes.
 UCLASS()

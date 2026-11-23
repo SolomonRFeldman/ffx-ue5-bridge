@@ -27,7 +27,7 @@ namespace
 
     ECheckBoxState EffectTreeCheckState(bool bChecked) { return bChecked ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; }
 
-    uint32 RuleRevision() { return GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->GetRevision(); }
+    uint32 RuleRevision() { return UFFXReplacementSubsystem::Get().GetRevision(); }
 
     // Bot: The rows from a root down to the row with Id; an Id is its parent's Id, a slash, then its own part.
     bool PathTo(const TArray<FFFXEffectItemPtr>& Items, const FString& Id, TArray<FFFXEffectItemPtr>& Path)
@@ -107,7 +107,7 @@ namespace
         static TSharedRef<SWidget> StandInPicker(TSharedRef<IFFXStandInTarget> Target)
         {
             return SNew(SComboButton)
-                .ToolTipText(INVTEXT("What UE5 shows instead of FFX's effect, as rules at this row: every stand-in ticked spawns."))
+                .ToolTipText(INVTEXT("What UE5 shows instead of FFX's effect at this row: every stand-in ticked spawns."))
                 .ButtonContent()
                 [
                     SNew(STextBlock)
@@ -161,7 +161,7 @@ void SFFXEffectTree::Construct(const FArguments& InArgs)
             + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 8.0f, 0.0f).VAlign(VAlign_Center)
             [
                 SNew(SCheckBox)
-                    .ToolTipText(INVTEXT("Only effects with a rule of their own."))
+                    .ToolTipText(INVTEXT("Only effects with a stand-in of their own."))
                     .IsChecked_Lambda([this] { return EffectTreeCheckState(bReplacedOnly); })
                     .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { bReplacedOnly = State == ECheckBoxState::Checked; Rebuild(); })
                     [ SNew(STextBlock).Text(INVTEXT("Replaced")) ]

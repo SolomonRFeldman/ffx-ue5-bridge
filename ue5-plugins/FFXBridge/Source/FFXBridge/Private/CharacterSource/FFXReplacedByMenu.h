@@ -27,7 +27,7 @@ namespace FFXReplacedByMenu
 
     TSharedRef<SWidget> Make(const FString& ModelPath, TSharedRef<FFFXCatalogReplacements> Replacements);
 
-    // Bot: The model's Blueprints by name, or None.
+    // Bot: The model's Blueprints by name, or FFX's actor.
     FText Label(const FString& ModelPath, const FFFXCatalogReplacements& Replacements);
 }
 

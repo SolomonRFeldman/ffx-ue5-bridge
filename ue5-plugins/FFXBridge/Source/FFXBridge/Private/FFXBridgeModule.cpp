@@ -10,7 +10,9 @@
 #include "EffectCatalog/FFXEffectCatalogTab.h"
 #include "LevelExtract/FFXLevelExtractClient.h"
 #include "LevelExtract/FFXLevelProxyToolbar.h"
-#include "Replacement/FFXReplacementActions.h"
+#include "Levels/FFXRoomReplacementSummary.h"
+#include "Levels/FFXRoomReplacementActions.h"
+#include "StandIns/FFXStandInSummary.h"
 #endif
 
 #define LOCTEXT_NAMESPACE "FFXBridgeModule"
@@ -22,7 +24,9 @@ void FFXBridgeModule::StartupModule()
 #if WITH_EDITOR
     LevelExtractClient = MakeUnique<FFXLevelExtractClient>();
     FFXLevelProxyToolbar::Register(*LevelExtractClient);
-    FFXReplacementActions::Register();
+    FFXRoomReplacementSummary::Register();
+    FFXStandInSummary::Register();
+    FFXRoomReplacementActions::Register();
     FFXSourceRigs::Register();
     FFXSourceLibrary::Register();
     FFXSourceMeshActions::Register();
@@ -43,7 +47,9 @@ void FFXBridgeModule::ShutdownModule()
     FFXSourceMeshActions::Unregister();
     FFXSourceLibrary::Unregister();
     FFXSourceRigs::Unregister();
-    FFXReplacementActions::Unregister();
+    FFXRoomReplacementActions::Unregister();
+    FFXStandInSummary::Unregister();
+    FFXRoomReplacementSummary::Unregister();
     FFXLevelProxyToolbar::Unregister();
     LevelExtractClient.Reset();
 #endif

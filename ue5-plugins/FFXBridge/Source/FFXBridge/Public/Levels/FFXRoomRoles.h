@@ -1,0 +1,21 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Levels/FFXRoomLevelDiscovery.h"
+
+class ULevel;
+
+// Settles who keeps each of FFX's things in a room: every shape, room part and replaced actor goes to the highest mod in
+// the load order to claim it (an actor holds itself for its own mod). An actor whose mod lost any of its claims leaves,
+// unless it has nothing to show, which just gives up what it lost; what it leaves behind goes on down the load order.
+class FFXRoomRoles
+{
+public:
+    // Bot: Levels are one room's. Index-aligned with Levels: the actors that leave each level.
+    static TArray<TSet<FName>> Resolve(const TArray<FFXRoomLevelAsset>& Levels);
+
+    // Bot: Every room's (level, shape) pairs its kept claims hide: what UE5 stops drawing.
+    static TArray<TPair<FString, FString>> KeptShapes(const TArray<FFXRoomLevelAsset>& RoomLevels);
+
+    static void RemoveLeaving(ULevel& Level, const TSet<FName>& Leaving);
+};

@@ -2,65 +2,71 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/EngineSubsystem.h"
-#include "UObject/SoftObjectPtr.h"
-#include "Replacement/FFXEffectRules.h"
+#include "Replacement/FFXEffectiveReplacements.h"
 #include "Replacement/FFXSuppressionChannel.h"
+#include "StandIns/FFXStandInDiscovery.h"
+#include "StandIns/FFXStandInPreloader.h"
 #include "FFXReplacementSubsystem.generated.h"
 
-class UFFXReplacementMap;
+struct FAssetData;
 
-// Bot: Owns the ReplacementMap asset and keeps the mod's suppression snapshot in sync with it:
-// published on startup and after every edit. One instance spans editor and PIE sessions.
+// Bot: Merges the stand-ins of the project and listed mods, and the shapes their room levels' replacements claim, and
+// keeps the mod's suppression snapshot in sync: published on startup, when stand-ins or room levels appear, go or are
+// saved. One instance spans editor and PIE sessions.
 UCLASS()
 class FFXBRIDGE_API UFFXReplacementSubsystem : public UEngineSubsystem
 {
     GENERATED_BODY()
 
 public:
+    static UFFXReplacementSubsystem& Get();
+
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
-
-    UFFXReplacementMap* GetMap();
-
-#if WITH_EDITOR
-    // Bot: Editing creates the map asset on first use and saves it after every change.
-
-    // Bot: False only when LevelName is empty (an art-only selection) and Name exists in more
-    // than one room.
-    bool AddToReplacement(const FString& Name, const FString& LevelName,
-                          const TArray<FString>& ShapeNames, const TArray<FSoftObjectPath>& ReplacedBy);
-
-    // Bot: Replacements left with no shapes are dropped.
-    void RemoveShapes(const FString& LevelName, const TArray<FString>& ShapeNames);
-
-    TArray<FString> ReplacementNames(const FString& LevelName = FString());
-
-    // Bot: Runs Edit on the map (FFXRuleEdits.h has the rule edits), creating the map on first use; when Edit says
-    // it changed the map, saves and publishes it.
-    void EditMap(TFunctionRef<bool(UFFXReplacementMap&)> Edit);
-#endif
+    virtual void Deinitialize() override;
 
     void Publish();
 
-    // Bot: Bumped on every Publish, so readers can tell the map changed.
+    // Bot: Bumped on every Publish, so readers can tell what plays changed.
     uint32 GetRevision() const { return Revision; }
 
-    // Bot: The map's effect rules, as of the last Publish.
-    const TFFXEffectRules<FFFXFieldEffectEntry>& GetFieldEffectRules() const { return FieldEffectRules; }
-    const TFFXEffectRules<int32>& GetSpellRules() const { return SpellRules; }
-    const TFFXEffectRules<int32>& GetBattleEffectRules() const { return BattleEffectRules; }
+    // Bot: Every stand-in merged by load order, as of the last Publish. What plays.
+    const TArray<FFFXActorStandIn>& GetActorReplacements() const { return Effective.ActorReplacements; }
+    const TArray<FFFXActorStandIn>& GetActorAdditions() const { return Effective.ActorAdditions; }
+    const TFFXEffectRules<FFFXFieldEffectEntry>& GetFieldEffectRules() const { return Effective.FieldEffectRules; }
+    const TFFXEffectRules<int32>& GetSpellRules() const { return Effective.SpellRules; }
+    const TFFXEffectRules<int32>& GetBattleEffectRules() const { return Effective.BattleEffectRules; }
 
-private:
+    // Bot: Reports once, as an error, a loaded stand-in class whose defaults no longer claim what its saved summary
+    // says: what plays is the summary, so the Blueprint needs saving.
+    void CheckLoadedStandIn(const UClass& Loaded);
+
 #if WITH_EDITOR
-    UFFXReplacementMap* GetOrCreateMap();
-    void SaveMap();
+    // Bot: The project's own stand-ins and their effect rules (RuleIndex is the index in
+    // GetAuthoringStandIns): what the editor's catalogs show and edit.
+    const TArray<FFXStandInAsset>& GetAuthoringStandIns() const { return AuthoringStandIns; }
+    const TFFXEffectRules<FFFXFieldEffectEntry>& GetAuthoringFieldEffectRules() const { return AuthoringFieldEffectRules; }
+    const TFFXEffectRules<int32>& GetAuthoringSpellRules() const { return AuthoringSpellRules; }
+    const TFFXEffectRules<int32>& GetAuthoringBattleEffectRules() const { return AuthoringBattleEffectRules; }
 #endif
 
-    UPROPERTY(Transient)
-    TObjectPtr<UFFXReplacementMap> Map;
+private:
+    void PublishIfReplacementSource(const FAssetData& Asset);
 
+    FFXStandInDiscovery Discovery;
     FFXSuppressionChannel Channel;
+    FFXStandInPreloader StandInPreloader;
     uint32 Revision = 0;
-    TFFXEffectRules<FFFXFieldEffectEntry> FieldEffectRules;
-    TFFXEffectRules<int32> SpellRules;
-    TFFXEffectRules<int32> BattleEffectRules;
+    FFXEffectiveReplacements Effective;
+    TMap<FSoftObjectPath, FFXStandInSummary> PublishedSummaries;
+    TSet<FSoftObjectPath> CheckedStandIns;
+    TArray<FFXStandInAsset> StandIns;
+
+#if WITH_EDITOR
+    void GatherAuthoring();
+
+    TArray<FFXStandInAsset> AuthoringStandIns;
+    TFFXEffectRules<FFFXFieldEffectEntry> AuthoringFieldEffectRules;
+    TFFXEffectRules<int32> AuthoringSpellRules;
+    TFFXEffectRules<int32> AuthoringBattleEffectRules;
+#endif
 };

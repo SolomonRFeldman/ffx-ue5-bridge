@@ -6,6 +6,7 @@
 #include "CharacterAnimation/Transport/FFXActorAnimationChannel.h"
 #include "CharacterAnimation/Transport/FFXActorPlacementChannel.h"
 #include "FFXBridgeLink.h"
+#include "Replacement/FFXEffectiveReplacements.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "UObject/SoftObjectPtr.h"
 #include "FFXActorHub.generated.h"
@@ -17,8 +18,8 @@ class FFFXMotionClipLibrary;
 class UFFXSkeletonProfile;
 
 // Reads FFX's actor state in a play world at the start of each frame that selects a new FFX update, before any actor
-// ticks, and holds it until the next one. Spawns the ReplacementMap's Replaced By classes on replaced models' actors,
-// and answers queries by handle. An occupancy's end retires them (FFXStandInRetirement). A spawned actor that destroys
+// ticks, and holds it until the next one. Spawns the stand-ins claiming each FFX actor's model on it, replacements and
+// additions, and answers queries by handle. An occupancy's end retires them (FFXStandInRetirement). A spawned actor that destroys
 // itself isn't respawned.
 UCLASS()
 class FFXBRIDGE_API UFFXActorHub : public UWorldSubsystem
@@ -40,7 +41,7 @@ public:
     // Bot: Every FFX actor currently of Model, e.g. "chr/pc/c001", replaced or not.
     TArray<FFFXActorHandle> GetActorsWithModel(const FString& Model);
 
-    // Bot: Whether an actor the hub spawned stands in for the FFX actor in Slot of FFX's actor array.
+    // Bot: Whether an actor the hub spawned replaces the FFX actor in Slot of FFX's actor array.
     bool IsReplaced(int32 Slot) const;
 
     // Bot: FFX's game tick, once per 30 Hz update.
@@ -69,11 +70,20 @@ public:
     static FTransform ToUnreal(const FMatrix& RenderMatrix);
 
 private:
+    struct FModelStandIn
+    {
+        TSoftClassPtr<AActor> Class;
+        bool bReplaces = true;
+
+        bool operator==(const FModelStandIn& Other) const { return Class == Other.Class && bReplaces == Other.bReplaces; }
+    };
+
     struct FSlotOccupant
     {
         int32  ModelId = INDEX_NONE;
         uint32 Generation = 0;
         TArray<TWeakObjectPtr<AActor>> Spawned;
+        TArray<TWeakObjectPtr<AActor>> Replacing;
         TSharedPtr<FFFXActorClipFeed> ClipFeed;
     };
 
@@ -87,10 +97,11 @@ private:
     bool HasMotion(uint16 ModelId);
     void UpdateOccupant(int32 Slot, int32 ModelId, const FFFXActorPlacement& Placement);
     void EndOccupancy(int32 Slot);
-    // Bot: Rebuilds ReplacedByModel when the ReplacementMap has changed, reporting bad model paths once.
+    // Bot: Rebuilds StandInsByModel when the stand-ins have changed, reporting bad model paths once.
     void RefreshReplacementIndex();
-    // Bot: Ends the slots whose model's Replaced By classes changed, so their next update spawns the new ones.
-    void EndOccupanciesOfChangedModels(const TMap<uint16, TArray<TSoftClassPtr<AActor>>>& Previous);
+    void IndexStandIns(const TArray<FFFXActorStandIn>& StandIns, bool bReplaces);
+    // Bot: Ends the slots whose model's stand-ins changed, so their next update spawns the new ones.
+    void EndOccupanciesOfChangedModels(const TMap<uint16, TArray<FModelStandIn>>& Previous);
     void SpawnReplacements(int32 Slot, const FFFXActorPlacement& Placement);
     FFFXActorHandle HandleFor(int32 Slot) const;
     bool ResolveModel(const FString& Model, uint16& OutModelId);
@@ -106,7 +117,7 @@ private:
     FFXBridgeLink Bridge;
 
     uint32 IndexedRevision = 0;
-    TMap<uint16, TArray<TSoftClassPtr<AActor>>> ReplacedByModel;
+    TMap<uint16, TArray<FModelStandIn>> StandInsByModel;
 
     // Bot: One per slot of FFX's actor array, which FFX reallocates on each event jump.
     TArray<FSlotOccupant> Slots;

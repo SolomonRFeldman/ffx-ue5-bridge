@@ -20,7 +20,7 @@ public:
     void Construct(const FArguments& InArgs);
 
     // Bot: Reads FFX's live state, and rebuilds when that added rows or a row the Played toggle keeps, or when the
-    // ReplacementMap changed (rows show rule names). The tab calls it every tick for every section, shown or not.
+    // stand-ins changed. The tab calls it every tick for every section, shown or not.
     void Update();
 
     // Bot: Selects the row an editor actor stands for, expanding its parents and clearing a search or toggle that

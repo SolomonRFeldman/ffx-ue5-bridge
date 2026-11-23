@@ -4,13 +4,12 @@
 
 #include "Algo/Find.h"
 #include "Engine/Engine.h"
-#include "Replacement/FFXReplacementMap.h"
 #include "Replacement/FFXReplacementSubsystem.h"
-#include "Replacement/FFXRuleEdits.h"
+#include "StandIns/FFXStandInEditor.h"
 
 namespace
 {
-    const TCHAR* NotInCatalogGroup = TEXT("Rules for magic ids the catalog lacks");
+    const TCHAR* NotInCatalogGroup = TEXT("Stand-ins for magic ids the catalog lacks");
 
     // Bot: The mod's group names in their order, with the tab's label for each.
     const TPair<const TCHAR*, const TCHAR*> SpellGroupLabels[] = {
@@ -20,39 +19,24 @@ namespace
         { TEXT("NoCommand"), TEXT("Magic files no command plays") },
     };
 
-    UFFXReplacementSubsystem& SpellSectionReplacements() { return *GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>(); }
 
-    // Bot: A spell row's rules: every spell rule for its magic id.
+    // Bot: A spell row's rules: every stand-in listing its magic id.
     class FSpellStandIn : public TFFXKeyedStandInTarget<int32>
     {
     public:
-        FSpellStandIn(int32 InMagicId, FString InName)
-            : TFFXKeyedStandInTarget({ InMagicId }, TEXT("magic id"), TEXT("magic ids")), MagicId(InMagicId), Name(MoveTemp(InName)) {}
+        explicit FSpellStandIn(int32 InMagicId)
+            : TFFXKeyedStandInTarget({ InMagicId }, TEXT("magic id"), TEXT("magic ids")), MagicId(InMagicId) {}
 
-        virtual void SetStandIn(const TSoftClassPtr<AActor>& ReplacedBy, bool bSpawns) override
+        virtual void SetStandIn(const TSoftClassPtr<AActor>& Class, bool bStandsIn) override
         {
-            SpellSectionReplacements().EditMap([&](UFFXReplacementMap& Map)
-            {
-                return bSpawns ? FFXSpellRuleEdits::AddStandIn(Map, MagicId, Name, ReplacedBy) : FFXSpellRuleEdits::RemoveStandIn(Map, MagicId, ReplacedBy);
-            });
-        }
-
-        virtual void HideOnly() override
-        {
-            SpellSectionReplacements().EditMap([this](UFFXReplacementMap& Map) { return FFXSpellRuleEdits::HideOnly(Map, MagicId, Name); });
-        }
-
-        virtual void Remove() override
-        {
-            SpellSectionReplacements().EditMap([this](UFFXReplacementMap& Map) { return FFXSpellRuleEdits::Remove(Map, MagicId); });
+            FFXStandInEditor::EditAuthoring([&](FFXStandInEditor& Editor) { Editor.SetSpellStandIn(MagicId, Class, bStandsIn); });
         }
 
     protected:
-        virtual const TFFXEffectRules<int32>& Rules() const override { return SpellSectionReplacements().GetSpellRules(); }
+        virtual const TFFXEffectRules<int32>& Rules() const override { return UFFXReplacementSubsystem::Get().GetAuthoringSpellRules(); }
 
     private:
         int32 MagicId;
-        FString Name;
     };
 
     FFFXEffectItemPtr MakeSpell(const FString& ParentId, int32 MagicId, const TArray<FString>& Names, bool bHasFile)
@@ -66,7 +50,7 @@ namespace
         Spell->Detail = Names.IsEmpty() ? MagicLabel : FString::Printf(TEXT("%s · %s"), *MagicLabel, *FString::Join(Names, TEXT(", ")));
         if (!bHasFile) Spell->Detail += FString::Printf(TEXT(" · no magic_%04d.dll"), MagicId);
         Spell->LiveKey = MagicId;
-        Spell->StandIn = MakeShared<FSpellStandIn>(MagicId, Name);
+        Spell->StandIn = MakeShared<FSpellStandIn>(MagicId);
         return Spell;
     }
 }
@@ -139,22 +123,13 @@ TArray<FFFXEffectItemPtr> FFFXSpellSection::Build() const
         Listed.Add(Spell.MagicId);
     }
 
-    // Bot: Rules the catalog can't place stay listed, so they can be seen and removed.
-    TSortedMap<int32, FString> Unlisted;
-    if (const UFFXReplacementMap* Map = SpellSectionReplacements().GetMap())
-    {
-        for (const FFFXSpellReplacement& Rule : Map->SpellReplacements)
-        {
-            if (!Listed.Contains(Rule.MagicId)) Unlisted.Add(Rule.MagicId, Rule.Name);
-        }
-    }
+    // Bot: Magic ids the catalog can't place stay listed, so they can be seen and removed.
+    TArray<int32> Unlisted = UFFXReplacementSubsystem::Get().GetAuthoringSpellRules().ListedKeys().FilterByPredicate([&Listed](int32 MagicId) { return !Listed.Contains(MagicId); });
+    Unlisted.Sort();
     if (!Unlisted.IsEmpty())
     {
         const FFFXEffectItemPtr Heading = Headings.Add_GetRef(MakeEffectHeading(NotInCatalogGroup));
-        for (const TPair<int32, FString>& Rule : Unlisted)
-        {
-            Heading->Children.Add(MakeSpell(Heading->Id, Rule.Key, Rule.Value.IsEmpty() ? TArray<FString>() : TArray<FString>{ Rule.Value }, false));
-        }
+        for (const int32 MagicId : Unlisted) Heading->Children.Add(MakeSpell(Heading->Id, MagicId, {}, false));
     }
 
     Headings.RemoveAll([](const FFFXEffectItemPtr& Heading) { return Heading->Children.IsEmpty(); });

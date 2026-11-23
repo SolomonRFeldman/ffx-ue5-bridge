@@ -8,7 +8,6 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "FFXBridgeComponent.h"
-#include "Replacement/FFXReplacementMap.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 #include "Replacement/FFXStandInRetirement.h"
 #include "SceneCapture/FFXWorldTransform.h"
@@ -103,6 +102,7 @@ void UFFXActorHub::EndOccupancy(int32 Slot)
         if (AActor* Actor = Spawned.Get()) FFXStandInRetirement::Retire(*Actor);
     }
     Slots[Slot].Spawned.Reset();
+    Slots[Slot].Replacing.Reset();
     Slots[Slot].ClipFeed.Reset();
 
     for (auto It = Bindings.CreateIterator(); It; ++It)
@@ -113,37 +113,39 @@ void UFFXActorHub::EndOccupancy(int32 Slot)
 
 void UFFXActorHub::RefreshReplacementIndex()
 {
-    UFFXReplacementSubsystem* Replacements = GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>();
-    if (Replacements->GetRevision() == IndexedRevision) return;
+    const UFFXReplacementSubsystem& Replacements = UFFXReplacementSubsystem::Get();
+    if (Replacements.GetRevision() == IndexedRevision) return;
 
-    IndexedRevision = Replacements->GetRevision();
-    const TMap<uint16, TArray<TSoftClassPtr<AActor>>> Previous = MoveTemp(ReplacedByModel);
-    ReplacedByModel.Reset();
-
-    if (const UFFXReplacementMap* Map = Replacements->GetMap())
-    {
-        for (const FFFXActorReplacement& Replacement : Map->ActorReplacements)
-        {
-            uint16 ModelId = 0;
-            if (!Replacement.bEnabled || !ResolveModel(Replacement.Model, ModelId)) continue;
-
-            TArray<TSoftClassPtr<AActor>>& Classes = ReplacedByModel.FindOrAdd(ModelId);
-            if (!Replacement.ReplacedBy.IsNull()) Classes.Add(Replacement.ReplacedBy);
-        }
-    }
+    IndexedRevision = Replacements.GetRevision();
+    const TMap<uint16, TArray<FModelStandIn>> Previous = MoveTemp(StandInsByModel);
+    StandInsByModel.Reset();
+    IndexStandIns(Replacements.GetActorReplacements(), true);
+    IndexStandIns(Replacements.GetActorAdditions(), false);
     EndOccupanciesOfChangedModels(Previous);
 }
 
-void UFFXActorHub::EndOccupanciesOfChangedModels(const TMap<uint16, TArray<TSoftClassPtr<AActor>>>& Previous)
+void UFFXActorHub::IndexStandIns(const TArray<FFFXActorStandIn>& StandIns, bool bReplaces)
 {
-    const TArray<TSoftClassPtr<AActor>> None;
+    for (const FFFXActorStandIn& StandIn : StandIns)
+    {
+        uint16 ModelId = 0;
+        if (!ResolveModel(StandIn.Model, ModelId)) continue;
+
+        TArray<FModelStandIn>& Classes = StandInsByModel.FindOrAdd(ModelId);
+        if (!StandIn.ReplacedBy.IsNull()) Classes.Add({ StandIn.ReplacedBy, bReplaces });
+    }
+}
+
+void UFFXActorHub::EndOccupanciesOfChangedModels(const TMap<uint16, TArray<FModelStandIn>>& Previous)
+{
+    const TArray<FModelStandIn> None;
     for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
     {
         const int32 ModelId = Slots[Slot].ModelId;
         if (ModelId == INDEX_NONE) continue;
 
-        const TArray<TSoftClassPtr<AActor>>* Before = Previous.Find(static_cast<uint16>(ModelId));
-        const TArray<TSoftClassPtr<AActor>>* After  = ReplacedByModel.Find(static_cast<uint16>(ModelId));
+        const TArray<FModelStandIn>* Before = Previous.Find(static_cast<uint16>(ModelId));
+        const TArray<FModelStandIn>* After  = StandInsByModel.Find(static_cast<uint16>(ModelId));
         if ((Before ? *Before : None) == (After ? *After : None)) continue;
 
         EndOccupancy(Slot);
@@ -153,22 +155,24 @@ void UFFXActorHub::EndOccupanciesOfChangedModels(const TMap<uint16, TArray<TSoft
 
 void UFFXActorHub::SpawnReplacements(int32 Slot, const FFFXActorPlacement& Placement)
 {
-    const TArray<TSoftClassPtr<AActor>>* Classes = ReplacedByModel.Find(static_cast<uint16>(Slots[Slot].ModelId));
-    if (!Classes) return;
+    const TArray<FModelStandIn>* StandIns = StandInsByModel.Find(static_cast<uint16>(Slots[Slot].ModelId));
+    if (!StandIns) return;
 
     const FTransform Initial = ToUnreal(Placement.RenderMatrix);
 
-    for (const TSoftClassPtr<AActor>& ReplacedBy : *Classes)
+    for (const FModelStandIn& StandIn : *StandIns)
     {
-        UClass* ActorClass = ReplacedBy.LoadSynchronous();
+        UClass* ActorClass = StandIn.Class.LoadSynchronous();
         if (!ActorClass)
         {
-            Fail(FString::Printf(TEXT("%s's Replaced By %s doesn't load"), *FFXModelPath::Describe(static_cast<uint16>(Slots[Slot].ModelId)), *ReplacedBy.ToString()));
+            Fail(FString::Printf(TEXT("%s's stand-in %s doesn't load"), *FFXModelPath::Describe(static_cast<uint16>(Slots[Slot].ModelId)), *StandIn.Class.ToString()));
             continue;
         }
+        UFFXReplacementSubsystem::Get().CheckLoadedStandIn(*ActorClass);
 
         AActor* Actor = GetWorld()->SpawnActorDeferred<AActor>(ActorClass, Initial, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
         Slots[Slot].Spawned.Add(Actor);
+        if (StandIn.bReplaces) Slots[Slot].Replacing.Add(Actor);
         Bindings.Add(Actor, HandleFor(Slot));
 
         Actor->FinishSpawning(Initial);
@@ -301,9 +305,9 @@ bool UFFXActorHub::EnsureChannels()
 bool UFFXActorHub::IsReplaced(int32 Slot) const
 {
     if (!Slots.IsValidIndex(Slot)) return false;
-    for (const TWeakObjectPtr<AActor>& Spawned : Slots[Slot].Spawned)
+    for (const TWeakObjectPtr<AActor>& Replacing : Slots[Slot].Replacing)
     {
-        if (Spawned.IsValid()) return true;
+        if (Replacing.IsValid()) return true;
     }
     return false;
 }

@@ -4,13 +4,12 @@
 
 #if WITH_EDITOR
 
-#include "Engine/Engine.h"
 #include "Replacement/FFXEffectRules.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
 namespace FFXEffectRule
 {
-    // Bot: What the rules at one row do, e.g. "BP_BladeTrail", "Hide only", "BP_BladeTrail + BP_Sparks". Rules is not empty.
+    // Bot: What the rules at one row do, e.g. "BP_BladeTrail", "BP_BladeTrail + BP_Sparks". Rules is not empty.
     FString Describe(const TArray<FFFXEffectRule>& Rules);
 
     // Bot: What the rules at a row of Total keys do, each with how many of them it holds, Listed being how many any
@@ -37,14 +36,14 @@ namespace FFXEffectRule
 }
 
 // Bot: The rules one FFX Effects row reads and writes: a battle effect rule key, a spell's magic id or a field effect's
-// entries. As an actor's Replaced By, a row's stand-ins add up, each spawning its own; dropping the last leaves the row
-// hiding FFX's effect.
+// entries. As an actor's Replaced By, a row's stand-ins add up, each spawning its own; dropping the last brings FFX's
+// effect back.
 class IFFXStandInTarget
 {
 public:
     virtual ~IFFXStandInTarget() = default;
 
-    // Bot: Every rule of the row itself, enabled or not.
+    // Bot: Every rule of the row itself.
     virtual TArray<FFFXEffectRule> OwnRules() const = 0;
 
     // Bot: What the row's own rules do. Only called when it has some.
@@ -53,22 +52,11 @@ public:
     // Bot: What decides the row with no rule of its own.
     virtual FText InheritedLabel() const { return INVTEXT("FFX's effect"); }
 
-    // Bot: Adds the stand-in spawning ReplacedBy to the row, in place of a rule that only hides, or drops it when
-    // bSpawns is false.
-    virtual void SetStandIn(const TSoftClassPtr<AActor>& ReplacedBy, bool bSpawns) = 0;
-
-    // Bot: Leaves the row one rule, which only hides FFX's effect.
-    virtual void HideOnly() = 0;
-
-    // Bot: Removes the row's rules, bringing FFX's effect back.
-    virtual void Remove() = 0;
-
-protected:
-    static UFFXReplacementSubsystem& Replacements() { return *GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>(); }
+    // Bot: Adds Class's stand-in to the row, or drops it when bStandsIn is false.
+    virtual void SetStandIn(const TSoftClassPtr<AActor>& Class, bool bStandsIn) = 0;
 };
 
-// Bot: A row whose rules are its family's (UFFXReplacementSubsystem's index) listing any of its Keys. One and Many
-// name a key in Describe.
+// Bot: A row whose rules are its family's authoring rules listing any of its Keys. One and Many name a key in Describe.
 template <typename KeyType>
 class TFFXKeyedStandInTarget : public IFFXStandInTarget
 {

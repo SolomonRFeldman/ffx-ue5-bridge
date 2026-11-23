@@ -12,8 +12,8 @@
 
 struct FFFXEffectRule;
 
-// Bot: Follows every battle effect FFX plays into UFFXEffectRegistry, with its hits. Spawns each ReplacementMap battle
-// effect rule's stand-in for a matching effect drawn on a character with a model (every rule covering it its own),
+// Bot: Follows every battle effect FFX plays into UFFXEffectRegistry, with its hits. Spawns each battle effect
+// rule's stand-in for a matching effect drawn on a character with a model (every rule covering it its own),
 // and retires it when the effect ends or its rule changes.
 UCLASS()
 class FFXBRIDGE_API UFFXBattleEffectHub : public UTickableWorldSubsystem

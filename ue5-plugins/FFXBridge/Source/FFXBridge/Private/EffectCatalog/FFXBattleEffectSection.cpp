@@ -3,7 +3,7 @@
 #if WITH_EDITOR
 
 #include "Effects/FFXBattleEffectKey.h"
-#include "Replacement/FFXRuleEdits.h"
+#include "StandIns/FFXStandInEditor.h"
 
 namespace
 {
@@ -31,8 +31,8 @@ namespace
     class FBattleStandIn : public TFFXKeyedStandInTarget<int32>
     {
     public:
-        FBattleStandIn(TArray<int32> InKeys, TOptional<int32> InBroaderKey, FString InName)
-            : TFFXKeyedStandInTarget(MoveTemp(InKeys), TEXT("model"), TEXT("models")), BroaderKey(InBroaderKey), Name(MoveTemp(InName)) {}
+        FBattleStandIn(TArray<int32> InKeys, TOptional<int32> InBroaderKey)
+            : TFFXKeyedStandInTarget(MoveTemp(InKeys), TEXT("model"), TEXT("models")), BroaderKey(InBroaderKey) {}
 
         virtual FString Describe() const override
         {
@@ -48,26 +48,13 @@ namespace
             return FText::FromString(TEXT("↳ ") + FString::Join(Parts, TEXT(" · ")));
         }
 
-        virtual void SetStandIn(const TSoftClassPtr<AActor>& ReplacedBy, bool bSpawns) override
+        virtual void SetStandIn(const TSoftClassPtr<AActor>& Class, bool bStandsIn) override
         {
-            Replacements().EditMap([&](UFFXReplacementMap& Map)
-            {
-                return bSpawns ? FFXBattleEffectRuleEdits::AddStandIn(Map, Keys, Name, ReplacedBy) : FFXBattleEffectRuleEdits::RemoveStandIn(Map, Keys, Name, ReplacedBy);
-            });
-        }
-
-        virtual void HideOnly() override
-        {
-            Replacements().EditMap([this](UFFXReplacementMap& Map) { return FFXBattleEffectRuleEdits::HideOnly(Map, Keys, Name); });
-        }
-
-        virtual void Remove() override
-        {
-            Replacements().EditMap([this](UFFXReplacementMap& Map) { return FFXBattleEffectRuleEdits::Remove(Map, Keys); });
+            FFXStandInEditor::EditAuthoring([&](FFXStandInEditor& Editor) { Editor.SetBattleEffectStandIn(Keys, Class, bStandsIn); });
         }
 
     protected:
-        virtual const TFFXEffectRules<int32>& Rules() const override { return Replacements().GetBattleEffectRules(); }
+        virtual const TFFXEffectRules<int32>& Rules() const override { return UFFXReplacementSubsystem::Get().GetAuthoringBattleEffectRules(); }
 
     private:
         // Bot: e.g. "NS_FFXHitBurst, from chr/wep/w007's hit".
@@ -75,17 +62,12 @@ namespace
         {
             if (!BroaderKey) return {};
 
-            TArray<FFFXEffectRule> Covering;
-            for (const FFFXEffectRule& Rule : Rules().At(*BroaderKey))
-            {
-                if (Rule.bEnabled) Covering.Add(Rule);
-            }
+            const TArray<FFFXEffectRule> Covering(Rules().At(*BroaderKey));
             if (Covering.IsEmpty()) return {};
             return { FString::Printf(TEXT("%s, from %s"), *FFXEffectRule::Describe(Covering), *EffectKey::DescribeRuleKey(*BroaderKey)) };
         }
 
         TOptional<int32> BroaderKey;
-        FString Name;
     };
 
     // Bot: RowKey lights the row while FFX plays it and names its rules: the one key of a model's or battle common's row,
@@ -98,7 +80,7 @@ namespace
         Effect->Label = Label;
         Effect->Detail = Detail;
         Effect->LiveKey = RowKey;
-        Effect->StandIn = MakeShared<FBattleStandIn>(MoveTemp(Keys), BroaderKey, EffectKey::DescribeRuleKey(RowKey));
+        Effect->StandIn = MakeShared<FBattleStandIn>(MoveTemp(Keys), BroaderKey);
         return Effect;
     }
 
@@ -304,9 +286,9 @@ TArray<FFFXEffectItemPtr> FFFXBattleEffectSection::Build() const
 FText FFFXBattleEffectSection::Summary() const
 {
     if (!CatalogProblem.IsEmpty()) return FText::FromString(CatalogProblem);
-    return FText::FromString(FString::Printf(TEXT("%d models · %d battle common numbers · %d seen in battle · %d rule keys%s"),
+    return FText::FromString(FString::Printf(TEXT("%d models · %d battle common numbers · %d seen in battle · %d with stand-ins%s"),
                                              Catalog.Models.Num(), Catalog.BattleCommon.Num(), Seen.Get().Num(),
-                                             GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->GetBattleEffectRules().NumKeys(),
+                                             UFFXReplacementSubsystem::Get().GetAuthoringBattleEffectRules().NumKeys(),
                                              Catalog.Unresolved.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" · %d unresolved"), Catalog.Unresolved.Num())));
 }
 

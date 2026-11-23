@@ -1,6 +1,6 @@
 #include "Effects/FFXBattleEffectKey.h"
 
-#include "Replacement/FFXReplacementMap.h"
+#include "Replacement/FFXReplacementKeys.h"
 
 bool FFXBattleEffectKey::TryPack(const FFFXBattleEffectRuleKey& Key, int32& OutKey)
 {

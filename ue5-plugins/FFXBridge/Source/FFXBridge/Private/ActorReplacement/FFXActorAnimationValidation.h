@@ -16,8 +16,7 @@ struct FFFXAnimationCheck
     TArray<FString> Unverified;
 };
 
-// Bot: Checks an actor animation component against each dumped model the ReplacementMap replaces with its
-// actor class: the profile builds it, and the retargeter fits it or the target mesh shares bone names.
+// Bot: Checks an actor animation component against each dumped model its actor class stands in for: the profile builds it, and the retargeter fits it or the target mesh shares bone names.
 namespace FFXActorAnimationValidation
 {
     // Bot: The Blueprint's generated class for a component template, the actor's class for an instance;

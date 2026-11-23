@@ -10,7 +10,7 @@ class SFFXEffectTree;
 class SWidgetSwitcher;
 
 // Bot: The FFX Effects tab: battle effects, spells and field effects, one section shown at a time. Each row picks
-// what UE5 shows in place of FFX's effect, written as a ReplacementMap rule.
+// what UE5 shows in place of FFX's effect, written onto a stand-in Blueprint.
 class SFFXEffectCatalog : public SCompoundWidget
 {
 public:

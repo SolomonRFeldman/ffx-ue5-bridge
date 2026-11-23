@@ -8,7 +8,7 @@
 class IFileHandle;
 class UFFXActorHub;
 
-// Bot: While ffx-game-harness asks, writes one JSON line per FFX tick: every FFX actor of a model the ReplacementMap
+// Bot: While ffx-game-harness asks, writes one JSON line per FFX tick: every FFX actor of a model a stand-in
 // replaces, with the actors bound to it beside the hub's placement. Exists only in an editor the harness launched.
 UCLASS()
 class UFFXGameHarnessTraceSubsystem : public UWorldSubsystem

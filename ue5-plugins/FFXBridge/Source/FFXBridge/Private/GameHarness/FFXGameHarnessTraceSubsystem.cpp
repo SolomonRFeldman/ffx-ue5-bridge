@@ -6,7 +6,6 @@
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "HAL/PlatformFileManager.h"
-#include "Replacement/FFXReplacementMap.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXGameHarnessTraceSubsystem)
@@ -23,16 +22,13 @@ namespace
         return FString::Printf(TEXT("[%.6f,%.6f,%.6f,%.6f]"), Q.X, Q.Y, Q.Z, Q.W);
     }
 
-    // Bot: Replaced By classes per model path, as the ReplacementMap lists them.
+    // Bot: Replaced By classes per model path, as the merged stand-ins list them.
     TMap<FString, int32> CountReplacedBy()
     {
         TMap<FString, int32> Counts;
-        const UFFXReplacementMap* Map = GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->GetMap();
-        if (!Map) return Counts;
-
-        for (const FFFXActorReplacement& Replacement : Map->ActorReplacements)
+        for (const FFFXActorStandIn& Replacement : UFFXReplacementSubsystem::Get().GetActorReplacements())
         {
-            if (Replacement.bEnabled && !Replacement.ReplacedBy.IsNull()) ++Counts.FindOrAdd(Replacement.Model);
+            if (!Replacement.ReplacedBy.IsNull()) ++Counts.FindOrAdd(Replacement.Model);
         }
         return Counts;
     }

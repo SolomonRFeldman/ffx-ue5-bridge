@@ -4,6 +4,7 @@
 
 #include "Algo/Count.h"
 #include "Algo/Find.h"
+#include "CharacterSource/FFXReplacedByMenu.h"
 #include "CharacterAnimation/Motion/FFXMotionBankKey.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSkeletonProfile.h"
@@ -12,9 +13,8 @@
 #include "Engine/Engine.h"
 #include "FFXBridgeSettings.h"
 #include "HAL/FileManager.h"
-#include "Replacement/FFXReplacementMap.h"
 #include "Replacement/FFXReplacementSubsystem.h"
-#include "Replacement/FFXRuleEdits.h"
+#include "StandIns/FFXStandInEditor.h"
 #include "UObject/UObjectHash.h"
 
 namespace
@@ -160,40 +160,16 @@ void FFXSourceCatalog::SetProfile(const FString& ModelPath, TSubclassOf<UFFXSkel
 
 void FFFXCatalogReplacements::Update()
 {
-    UFFXReplacementSubsystem* Subsystem = GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>();
-    if (Revision.IsSet() && *Revision == Subsystem->GetRevision()) return;
+    const UFFXReplacementSubsystem& Subsystem = UFFXReplacementSubsystem::Get();
+    if (Revision.IsSet() && *Revision == Subsystem.GetRevision()) return;
 
-    Revision = Subsystem->GetRevision();
+    Revision = Subsystem.GetRevision();
     States.Reset();
 
-    const UFFXReplacementMap* Map = Subsystem->GetMap();
-    if (!Map) return;
-
-    for (const FFFXActorReplacement& Replacement : Map->ActorReplacements)
+    for (const FFXStandInAsset& StandIn : Subsystem.GetAuthoringStandIns())
     {
-        FState& State = States.FindOrAdd(Replacement.Model);
-        State.ReplacedBy.Add(Replacement.ReplacedBy);
-        State.bEnabled |= Replacement.bEnabled;
+        for (const FString& Model : StandIn.Summary.Claims.Models) States.FindOrAdd(Model).ReplacedBy.Add(StandIn.Class);
     }
-}
-
-bool FFFXCatalogReplacements::IsEnabled(const FString& ModelPath) const
-{
-    const FState* State = States.Find(ModelPath);
-    return State && State->bEnabled;
-}
-
-int32 FFFXCatalogReplacements::NumEnabled() const
-{
-    int32 Enabled = 0;
-    for (const TPair<FString, FState>& State : States) Enabled += State.Value.bEnabled ? 1 : 0;
-    return Enabled;
-}
-
-void FFFXCatalogReplacements::SetEnabled(const FString& ModelPath, bool bEnabled)
-{
-    GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->EditMap([&](UFFXReplacementMap& Map) { return FFXActorRuleEdits::SetEnabled(Map, ModelPath, bEnabled); });
-    Update();
 }
 
 bool FFFXCatalogReplacements::IsReplacedBy(const FString& ModelPath, const TSoftClassPtr<AActor>& ReplacedBy) const
@@ -210,10 +186,7 @@ bool FFFXCatalogReplacements::IsReplacedByMatching(const FString& ModelPath, con
 
 void FFFXCatalogReplacements::SetReplacedBy(const FString& ModelPath, const TSoftClassPtr<AActor>& ReplacedBy, bool bReplacing)
 {
-    GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->EditMap([&](UFFXReplacementMap& Map)
-    {
-        return bReplacing ? FFXActorRuleEdits::AddStandIn(Map, ModelPath, ReplacedBy) : FFXActorRuleEdits::RemoveStandIn(Map, ModelPath, ReplacedBy);
-    });
+    FFXStandInEditor::EditAuthoring([&](FFXStandInEditor& Editor) { Editor.SetModelStandIn(ModelPath, ReplacedBy, bReplacing); });
     Update();
 }
 

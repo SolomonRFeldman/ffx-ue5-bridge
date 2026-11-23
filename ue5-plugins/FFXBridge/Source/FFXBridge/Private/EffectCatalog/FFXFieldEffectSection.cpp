@@ -6,9 +6,8 @@
 #include "Engine/Engine.h"
 #include "LevelExtract/FFXFieldEffectProxyTags.h"
 #include "Replacement/FFXFieldEffectDefinition.h"
-#include "Replacement/FFXReplacementMap.h"
 #include "Replacement/FFXReplacementSubsystem.h"
-#include "Replacement/FFXRuleEdits.h"
+#include "StandIns/FFXStandInEditor.h"
 
 namespace
 {
@@ -18,69 +17,27 @@ namespace
     const FString SharedGroup  = FString::Printf(TEXT("In %d or more rooms"), SharedReach);
     const FString RoomsGroup   = TEXT("Rooms");
     const FString BattleGroup  = TEXT("Battle maps");
-    const FString UnlistedGroup = TEXT("Rules no row shows");
+    const FString UnlistedGroup = TEXT("Stand-ins for entries no row shows");
 
-    UFFXReplacementSubsystem& FieldEffectSectionReplacements() { return *GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>(); }
 
     FString EntryCount(int32 Count) { return FString::Printf(TEXT("%d %s"), Count, Count == 1 ? TEXT("entry") : TEXT("entries")); }
 
     // Bot: A field effect row's entries: in every room for a shared row, in its room for a room row. A stand-in ticked
-    // adds them to the definition's rule spawning it; Hide only moves them into one rule that only hides; removing takes
-    // them out of every rule.
+    // lists them; removing takes them out of every stand-in.
     class FFieldEffectStandIn : public TFFXKeyedStandInTarget<FFFXFieldEffectEntry>
     {
     public:
-        FFieldEffectStandIn(uint64 InDefinition, TArray<FFFXFieldEffectEntry> InEntries, FString InName)
-            : TFFXKeyedStandInTarget(MoveTemp(InEntries), TEXT("entry"), TEXT("entries")), Definition(InDefinition), Name(MoveTemp(InName)) {}
+        explicit FFieldEffectStandIn(TArray<FFFXFieldEffectEntry> InEntries)
+            : TFFXKeyedStandInTarget(MoveTemp(InEntries), TEXT("entry"), TEXT("entries")) {}
 
-        virtual void SetStandIn(const TSoftClassPtr<AActor>& ReplacedBy, bool bSpawns) override
+        virtual void SetStandIn(const TSoftClassPtr<AActor>& Class, bool bStandsIn) override
         {
-            FieldEffectSectionReplacements().EditMap([&](UFFXReplacementMap& Map)
-            {
-                return bSpawns ? FFXFieldEffectRuleEdits::AddStandIn(Map, Definition, Keys, Name, ReplacedBy)
-                               : FFXFieldEffectRuleEdits::RemoveStandIn(Map, Definition, Keys, Name, ReplacedBy);
-            });
-        }
-
-        virtual void HideOnly() override
-        {
-            FieldEffectSectionReplacements().EditMap([this](UFFXReplacementMap& Map) { return FFXFieldEffectRuleEdits::HideOnly(Map, Definition, Keys, Name); });
-        }
-
-        virtual void Remove() override
-        {
-            FieldEffectSectionReplacements().EditMap([this](UFFXReplacementMap& Map) { return FFXFieldEffectRuleEdits::Remove(Map, Keys); });
+            FFXStandInEditor::EditAuthoring([&](FFXStandInEditor& Editor) { Editor.SetFieldEffectStandIn(Keys, Class, bStandsIn); });
         }
 
     protected:
-        virtual const TFFXEffectRules<FFFXFieldEffectEntry>& Rules() const override { return FieldEffectSectionReplacements().GetFieldEffectRules(); }
-
-    private:
-        uint64 Definition;
-        FString Name;
+        virtual const TFFXEffectRules<FFFXFieldEffectEntry>& Rules() const override { return UFFXReplacementSubsystem::Get().GetAuthoringFieldEffectRules(); }
     };
-
-    // Bot: The name of the rule listing the most of Entries, its first at each entry counting, empty when none does.
-    FString RuleNameOf(const TArray<FFFXFieldEffectEntry>& Entries, const TFFXEffectRules<FFFXFieldEffectEntry>& Rules)
-    {
-        TMap<const FFFXEffectRule*, int32> Held;
-        for (const FFFXFieldEffectEntry& Entry : Entries)
-        {
-            const TConstArrayView<FFFXEffectRule> AtEntry = Rules.At(Entry);
-            if (!AtEntry.IsEmpty()) ++Held.FindOrAdd(&AtEntry[0]);
-        }
-        const FFFXEffectRule* Most = nullptr;
-        int32 MostHeld = 0;
-        for (const TPair<const FFFXEffectRule*, int32>& Rule : Held)
-        {
-            if (Rule.Value > MostHeld)
-            {
-                Most = Rule.Key;
-                MostHeld = Rule.Value;
-            }
-        }
-        return Most ? Most->Name : FString();
-    }
 
     // Bot: Where a level's rows sit: "map/bsil/bsil05" is Rooms > bsil > bsil05, "btlmap/bsil/bsil05_a" Battle maps > bsil > bsil05_a.
     struct FLevelPlace
@@ -147,8 +104,7 @@ namespace
 
     // Bot: A definition's row; Entries are its fp entry indices in Level, the room the row is under; Level is null for
     // the definition's shared row. RowEntries are the (room, entry) pairs the row sets.
-    FFFXEffectItemPtr MakeFieldEffectItem(const FString& ParentId, const FFFXCatalogFieldEffect& Effect, const FString& RuleName,
-                                          const FFFXCatalogFieldLevel* Level, const TArray<int32>& Entries, TArray<FFFXFieldEffectEntry> RowEntries)
+    FFFXEffectItemPtr MakeFieldEffectItem(const FString& ParentId, const FFFXCatalogFieldEffect& Effect, const FFFXCatalogFieldLevel* Level, const TArray<int32>& Entries, TArray<FFFXFieldEffectEntry> RowEntries)
     {
         const FString DefinitionText = FFXFieldEffectDefinition::ToText(Effect.Definition);
         const int32 Reach = Effect.Levels.Num();
@@ -167,12 +123,11 @@ namespace
         const FString Named = Model.IsEmpty() ? Effect.Kind : FString::Printf(TEXT("%s · %s"), *FFXModelLabel::Of(Model), *Effect.Kind);
 
         FFFXEffectItemPtr Row = MakeRow(ParentId, DefinitionText, FString::Join(Parts, TEXT(" · ")));
-        Row->Label = RuleName.IsEmpty() ? Named : FString::Printf(TEXT("%s (%s)"), *RuleName, *Effect.Kind);
+        Row->Label = Named;
         Row->Tooltip = Effect.Models.IsEmpty()
             ? FString::Printf(TEXT("%s\n%s"), *Row->Detail, *RoomList(Effect.Levels))
             : FString::Printf(TEXT("%s\n%s\n%s"), *Row->Detail, *AttachedTo(Effect), *RoomList(Effect.Levels));
-        const FString StandInName = Level ? FString::Printf(TEXT("%s (%s)"), *Named, *PlaceOf(Level->Level).Room) : Named;
-        Row->StandIn = MakeShared<FFieldEffectStandIn>(Effect.Definition, MoveTemp(RowEntries), StandInName);
+        Row->StandIn = MakeShared<FFieldEffectStandIn>(MoveTemp(RowEntries));
         return Row;
     }
 
@@ -215,9 +170,9 @@ FString FFFXFieldEffectSection::RowIdOf(const AActor& Actor) const
     return RoomRowId(Marker.LevelName, Marker.Definition);
 }
 
-TArray<FFFXFieldEffectEntry> FFFXFieldEffectSection::EntriesNoRowShows(const FFFXFieldEffectReplacement& Rule) const
+TArray<FFFXFieldEffectEntry> FFFXFieldEffectSection::EntriesNoRowShows(const TArray<FFFXFieldEffectEntry>& Entries) const
 {
-    return Rule.Entries.FilterByPredicate([this](const FFFXFieldEffectEntry& Entry)
+    return Entries.FilterByPredicate([this](const FFFXFieldEffectEntry& Entry)
     {
         const int32* LevelIndex = LevelIndexByName.Find(Entry.LevelName);
         return !LevelIndex || !Catalog.Levels[*LevelIndex].Entries.IsValidIndex(Entry.Entry);
@@ -288,9 +243,6 @@ void FFFXFieldEffectSection::Reload()
 
 TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
 {
-    const UFFXReplacementMap* Map = FieldEffectSectionReplacements().GetMap();
-    const TFFXEffectRules<FFFXFieldEffectEntry>& Rules = FieldEffectSectionReplacements().GetFieldEffectRules();
-
     const FFFXEffectItemPtr Shared = MakeEffectHeading(SharedGroup);
     TArray<const FFFXCatalogFieldEffect*> Widespread;
     for (const TPair<uint64, FFFXCatalogFieldEffect>& Effect : Catalog.Definitions)
@@ -301,7 +253,7 @@ TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
     for (const FFFXCatalogFieldEffect* Effect : Widespread)
     {
         const TArray<FFFXFieldEffectEntry>& Entries = EntriesByDefinition.FindChecked(Effect->Definition);
-        Shared->Children.Add(MakeFieldEffectItem(Shared->Id, *Effect, RuleNameOf(Entries, Rules), nullptr, {}, Entries));
+        Shared->Children.Add(MakeFieldEffectItem(Shared->Id, *Effect, nullptr, {}, Entries));
     }
 
     const FFFXEffectItemPtr Rooms = MakeEffectHeading(RoomsGroup);
@@ -324,8 +276,7 @@ TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
         {
             TArray<FFFXFieldEffectEntry> RowEntries;
             for (const int32 Entry : Effect.Value) RowEntries.Add({ Level.Level, Entry });
-            const FString RuleName = RuleNameOf(RowEntries, Rules);
-            Room->Children.Add(MakeFieldEffectItem(Room->Id, Catalog.Definitions.FindChecked(Effect.Key), RuleName, &Level, Effect.Value, MoveTemp(RowEntries)));
+            Room->Children.Add(MakeFieldEffectItem(Room->Id, Catalog.Definitions.FindChecked(Effect.Key), &Level, Effect.Value, MoveTemp(RowEntries)));
         }
     }
     for (const TPair<FString, FFFXEffectItemPtr>& Area : Areas)
@@ -337,23 +288,17 @@ TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
 
     TArray<FFFXEffectItemPtr> Headings = { Shared, Rooms, Battle };
 
-    // Bot: Entries no row stands for stay listed by rule, so they can be seen and removed.
-    if (Map)
+    // Bot: Entries no row stands for stay listed by stand-in, so they can be seen and removed.
     {
         const FFFXEffectItemPtr Unlisted = MakeEffectHeading(UnlistedGroup);
-        for (int32 Index = 0; Index < Map->FieldEffectReplacements.Num(); ++Index)
+        for (const FFXStandInAsset& StandIn : UFFXReplacementSubsystem::Get().GetAuthoringStandIns())
         {
-            const FFFXFieldEffectReplacement& Rule = Map->FieldEffectReplacements[Index];
-            uint64 Definition;
-            if (!FFXFieldEffectDefinition::TryParse(Rule.Definition, Definition)) continue;
-            TArray<FFFXFieldEffectEntry> Unshown = EntriesNoRowShows(Rule);
+            TArray<FFFXFieldEffectEntry> Unshown = EntriesNoRowShows(StandIn.Summary.Claims.FieldEffectEntries);
             if (Unshown.IsEmpty()) continue;
 
-            FFFXEffectItemPtr Row = MakeRow(Unlisted->Id, FString::Printf(TEXT("%s rule %d"), *Rule.Definition, Index),
-                                            FString::Printf(TEXT("%s · %s in no room of the catalog"), *Rule.Definition, *EntryCount(Unshown.Num())));
-            Row->Label = Rule.Name.IsEmpty() ? Rule.Definition : Rule.Name;
+            FFFXEffectItemPtr Row = MakeRow(Unlisted->Id, StandIn.Name, FString::Printf(TEXT("%s in no room of the catalog"), *EntryCount(Unshown.Num())));
             Row->Tooltip = FString::JoinBy(Unshown, TEXT("\n"), [](const FFFXFieldEffectEntry& Entry) { return FString::Printf(TEXT("%s entry %d"), *Entry.LevelName, Entry.Entry); });
-            Row->StandIn = MakeShared<FFieldEffectStandIn>(Definition, MoveTemp(Unshown), Rule.Name);
+            Row->StandIn = MakeShared<FFieldEffectStandIn>(MoveTemp(Unshown));
             Unlisted->Children.Add(Row);
         }
         Headings.Add(Unlisted);

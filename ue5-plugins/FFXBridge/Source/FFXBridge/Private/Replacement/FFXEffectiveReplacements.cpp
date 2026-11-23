@@ -1,0 +1,87 @@
+#include "Replacement/FFXEffectiveReplacements.h"
+
+#include "Levels/FFXRoomRoles.h"
+
+namespace
+{
+    // The first (highest) priority to claim a key owns it; stand-ins below it add nothing for that key.
+    template <typename KeyType>
+    class TKeyOwners
+    {
+    public:
+        bool Owns(const KeyType& Key, int32 Priority) { return Priorities.FindOrAdd(Key, Priority) == Priority; }
+
+    private:
+        TMap<KeyType, int32> Priorities;
+    };
+
+    // Bot: One family of effect rules folded in across stand-ins: each replacing one's rules at the keys its
+    // mod owns, and every addition's.
+    template <typename KeyType>
+    class TEffectRuleMerge
+    {
+    public:
+        void Add(const TFFXEffectRules<KeyType>& OfStandIn, int32 Priority)
+        {
+            for (const KeyType& Key : OfStandIn.ListedKeys())
+            {
+                for (const FFFXEffectRule& Rule : OfStandIn.At(Key))
+                {
+                    if (Rule.bHides && !Owners.Owns(Key, Priority)) continue;
+                    Merged.Add(Key, Rule);
+                }
+            }
+        }
+
+        TFFXEffectRules<KeyType> Merged;
+
+    private:
+        TKeyOwners<KeyType> Owners;
+    };
+}
+
+FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandInAsset>& StandIns, const TArray<FFXRoomLevelAsset>& RoomLevels)
+{
+    FFXEffectiveReplacements Effective;
+    TKeyOwners<FString> ModelOwners;
+    TEffectRuleMerge<FFFXFieldEffectEntry> FieldEffects;
+    TEffectRuleMerge<int32> Spells;
+    TEffectRuleMerge<int32> BattleEffects;
+
+    Effective.Suppression = FFXRoomRoles::KeptShapes(RoomLevels);
+
+    for (int32 Index = 0; Index < StandIns.Num(); ++Index)
+    {
+        const FFXStandInAsset& StandIn = StandIns[Index];
+        const FFFXStandInClaims& Claims = StandIn.Summary.Claims;
+        const bool bReplaces = Claims.Role == EFFXStandInRole::Replaces;
+        for (const FString& Model : Claims.Models)
+        {
+            if (!bReplaces)
+            {
+                if (!StandIn.Summary.bClaimsOnly) Effective.ActorAdditions.Add({ Model, StandIn.Class });
+                continue;
+            }
+            if (!ModelOwners.Owns(Model, StandIn.Priority)) continue;
+
+            Effective.ActorReplacements.Add({ Model, StandIn.Spawned() });
+            // Bot: An empty shape name tells the mod to match every shape in the model.
+            Effective.Suppression.AddUnique(TPair<FString, FString>(Model, FString()));
+        }
+
+        TFFXEffectRules<FFFXFieldEffectEntry> FieldEffectsOfStandIn;
+        TFFXEffectRules<int32> SpellsOfStandIn;
+        TFFXEffectRules<int32> BattleEffectsOfStandIn;
+        FFXEffectRules::AddFieldEffects(FieldEffectsOfStandIn, StandIn, Index);
+        FFXEffectRules::AddSpells(SpellsOfStandIn, StandIn, Index);
+        FFXEffectRules::AddBattleEffects(BattleEffectsOfStandIn, StandIn, Index);
+        FieldEffects.Add(FieldEffectsOfStandIn, StandIn.Priority);
+        Spells.Add(SpellsOfStandIn, StandIn.Priority);
+        BattleEffects.Add(BattleEffectsOfStandIn, StandIn.Priority);
+    }
+
+    Effective.FieldEffectRules  = MoveTemp(FieldEffects.Merged);
+    Effective.SpellRules        = MoveTemp(Spells.Merged);
+    Effective.BattleEffectRules = MoveTemp(BattleEffects.Merged);
+    return Effective;
+}

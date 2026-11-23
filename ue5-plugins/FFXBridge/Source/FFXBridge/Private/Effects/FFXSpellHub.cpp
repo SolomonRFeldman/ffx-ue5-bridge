@@ -51,9 +51,9 @@ void UFFXSpellHub::Follow(const FFFXSpellCast& Cast, const FFFXEffectHandle& Eff
     TArray<FFFXWantedStandIn, TInlineAllocator<2>> Wanted;
     if (Target.bHasActor)
     {
-        for (const FFFXEffectRule& Rule : GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->GetSpellRules().At(Cast.MagicId))
+        for (const FFFXEffectRule& Rule : UFFXReplacementSubsystem::Get().GetSpellRules().At(Cast.MagicId))
         {
-            if (Rule.Spawns()) Wanted.Add({ &Rule, Target.Chr });
+            if (Rule.SpawnsAnything()) Wanted.Add({ &Rule, Target.Chr });
         }
     }
     if (!Wanted.IsEmpty()) UnmappedPoints.ReportOnce(*GetWorld(), Target, TEXT("[spells]"));

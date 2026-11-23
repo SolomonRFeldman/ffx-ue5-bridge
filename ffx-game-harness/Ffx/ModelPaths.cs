@@ -1,6 +1,6 @@
 namespace FfxGameHarness;
 
-// Bot: FFX model ids (kind << 12 | number) as the paths the ReplacementMap uses, e.g. 0x212B = chr/npc/n299.
+// Bot: FFX model ids (kind << 12 | number) as the paths stand-ins claim, e.g. 0x212B = chr/npc/n299.
 internal static class ModelPaths
 {
     private static readonly (string Folder, char Prefix)[] Kinds =

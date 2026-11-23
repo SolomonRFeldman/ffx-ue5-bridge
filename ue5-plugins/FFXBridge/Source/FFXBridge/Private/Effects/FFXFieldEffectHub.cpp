@@ -54,9 +54,9 @@ void UFFXFieldEffectHub::Follow(UFFXEffectRegistry& Registry, const FFFXFieldEff
     if (!Entry.bHasTransform) return;
 
     TArray<FFFXWantedStandIn, TInlineAllocator<2>> Wanted;
-    for (const FFFXEffectRule& Rule : GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->GetFieldEffectRules().At(Key))
+    for (const FFFXEffectRule& Rule : UFFXReplacementSubsystem::Get().GetFieldEffectRules().At(Key))
     {
-        if (Rule.Spawns()) Wanted.Add({ &Rule });
+        if (Rule.SpawnsAnything()) Wanted.Add({ &Rule });
     }
     StandIns.Keep(*GetWorld(), Key, Wanted, Effect);
 }

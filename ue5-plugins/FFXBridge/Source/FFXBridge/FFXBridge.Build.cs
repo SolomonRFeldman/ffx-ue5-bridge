@@ -29,6 +29,8 @@ public class FFXBridge : ModuleRules
         {
             "Renderer",
             "AssetRegistry",
+            "Json",
+            "JsonUtilities",
         });
 
         // Bot: level creation (duplicating the SceneTemplate level), proxy import and the FFX source
@@ -46,7 +48,6 @@ public class FFXBridge : ModuleRules
                 "ContentBrowser",
                 "DirectoryWatcher",
                 "IKRigEditor",
-                "Json",
                 "PropertyEditor",
                 "SkeletalMeshDescription",
                 "SkeletalMeshUtilitiesCommon",

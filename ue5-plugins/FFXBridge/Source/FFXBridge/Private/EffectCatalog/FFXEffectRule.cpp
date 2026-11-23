@@ -4,24 +4,10 @@
 
 #include "CharacterSource/FFXReplacedByMenu.h"
 
-namespace
-{
-    FString StandInName(const FFFXEffectRule& Rule)
-    {
-        return Rule.SpawnsAnything() ? FFXReplacedByMenu::ClassName(Rule.ReplacedBy) : FString(TEXT("Hide only"));
-    }
-}
-
 FString FFXEffectRule::Describe(const TArray<FFFXEffectRule>& Rules)
 {
-    const TArray<FFFXEffectRule> Enabled = Rules.FilterByPredicate([](const FFFXEffectRule& Rule) { return Rule.bEnabled; });
-    if (Enabled.IsEmpty()) return FString::Printf(TEXT("%s (off)"), *StandInName(Rules[0]));
-
-    const TArray<FFFXEffectRule> Spawning = Enabled.FilterByPredicate([](const FFFXEffectRule& Rule) { return Rule.Spawns(); });
-    if (Spawning.IsEmpty()) return StandInName(Enabled[0]);
-
     TArray<TSoftClassPtr<AActor>> Classes;
-    for (const FFFXEffectRule& Rule : Spawning) Classes.Add(Rule.ReplacedBy);
+    for (const FFFXEffectRule& Rule : Rules) Classes.Add(Rule.StandIn);
     return FFXReplacedByMenu::JoinNames(Classes);
 }
 

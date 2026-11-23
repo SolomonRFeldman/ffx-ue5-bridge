@@ -99,7 +99,7 @@ namespace
                     .ToolTipText(Entry.bDumped ? FText() : INVTEXT("Mounted, but not in the last dump. Run Dump FFX while the game is open."));
             }
             if (Column == MountedColumn) return MountToggle(Entry.Model.Path);
-            if (Column == ReplacedColumn) return ReplaceToggle(Entry.Model.Path);
+            if (Column == ReplacedColumn) return ReplacedByPicker(Entry.Model.Path);
             return SNullWidget::NullWidget;
         }
 
@@ -135,30 +135,19 @@ namespace
                 ];
         }
 
-        TSharedRef<SWidget> ReplaceToggle(const FString& Path)
+        TSharedRef<SWidget> ReplacedByPicker(const FString& Path)
         {
             const TSharedPtr<FFFXCatalogReplacements> States = Replacements;
 
-            return SNew(SHorizontalBox)
-                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+            return SNew(SComboButton)
+                .ToolTipText(INVTEXT("The Blueprints standing in for this actor; with none ticked, FFX's own shows."))
+                .ButtonContent()
                 [
-                    SNew(SCheckBox)
-                        .ToolTipText(INVTEXT("Replace this actor in game with a UE5 asset."))
-                        .IsChecked_Lambda([States, Path] { return SourceCatalogCheckState(States->IsEnabled(Path)); })
-                        .OnCheckStateChanged_Lambda([States, Path](ECheckBoxState State) { States->SetEnabled(Path, State == ECheckBoxState::Checked); })
+                    SNew(STextBlock)
+                        .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                        .Text_Lambda([States, Path] { return FFXReplacedByMenu::Label(Path, *States); })
                 ]
-                + SHorizontalBox::Slot().FillWidth(1.0f).Padding(6.0f, 0.0f).VAlign(VAlign_Center)
-                [
-                    SNew(SComboButton)
-                        .ToolTipText(INVTEXT("Select a blueprint that takes the place of the vanilla asset."))
-                        .ButtonContent()
-                        [
-                            SNew(STextBlock)
-                                .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-                                .Text_Lambda([States, Path] { return FFXReplacedByMenu::Label(Path, *States); })
-                        ]
-                        .OnGetMenuContent_Lambda([States, Path] { return FFXReplacedByMenu::Make(Path, States.ToSharedRef()); })
-                ];
+                .OnGetMenuContent_Lambda([States, Path] { return FFXReplacedByMenu::Make(Path, States.ToSharedRef()); });
         }
 
         SFFXSourceCatalog::FItemPtr Item;
@@ -190,6 +179,7 @@ void SFFXSourceCatalog::Construct(const FArguments& InArgs)
             + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 8.0f, 0.0f).VAlign(VAlign_Center)
             [
                 SNew(SCheckBox)
+                    .ToolTipText(INVTEXT("Only actors with a stand-in of their own."))
                     .IsChecked_Lambda([this] { return SourceCatalogCheckState(bReplacedOnly); })
                     .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { bReplacedOnly = State == ECheckBoxState::Checked; Rebuild(); })
                     [ SNew(STextBlock).Text(INVTEXT("Replaced")) ]
@@ -288,7 +278,7 @@ void SFFXSourceCatalog::Rebuild()
 bool SFFXSourceCatalog::Matches(const FFFXCatalogEntry& Entry) const
 {
     if (bMountedOnly && !FFXSourceCatalog::MountedProfile(Entry.Model.Path)) return false;
-    if (bReplacedOnly && !Replacements->IsEnabled(Entry.Model.Path)) return false;
+    if (bReplacedOnly && !Replacements->HasStandIns(Entry.Model.Path)) return false;
     return Filter.IsEmpty() || Entry.Model.Path.Contains(Filter) || Replacements->IsReplacedByMatching(Entry.Model.Path, Filter);
 }
 
@@ -314,7 +304,7 @@ FText SFFXSourceCatalog::Summary() const
 {
     const int32 DumpedCount = Algo::CountIf(Entries, [](const FFFXCatalogEntry& Entry) { return Entry.bDumped; });
     return FText::FromString(FString::Printf(TEXT("%d dumped \u00B7 %d mounted \u00B7 %d replaced"),
-                                             DumpedCount, FFXSourceCatalog::MountedCount(), Replacements->NumEnabled()));
+                                             DumpedCount, FFXSourceCatalog::MountedCount(), Replacements->NumWithStandIns()));
 }
 
 #endif

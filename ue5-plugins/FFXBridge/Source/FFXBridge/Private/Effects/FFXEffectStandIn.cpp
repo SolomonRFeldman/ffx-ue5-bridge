@@ -1,7 +1,9 @@
 #include "Effects/FFXEffectStandIn.h"
 
 #include "Effects/FFXEffectRegistry.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "Replacement/FFXReplacementSubsystem.h"
 #include "GameFramework/Actor.h"
 #include "Replacement/FFXStandInRetirement.h"
 
@@ -12,14 +14,15 @@ FFXEffectStandIn FFXEffectStandIn::Spawn(UWorld& World, const FFFXEffectStandInS
     UClass* ActorClass = Source.ReplacedBy.LoadSynchronous();
     if (!ActorClass)
     {
-        UE_LOG(LogTemp, Error, TEXT("[effects] '%s''s Replaced By %s doesn't load; nothing spawned."), *Source.Name, *Source.ReplacedBy.ToString());
+        UE_LOG(LogTemp, Error, TEXT("[effects] stand-in %s doesn't load; nothing spawned."), *Source.ReplacedBy.ToString());
         return StandIn;
     }
+    UFFXReplacementSubsystem::Get().CheckLoadedStandIn(*ActorClass);
 
     AActor* Spawned = World.SpawnActorDeferred<AActor>(ActorClass, FTransform::Identity, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
     if (!Spawned)
     {
-        UE_LOG(LogTemp, Error, TEXT("[effects] '%s''s Replaced By %s didn't spawn."), *Source.Name, *Source.ReplacedBy.ToString());
+        UE_LOG(LogTemp, Error, TEXT("[effects] stand-in %s didn't spawn."), *Source.ReplacedBy.ToString());
         return StandIn;
     }
 

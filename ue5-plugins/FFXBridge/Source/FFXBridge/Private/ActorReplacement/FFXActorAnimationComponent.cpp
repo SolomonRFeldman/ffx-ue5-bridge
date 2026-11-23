@@ -126,7 +126,7 @@ void UFFXActorAnimationComponent::AnnounceCheck() const
     }
     else
     {
-        UE_LOG(LogTemp, Display, TEXT("[actor-animation] %s isn't in the ReplacementMap yet, so there's nothing to check its Source Skeleton against"), *Actor);
+        UE_LOG(LogTemp, Display, TEXT("[actor-animation] %s isn't a stand-in for any model yet, so there's nothing to check its Source Skeleton against"), *Actor);
     }
 }
 
