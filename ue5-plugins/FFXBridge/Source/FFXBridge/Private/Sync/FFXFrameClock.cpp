@@ -7,12 +7,12 @@
 namespace
 {
     // Bot: Layout matches FrameGateChannel in the mod.
-    constexpr int32 SectionSize     = 64;
-    constexpr int32 OffReleased     = 4;
-    constexpr int32 OffConsumed     = 8;
-    constexpr int32 OffCadence      = 12;
-    constexpr int32 OffUeHeartbeat  = 16;
-    constexpr int32 OffFfxHeartbeat = 20;
+    constexpr int32 FrameGateSectionSize = 64;
+    constexpr int32 OffReleased          = 4;
+    constexpr int32 OffConsumed          = 8;
+    constexpr int32 OffCadence           = 12;
+    constexpr int32 OffUeHeartbeat       = 16;
+    constexpr int32 OffFfxHeartbeat      = 20;
 
     constexpr uint32 HeartbeatStaleMilliseconds = 250;
     constexpr float  HeartbeatIntervalSeconds   = 0.05f;
@@ -23,7 +23,7 @@ bool FFXFrameClock::Open()
 {
     BackgroundThrottle.Suspend();
     ReleaseEvent = CreateEventW(nullptr, false, false, TEXT("FFX_UE5_FrameGate_Release"));
-    if (!Channel.Open(TEXT("FFX_UE5_FrameGate"), SectionSize, true) || !ReleaseEvent) return false;
+    if (!Channel.Open(TEXT("FFX_UE5_FrameGate"), FrameGateSectionSize, true) || !ReleaseEvent) return false;
 
     bHeartbeating = true;
     HeartbeatThread = MakeUnique<FThread>(TEXT("FFXFrameGateHeartbeat"), [this]()

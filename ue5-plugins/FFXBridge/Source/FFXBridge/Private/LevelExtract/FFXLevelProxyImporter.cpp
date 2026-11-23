@@ -5,6 +5,7 @@
 #include "EffectCatalog/FFXModelLabel.h"
 #include "LevelExtract/FFXFieldEffectProxyTags.h"
 #include "LevelExtract/FFXLevelPayload.h"
+#include "LevelExtract/FFXLevelProxyTags.h"
 #include "SceneCapture/FFXWorldTransform.h"
 #include "LevelExtract/FFXStaticSectionFactory.h"
 #include "Replacement/FFXFieldEffectDefinition.h"
@@ -18,14 +19,12 @@
 
 namespace
 {
-    const FName ProxyTag(TEXT("FFXProxy"));
-
     void DestroyPreviousProxies(UWorld* World, const FName LevelTag)
     {
         TArray<AActor*> Stale;
         for (TActorIterator<AActor> It(World); It; ++It)
         {
-            const bool bProxy = It->ActorHasTag(ProxyTag) || It->ActorHasTag(FFXFieldEffectProxyTags::Marker);
+            const bool bProxy = It->ActorHasTag(FFXLevelProxyTags::Marker) || It->ActorHasTag(FFXFieldEffectProxyTags::Marker);
             if (bProxy && It->ActorHasTag(LevelTag)) Stale.Add(*It);
         }
 
@@ -181,7 +180,7 @@ FFXLevelProxyImporter::FSpawnCounts FFXLevelProxyImporter::Spawn(UWorld* World, 
             continue;
         }
 
-        Actor->Tags = { ProxyTag, LevelTag, FName(*Object.Name) };
+        Actor->Tags = { FFXLevelProxyTags::Marker, LevelTag, FName(*Object.Name) };
         Actor->SetActorLabel(Label);
         Actor->SetFolderPath(FName(*(TEXT("FFXProxies/") + LevelName)));
 

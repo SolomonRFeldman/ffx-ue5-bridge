@@ -10,7 +10,7 @@
 
 namespace
 {
-    constexpr int32 CatalogVersion = 1;
+    constexpr int32 SpellCatalogVersion = 1;
 }
 
 bool FFFXSpellCatalog::Load(FFFXSpellCatalog& Out, FString& OutProblem)
@@ -31,10 +31,10 @@ bool FFFXSpellCatalog::Load(FFFXSpellCatalog& Out, FString& OutProblem)
         OutProblem = FString::Printf(TEXT("%s is not JSON; run Dump FFX again."), *Path);
         return false;
     }
-    if (Root->GetIntegerField(TEXT("version")) != CatalogVersion)
+    if (Root->GetIntegerField(TEXT("version")) != SpellCatalogVersion)
     {
         OutProblem = FString::Printf(TEXT("%s is catalog version %d, this editor reads %d; run Dump FFX with this mod build."),
-                                     *Path, Root->GetIntegerField(TEXT("version")), CatalogVersion);
+                                     *Path, Root->GetIntegerField(TEXT("version")), SpellCatalogVersion);
         return false;
     }
 

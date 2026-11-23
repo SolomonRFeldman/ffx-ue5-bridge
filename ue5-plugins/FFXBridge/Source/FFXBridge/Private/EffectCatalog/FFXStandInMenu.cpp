@@ -8,7 +8,7 @@
 
 namespace
 {
-    const uint32 MenuMaxHeight = 500;
+    const uint32 StandInMenuMaxHeight = 500;
 
     bool Spawns(const IFFXStandInTarget& Target, const TSoftClassPtr<AActor>& ReplacedBy)
     {
@@ -50,7 +50,7 @@ TSharedRef<SWidget> FFXStandInMenu::Make(TSharedRef<IFFXStandInTarget> Target)
                                     [Target](const TSoftClassPtr<AActor>& Class, bool bTicked) { Target->SetStandIn(Class, bTicked); });
     Menu.EndSection();
 
-    return Menu.MakeWidget(nullptr, MenuMaxHeight);
+    return Menu.MakeWidget(nullptr, StandInMenuMaxHeight);
 }
 
 #endif

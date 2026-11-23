@@ -2,8 +2,8 @@
 
 namespace
 {
-    constexpr double RequestTimeoutSeconds = 60.0;
-    constexpr float  PollIntervalSeconds   = 0.1f;
+    constexpr double RequestTimeoutSeconds           = 60.0;
+    constexpr float  LevelExtractPollIntervalSeconds = 0.1f;
 }
 
 void FFXLevelExtractClient::Request(const FString& ClusterPath, const FString& OutputPath, FOnComplete OnComplete)
@@ -74,7 +74,7 @@ void FFXLevelExtractClient::Request(const FString& ClusterPath, const FString& O
 
             return true;
         }),
-        PollIntervalSeconds);
+        LevelExtractPollIntervalSeconds);
 }
 
 void FFXLevelExtractClient::CancelPoll()

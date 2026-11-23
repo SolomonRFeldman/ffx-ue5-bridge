@@ -90,8 +90,8 @@ namespace
 
     // Bot: RowKey lights the row while FFX plays it and names its rules: the one key of a model's or battle common's row,
     // the every-model row of an every-model one.
-    FFFXEffectItemPtr MakeEffect(const FString& ParentId, const FString& Label, const FString& Detail, int32 RowKey,
-                                 TArray<int32> Keys, TOptional<int32> BroaderKey = {})
+    FFFXEffectItemPtr MakeBattleEffectItem(const FString& ParentId, const FString& Label, const FString& Detail, int32 RowKey,
+                                           TArray<int32> Keys, TOptional<int32> BroaderKey = {})
     {
         FFFXEffectItemPtr Effect = MakeShared<FFFXEffectItem>();
         Effect->Id = ParentId + TEXT("/") + Label;
@@ -130,8 +130,8 @@ namespace
         {
             if (!Rows.Roles.Contains(Role)) continue;
             const int32 Key = EffectKey::Pack(ModelId, Role, 0);
-            Model->Children.Add(MakeEffect(Model->Id, RoleLabel(Role), FString::Printf(TEXT("Whatever number it plays as its %s"), *RoleLabel(Role).ToLower()),
-                                           Key, { Key }));
+            Model->Children.Add(MakeBattleEffectItem(Model->Id, RoleLabel(Role), FString::Printf(TEXT("Whatever number it plays as its %s"), *RoleLabel(Role).ToLower()),
+                                                     Key, { Key }));
         }
         for (const TPair<int32, FModelNumber>& Number : Rows.Numbers)
         {
@@ -140,7 +140,7 @@ namespace
                                                                        : FString::Printf(TEXT("effNo %d (%s)"), Number.Key, *RoleLabel(Role).ToLower());
             const int32 Key = EffectKey::Pack(ModelId, EFFXBattleEffectRole::Number, Number.Key);
             const TOptional<int32> BroaderKey = Role == EFFXBattleEffectRole::Number ? TOptional<int32>() : EffectKey::Pack(ModelId, Role, 0);
-            FFFXEffectItemPtr Effect = MakeEffect(Model->Id, Label, FString::Join(Number.Value.Details, TEXT("; ")), Key, { Key }, BroaderKey);
+            FFFXEffectItemPtr Effect = MakeBattleEffectItem(Model->Id, Label, FString::Join(Number.Value.Details, TEXT("; ")), Key, { Key }, BroaderKey);
             TArray<FString> PlayedBy = Number.Value.PlayedBy.Array();
             PlayedBy.Sort();
             if (!PlayedBy.IsEmpty()) Effect->Tooltip = TEXT("Played by ") + FString::Join(PlayedBy, TEXT(", "));
@@ -283,8 +283,8 @@ TArray<FFFXEffectItemPtr> FFFXBattleEffectSection::Build() const
 
         const FString Detail = FString::Printf(TEXT("%s · %d models"), *Effect.Name, Keys.Num());
         const int32 RowKey = EffectKey::EveryModelRowOf(Keys[0]);
-        Every->Children.Add(MakeEffect(Every->Id, bRole ? RoleLabel(Effect.Role) : FString::Printf(TEXT("effNo %d"), Effect.EffNo), Detail,
-                                       RowKey, MoveTemp(Keys)));
+        Every->Children.Add(MakeBattleEffectItem(Every->Id, bRole ? RoleLabel(Effect.Role) : FString::Printf(TEXT("effNo %d"), Effect.EffNo), Detail,
+                                                 RowKey, MoveTemp(Keys)));
     }
 
     for (const TPair<uint16, FModelRows>& Model : Models) GroupNamed(Model.Value.Group)->Children.Add(MakeModel(Model.Key, Model.Value));
@@ -293,8 +293,8 @@ TArray<FFFXEffectItemPtr> FFFXBattleEffectSection::Build() const
     for (const TPair<int32, TArray<FString>>& Effect : Common)
     {
         const int32 OwnKey = EffectKey::Pack(EffectKey::BattleCommon, EFFXBattleEffectRole::Number, Effect.Key);
-        BattleCommon->Children.Add(MakeEffect(BattleCommon->Id, FString::Printf(TEXT("effNo %d (0x%02X)"), Effect.Key, Effect.Key),
-                                              FString::Join(Effect.Value, TEXT("; ")), OwnKey, { OwnKey }));
+        BattleCommon->Children.Add(MakeBattleEffectItem(BattleCommon->Id, FString::Printf(TEXT("effNo %d (0x%02X)"), Effect.Key, Effect.Key),
+                                                        FString::Join(Effect.Value, TEXT("; ")), OwnKey, { OwnKey }));
     }
 
     Groups.StableSort([](const FFFXEffectItemPtr& A, const FFFXEffectItemPtr& B) { return GroupRank(A->Label) < GroupRank(B->Label); });

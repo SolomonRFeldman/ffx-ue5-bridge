@@ -4,8 +4,8 @@
 
 namespace
 {
-    constexpr double StallTimeoutSeconds = 15.0;
-    constexpr float  PollIntervalSeconds = 0.2f;
+    constexpr double StallTimeoutSeconds           = 15.0;
+    constexpr float  SourceDumpPollIntervalSeconds = 0.2f;
 }
 
 void FFXSourceDumpClient::Request(FOnProgress OnProgress, FOnComplete OnComplete)
@@ -38,7 +38,7 @@ void FFXSourceDumpClient::Request(FOnProgress OnProgress, FOnComplete OnComplete
     LastDone      = -1;
     StallDeadline = FPlatformTime::Seconds() + StallTimeoutSeconds;
 
-    PollHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this](float) { return Poll(); }), PollIntervalSeconds);
+    PollHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this](float) { return Poll(); }), SourceDumpPollIntervalSeconds);
 }
 
 bool FFXSourceDumpClient::Poll()

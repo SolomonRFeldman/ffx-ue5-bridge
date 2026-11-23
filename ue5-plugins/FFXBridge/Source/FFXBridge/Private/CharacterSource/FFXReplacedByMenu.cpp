@@ -12,7 +12,7 @@
 
 namespace
 {
-    const uint32 MenuMaxHeight = 500;
+    const uint32 ReplacedByMenuMaxHeight = 500;
 
     struct FActorBlueprint
     {
@@ -95,7 +95,7 @@ TSharedRef<SWidget> FFXReplacedByMenu::Make(const FString& ModelPath, TSharedRef
     AddChecklist(Menu, State ? TConstArrayView<TSoftClassPtr<AActor>>(State->ReplacedBy) : TConstArrayView<TSoftClassPtr<AActor>>(),
                  [Replacements, ModelPath](const TSoftClassPtr<AActor>& Class) { return Replacements->IsReplacedBy(ModelPath, Class); },
                  [Replacements, ModelPath](const TSoftClassPtr<AActor>& Class, bool bTicked) { Replacements->SetReplacedBy(ModelPath, Class, bTicked); });
-    return Menu.MakeWidget(nullptr, MenuMaxHeight);
+    return Menu.MakeWidget(nullptr, ReplacedByMenuMaxHeight);
 }
 
 FText FFXReplacedByMenu::Label(const FString& ModelPath, const FFFXCatalogReplacements& Replacements)

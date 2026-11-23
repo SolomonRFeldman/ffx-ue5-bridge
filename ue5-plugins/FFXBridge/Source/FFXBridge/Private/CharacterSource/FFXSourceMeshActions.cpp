@@ -21,7 +21,7 @@
 namespace
 {
     const FName MeshActionsOwner(TEXT("FFXSourceMeshActions"));
-    FDelegateHandle StartupHandle;
+    FDelegateHandle SourceMeshActionsStartupHandle;
 
     bool IsInSourceLibrary(const FString& PackagePath)
     {
@@ -113,7 +113,7 @@ namespace
 
 void FFXSourceMeshActions::Register()
 {
-    StartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateLambda([]()
+    SourceMeshActionsStartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateLambda([]()
     {
         const FToolMenuOwnerScoped OwnerScoped(MeshActionsOwner);
         UToolMenus::Get()->ExtendMenu(TEXT("ContentBrowser.AssetContextMenu.SkeletalMesh"))
@@ -123,7 +123,7 @@ void FFXSourceMeshActions::Register()
 
 void FFXSourceMeshActions::Unregister()
 {
-    UToolMenus::UnRegisterStartupCallback(StartupHandle);
+    UToolMenus::UnRegisterStartupCallback(SourceMeshActionsStartupHandle);
     if (UToolMenus* Menus = UToolMenus::TryGet()) Menus->UnregisterOwner(MeshActionsOwner);
 }
 

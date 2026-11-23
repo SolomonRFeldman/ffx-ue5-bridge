@@ -2,7 +2,7 @@
 
 namespace
 {
-    constexpr uint32 LayoutVersion = 2;
+    constexpr uint32 MirrorStoreLayoutVersion = 2;
 
     constexpr int32 OffEntryCount = 0;
     constexpr int32 OffEntries    = 16;
@@ -17,7 +17,7 @@ namespace
 
 FFXMirrorStore::FFXMirrorStore(const TCHAR* InName)
     : Name(InName)
-    , Directory(InName, LayoutVersion)
+    , Directory(InName, MirrorStoreLayoutVersion)
 {
 }
 

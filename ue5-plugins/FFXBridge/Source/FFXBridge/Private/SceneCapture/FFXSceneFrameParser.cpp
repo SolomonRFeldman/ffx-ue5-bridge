@@ -4,10 +4,10 @@
 
 namespace
 {
-    constexpr uint32 kTexelsPerVertex = FFXSceneFrameParser::TexelsPerVertex;
-    constexpr uint32 kFirstVertexRow  = FFXSceneFrameParser::FirstVertexRow;
-    constexpr uint32 kExpectedStride  = 32;
-    constexpr uint32 kBytesPerTexel   = 16;
+    constexpr uint32 kTexelsPerVertex         = FFXSceneFrameParser::TexelsPerVertex;
+    constexpr uint32 kFirstVertexRow          = FFXSceneFrameParser::FirstVertexRow;
+    constexpr uint32 kExpectedStride          = 32;
+    constexpr uint32 kSceneFrameBytesPerTexel = 16;
 
     constexpr uint32 kCameraTailTexels = 13;
     constexpr uint32 kTexelsPerDraw    = 3;
@@ -128,17 +128,17 @@ bool FFXSceneFrameParser::Parse(
     FXxHash64Builder HashBuilder;
     HashBuilder.Update(&VertexCount, sizeof(VertexCount));
     HashBuilder.Update(&DrawCount, sizeof(DrawCount));
-    HashBuilder.Update(Texels + 1, static_cast<uint64>(DrawCount) * kTexelsPerDraw * kBytesPerTexel);
+    HashBuilder.Update(Texels + 1, static_cast<uint64>(DrawCount) * kTexelsPerDraw * kSceneFrameBytesPerTexel);
     HashBuilder.Update(Texels + kEffectTableTexel,
-                       static_cast<uint64>((DrawCount + kEffectsPerTexel - 1) / kEffectsPerTexel) * kBytesPerTexel);
-    HashBuilder.Update(EffectConstants, static_cast<uint64>(DrawCount) * kTexelsPerDraw * kBytesPerTexel);
+                       static_cast<uint64>((DrawCount + kEffectsPerTexel - 1) / kEffectsPerTexel) * kSceneFrameBytesPerTexel);
+    HashBuilder.Update(EffectConstants, static_cast<uint64>(DrawCount) * kTexelsPerDraw * kSceneFrameBytesPerTexel);
 
     uint32 TexelsRemaining = VertexCount * kTexelsPerVertex;
     for (uint32 Row = kFirstVertexRow; TexelsRemaining > 0; ++Row)
     {
         const uint32 RowTexels = FMath::Min(TexelsRemaining, Width);
         HashBuilder.Update(Texels + static_cast<uint64>(Row) * PitchInTexels,
-                           static_cast<uint64>(RowTexels) * kBytesPerTexel);
+                           static_cast<uint64>(RowTexels) * kSceneFrameBytesPerTexel);
         TexelsRemaining -= RowTexels;
     }
 

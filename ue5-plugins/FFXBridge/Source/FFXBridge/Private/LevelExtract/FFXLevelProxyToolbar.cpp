@@ -12,9 +12,9 @@
 
 namespace
 {
-    const FName OwnerName(TEXT("FFXBridge"));
+    const FName LevelProxyToolbarOwnerName(TEXT("FFXBridge"));
 
-    FDelegateHandle StartupHandle;
+    FDelegateHandle LevelProxyToolbarStartupHandle;
     TUniquePtr<FAutoConsoleCommand> ImportCommand;
 
     void OnImportClicked(FFXLevelExtractClient& Client)
@@ -41,10 +41,10 @@ void FFXLevelProxyToolbar::Register(FFXLevelExtractClient& Client)
         TEXT("FFX Proxies: imports the open room's geometry and field effect markers from the running game, as the toolbar button does."),
         FConsoleCommandDelegate::CreateLambda([&Client]() { OnImportClicked(Client); }));
 
-    StartupHandle = UToolMenus::RegisterStartupCallback(
+    LevelProxyToolbarStartupHandle = UToolMenus::RegisterStartupCallback(
         FSimpleMulticastDelegate::FDelegate::CreateLambda([&Client]()
         {
-            const FToolMenuOwnerScoped OwnerScoped(OwnerName);
+            const FToolMenuOwnerScoped OwnerScoped(LevelProxyToolbarOwnerName);
 
             UToolMenu* Toolbar = UToolMenus::Get()->ExtendMenu("LevelEditor.LevelEditorToolBar.User");
             FToolMenuSection& Section = Toolbar->FindOrAddSection("FFXBridge");
@@ -61,11 +61,11 @@ void FFXLevelProxyToolbar::Register(FFXLevelExtractClient& Client)
 void FFXLevelProxyToolbar::Unregister()
 {
     ImportCommand.Reset();
-    UToolMenus::UnRegisterStartupCallback(StartupHandle);
+    UToolMenus::UnRegisterStartupCallback(LevelProxyToolbarStartupHandle);
 
     if (UToolMenus* Menus = UToolMenus::TryGet())
     {
-        Menus->UnregisterOwner(OwnerName);
+        Menus->UnregisterOwner(LevelProxyToolbarOwnerName);
     }
 }
 

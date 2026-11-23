@@ -4,6 +4,7 @@
 
 #include "FFXEditorNotify.h"
 #include "LevelExtract/FFXFieldEffectProxyTags.h"
+#include "LevelExtract/FFXLevelProxyTags.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
 #include "Editor.h"
@@ -20,10 +21,9 @@
 
 namespace
 {
-    const FName OwnerName(TEXT("FFXReplacement"));
-    const FName ProxyTag(TEXT("FFXProxy"));
+    const FName ReplacementActionsOwnerName(TEXT("FFXReplacement"));
 
-    FDelegateHandle StartupHandle;
+    FDelegateHandle ReplacementActionsStartupHandle;
 
     // Bot: The selection splits by the proxy tag: proxies name the FFX shapes being replaced
     // (tags are FFXProxy, level name, shape name); every other selected actor except a field effect
@@ -47,7 +47,7 @@ namespace
             AActor* Actor = Cast<AActor>(*It);
             if (!Actor || Actor->ActorHasTag(FFXFieldEffectProxyTags::Marker)) continue;
 
-            if (Actor->ActorHasTag(ProxyTag))
+            if (Actor->ActorHasTag(FFXLevelProxyTags::Marker))
             {
                 if (Actor->Tags.Num() < 3) continue;
 
@@ -176,9 +176,9 @@ namespace
         FFXEditorNotify::Show(FString::Printf(TEXT("Removed %d shape(s) from the ReplacementMap"), Split.ShapeNames.Num()), true);
     }
 
-    void RegisterMenus()
+    void RegisterReplacementActionsMenus()
     {
-        const FToolMenuOwnerScoped OwnerScoped(OwnerName);
+        const FToolMenuOwnerScoped OwnerScoped(ReplacementActionsOwnerName);
 
         UToolMenu* Menu = UToolMenus::Get()->ExtendMenu("LevelEditor.ActorContextMenu");
 
@@ -241,17 +241,17 @@ namespace
 
 void FFXReplacementActions::Register()
 {
-    StartupHandle = UToolMenus::RegisterStartupCallback(
-        FSimpleMulticastDelegate::FDelegate::CreateStatic(&RegisterMenus));
+    ReplacementActionsStartupHandle = UToolMenus::RegisterStartupCallback(
+        FSimpleMulticastDelegate::FDelegate::CreateStatic(&RegisterReplacementActionsMenus));
 }
 
 void FFXReplacementActions::Unregister()
 {
-    UToolMenus::UnRegisterStartupCallback(StartupHandle);
+    UToolMenus::UnRegisterStartupCallback(ReplacementActionsStartupHandle);
 
     if (UToolMenus* Menus = UToolMenus::TryGet())
     {
-        Menus->UnregisterOwner(OwnerName);
+        Menus->UnregisterOwner(ReplacementActionsOwnerName);
     }
 }
 

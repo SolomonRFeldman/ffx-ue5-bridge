@@ -53,7 +53,7 @@ namespace
     // Bot: The finger and toe bones IK_FFX_Humanoid's chains name, padded on a doll's mitten hands and feet.
     const TCHAR* const HandPadChains[][2] = { { TEXT("ffx_thumb_01"), nullptr }, { TEXT("ffx_index_01"), TEXT("ffx_index_02") }, { TEXT("ffx_middle_01"), TEXT("ffx_middle_02") } };
 
-    TArray<FName> PadsAbove(FName Bone)
+    TArray<FName> DollPadsAbove(FName Bone)
     {
         if (Bone == TEXT("ffx_spine_02")) return { TEXT("ffx_spine_02_pada"), TEXT("ffx_spine_02_padb") };
         if (Bone == TEXT("ffx_head")) return { TEXT("ffx_neck_01") };
@@ -126,7 +126,7 @@ bool UFFXDollSkeletonProfile::BuildSkeleton(const FFFXModelSkeleton& Model, FFFX
 
     const TArray<FMatrix> World = FFFXSkeletonFile::BindWorldPoses(FfxJoints);
     FFFXLabelledSkeletonBuilder Skeleton(Out, FfxJoints, World);
-    Skeleton.AddJoints(JointByLabel, {}, PadsAbove);
+    Skeleton.AddJoints(JointByLabel, {}, DollPadsAbove);
     PadStiffLimbs(Skeleton, JointByLabel);
     return true;
 }

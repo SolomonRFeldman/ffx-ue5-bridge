@@ -2,12 +2,12 @@
 
 namespace
 {
-    const TCHAR*     AnchorName    = TEXT("FFX_UE5_ActorPlacement");
-    constexpr uint32 LayoutVersion = 3;
+    const TCHAR*     PlacementAnchorName    = TEXT("FFX_UE5_ActorPlacement");
+    constexpr uint32 PlacementLayoutVersion = 3;
 
-    constexpr int32 OffFrameId    = 0;
-    constexpr int32 OffActorCount = 4;
-    constexpr int32 OffSlots      = 16;
+    constexpr int32 OffPlacementFrameId    = 0;
+    constexpr int32 OffPlacementActorCount = 4;
+    constexpr int32 OffSlots               = 16;
 
     // Bot: The mod's ActorPlacement struct.
     constexpr int32 PlacementSize    = 68;
@@ -20,16 +20,16 @@ namespace
 }
 
 FFXActorPlacementChannel::FFXActorPlacementChannel()
-    : Section(AnchorName, LayoutVersion)
+    : Section(PlacementAnchorName, PlacementLayoutVersion)
 {
 }
 
 bool FFXActorPlacementChannel::ReadFrame(uint32 FrameId, TArray<FFFXActorPlacement>& Out) const
 {
     const FFXSharedMemoryChannel& Records = Section.Current();
-    if (!Records.IsOpen() || Records.ReadUInt32(OffFrameId) != FrameId) return false;
+    if (!Records.IsOpen() || Records.ReadUInt32(OffPlacementFrameId) != FrameId) return false;
 
-    Out.SetNum(static_cast<int32>(Records.ReadUInt32(OffActorCount)));
+    Out.SetNum(static_cast<int32>(Records.ReadUInt32(OffPlacementActorCount)));
     for (int32 Slot = 0; Slot < Out.Num(); ++Slot)
     {
         const int32 At = OffSlots + Slot * PlacementSize;

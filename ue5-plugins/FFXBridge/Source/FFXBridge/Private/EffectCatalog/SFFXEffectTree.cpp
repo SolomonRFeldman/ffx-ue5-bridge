@@ -25,7 +25,7 @@ namespace
 
     const FLinearColor PlayingColor(0.3f, 1.0f, 0.4f);
 
-    ECheckBoxState CheckState(bool bChecked) { return bChecked ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; }
+    ECheckBoxState EffectTreeCheckState(bool bChecked) { return bChecked ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; }
 
     uint32 RuleRevision() { return GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>()->GetRevision(); }
 
@@ -154,7 +154,7 @@ void SFFXEffectTree::Construct(const FArguments& InArgs)
                 SNew(SCheckBox)
                     .Visibility(Section->ShowsPlaying() ? EVisibility::Visible : EVisibility::Collapsed)
                     .ToolTipText(INVTEXT("Only effects FFX has played since this tab opened."))
-                    .IsChecked_Lambda([this] { return CheckState(bPlayedOnly); })
+                    .IsChecked_Lambda([this] { return EffectTreeCheckState(bPlayedOnly); })
                     .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { bPlayedOnly = State == ECheckBoxState::Checked; Rebuild(); })
                     [ SNew(STextBlock).Text(INVTEXT("Played")) ]
             ]
@@ -162,7 +162,7 @@ void SFFXEffectTree::Construct(const FArguments& InArgs)
             [
                 SNew(SCheckBox)
                     .ToolTipText(INVTEXT("Only effects with a rule of their own."))
-                    .IsChecked_Lambda([this] { return CheckState(bReplacedOnly); })
+                    .IsChecked_Lambda([this] { return EffectTreeCheckState(bReplacedOnly); })
                     .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { bReplacedOnly = State == ECheckBoxState::Checked; Rebuild(); })
                     [ SNew(STextBlock).Text(INVTEXT("Replaced")) ]
             ]

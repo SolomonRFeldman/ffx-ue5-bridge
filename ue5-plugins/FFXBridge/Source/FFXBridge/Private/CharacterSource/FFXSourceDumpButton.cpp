@@ -11,10 +11,10 @@
 
 namespace
 {
-    const FName OwnerName(TEXT("FFXSourceDump"));
+    const FName SourceDumpButtonOwnerName(TEXT("FFXSourceDump"));
 
-    TUniquePtr<FFXSourceDumpClient> Client;
-    FDelegateHandle StartupHandle;
+    TUniquePtr<FFXSourceDumpClient> SourceDumpClient;
+    FDelegateHandle SourceDumpButtonStartupHandle;
 
     FText DescribeProgress(const FFXSourceDumpClient::FProgress& Progress)
     {
@@ -30,7 +30,7 @@ namespace
         TSharedPtr<SNotificationItem> Toast = FSlateNotificationManager::Get().AddNotification(Info);
         if (Toast) Toast->SetCompletionState(SNotificationItem::CS_Pending);
 
-        Client->Request(
+        SourceDumpClient->Request(
             [Toast](const FFXSourceDumpClient::FProgress& Progress)
             {
                 if (Toast) Toast->SetText(DescribeProgress(Progress));
@@ -56,16 +56,16 @@ namespace
 
 void FFXSourceDumpButton::Register()
 {
-    Client = MakeUnique<FFXSourceDumpClient>();
+    SourceDumpClient = MakeUnique<FFXSourceDumpClient>();
 
     static FAutoConsoleCommand DumpCommand(
         TEXT("ffx.Dump"),
         TEXT("Dump FFX: asks the running game for its models, animations and effect catalogs, as the toolbar button does."),
         FConsoleCommandDelegate::CreateStatic(&OnDumpClicked));
 
-    StartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateLambda([]()
+    SourceDumpButtonStartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateLambda([]()
     {
-        const FToolMenuOwnerScoped OwnerScoped(OwnerName);
+        const FToolMenuOwnerScoped OwnerScoped(SourceDumpButtonOwnerName);
 
         UToolMenu* Toolbar = UToolMenus::Get()->ExtendMenu("LevelEditor.LevelEditorToolBar.User");
         FToolMenuSection& Section = Toolbar->FindOrAddSection("FFXBridge");
@@ -81,14 +81,14 @@ void FFXSourceDumpButton::Register()
 
 void FFXSourceDumpButton::Unregister()
 {
-    UToolMenus::UnRegisterStartupCallback(StartupHandle);
+    UToolMenus::UnRegisterStartupCallback(SourceDumpButtonStartupHandle);
 
     if (UToolMenus* Menus = UToolMenus::TryGet())
     {
-        Menus->UnregisterOwner(OwnerName);
+        Menus->UnregisterOwner(SourceDumpButtonOwnerName);
     }
 
-    Client.Reset();
+    SourceDumpClient.Reset();
 }
 
 #endif

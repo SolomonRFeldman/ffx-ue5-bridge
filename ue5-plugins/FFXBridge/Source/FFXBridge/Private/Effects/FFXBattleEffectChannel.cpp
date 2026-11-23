@@ -2,35 +2,35 @@
 
 namespace
 {
-    const TCHAR*     SectionName   = TEXT("FFX_UE5_BattleEffects");
-    constexpr uint32 LayoutVersion = 7;
+    const TCHAR*     BattleEffectSectionName   = TEXT("FFX_UE5_BattleEffects");
+    constexpr uint32 BattleEffectLayoutVersion = 7;
 
-    constexpr int32 OffEffects   = 16;
-    constexpr int32 MaxEffects   = 64;
-    constexpr int32 OffAnchor    = 40;
-    constexpr int32 OffAttacker  = OffAnchor + FFXBattleParticipantLayout::Stride;
-    constexpr int32 OffTargetCount = OffAttacker + 1;
-    constexpr int32 OffTargets   = OffAttacker + 2;
-    constexpr int32 MaxTargets   = 8;
-    constexpr int32 OffCopy      = OffAttacker + 10;
-    constexpr int32 OffCopyCount = OffAttacker + 11;
-    constexpr int32 OffHitCount  = OffAttacker + 12;
-    constexpr int32 OffHits      = OffAttacker + 16;
-    constexpr int32 MaxHits      = 8;
-    constexpr int32 HitStride    = 20;
-    constexpr int32 EffectStride = OffHits + MaxHits * HitStride;
-    constexpr uint8 NoAttacker   = 0xFF;
+    constexpr int32 OffEffects             = 16;
+    constexpr int32 MaxEffects             = 64;
+    constexpr int32 OffAnchor              = 40;
+    constexpr int32 OffAttacker            = OffAnchor + FFXBattleParticipantLayout::Stride;
+    constexpr int32 OffTargetCount         = OffAttacker + 1;
+    constexpr int32 OffTargets             = OffAttacker + 2;
+    constexpr int32 MaxBattleEffectTargets = 8;
+    constexpr int32 OffCopy                = OffAttacker + 10;
+    constexpr int32 OffCopyCount           = OffAttacker + 11;
+    constexpr int32 OffHitCount            = OffAttacker + 12;
+    constexpr int32 OffHits                = OffAttacker + 16;
+    constexpr int32 MaxHits                = 8;
+    constexpr int32 HitStride              = 20;
+    constexpr int32 EffectStride           = OffHits + MaxHits * HitStride;
+    constexpr uint8 NoAttacker             = 0xFF;
 
-    constexpr int32 OffCharacters        = OffEffects + MaxEffects * EffectStride;
-    constexpr int32 CharacterInvolved    = 0;
-    constexpr int32 CharacterWeapon      = 2;
-    constexpr int32 CharacterElements    = 4;
-    constexpr int32 CharacterFlying      = 5;
-    constexpr int32 CharacterGround      = 6;
-    constexpr int32 CharacterParticipant = 8;
-    constexpr int32 CharacterBody        = CharacterParticipant + FFXBattleParticipantLayout::Stride;
-    constexpr int32 CharacterStride      = CharacterBody + 16;
-    constexpr int32 SectionSize  = OffCharacters + FFXBattleEffectChannel::CharacterCount * CharacterStride;
+    constexpr int32 OffCharacters           = OffEffects + MaxEffects * EffectStride;
+    constexpr int32 CharacterInvolved       = 0;
+    constexpr int32 CharacterWeapon         = 2;
+    constexpr int32 CharacterElements       = 4;
+    constexpr int32 CharacterFlying         = 5;
+    constexpr int32 CharacterGround         = 6;
+    constexpr int32 CharacterParticipant    = 8;
+    constexpr int32 CharacterBody           = CharacterParticipant + FFXBattleParticipantLayout::Stride;
+    constexpr int32 CharacterStride         = CharacterBody + 16;
+    constexpr int32 BattleEffectSectionSize = OffCharacters + FFXBattleEffectChannel::CharacterCount * CharacterStride;
 
     constexpr int32 EffectInstance = 0;
     constexpr int32 EffectEffNo    = 4;
@@ -43,7 +43,7 @@ namespace
 }
 
 FFXBattleEffectChannel::FFXBattleEffectChannel()
-    : Reader(SectionName, SectionSize)
+    : Reader(BattleEffectSectionName, BattleEffectSectionSize)
 {
 }
 
@@ -55,9 +55,9 @@ bool FFXBattleEffectChannel::TryRead(TArray<FFFXBattleEffect>& Out, TArray<FFFXB
 bool FFXBattleEffectChannel::Decode(TArray<FFFXBattleEffect>& Out, TArray<FFFXBattleEffectCharacter>& OutCharacters)
 {
     const uint32 Layout = Reader.Layout();
-    if (Layout != LayoutVersion)
+    if (Layout != BattleEffectLayoutVersion)
     {
-        ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, LayoutVersion));
+        ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, BattleEffectLayoutVersion));
         return false;
     }
 
@@ -118,7 +118,7 @@ void FFXBattleEffectChannel::DecodeOwner(int32 At, FFFXBattleEffect& Effect) con
     const uint8 Attacker = Reader.ReadAt<uint8>(At + OffAttacker);
     Effect.Attacker = Attacker == NoAttacker ? INDEX_NONE : Attacker;
 
-    const int32 TargetCount = FMath::Min<int32>(Reader.ReadAt<uint8>(At + OffTargetCount), MaxTargets);
+    const int32 TargetCount = FMath::Min<int32>(Reader.ReadAt<uint8>(At + OffTargetCount), MaxBattleEffectTargets);
     Effect.Targets.SetNum(TargetCount);
     for (int32 Target = 0; Target < TargetCount; ++Target) Effect.Targets[Target] = Reader.ReadAt<uint8>(At + OffTargets + Target);
 }
@@ -147,5 +147,5 @@ void FFXBattleEffectChannel::ReportLayout(const FString& Problem)
     if (bReportedLayout) return;
     bReportedLayout = true;
     UE_LOG(LogTemp, Error, TEXT("[battle-effects] %s holds %s; rebuild the mod and the plugin together. No battle effect is spawned."),
-           SectionName, *Problem);
+           BattleEffectSectionName, *Problem);
 }

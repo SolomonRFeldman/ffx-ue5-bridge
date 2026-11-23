@@ -2,16 +2,16 @@
 
 namespace
 {
-    const TCHAR*     SectionName   = TEXT("FFX_UE5_FieldEffects");
-    constexpr uint32 LayoutVersion = 3;
+    const TCHAR*     FieldEffectSectionName   = TEXT("FFX_UE5_FieldEffects");
+    constexpr uint32 FieldEffectLayoutVersion = 3;
 
-    constexpr int32 OffLevelLength = 12;
-    constexpr int32 OffLevelName   = 16;
-    constexpr int32 MaxLevelName   = 48;
-    constexpr int32 OffInstances   = 64;
-    constexpr int32 InstanceStride = 72;
-    constexpr int32 MaxInstances   = 128;
-    constexpr int32 SectionSize    = OffInstances + MaxInstances * InstanceStride;
+    constexpr int32 OffLevelLength         = 12;
+    constexpr int32 OffLevelName           = 16;
+    constexpr int32 MaxLevelName           = 48;
+    constexpr int32 OffInstances           = 64;
+    constexpr int32 InstanceStride         = 72;
+    constexpr int32 MaxInstances           = 128;
+    constexpr int32 FieldEffectSectionSize = OffInstances + MaxInstances * InstanceStride;
 
     constexpr int32 InstanceEntry      = 0;
     constexpr int32 InstanceRunState   = 2;
@@ -21,7 +21,7 @@ namespace
 }
 
 FFXFieldEffectInstanceChannel::FFXFieldEffectInstanceChannel()
-    : Reader(SectionName, SectionSize)
+    : Reader(FieldEffectSectionName, FieldEffectSectionSize)
 {
 }
 
@@ -37,9 +37,9 @@ bool FFXFieldEffectInstanceChannel::TryRead(FFFXFieldEffectSnapshot& Out)
 bool FFXFieldEffectInstanceChannel::Decode(FFFXFieldEffectSnapshot& Out)
 {
     const uint32 Layout = Reader.Layout();
-    if (Layout != LayoutVersion)
+    if (Layout != FieldEffectLayoutVersion)
     {
-        ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, LayoutVersion));
+        ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, FieldEffectLayoutVersion));
         return false;
     }
 
@@ -85,5 +85,5 @@ void FFXFieldEffectInstanceChannel::ReportLayout(const FString& Problem)
     if (bReportedLayout) return;
     bReportedLayout = true;
     UE_LOG(LogTemp, Error, TEXT("[field-effects] %s holds %s; rebuild the mod and the plugin together. No field effect is spawned."),
-           SectionName, *Problem);
+           FieldEffectSectionName, *Problem);
 }

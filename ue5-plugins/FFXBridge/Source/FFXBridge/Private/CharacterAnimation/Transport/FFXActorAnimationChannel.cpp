@@ -2,13 +2,13 @@
 
 namespace
 {
-    const TCHAR*     AnchorName      = TEXT("FFX_UE5_ActorAnimation");
-    constexpr uint32 LayoutVersion = 5;
+    const TCHAR*     AnimationAnchorName    = TEXT("FFX_UE5_ActorAnimation");
+    constexpr uint32 AnimationLayoutVersion = 5;
 
-    constexpr int32 OffTick       = 0;
-    constexpr int32 OffActorCount = 4;
-    constexpr int32 OffRecords    = 16;
-    constexpr int32 RecordStride  = 64;
+    constexpr int32 OffTick                = 0;
+    constexpr int32 OffAnimationActorCount = 4;
+    constexpr int32 OffRecords             = 16;
+    constexpr int32 RecordStride           = 64;
 
     constexpr int32 RecVersion     = 0;
     constexpr int32 RecStartTick   = 4;
@@ -25,7 +25,7 @@ namespace
 }
 
 FFXActorAnimationChannel::FFXActorAnimationChannel()
-    : Section(AnchorName, LayoutVersion)
+    : Section(AnimationAnchorName, AnimationLayoutVersion)
 {
 }
 
@@ -39,7 +39,7 @@ void FFXActorAnimationChannel::ReadSlots(TArray<FFFXActorClipStart>& Out) const
     const FFXSharedMemoryChannel& Channel = Section.Current();
 
     Out.Reset();
-    Out.SetNum(static_cast<int32>(Channel.ReadUInt32(OffActorCount)));
+    Out.SetNum(static_cast<int32>(Channel.ReadUInt32(OffAnimationActorCount)));
     for (int32 Slot = 0; Slot < Out.Num(); ++Slot)
     {
         const int32 At = OffRecords + Slot * RecordStride;

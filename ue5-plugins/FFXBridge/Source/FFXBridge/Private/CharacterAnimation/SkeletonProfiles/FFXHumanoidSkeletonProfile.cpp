@@ -12,12 +12,10 @@
 
 namespace
 {
-    using FFusedBone = FFFXLabelledSkeletonBuilder::FFusedBone;
-
     // Bot: FFX's pelvis only translates; the body turns on ffx_hips and the thighs hang from ffx_leg_split.
     // The pelvis op scales hip travel by pelvis height and the MetaHuman pelvis sits at the thighs, so
     // ffx_pelvis sits at the leg split and turns with the hips.
-    const FFusedBone FusedBoneTable[] = { { TEXT("ffx_pelvis"), TEXT("ffx_leg_split"), TEXT("ffx_hips") } };
+    const FFFXLabelledSkeletonBuilder::FFusedBone FusedBoneTable[] = { { TEXT("ffx_pelvis"), TEXT("ffx_leg_split"), TEXT("ffx_hips") } };
 
     // Bot: The finger segments IK_FFX_Humanoid's chains name; a hand that lacks one gets it padded, or
     // driven by its mitten.
@@ -31,7 +29,7 @@ namespace
 
     // Bot: Identity bones inserted above a canonical bone so its chain maps one-to-one onto the
     // MetaHuman's; and the neck, above the head, for a rig with none.
-    TArray<FName> PadsAbove(FName Bone, const TMap<FName, int32>& JointByLabel)
+    TArray<FName> HumanoidPadsAbove(FName Bone, const TMap<FName, int32>& JointByLabel)
     {
         if (Bone == TEXT("ffx_spine_02")) return { TEXT("ffx_spine_02_pada"), TEXT("ffx_spine_02_padb") };
         if (Bone == TEXT("ffx_head") && !JointByLabel.Contains(TEXT("ffx_neck_01"))) return { TEXT("ffx_neck_01") };
@@ -96,7 +94,7 @@ bool UFFXHumanoidSkeletonProfile::BuildSkeleton(const FFFXModelSkeleton& Model, 
     FFXHumanoidRestPose::Normalize(FfxJoints, JointByLabel, World);
 
     FFFXLabelledSkeletonBuilder Skeleton(Out, FfxJoints, World);
-    Skeleton.AddJoints(JointByLabel, FusedBoneTable, [&JointByLabel](FName Bone) { return PadsAbove(Bone, JointByLabel); });
+    Skeleton.AddJoints(JointByLabel, FusedBoneTable, [&JointByLabel](FName Bone) { return HumanoidPadsAbove(Bone, JointByLabel); });
     PadMissingRigBones(Skeleton, FfxJoints, JointByLabel, World);
     return true;
 }

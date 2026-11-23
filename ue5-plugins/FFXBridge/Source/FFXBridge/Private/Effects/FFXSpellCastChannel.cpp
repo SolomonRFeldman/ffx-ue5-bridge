@@ -2,15 +2,15 @@
 
 namespace
 {
-    const TCHAR*     SectionName   = TEXT("FFX_UE5_Spells");
-    constexpr uint32 LayoutVersion = 3;
+    const TCHAR*     SpellSectionName   = TEXT("FFX_UE5_Spells");
+    constexpr uint32 SpellLayoutVersion = 3;
 
-    constexpr int32 OffCasts          = 16;
-    constexpr int32 MaxCasts          = 4;
-    constexpr int32 MaxTargets        = 8;
-    constexpr int32 OffCaster         = 16;
-    constexpr int32 CastStride        = OffCaster + (1 + MaxTargets) * FFXBattleParticipantLayout::Stride;
-    constexpr int32 SectionSize       = OffCasts + MaxCasts * CastStride;
+    constexpr int32 OffCasts         = 16;
+    constexpr int32 MaxCasts         = 4;
+    constexpr int32 MaxSpellTargets  = 8;
+    constexpr int32 OffCaster        = 16;
+    constexpr int32 CastStride       = OffCaster + (1 + MaxSpellTargets) * FFXBattleParticipantLayout::Stride;
+    constexpr int32 SpellSectionSize = OffCasts + MaxCasts * CastStride;
 
     constexpr int32 CastPhase       = 0;
     constexpr int32 CastTargetCount = 1;
@@ -24,7 +24,7 @@ namespace
 }
 
 FFXSpellCastChannel::FFXSpellCastChannel()
-    : Reader(SectionName, SectionSize)
+    : Reader(SpellSectionName, SpellSectionSize)
 {
 }
 
@@ -40,9 +40,9 @@ bool FFXSpellCastChannel::TryRead(TArray<FFFXSpellCast>& Out)
 bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out)
 {
     const uint32 Layout = Reader.Layout();
-    if (Layout != LayoutVersion)
+    if (Layout != SpellLayoutVersion)
     {
-        ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, LayoutVersion));
+        ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, SpellLayoutVersion));
         return false;
     }
 
@@ -59,7 +59,7 @@ bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out)
         const int32 At          = OffCasts + static_cast<int32>(Index) * CastStride;
         const uint8 Phase       = Reader.ReadAt<uint8>(At + CastPhase);
         const uint8 TargetCount = Reader.ReadAt<uint8>(At + CastTargetCount);
-        if (!IsPhase(Phase) || TargetCount > MaxTargets)
+        if (!IsPhase(Phase) || TargetCount > MaxSpellTargets)
         {
             ReportLayout(FString::Printf(TEXT("phase %u with %u targets"), Phase, TargetCount));
             return false;
@@ -86,5 +86,5 @@ void FFXSpellCastChannel::ReportLayout(const FString& Problem)
     if (bReportedLayout) return;
     bReportedLayout = true;
     UE_LOG(LogTemp, Error, TEXT("[spells] %s holds %s; rebuild the mod and the plugin together. No spell is spawned."),
-           SectionName, *Problem);
+           SpellSectionName, *Problem);
 }

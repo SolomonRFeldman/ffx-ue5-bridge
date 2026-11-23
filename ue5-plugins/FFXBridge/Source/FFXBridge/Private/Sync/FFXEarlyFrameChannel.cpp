@@ -3,13 +3,13 @@
 namespace
 {
     // Bot: Layout matches EarlyFrameChannel in the mod.
-    const TCHAR* ChannelName = TEXT("FFX_UE5_EarlyFrame");
-    constexpr int32 SectionSize = 256;
-    constexpr int32 OffSerial   = 0;
-    constexpr int32 OffStep     = 4;
-    constexpr int32 OffFrameId  = 8;
-    constexpr int32 OffFlags    = 12;
-    constexpr int32 OffBlock    = 16;
+    const TCHAR*    ChannelName           = TEXT("FFX_UE5_EarlyFrame");
+    constexpr int32 EarlyFrameSectionSize = 256;
+    constexpr int32 OffSerial             = 0;
+    constexpr int32 OffStep               = 4;
+    constexpr int32 OffFrameId            = 8;
+    constexpr int32 OffFlags              = 12;
+    constexpr int32 OffBlock              = 16;
 
     constexpr uint32 FlagHasCamera = 1u << 0;
 
@@ -18,7 +18,7 @@ namespace
 
 bool FFXEarlyFrameChannel::TryRead(FFFXEarlyFrame& Out)
 {
-    if (!Channel.IsOpen() && !Channel.Open(ChannelName, SectionSize, false)) return false;
+    if (!Channel.IsOpen() && !Channel.Open(ChannelName, EarlyFrameSectionSize, false)) return false;
 
     for (int32 Attempt = 0; Attempt < TearRetries; ++Attempt)
     {

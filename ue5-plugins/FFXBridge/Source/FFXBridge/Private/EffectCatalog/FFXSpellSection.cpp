@@ -13,14 +13,14 @@ namespace
     const TCHAR* NotInCatalogGroup = TEXT("Rules for magic ids the catalog lacks");
 
     // Bot: The mod's group names in their order, with the tab's label for each.
-    const TPair<const TCHAR*, const TCHAR*> Groups[] = {
+    const TPair<const TCHAR*, const TCHAR*> SpellGroupLabels[] = {
         { TEXT("Commands"),  TEXT("Party and aeon commands") },
         { TEXT("Items"),     TEXT("Items") },
         { TEXT("Monsters"),  TEXT("Monster abilities") },
         { TEXT("NoCommand"), TEXT("Magic files no command plays") },
     };
 
-    UFFXReplacementSubsystem& Replacements() { return *GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>(); }
+    UFFXReplacementSubsystem& SpellSectionReplacements() { return *GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>(); }
 
     // Bot: A spell row's rules: every spell rule for its magic id.
     class FSpellStandIn : public TFFXKeyedStandInTarget<int32>
@@ -31,7 +31,7 @@ namespace
 
         virtual void SetStandIn(const TSoftClassPtr<AActor>& ReplacedBy, bool bSpawns) override
         {
-            Replacements().EditMap([&](UFFXReplacementMap& Map)
+            SpellSectionReplacements().EditMap([&](UFFXReplacementMap& Map)
             {
                 return bSpawns ? FFXSpellRuleEdits::AddStandIn(Map, MagicId, Name, ReplacedBy) : FFXSpellRuleEdits::RemoveStandIn(Map, MagicId, ReplacedBy);
             });
@@ -39,16 +39,16 @@ namespace
 
         virtual void HideOnly() override
         {
-            Replacements().EditMap([this](UFFXReplacementMap& Map) { return FFXSpellRuleEdits::HideOnly(Map, MagicId, Name); });
+            SpellSectionReplacements().EditMap([this](UFFXReplacementMap& Map) { return FFXSpellRuleEdits::HideOnly(Map, MagicId, Name); });
         }
 
         virtual void Remove() override
         {
-            Replacements().EditMap([this](UFFXReplacementMap& Map) { return FFXSpellRuleEdits::Remove(Map, MagicId); });
+            SpellSectionReplacements().EditMap([this](UFFXReplacementMap& Map) { return FFXSpellRuleEdits::Remove(Map, MagicId); });
         }
 
     protected:
-        virtual const TFFXEffectRules<int32>& Rules() const override { return Replacements().GetSpellRules(); }
+        virtual const TFFXEffectRules<int32>& Rules() const override { return SpellSectionReplacements().GetSpellRules(); }
 
     private:
         int32 MagicId;
@@ -83,7 +83,7 @@ FText FFFXSpellSection::DetailHeader() const
 
 TArray<FString> FFFXSpellSection::ExpandedAtStart() const
 {
-    return { Groups[0].Value };
+    return { SpellGroupLabels[0].Value };
 }
 
 void FFFXSpellSection::Reload()
@@ -93,7 +93,7 @@ void FFFXSpellSection::Reload()
     {
         const FFFXCatalogSpell* Unknown = Catalog.Spells.FindByPredicate([](const FFFXCatalogSpell& Spell)
         {
-            return !Algo::FindBy(Groups, Spell.Group, [](const TPair<const TCHAR*, const TCHAR*>& Group) { return FString(Group.Key); });
+            return !Algo::FindBy(SpellGroupLabels, Spell.Group, [](const TPair<const TCHAR*, const TCHAR*>& Group) { return FString(Group.Key); });
         });
         if (!Unknown) return;
 
@@ -126,7 +126,7 @@ TArray<FFFXEffectItemPtr> FFFXSpellSection::Build() const
 {
     TArray<FFFXEffectItemPtr> Headings;
     TMap<FString, FFFXEffectItemPtr> HeadingByGroup;
-    for (const TPair<const TCHAR*, const TCHAR*>& Group : Groups)
+    for (const TPair<const TCHAR*, const TCHAR*>& Group : SpellGroupLabels)
     {
         HeadingByGroup.Add(Group.Key, Headings.Add_GetRef(MakeEffectHeading(Group.Value)));
     }
@@ -141,7 +141,7 @@ TArray<FFFXEffectItemPtr> FFFXSpellSection::Build() const
 
     // Bot: Rules the catalog can't place stay listed, so they can be seen and removed.
     TSortedMap<int32, FString> Unlisted;
-    if (const UFFXReplacementMap* Map = Replacements().GetMap())
+    if (const UFFXReplacementMap* Map = SpellSectionReplacements().GetMap())
     {
         for (const FFFXSpellReplacement& Rule : Map->SpellReplacements)
         {

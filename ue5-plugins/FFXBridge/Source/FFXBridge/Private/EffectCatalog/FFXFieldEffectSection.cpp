@@ -20,7 +20,7 @@ namespace
     const FString BattleGroup  = TEXT("Battle maps");
     const FString UnlistedGroup = TEXT("Rules no row shows");
 
-    UFFXReplacementSubsystem& Replacements() { return *GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>(); }
+    UFFXReplacementSubsystem& FieldEffectSectionReplacements() { return *GEngine->GetEngineSubsystem<UFFXReplacementSubsystem>(); }
 
     FString EntryCount(int32 Count) { return FString::Printf(TEXT("%d %s"), Count, Count == 1 ? TEXT("entry") : TEXT("entries")); }
 
@@ -35,7 +35,7 @@ namespace
 
         virtual void SetStandIn(const TSoftClassPtr<AActor>& ReplacedBy, bool bSpawns) override
         {
-            Replacements().EditMap([&](UFFXReplacementMap& Map)
+            FieldEffectSectionReplacements().EditMap([&](UFFXReplacementMap& Map)
             {
                 return bSpawns ? FFXFieldEffectRuleEdits::AddStandIn(Map, Definition, Keys, Name, ReplacedBy)
                                : FFXFieldEffectRuleEdits::RemoveStandIn(Map, Definition, Keys, Name, ReplacedBy);
@@ -44,16 +44,16 @@ namespace
 
         virtual void HideOnly() override
         {
-            Replacements().EditMap([this](UFFXReplacementMap& Map) { return FFXFieldEffectRuleEdits::HideOnly(Map, Definition, Keys, Name); });
+            FieldEffectSectionReplacements().EditMap([this](UFFXReplacementMap& Map) { return FFXFieldEffectRuleEdits::HideOnly(Map, Definition, Keys, Name); });
         }
 
         virtual void Remove() override
         {
-            Replacements().EditMap([this](UFFXReplacementMap& Map) { return FFXFieldEffectRuleEdits::Remove(Map, Keys); });
+            FieldEffectSectionReplacements().EditMap([this](UFFXReplacementMap& Map) { return FFXFieldEffectRuleEdits::Remove(Map, Keys); });
         }
 
     protected:
-        virtual const TFFXEffectRules<FFFXFieldEffectEntry>& Rules() const override { return Replacements().GetFieldEffectRules(); }
+        virtual const TFFXEffectRules<FFFXFieldEffectEntry>& Rules() const override { return FieldEffectSectionReplacements().GetFieldEffectRules(); }
 
     private:
         uint64 Definition;
@@ -147,8 +147,8 @@ namespace
 
     // Bot: A definition's row; Entries are its fp entry indices in Level, the room the row is under; Level is null for
     // the definition's shared row. RowEntries are the (room, entry) pairs the row sets.
-    FFFXEffectItemPtr MakeEffect(const FString& ParentId, const FFFXCatalogFieldEffect& Effect, const FString& RuleName,
-                                 const FFFXCatalogFieldLevel* Level, const TArray<int32>& Entries, TArray<FFFXFieldEffectEntry> RowEntries)
+    FFFXEffectItemPtr MakeFieldEffectItem(const FString& ParentId, const FFFXCatalogFieldEffect& Effect, const FString& RuleName,
+                                          const FFFXCatalogFieldLevel* Level, const TArray<int32>& Entries, TArray<FFFXFieldEffectEntry> RowEntries)
     {
         const FString DefinitionText = FFXFieldEffectDefinition::ToText(Effect.Definition);
         const int32 Reach = Effect.Levels.Num();
@@ -288,8 +288,8 @@ void FFFXFieldEffectSection::Reload()
 
 TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
 {
-    const UFFXReplacementMap* Map = Replacements().GetMap();
-    const TFFXEffectRules<FFFXFieldEffectEntry>& Rules = Replacements().GetFieldEffectRules();
+    const UFFXReplacementMap* Map = FieldEffectSectionReplacements().GetMap();
+    const TFFXEffectRules<FFFXFieldEffectEntry>& Rules = FieldEffectSectionReplacements().GetFieldEffectRules();
 
     const FFFXEffectItemPtr Shared = MakeEffectHeading(SharedGroup);
     TArray<const FFFXCatalogFieldEffect*> Widespread;
@@ -301,7 +301,7 @@ TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
     for (const FFFXCatalogFieldEffect* Effect : Widespread)
     {
         const TArray<FFFXFieldEffectEntry>& Entries = EntriesByDefinition.FindChecked(Effect->Definition);
-        Shared->Children.Add(MakeEffect(Shared->Id, *Effect, RuleNameOf(Entries, Rules), nullptr, {}, Entries));
+        Shared->Children.Add(MakeFieldEffectItem(Shared->Id, *Effect, RuleNameOf(Entries, Rules), nullptr, {}, Entries));
     }
 
     const FFFXEffectItemPtr Rooms = MakeEffectHeading(RoomsGroup);
@@ -325,7 +325,7 @@ TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
             TArray<FFFXFieldEffectEntry> RowEntries;
             for (const int32 Entry : Effect.Value) RowEntries.Add({ Level.Level, Entry });
             const FString RuleName = RuleNameOf(RowEntries, Rules);
-            Room->Children.Add(MakeEffect(Room->Id, Catalog.Definitions.FindChecked(Effect.Key), RuleName, &Level, Effect.Value, MoveTemp(RowEntries)));
+            Room->Children.Add(MakeFieldEffectItem(Room->Id, Catalog.Definitions.FindChecked(Effect.Key), RuleName, &Level, Effect.Value, MoveTemp(RowEntries)));
         }
     }
     for (const TPair<FString, FFFXEffectItemPtr>& Area : Areas)

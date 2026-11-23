@@ -17,7 +17,7 @@ namespace
     const FText TabLabel = INVTEXT("FFX Effects");
     const FText TabTooltip = INVTEXT("FFX's battle effects, spells and field effects: pick what UE5 shows in place of each one.");
 
-    FDelegateHandle StartupHandle;
+    FDelegateHandle EffectCatalogTabStartupHandle;
     TUniquePtr<FAutoConsoleCommand> OpenCommand;
 
     void OpenTab()
@@ -25,7 +25,7 @@ namespace
         FGlobalTabmanager::Get()->TryInvokeTab(TabName);
     }
 
-    void RegisterMenus()
+    void RegisterEffectCatalogTabMenus()
     {
         const FToolMenuOwnerScoped OwnerScoped(MenuOwner);
         const FSlateIcon Icon(FAppStyle::GetAppStyleSetName(), "Icons.Particles");
@@ -50,7 +50,7 @@ void FFXEffectCatalogTab::Register()
         .SetTooltipText(TabTooltip)
         .SetMenuType(ETabSpawnerMenuType::Hidden);
 
-    StartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateStatic(&RegisterMenus));
+    EffectCatalogTabStartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateStatic(&RegisterEffectCatalogTabMenus));
     OpenCommand = MakeUnique<FAutoConsoleCommand>(TEXT("ffx.Effects"), TEXT("Opens the FFX Effects tab."),
                                                   FConsoleCommandDelegate::CreateStatic(&OpenTab));
 }
@@ -58,7 +58,7 @@ void FFXEffectCatalogTab::Register()
 void FFXEffectCatalogTab::Unregister()
 {
     OpenCommand.Reset();
-    UToolMenus::UnRegisterStartupCallback(StartupHandle);
+    UToolMenus::UnRegisterStartupCallback(EffectCatalogTabStartupHandle);
     if (UToolMenus* Menus = UToolMenus::TryGet()) Menus->UnregisterOwner(MenuOwner);
     if (FSlateApplication::IsInitialized()) FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TabName);
 }

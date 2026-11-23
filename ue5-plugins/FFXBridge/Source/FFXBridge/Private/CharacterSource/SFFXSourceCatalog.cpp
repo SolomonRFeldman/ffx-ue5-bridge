@@ -39,7 +39,7 @@ namespace
         return Kind;
     }
 
-    ECheckBoxState CheckState(bool bChecked) { return bChecked ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; }
+    ECheckBoxState SourceCatalogCheckState(bool bChecked) { return bChecked ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; }
 
     FText ChosenProfileText(const FString& Path)
     {
@@ -123,7 +123,7 @@ namespace
                 [
                     SNew(SCheckBox)
                         .ToolTipText(INVTEXT("Mount this asset in the editor. These assets are never saved to the project and just serve as a reference."))
-                        .IsChecked_Lambda([Path] { return CheckState(FFXSourceCatalog::MountedProfile(Path) != nullptr); })
+                        .IsChecked_Lambda([Path] { return SourceCatalogCheckState(FFXSourceCatalog::MountedProfile(Path) != nullptr); })
                         .OnCheckStateChanged_Lambda([Path](ECheckBoxState State) { FFXSourceCatalog::SetMounted(Path, State == ECheckBoxState::Checked); })
                 ]
                 + SHorizontalBox::Slot().FillWidth(1.0f).Padding(6.0f, 0.0f).VAlign(VAlign_Center)
@@ -144,7 +144,7 @@ namespace
                 [
                     SNew(SCheckBox)
                         .ToolTipText(INVTEXT("Replace this actor in game with a UE5 asset."))
-                        .IsChecked_Lambda([States, Path] { return CheckState(States->IsEnabled(Path)); })
+                        .IsChecked_Lambda([States, Path] { return SourceCatalogCheckState(States->IsEnabled(Path)); })
                         .OnCheckStateChanged_Lambda([States, Path](ECheckBoxState State) { States->SetEnabled(Path, State == ECheckBoxState::Checked); })
                 ]
                 + SHorizontalBox::Slot().FillWidth(1.0f).Padding(6.0f, 0.0f).VAlign(VAlign_Center)
@@ -183,14 +183,14 @@ void SFFXSourceCatalog::Construct(const FArguments& InArgs)
             + SHorizontalBox::Slot().AutoWidth().Padding(8.0f, 0.0f).VAlign(VAlign_Center)
             [
                 SNew(SCheckBox)
-                    .IsChecked_Lambda([this] { return CheckState(bMountedOnly); })
+                    .IsChecked_Lambda([this] { return SourceCatalogCheckState(bMountedOnly); })
                     .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { bMountedOnly = State == ECheckBoxState::Checked; Rebuild(); })
                     [ SNew(STextBlock).Text(INVTEXT("Mounted")) ]
             ]
             + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 8.0f, 0.0f).VAlign(VAlign_Center)
             [
                 SNew(SCheckBox)
-                    .IsChecked_Lambda([this] { return CheckState(bReplacedOnly); })
+                    .IsChecked_Lambda([this] { return SourceCatalogCheckState(bReplacedOnly); })
                     .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { bReplacedOnly = State == ECheckBoxState::Checked; Rebuild(); })
                     [ SNew(STextBlock).Text(INVTEXT("Replaced")) ]
             ]

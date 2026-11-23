@@ -15,8 +15,8 @@
 
 namespace
 {
-    constexpr double kHeaderPollSeconds = 0.003;
-    constexpr uint32 kBytesPerTexel     = 16;
+    constexpr double kHeaderPollSeconds        = 0.003;
+    constexpr uint32 kEffectFrameBytesPerTexel = 16;
 }
 
 const TCHAR* FFXEffectFrameStream::DefaultSharedName()
@@ -315,7 +315,7 @@ struct FFXEffectFrameStream::FImpl
 
         const bool bParsed = Parser.Parse(
             static_cast<const FLinearColor*>(Mapped),
-            ReadbackFootprint.Footprint.RowPitch / kBytesPerTexel,
+            ReadbackFootprint.Footprint.RowPitch / kEffectFrameBytesPerTexel,
             TextureWidth, MaxVertices, CopiedRows, ParseFrame);
 
         const D3D12_RANGE WrittenRange = { 0, 0 };
