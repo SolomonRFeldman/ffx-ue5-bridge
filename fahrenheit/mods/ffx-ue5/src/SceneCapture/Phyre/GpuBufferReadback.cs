@@ -2,26 +2,33 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 
+using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Direct3D11;
 
 using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Reads live D3D11 buffers back to the CPU through staging copies. The game thread requests the
-// buffers held in Phyre's slots; the copies run inside one of FFX's draws, where FFX itself is using
-// the immediate context, so they never race its rendering. Map waits for the GPU: dev dump only.
+// Bot: Reads live D3D11 buffers back to the CPU through staging copies, never waiting on the GPU. The game thread
+// requests the buffers held in Phyre's slots; one of FFX's draws issues the copies, and later draws collect each one
+// once the GPU has finished it. Both run where FFX itself is using the immediate context, so they never race its
+// rendering. A buffer that can't be copied or mapped is left out of the results.
 internal sealed unsafe class GpuBufferReadback
 {
     private const uint MapRead       = 1;          // D3D11_MAP_READ
+    private const uint MapDoNotWait  = 0x100000;   // D3D11_MAP_FLAG_DO_NOT_WAIT
     private const uint CpuAccessRead = 0x20000;    // D3D11_CPU_ACCESS_READ
+
+    private static readonly HRESULT WasStillDrawing = new(unchecked((int)0x887A000A)); // DXGI_ERROR_WAS_STILL_DRAWING
 
     private readonly Lock _lock = new();
 
-    private readonly List<(nint Slot, nint Buffer)> _requested = new();
-    private readonly Dictionary<nint, byte[]>       _results   = new();
+    private readonly List<(nint Slot, nint Buffer)>                   _requested = new();
+    private readonly List<(nint Slot, nint Staging, uint ByteWidth)> _copying   = new();
+    private readonly Dictionary<nint, byte[]>                         _results   = new();
 
     private ID3D11Device* _device;
+    private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_Map>? _map;
 
     private volatile bool _pending;
     private volatile bool _done;
@@ -30,7 +37,7 @@ internal sealed unsafe class GpuBufferReadback
 
     public void OnPlatformBound(nint device) => _device = (ID3D11Device*)device;
 
-    // Bot: Game thread. Each buffer is held until its copy is done, so FFX releasing it meanwhile is safe.
+    // Bot: Game thread. Each buffer is held until its copy is issued, so FFX releasing it meanwhile is safe.
     public void Request(IEnumerable<nint> slots)
     {
         lock (_lock)
@@ -59,13 +66,16 @@ internal sealed unsafe class GpuBufferReadback
         {
             if (!_pending) return;
 
-            foreach ((nint slot, nint buffer) in _requested)
+            ID3D11DeviceContext* deviceContext = (ID3D11DeviceContext*)context;
+            if (_requested.Count > 0)
             {
-                _results[slot] = Read((ID3D11DeviceContext*)context, buffer);
-                Release(buffer);
+                IssueCopies(deviceContext);
+                return;
             }
 
-            _requested.Clear();
+            CollectFinished(deviceContext);
+            if (_copying.Count > 0) return;
+
             _pending = false;
             _done    = true;
         }
@@ -93,34 +103,57 @@ internal sealed unsafe class GpuBufferReadback
     private void Clear()
     {
         foreach ((nint _, nint buffer) in _requested) Release(buffer);
+        foreach ((nint _, nint staging, uint _) in _copying) Release(staging);
 
         _requested.Clear();
+        _copying.Clear();
         _results.Clear();
         _pending = false;
         _done    = false;
     }
 
-    private byte[] Read(ID3D11DeviceContext* context, nint buffer)
+    private void IssueCopies(ID3D11DeviceContext* context)
     {
-        D3D11_BUFFER_DESC desc;
-        FfxD3D11Calls.D3D11_ID3D11Buffer_GetDesc((ID3D11Buffer*)buffer).fnptr!((ID3D11Buffer*)buffer, &desc);
-
-        ID3D11Buffer* staging = CreateStaging(desc.ByteWidth);
-        try
+        foreach ((nint slot, nint buffer) in _requested)
         {
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(context)
-                .fnptr!(context, (ID3D11Resource*)staging, (ID3D11Resource*)buffer);
+            D3D11_BUFFER_DESC desc;
+            FfxD3D11Calls.D3D11_ID3D11Buffer_GetDesc((ID3D11Buffer*)buffer).fnptr!((ID3D11Buffer*)buffer, &desc);
+
+            ID3D11Buffer* staging = CreateStaging(desc.ByteWidth);
+            if (staging != null)
+            {
+                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(context)
+                    .fnptr!(context, (ID3D11Resource*)staging, (ID3D11Resource*)buffer);
+                _copying.Add((slot, (nint)staging, desc.ByteWidth));
+            }
+            Release(buffer);
+        }
+
+        _requested.Clear();
+    }
+
+    // Bot: In issue order, stopping at the first copy the GPU hasn't finished; the later ones were queued after it.
+    private void CollectFinished(ID3D11DeviceContext* context)
+    {
+        nint contextAddress = (nint)context;
+        _map ??= new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_Map((ID3D11DeviceContext*)contextAddress));
+
+        while (_copying.Count > 0)
+        {
+            (nint slot, nint staging, uint byteWidth) = _copying[0];
 
             FfxD3D11Calls.FfxMappedSubresource mapped;
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_Map(context).fnptr!(context, (ID3D11Resource*)staging, 0, MapRead, 0, &mapped);
+            HRESULT hr = _map.Function(context, (ID3D11Resource*)staging, 0, MapRead, MapDoNotWait, &mapped);
+            if (hr == WasStillDrawing) return;
 
-            byte[] data = new ReadOnlySpan<byte>(mapped.pData, (int)desc.ByteWidth).ToArray();
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_Unmap(context).fnptr!(context, (ID3D11Resource*)staging, 0);
-            return data;
-        }
-        finally
-        {
-            Release((nint)staging);
+            if (hr.Succeeded)
+            {
+                _results[slot] = new ReadOnlySpan<byte>(mapped.pData, (int)byteWidth).ToArray();
+                FfxD3D11Calls.D3D11_ID3D11DeviceContext_Unmap(context).fnptr!(context, (ID3D11Resource*)staging, 0);
+            }
+
+            Release(staging);
+            _copying.RemoveAt(0);
         }
     }
 
