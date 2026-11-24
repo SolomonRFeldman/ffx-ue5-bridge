@@ -53,6 +53,12 @@ internal sealed class HarnessLease(Action tearDown)
         }
     }
 
+    // Bot: The lease a restarted daemon's predecessor handed over; see LeaseHandoff.
+    public void Restore(LeaseHolder holder)
+    {
+        lock (_lock) _holder ??= holder;
+    }
+
     // Bot: The returned source cancels with the caller's token or when the user claims the harness.
     public CancellationTokenSource Require(string client, CancellationToken ct, out LeaseHolder holder)
     {
@@ -85,17 +91,19 @@ internal sealed class HarnessLease(Action tearDown)
         claimed.Cancel();
     }
 
-    // Bot: The leases the stopping daemon's connections end leave the runner running; the next daemon's first acquire stops it.
+    // Bot: A stopping daemon's lease stays as it is: handed to its successor on a restart, or for a stop-daemon left with the
+    // runner running, which the next daemon's first acquire stops.
     public void Close()
     {
         lock (_lock) _closed = true;
     }
 
+    // Bot: A closed lease belongs to the stopping daemon's successor, or to nobody; its connections dropping changes nothing.
     public bool Release(string client)
     {
         lock (_lock)
         {
-            if (_holder?.Client != client) return false;
+            if (_closed || _holder?.Client != client) return false;
             EndLease();
             return true;
         }

@@ -9,82 +9,54 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: A connection to the harness daemon, starting the daemon when none is running. One connection is one client
-// for lease purposes, so an MCP server holds a single connection for its life.
-public sealed class HarnessClient(string identity) : IAsyncDisposable
+// Bot: Calls the harness daemon as one named client, a pipe per call, starting the daemon when none answers. A call the
+// daemon turns away while it restarts onto a new build goes again to its successor. Closing a call's pipe cancels it.
+internal sealed class HarnessClient(string identity)
 {
     private static readonly TimeSpan DaemonStartTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan RestartRetry       = TimeSpan.FromMilliseconds(250);
 
-    private readonly SemaphoreSlim _gate = new(1, 1);
-
-    private NamedPipeClientStream? _pipe;
-    private StreamReader?          _reader;
-    private StreamWriter?          _writer;
-
-    public async Task<JsonNode?> CallAsync(string method, object? parameters, CancellationToken ct)
+    public async Task<JsonNode?> CallAsync(string method, JsonObject? parameters, CancellationToken ct)
     {
-        await _gate.WaitAsync(ct);
-        try
+        while (true)
         {
-            await EnsureConnectedAsync(ct);
-            await WriteAsync(method, parameters);
-            Task<string?> reply = _reader!.ReadLineAsync();
+            await using HarnessPipe pipe = await ConnectAsync(ct);
+            HarnessReply reply;
             try
             {
-                return Parse(await reply.WaitAsync(ct), method);
+                reply = await pipe.SendAsync(method, parameters, ct);
             }
-            // Bot: The daemon cancels a call when the next line arrives. Reading both replies keeps the connection, and
-            // with it the lease, alive.
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (IOException ex)
             {
-                await WriteAsync("cancel", null);
-                await reply;
-                await _reader.ReadLineAsync();
-                throw;
+                throw new HarnessException($"lost the harness daemon during {method} ({ex.Message}); see ffx-game-harness/run/daemon.log");
             }
-        }
-        catch (IOException ex)
-        {
-            await DropAsync();
-            throw new HarnessException($"lost the harness daemon ({ex.Message}); any lease is gone, call again to reconnect");
-        }
-        finally
-        {
-            _gate.Release();
+
+            if (!reply.Restarting) return reply.Ok ? reply.Result : throw new HarnessException(reply.Error ?? $"{method} failed");
+            await Task.Delay(RestartRetry, ct);
         }
     }
 
-    private Task WriteAsync(string method, object? parameters)
-    {
-        var request = new HarnessRequest(method, parameters == null ? null : JsonSerializer.SerializeToNode(parameters, HarnessProtocol.Json)!.AsObject());
-        return _writer!.WriteLineAsync(JsonSerializer.Serialize(request, HarnessProtocol.Json));
-    }
+    public Task<JsonNode?> CallAsync(string method, object? parameters, CancellationToken ct)
+        => CallAsync(method, parameters == null ? null : JsonSerializer.SerializeToNode(parameters, HarnessProtocol.Json)!.AsObject(), ct);
 
-    private static JsonNode? Parse(string? line, string method)
+    public async Task<HarnessPipe> ConnectAsync(CancellationToken ct)
     {
-        if (line == null) throw new IOException("the daemon closed the pipe");
-        HarnessReply reply = JsonSerializer.Deserialize<HarnessReply>(line, HarnessProtocol.Json) ?? throw new IOException("empty reply");
-        return reply.Ok ? reply.Result : throw new HarnessException(reply.Error ?? $"{method} failed");
-    }
-
-    private async Task EnsureConnectedAsync(CancellationToken ct)
-    {
-        if (_pipe is { IsConnected: true }) return;
-        await DropAsync();
-
-        var pipe = new NamedPipeClientStream(".", HarnessProtocol.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        if (!await TryConnectAsync(pipe, TimeSpan.FromMilliseconds(300), ct))
+        var stream = new NamedPipeClientStream(".", HarnessProtocol.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        try
         {
-            StartDaemon();
-            if (!await TryConnectAsync(pipe, DaemonStartTimeout, ct))
-                throw new HarnessException($"the harness daemon didn't start within {DaemonStartTimeout.TotalSeconds:0}s; see ffx-game-harness/run/daemon.log");
+            if (!await TryConnectAsync(stream, TimeSpan.FromMilliseconds(300), ct))
+            {
+                StartDaemon();
+                if (!await TryConnectAsync(stream, DaemonStartTimeout, ct))
+                    throw new HarnessException($"the harness daemon didn't start within {DaemonStartTimeout.TotalSeconds:0}s; see ffx-game-harness/run/daemon.log");
+            }
+            return await HarnessPipe.OpenAsync(stream, identity, ct);
         }
-
-        _pipe   = pipe;
-        _reader = new StreamReader(pipe);
-        _writer = new StreamWriter(pipe) { AutoFlush = true };
-        await WriteAsync("hello", new { Client = identity });
-        Parse(await _reader.ReadLineAsync(), "hello");
+        catch
+        {
+            await stream.DisposeAsync();
+            throw;
+        }
     }
 
     private static async Task<bool> TryConnectAsync(NamedPipeClientStream pipe, TimeSpan timeout, CancellationToken ct)
@@ -100,21 +72,54 @@ public sealed class HarnessClient(string identity) : IAsyncDisposable
         }
     }
 
-    // Bot: Shell-executed so the daemon inherits none of this process's handles, stdio included.
+    // Bot: Shell-executed so the daemon inherits none of this process's handles, stdio included. The daemon is the exe
+    // beside this one, which after a harness build is the new build even while this process runs the old.
     private static void StartDaemon()
-        => Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "daemon")
+        => Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ffx-game-harness.exe"), "daemon")
         {
             UseShellExecute = true,
             WindowStyle     = ProcessWindowStyle.Hidden,
         });
+}
 
-    private async Task DropAsync()
+// Bot: One open connection to the daemon, past its hello.
+internal sealed class HarnessPipe : IAsyncDisposable
+{
+    private readonly NamedPipeClientStream _stream;
+    private readonly StreamReader          _reader;
+    private readonly StreamWriter          _writer;
+
+    private HarnessPipe(NamedPipeClientStream stream, HelloReply hello)
     {
-        if (_pipe != null) await _pipe.DisposeAsync();
-        _pipe   = null;
-        _reader = null;
-        _writer = null;
+        _stream = stream;
+        _reader = new StreamReader(stream);
+        _writer = new StreamWriter(stream) { AutoFlush = true };
+        Hello   = hello;
     }
 
-    public async ValueTask DisposeAsync() => await DropAsync();
+    public HelloReply Hello { get; private set; }
+
+    public static async Task<HarnessPipe> OpenAsync(NamedPipeClientStream stream, string identity, CancellationToken ct)
+    {
+        var pipe = new HarnessPipe(stream, new HelloReply(0, ""));
+        HarnessReply reply = await pipe.SendAsync("hello", new JsonObject { ["client"] = identity }, ct);
+        if (!reply.Ok) throw new HarnessException(reply.Error ?? "the daemon refused hello");
+        pipe.Hello = reply.Result.Deserialize<HelloReply>(HarnessProtocol.Json) ?? throw new IOException("empty hello reply");
+        return pipe;
+    }
+
+    public async Task<HarnessReply> SendAsync(string method, JsonObject? parameters, CancellationToken ct)
+    {
+        await _writer.WriteLineAsync(JsonSerializer.Serialize(new HarnessRequest(method, parameters), HarnessProtocol.Json));
+        string line = await _reader.ReadLineAsync(ct) ?? throw new IOException("the daemon closed the pipe");
+        return JsonSerializer.Deserialize<HarnessReply>(line, HarnessProtocol.Json) ?? throw new IOException("empty reply");
+    }
+
+    // Bot: Returns when the daemon closes the connection, as it does when it stops or restarts.
+    public async Task WaitClosedAsync(CancellationToken ct)
+    {
+        while (await _reader.ReadLineAsync(ct) != null) { }
+    }
+
+    public async ValueTask DisposeAsync() => await _stream.DisposeAsync();
 }

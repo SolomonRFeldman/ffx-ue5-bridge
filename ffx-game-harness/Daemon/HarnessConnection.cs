@@ -7,13 +7,15 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: One client's pipe. Its first request, hello, names it. A line arriving while a call runs (a cancel request, or the
-// pipe closing) cancels that call from its next await on; when the pipe closes its lease ends.
-internal sealed class HarnessConnection(NamedPipeServerStream pipe, int number, HarnessRequestHandler handler, HarnessLease lease, DaemonLog log)
+// Bot: One pipe of a client, named by its first request, hello. A line arriving while a call runs (a cancel request, or
+// the pipe closing) cancels that call from its next await on; when the client's last pipe closes its lease ends.
+internal sealed class HarnessConnection(NamedPipeServerStream pipe, int number, HarnessRequestHandler handler, HarnessLease lease,
+                                        ClientConnections connections, DaemonLog log)
 {
     public async Task RunAsync(CancellationToken ct)
     {
-        string client = $"client #{number}";
+        string  client = $"client #{number}";
+        string? named  = null;
         try
         {
             using var reader = new StreamReader(pipe);
@@ -24,10 +26,10 @@ internal sealed class HarnessConnection(NamedPipeServerStream pipe, int number, 
             {
                 HarnessRequest request = JsonSerializer.Deserialize<HarnessRequest>(line, HarnessProtocol.Json)
                                   ?? throw new IOException("empty request");
-                if (request.Method == "hello")
+                if (request.Method == "hello" && named == null)
                 {
-                    client = $"{HarnessParams.Str(request.Params, "client")} #{number}";
-                    log.Info($"connected: {client}");
+                    client = named = HarnessParams.Str(request.Params, "client");
+                    connections.Open(named);
                 }
 
                 // Bot: A client waits for each reply, so the next read only ends early on a cancel or a hang-up.
@@ -47,7 +49,7 @@ internal sealed class HarnessConnection(NamedPipeServerStream pipe, int number, 
         {
             try
             {
-                if (lease.Release(client)) log.Info($"lease released: {client} disconnected");
+                if (named != null && connections.Close(named) && lease.Release(named)) log.Info($"lease released: {named} disconnected");
             }
             // Bot: Nobody is left to tell. The lease is already free; the next acquire's tearDown retries the stop.
             catch (Exception ex)

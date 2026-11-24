@@ -11,7 +11,7 @@ internal static class Program
         : args[0] switch
         {
             "mcp"    => McpHost.RunAsync(args[1..]),
-            "daemon" => HarnessDaemon.RunAsync(),
+            "daemon" => HarnessDaemon.RunAsync(args[1..]),
             _        => UserCommands.RunAsync(args),
         };
 

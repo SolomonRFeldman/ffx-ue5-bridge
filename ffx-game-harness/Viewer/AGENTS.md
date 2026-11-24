@@ -23,10 +23,10 @@ python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # 
 - `web/` is React, TypeScript, Tailwind and daisyUI; `web/src/state.ts` types the `/state` payload
 
 ## Testing a harness change
-The daemon is the game folder's build. To try this checkout's without merging, build it here, have the user run
-`ffx-game-harness stop-daemon`, and run this checkout's `bin\Release\net10.0-windows\ffx-game-harness.exe daemon`: it
-finds the game folder's `run/` and takes the same pipe. Each MCP server's first call after a swap fails ("lost the
-harness daemon") and the next reconnects. Afterwards `stop-daemon` again; the next client call starts the game folder's.
+The daemon agents use is the game folder's build. To try this checkout's beside it, build it here with
+`ffx-game-harness\build.ps1` and set `$env:FFX_GAME_HARNESS_INSTANCE = "dev"` for its commands and for a viewer run
+from here: the daemon it starts has its own pipe and run folder (`ffx-game-harness/run-dev`). AGENTS.md at the repo
+root (Build ffx-game-harness) has the rest.
 
 ## npm
 The game folder's path has a `&`, which breaks npm's `.bin` shims (cmd.exe splits on it). Scripts in

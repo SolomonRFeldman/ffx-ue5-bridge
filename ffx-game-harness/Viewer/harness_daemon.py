@@ -1,10 +1,19 @@
 # Bot: The harness daemon's status, polled over its pipe as a client that never takes the lease. A daemon that isn't
 # running is reported, never started: starting it is the harness's job.
 import json
+import os
 import threading
 import time
 
-PIPE_PATH = "\\\\.\\pipe\\ffx-game-harness"
+# Bot: FFX_GAME_HARNESS_INSTANCE names a test daemon beside the real one, with its own pipe and run folder.
+INSTANCE = os.environ.get("FFX_GAME_HARNESS_INSTANCE") or None
+
+
+def qualify(name):
+    return f"{name}-{INSTANCE}" if INSTANCE else name
+
+
+PIPE_PATH = "\\\\.\\pipe\\" + qualify("ffx-game-harness")
 CLIENT_NAME = "viewer"
 POLL_SECONDS = 1.0
 RETRY_SECONDS = 2.0

@@ -7,7 +7,7 @@ import os
 import re
 
 SESSIONS_DIR = os.path.expanduser(r"~\.claude\sessions")
-AGENT_CLIENT = re.compile(r"^agent pid (\d+) in (.+) #\d+$")
+AGENT_CLIENT = re.compile(r"^agent pid (\d+) in (.+?)(?: #\d+)?$")
 TH32CS_SNAPPROCESS = 2
 INVALID_HANDLE_VALUE = wt.HANDLE(-1).value
 

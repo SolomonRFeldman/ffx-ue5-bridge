@@ -26,7 +26,7 @@ internal static class UserCommands
             return 2;
         }
 
-        await using var harness = new HarnessClient("user");
+        var harness = new HarnessClient("user");
         try
         {
             Console.WriteLine((await harness.CallAsync(method, parameters, CancellationToken.None))?.ToJsonString(new(HarnessProtocol.Json) { WriteIndented = true }));

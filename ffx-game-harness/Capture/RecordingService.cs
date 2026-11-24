@@ -158,6 +158,9 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
         return await session.Finished;
     }
 
+    // Bot: A recording still going, or one that stopped itself and waits for stop_recording to collect it.
+    public bool HoldsRecording => _current is { Discarded: false };
+
     // Bot: The lease ended, so nobody can collect the recording: it stops at once without encoding, its masters left for
     // the next start_recording to delete.
     public void Discard() => _current?.Discard();

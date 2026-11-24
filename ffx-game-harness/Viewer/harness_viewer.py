@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import ffx_sections
 from call_journal import AgentLog
-from harness_daemon import DaemonStatus
+from harness_daemon import DaemonStatus, qualify
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
@@ -205,7 +205,7 @@ def main():
     game = game_dir()
     check_layouts()
 
-    run_dir = os.path.join(game, "ffx-game-harness", "run")
+    run_dir = os.path.join(game, "ffx-game-harness", qualify("run"))
     handler = handler_for(ViewerState(DaemonStatus(), AgentLog(run_dir)), os.path.join(run_dir, "captures"))
     # Bot: The ports are taken before the build, so a second viewer on the same port stops before rebuilding the page.
     first = serve(hosts[0], default_port(game) if args.port is None else args.port, handler)

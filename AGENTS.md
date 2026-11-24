@@ -38,14 +38,22 @@ dotnet build -c Release .\Fahrenheit.slnx
   so only with the harness lease and no FFX running
 
 ## Build ffx-game-harness
-The user rebuilds the harness; an agent that needs it rebuilt asks the user.
 ```powershell
-.\ffx-game-harness\bin\Release\net10.0-windows\ffx-game-harness.exe stop-daemon   # the daemon locks the exe; refused while leased or claimed, unless --force
-dotnet build .\ffx-game-harness\FfxGameHarness.csproj -c Release
+.\ffx-game-harness\build.ps1
 ```
-- A session's `ffx-game-harness mcp` process locks the exe too: stop it, build, then the user runs `/mcp reconnect ffx-game-harness`
-- `ffx-game-harness mcp` is the MCP server agents use (registered in `.mcp.json`); its procedure is `ffx-game-harness/instructions.md`
-- `ffx-game-harness status | claim | return | stop-daemon` are the user's commands: agents never run `claim`, `return` or `stop-daemon`. Scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
+- Build any time, also while the daemon and agents' MCP servers run from `bin/`: it swaps changed files in beside the
+  running ones. Plain `dotnet build` fails on their locks
+- The daemon restarts onto a new build once no call runs and no recording waits to be collected, keeping the lease and
+  the FFX and editor it runs; open sessions' tools follow its catalog with no reconnect. Only a change to the MCP server
+  itself (`Mcp/`, `Protocol/`, `instructions.md`) needs `/mcp reconnect ffx-game-harness` in each session
+- A tool is one `HarnessMethod` in `ffx-game-harness/Daemon/Methods/`: its name, description, parameters and access
+- The game folder's build is every agent's harness, so build there only once a change is on main. Try one in a worktree
+  first: with `$env:FFX_GAME_HARNESS_INSTANCE = "dev"` its commands and MCP server (an `--mcp-config` naming its exe,
+  with that variable in `env`) start a daemon with its own pipe and run folder (`ffx-game-harness/run-dev`). It takes
+  the real harness's FFX and editor for the user's, and the real one takes its for the user's, so neither drives the other's
+- `ffx-game-harness mcp` is the MCP server agents use (registered in `.mcp.json`); its procedure is the
+  `ffx-game-harness` skill, `.claude/skills/ffx-game-harness/SKILL.md`
+- `ffx-game-harness status | claim | return | stop-daemon` are the user's commands: agents never run `claim`, `return` or `stop-daemon` on the real harness. Scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
 - Agents testing through the harness don't deploy or build the UE5 plugin by hand: the lease names their checkout (the game folder or a worktree), and `start_ffx` and `start_ue5` deploy its mod build and plugin
 
 ## Harness Viewer

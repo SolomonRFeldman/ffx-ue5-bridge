@@ -26,6 +26,7 @@ ffx-game-harness/Viewer/web/dist/
 
 # ffx-game-harness runtime state, logs and recorded runs, and machine-specific paths
 ffx-game-harness/run/
+ffx-game-harness/run-*/
 ffx-game-harness/harness.local.json
 
 # Local machine config
@@ -48,8 +49,9 @@ fahrenheit/mods/*/*.deps.json
 fahrenheit/mods/*/*.runtimeconfig.json
 fahrenheit/mods/*/*.manifest.json
 
-# Claude internal
-.claude/
+# Claude internal, but for the project's skills
+.claude/*
+!.claude/skills/
 
 __pycache__/
 *.pyc

@@ -1,0 +1,30 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+namespace FfxGameHarness;
+
+// Bot: Starting and stopping the FFX and UE5 editor the harness runs, on the lease's checkout's builds.
+internal sealed class RunnerMethods(FfxLauncher ffx, Ue5Launcher ue5) : IMethodGroup
+{
+    public IEnumerable<HarnessMethod> Methods() =>
+    [
+        new("start_ffx", MethodAccess.Drive,
+            "Copy the lease's checkout's mod build (fahrenheit/mods/ffx-ue5/bin, built there with build.ps1) out to where FFX loads it, launch FFX through Fahrenheit and wait until the mod's game harness ticks (it boots into the intro credits). Fahrenheit's debugger stays off, since it stalls scene loads; with debugger true a crash leaves a core dump in fahrenheit/crash. FFX's own window stays hidden, as it ships, unless native_display is true; turn it on only when a check needs FFX's picture, as capture does. Needs the lease. When the harness's FFX already runs this checkout's build with the same debugger and native_display settings it is left running (already_running true); otherwise it is restarted. The reply's build is the checkout and content hash FFX runs.",
+            [Param.Defaulted("debugger", ParamType.Boolean, false, "Attach Fahrenheit's debugger to catch a crash in a core dump"),
+             Param.Defaulted("native_display", ParamType.Boolean, false, "Show FFX's own window, to compare FFX's picture with UE5's")],
+            async c => await ffx.StartAsync(c.Checkout, c.Bool("debugger"), c.Bool("native_display"), c.Ct)),
+
+        new("stop_ffx", MethodAccess.Drive,
+            "Kill the FFX the harness started. Never touches a game the user started. Needs the lease.",
+            [], c => Task.FromResult<object?>(new { Stopped = ffx.Stop() })) { Destructive = true },
+
+        new("start_ue5", MethodAccess.Drive,
+            "Deploy the lease's checkout's UE5 plugin (ue5-plugins/FFXBridge) to the UE5 project (paths in ffx-game-harness/harness.local.json), build the editor target (clearing the deployed plugin's Intermediate first when a header or the file set changed), launch the editor straight into a play session, and wait until the plugin answers from the play world; can take many minutes. A failed build returns its errors; the full log is ffx-game-harness/run/ue5-build.log. Needs the lease. UE5 mods (plugins in the project's Mods folder) are off unless listed in mods, which enables them, and the mods they depend on, for this session's build and editor only; Mods/loadorder still ranks the enabled ones. Never turn a mod on for everyone (its .uplugin's EnabledByDefault or the .uproject). When the harness's editor is already in a play session on this checkout's plugin source with the same mods it is left running (already_running true); otherwise it is restarted. The reply's build is the checkout, content hash and mods the editor runs.",
+            [Param.Optional("mods", ParamType.StringList, "UE5 mods to enable, by plugin name, e.g. [\"Spells\"]")],
+            async c => await ue5.StartAsync(c.Checkout, c.List("mods"), c.Ct)),
+
+        new("stop_ue5", MethodAccess.Drive,
+            "Kill the UE5 editor the harness started. Never touches an editor the user started. Needs the lease.",
+            [], c => Task.FromResult<object?>(new { Stopped = ue5.Stop() })) { Destructive = true },
+    ];
+}

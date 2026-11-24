@@ -9,7 +9,7 @@ internal sealed class HarnessPaths
     private HarnessPaths(string gameDir)
     {
         GameDir = gameDir;
-        RunDir  = Path.Combine(gameDir, "ffx-game-harness", "run");
+        RunDir  = Path.Combine(gameDir, "ffx-game-harness", HarnessInstance.Qualify("run"));
         Directory.CreateDirectory(RunDir);
     }
 
@@ -19,6 +19,7 @@ internal sealed class HarnessPaths
     public string ReportDir     => Path.Combine(RunDir, "reports");
     public string CaptureDir    => Path.Combine(RunDir, "captures");
     public string StateFile     => Path.Combine(RunDir, "state.json");
+    public string HandoffFile   => Path.Combine(RunDir, "handoff.json");
     public string DaemonLog     => Path.Combine(RunDir, "daemon.log");
     public string CallJournal   => Path.Combine(RunDir, "calls.jsonl");
     public string PreviousCallJournal => Path.Combine(RunDir, "calls.1.jsonl");

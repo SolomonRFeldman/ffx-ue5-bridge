@@ -64,9 +64,13 @@ def read_from(path, offset):
         return journal.read()
 
 
-# Bot: wait_for_harness retries acquire every half second; a denied one is replaced by the next, keeping only the latest.
+# Bot: The methods whose result grants the lease; acquire is the name daemons before the tool catalog used.
+GRANTING = {"acquire", "acquire_harness", "wait_for_harness"}
+
+
+# Bot: A denied acquire is replaced by the next, keeping only the latest.
 def is_denied_acquire(call):
-    return call["method"] == "acquire" and call["done"] and call.get("ok") and not (call.get("result") or {}).get("granted")
+    return call["method"] in GRANTING and call["done"] and call.get("ok") and not (call.get("result") or {}).get("granted")
 
 
 class JournalCalls:
@@ -96,7 +100,7 @@ class JournalCalls:
         calls = self.by_client.setdefault(client, OrderedDict())
         self.by_client.move_to_end(client)
         if entry.get("event") == "start":
-            if entry["method"] == "acquire" and calls and is_denied_acquire(next(reversed(calls.values()))):
+            if entry["method"] in GRANTING and calls and is_denied_acquire(next(reversed(calls.values()))):
                 calls.popitem()
             calls[entry["id"]] = {"id": entry["id"], "method": entry["method"], "params": entry.get("params"),
                                   "time": entry["time"], "checkout": entry.get("checkout"), "done": False}
@@ -104,7 +108,7 @@ class JournalCalls:
             calls[entry["id"]].update(done=True, ok=entry.get("ok"), result=entry.get("result"),
                                       error=entry.get("error"), ms=entry.get("ms"))
             result = entry.get("result") or {}
-            if entry.get("method") == "acquire" and result.get("granted") and result.get("holder") == client:
+            if entry.get("method") in GRANTING and result.get("granted") and result.get("holder") == client:
                 self.last_granted = client, result.get("checkout")
         else:
             return False
