@@ -9,7 +9,18 @@ FFFXMotionClipLibrary::FFFXMotionClipLibrary(TSharedRef<FFXMotionBankMirror> InB
     : Banks(MoveTemp(InBanks))
     , Model(MoveTemp(InModel))
     , RestLocals(Model.RestLocals())
+    , RestSampler(MakeRestSampler(Model))
 {
+}
+
+TSharedRef<const FFFXMotionClipSampler> FFFXMotionClipLibrary::MakeRestSampler(const FFFXModelSkeleton& Model)
+{
+    FFFXMotionClip NoMotion;
+    NoMotion.FrameCount = 1;
+
+    TArray<int32> NoClipBones;
+    NoClipBones.Init(INDEX_NONE, Model.Joints.Num());
+    return MakeShared<FFFXMotionClipSampler>(MoveTemp(NoMotion), MoveTemp(NoClipBones), Model);
 }
 
 TSharedPtr<const FFFXMotionClipSampler> FFFXMotionClipLibrary::Find(const FString& BankKey, int32 ClipIndex)

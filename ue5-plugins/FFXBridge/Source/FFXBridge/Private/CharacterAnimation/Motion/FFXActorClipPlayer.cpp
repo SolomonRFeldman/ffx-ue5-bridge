@@ -3,11 +3,12 @@
 #include "CharacterAnimation/Motion/FFXMotionClipLibrary.h"
 #include "CharacterAnimation/Motion/FFXMotionClipSampler.h"
 
-FFFXActorClipPlayer::FFFXActorClipPlayer(int32 InSlot, TSharedRef<FFFXMotionClipLibrary> InLibrary)
+FFFXActorClipPlayer::FFFXActorClipPlayer(TSharedRef<FFFXMotionClipLibrary> InLibrary)
     : Library(MoveTemp(InLibrary))
-    , Slot(InSlot)
     , Held(MakeShared<TArray<FMatrix>>(Library->GetRestLocals()))
 {
+    Pose.Sampler = Library->GetRestSampler();
+    Pose.Held    = Held;
 }
 
 void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActorClipStart* Start)
@@ -23,11 +24,7 @@ void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActo
     }
     SecondsSinceSwitch += DeltaSeconds;
 
-    if (!Start)
-    {
-        Fail(FString::Printf(TEXT("slot %d has no clip yet"), Slot));
-        return;
-    }
+    if (!Start) return;
 
     if (Start->Version != Current.Version) StartClip(*Start);
     if (!Pose.Sampler.IsValid()) return;

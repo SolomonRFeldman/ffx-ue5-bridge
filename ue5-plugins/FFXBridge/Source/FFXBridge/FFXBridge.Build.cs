@@ -31,6 +31,7 @@ public class FFXBridge : ModuleRules
             "AssetRegistry",
             "Json",
             "JsonUtilities",
+            "glTFRuntime",
         });
 
         // Bot: level creation (duplicating the SceneTemplate level), proxy import and the FFX source

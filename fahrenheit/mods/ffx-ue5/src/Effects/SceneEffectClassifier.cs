@@ -99,12 +99,12 @@ internal sealed unsafe class SceneEffectClassifier
         };
     }
 
-    private enum EffectDepthUse { Writes, TestsOnly, Ignores }
+    internal enum EffectDepthUse { Writes, TestsOnly, Ignores }
 
     // Bot: FFX writes depth even for blended character surfaces, so the absent depth write is what
     // separates world-space effects from ordinary translucency. D3D11 writes no depth while the test
     // is off, whatever the write mask says.
-    private static EffectDepthUse DepthUseOf(nint depthStencilState)
+    internal static EffectDepthUse DepthUseOf(nint depthStencilState)
     {
         // Bot: Null is the D3D default state, which both tests and writes.
         if (depthStencilState == 0) return EffectDepthUse.Writes;

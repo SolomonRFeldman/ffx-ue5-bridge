@@ -44,6 +44,17 @@ struct FFXBRIDGE_API FFFXModelSkeleton
     TArray<FMatrix> RestLocals() const;
 };
 
+// Bot: Names one segment of a model as FFX draws it: its mesh's index in the 'FXSK' payload and its index within
+// that mesh.
+struct FFFXSegmentId
+{
+    uint16 Mesh    = 0;
+    uint16 Segment = 0;
+
+    bool operator==(const FFFXSegmentId& Other) const { return Mesh == Other.Mesh && Segment == Other.Segment; }
+    friend uint32 GetTypeHash(const FFFXSegmentId& Id) { return uint32(Id.Mesh) << 16 | Id.Segment; }
+};
+
 // Bot: One segment of an FFX mesh in its bind pose, in FFX model space. Each vertex names up to four
 // joints by index into the skeleton, with matching weights. Indices is a triangle list. UVs are zero
 // for a model that declares none.
@@ -55,6 +66,8 @@ struct FFFXMeshSegment
     TArray<FIntVector4> Joints;
     TArray<FVector4f>   Weights;
     TArray<uint16>      Indices;
+
+    FFFXSegmentId Id;
 };
 
 // Bot: Reads an 'FXSK' v4 payload: a file from the mod's dev dump (DevDumpModule), or a geometry-free
@@ -70,6 +83,9 @@ public:
     // Bot: The skeleton and every part of the model as segments on it, as FFX places each
     // (FUN_0082fe00): a skinned mesh as skinned, a rigid one wholly on its part's bone.
     static bool ReadModel(const FString& Path, FFFXModelSkeleton& OutSkeleton, TArray<FFFXMeshSegment>& OutSegments, FString& Error);
+
+    // Bot: ReadModel from a payload in memory, such as the mod's realized store. Label names it in errors.
+    static bool ParseModel(const TArray<uint8>& Bytes, const FString& Label, FFFXModelSkeleton& OutSkeleton, TArray<FFFXMeshSegment>& OutSegments, FString& Error);
 
     // Bot: FFFXModelSkeleton::ClipOwners from a dump file, reading only its leading CHRDATA.
     static bool ReadClipOwners(const FString& Path, TArray<uint16>& OutOwners, FString& Error);

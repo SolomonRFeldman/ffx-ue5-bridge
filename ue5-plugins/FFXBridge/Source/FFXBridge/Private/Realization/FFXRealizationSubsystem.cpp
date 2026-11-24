@@ -1,0 +1,155 @@
+#include "Realization/FFXRealizationSubsystem.h"
+
+#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXCharacterSource.h"
+#include "ActorReplacement/FFXModelPath.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXVanillaSkeletonProfile.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Realization/FFXRealizedMeshBuilder.h"
+
+bool UFFXRealizationSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+    return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+void UFFXRealizationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    PublishRequests();
+}
+
+void UFFXRealizationSubsystem::Deinitialize()
+{
+    Models.Reset();
+    PublishRequests();
+    Super::Deinitialize();
+}
+
+TStatId UFFXRealizationSubsystem::GetStatId() const
+{
+    RETURN_QUICK_DECLARE_CYCLE_STAT(UFFXRealizationSubsystem, STATGROUP_Tickables);
+}
+
+void UFFXRealizationSubsystem::AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector)
+{
+    Super::AddReferencedObjects(InThis, Collector);
+
+    for (TPair<uint16, FRealizedModel>& Realized : CastChecked<UFFXRealizationSubsystem>(InThis)->Models)
+    {
+        if (Realized.Value.Mesh) Collector.AddReferencedObject(Realized.Value.Mesh->Mesh);
+    }
+}
+
+void UFFXRealizationSubsystem::Realize(uint16 ModelId)
+{
+    if (Models.FindOrAdd(ModelId).Users++ == 0) PublishRequests();
+}
+
+void UFFXRealizationSubsystem::Unrealize(uint16 ModelId)
+{
+    FRealizedModel* Realized = Models.Find(ModelId);
+    if (!ensureMsgf(Realized, TEXT("%s unrealized more often than realized"), *FFXModelPath::Describe(ModelId))) return;
+    if (--Realized->Users > 0) return;
+
+    Models.Remove(ModelId);
+    PublishRequests();
+}
+
+void UFFXRealizationSubsystem::Tick(float DeltaTime)
+{
+    if (!bMirrorOpen) bMirrorOpen = Mirror.Open();
+    if (!bMirrorOpen || Models.IsEmpty()) return;
+
+    const FFXRealizedModelMirror::FChanges Changes = Mirror.TakeChanges();
+    for (TPair<uint16, FRealizedModel>& Realized : Models)
+    {
+        if (Changes.Geometry.Contains(Realized.Key))
+        {
+            Realized.Value.Mesh.Reset();
+            Realized.Value.bGeometryRejected = false;
+        }
+        if (Changes.Looks.Contains(Realized.Key)) Realized.Value.bLooksStale = true;
+        if (Realized.Value.bLooksStale) ReadLooks(Realized.Key, Realized.Value);
+    }
+}
+
+const FFFXRealizedMesh* UFFXRealizationSubsystem::FindMesh(uint16 ModelId)
+{
+    FRealizedModel* Realized = Models.Find(ModelId);
+    if (!ensureMsgf(Realized, TEXT("%s's mesh asked for while it isn't realized"), *FFXModelPath::Describe(ModelId))) return nullptr;
+
+    if (!Realized->Mesh && !Realized->bGeometryRejected && bMirrorOpen) TryBuild(ModelId, *Realized);
+    return Realized->Mesh.GetPtrOrNull();
+}
+
+const FFFXRealizedModelLooks* UFFXRealizationSubsystem::FindLooks(uint16 ModelId) const
+{
+    const FRealizedModel* Realized = Models.Find(ModelId);
+    return Realized ? Realized->Looks.GetPtrOrNull() : nullptr;
+}
+
+void UFFXRealizationSubsystem::TryBuild(uint16 ModelId, FRealizedModel& Realized)
+{
+    TArray<uint8> Payload;
+    if (!Mirror.CopyGeometry(ModelId, Payload)) return;
+
+    // Bot: The skeleton mirror publishes a model as soon as an actor of it is enabled, well before the mod reads the
+    // geometry back; until then the hub has nothing and reports why.
+    UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
+    const TSharedPtr<const FFFXCharacterSource> Source = Hub->GetCharacterSource(ModelId, *GetDefault<UFFXVanillaSkeletonProfile>());
+    if (!Source) return;
+
+    const FString Model = FFXModelPath::Describe(ModelId);
+    FFFXModelSkeleton Skeleton;
+    TArray<FFFXMeshSegment> Segments;
+    FString Error;
+    USkeletalMesh* Mesh = nullptr;
+    if (FFFXSkeletonFile::ParseModel(Payload, Model, Skeleton, Segments, Error))
+    {
+        Mesh = FFXRealizedMeshBuilder::Build(Segments, Skeleton.Joints, *Source, this, Error);
+    }
+
+    if (!Mesh)
+    {
+        Fail(FString::Printf(TEXT("can't realize %s: %s"), *Model, *Error));
+        Realized.bGeometryRejected = true;
+        return;
+    }
+
+    FFFXRealizedMesh& Built = Realized.Mesh.Emplace();
+    Built.Mesh = Mesh;
+    for (const FFFXMeshSegment& Segment : Segments) Built.Sections.Add(Segment.Id);
+}
+
+void UFFXRealizationSubsystem::ReadLooks(uint16 ModelId, FRealizedModel& Realized)
+{
+    TArray<uint8> Payload;
+    if (!Mirror.CopyLooks(ModelId, Payload)) return;
+    Realized.bLooksStale = false;
+
+    FFFXRealizedLooks Looks;
+    FString Error;
+    if (!FFXRealizedLookPayload::Parse(Payload, Looks, Error))
+    {
+        Fail(FString::Printf(TEXT("%s's looks don't parse: %s"), *FFXModelPath::Describe(ModelId), *Error));
+        return;
+    }
+
+    const uint32 Revision = Realized.Looks ? Realized.Looks->Revision + 1 : 1;
+    Realized.Looks = FFFXRealizedModelLooks{ MoveTemp(Looks), Revision };
+}
+
+void UFFXRealizationSubsystem::PublishRequests()
+{
+    TArray<uint16> ModelIds;
+    Models.GetKeys(ModelIds);
+    Requests.Publish(ModelIds);
+}
+
+void UFFXRealizationSubsystem::Fail(const FString& Reason)
+{
+    if (ReportedFailures.Contains(Reason)) return;
+    ReportedFailures.Add(Reason);
+    UE_LOG(LogTemp, Error, TEXT("[realized] %s"), *Reason);
+}

@@ -47,6 +47,8 @@ internal sealed unsafe class SceneDrawCapture
     private readonly ScreenShaderCapture _screenShaders;
     private readonly NativeDrawGate _nativeDraws;
     private readonly EffectReplacement _effectReplacement;
+    private readonly RealizedModelMirror _realizedModels;
+    private readonly ChrTextureAnimationCapture _textureAnimation;
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
@@ -82,7 +84,8 @@ internal sealed unsafe class SceneDrawCapture
         _shadow = new ConstantBufferShadow(logger);
         _camera = new SceneCameraCapture(_shadow);
         _buffers = new SceneCaptureBuffers(logger);
-        _materialSlots = new SceneMaterialSlotCapture(_pipeline, _shadow, _materialColourCapture);
+        BoundPixelConstants pixelConstants = new(_pipeline, _shadow);
+        _materialSlots = new SceneMaterialSlotCapture(pixelConstants, _materialColourCapture);
         _geometryIdentity = new MeshGeometryIdentity(logger);
         _drawScope = new MeshDrawScope(logger);
         _sceneGeneration = new SceneGeneration(logger);
@@ -99,6 +102,10 @@ internal sealed unsafe class SceneDrawCapture
         _effectReplacement = new EffectReplacement(logger);
         _filterState.Open(logger);
         _actorPlacement.Open(logger);
+        _textureAnimation = new ChrTextureAnimationCapture(_pipeline, pixelConstants);
+        _realizedModels = new RealizedModelMirror(
+            logger, _pipeline, pixelConstants, _materialParameters, _textureAnimation, _materialProbe, _textureShare);
+        _realizedModels.Open();
     }
 
     // Bot: Game-function hooks install at load rather than when the device appears.
@@ -123,6 +130,7 @@ internal sealed unsafe class SceneDrawCapture
         _mainResolver.OnPixelShaderCreated(e);
         _materialParameters.OnPixelShaderCreated(e);
         _screenShaders.OnPixelShaderCreated(e);
+        _textureAnimation.OnPixelShaderCreated(e);
     }
 
     public void OnTextureCreated(TextureCreatedEventArgs e)
@@ -145,6 +153,7 @@ internal sealed unsafe class SceneDrawCapture
         _shadow.Install(owner, deviceContext);
         _pipeline.Install(owner, deviceContext);
         _nativeDraws.Install(owner, deviceContext, e.SwapChain);
+        _realizedModels.OnPlatformBound(e.Device);
     }
 
     // Bot: Game thread. FFX renders each frame on its own thread while the game thread runs ahead, so
@@ -159,6 +168,7 @@ internal sealed unsafe class SceneDrawCapture
         if (_sceneGeneration.Current != previousGeneration) _geometryIdentity.Reset();
 
         _effectReplacement.OnGameUpdate(SceneIdentitySource.ReadLevelName());
+        _realizedModels.Sync();
 
         FfxUiRooms.OnFrame(_sceneGeneration.Current);
     }
@@ -197,6 +207,7 @@ internal sealed unsafe class SceneDrawCapture
 
         _nativeDraws.BeginDraw();
         _captureContext = deviceContext;
+        _realizedModels.OnDraw(deviceContext, ResolveDevice(deviceContext), _drawScope.CurrentSegment, pixelShader);
         AppendDraw(deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader);
     }
 

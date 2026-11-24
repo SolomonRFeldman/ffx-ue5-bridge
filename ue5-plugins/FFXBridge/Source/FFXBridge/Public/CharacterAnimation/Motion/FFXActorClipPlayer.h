@@ -27,9 +27,9 @@ struct FFFXActorClipPose
 class FFXBRIDGE_API FFFXActorClipPlayer
 {
 public:
-    FFFXActorClipPlayer(int32 InSlot, TSharedRef<FFFXMotionClipLibrary> InLibrary);
+    explicit FFFXActorClipPlayer(TSharedRef<FFFXMotionClipLibrary> InLibrary);
 
-    // Bot: Start is the slot's clip record, or null while the slot has none.
+    // Bot: Start is the slot's clip record, or null while the slot has none: the actor then holds its rest.
     void Update(float DeltaSeconds, uint32 Tick, const FFFXActorClipStart* Start);
     const FFFXActorClipPose& GetPose() const { return Pose; }
 
@@ -39,7 +39,6 @@ private:
     void Fail(const FString& Reason);
 
     TSharedRef<FFFXMotionClipLibrary> Library;
-    int32 Slot;
 
     FFFXActorClipStart Current;
     FFFXActorClipPose  Pose;

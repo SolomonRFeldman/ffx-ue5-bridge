@@ -25,6 +25,10 @@ namespace FFXModelPath
         { 6, TEXT("skl"), TEXT('k'), TEXT("Skeletons") },
     };
 
+    inline constexpr uint16 WeaponKind = 4;
+
+    inline constexpr uint16 KindOf(uint16 ModelId) { return ModelId >> 12; }
+
     inline bool ToModelId(const FString& Path, uint16& OutModelId)
     {
         TArray<FString> Parts;
@@ -48,7 +52,7 @@ namespace FFXModelPath
     {
         for (const FKind& Kind : Kinds)
         {
-            if (Kind.Id != ModelId >> 12) continue;
+            if (Kind.Id != KindOf(ModelId)) continue;
 
             OutPath = FString::Printf(TEXT("chr/%s/%c%03d"), Kind.Folder, Kind.Letter, ModelId & 0xFFF);
             return true;

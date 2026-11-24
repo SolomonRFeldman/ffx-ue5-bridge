@@ -16,7 +16,8 @@ struct FFFXActorStandIn
 // The stand-ins of the project and every listed mod folded into one, with the shapes their room levels' replacements
 // claim. Shape suppression is what each room's kept replacements list (FFXRoomRoles). Each FFX model and effect is
 // replaced by the highest-priority mod whose stand-ins claim it, all of whose stand-ins there stack; additions all
-// stack, whoever replaces it.
+// stack, whoever replaces it. A party member's weapon no stand-in replaces is realized (AFFXRealizedWeapon) while a
+// stand-in replaces that party member.
 struct FFXBRIDGE_API FFXEffectiveReplacements
 {
     // Bot: StandIns highest priority first, as FFXStandInDiscovery gathers them.
@@ -31,4 +32,8 @@ struct FFXBRIDGE_API FFXEffectiveReplacements
     TFFXEffectRules<FFFXFieldEffectEntry> FieldEffectRules;
     TFFXEffectRules<int32> SpellRules;
     TFFXEffectRules<int32> BattleEffectRules;
+
+private:
+    void AddRealizedWeapons(const TSet<FString>& ReplacedModels);
+    void AddReplacement(const FFFXActorStandIn& Replacement);
 };

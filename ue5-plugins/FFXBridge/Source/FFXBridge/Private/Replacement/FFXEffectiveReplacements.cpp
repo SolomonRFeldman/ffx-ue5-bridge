@@ -1,6 +1,9 @@
 #include "Replacement/FFXEffectiveReplacements.h"
 
+#include "ActorReplacement/FFXModelPath.h"
+#include "ActorReplacement/FFXWeaponOwners.h"
 #include "Levels/FFXRoomRoles.h"
+#include "Realization/FFXRealizedWeapon.h"
 
 namespace
 {
@@ -49,6 +52,7 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
     TEffectRuleMerge<int32> BattleEffects;
 
     Effective.Suppression = FFXRoomRoles::KeptShapes(RoomLevels);
+    TSet<FString> ReplacedModels;
 
     for (int32 Index = 0; Index < StandIns.Num(); ++Index)
     {
@@ -64,9 +68,8 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
             }
             if (!ModelOwners.Owns(Model, StandIn.Priority)) continue;
 
-            Effective.ActorReplacements.Add({ Model, StandIn.Spawned(), StandIn.Class });
-            // Bot: An empty shape name tells the mod to match every shape in the model.
-            Effective.Suppression.AddUnique(TPair<FString, FString>(Model, FString()));
+            Effective.AddReplacement({ Model, StandIn.Spawned(), StandIn.Class });
+            ReplacedModels.Add(Model);
         }
 
         TFFXEffectRules<FFFXFieldEffectEntry> FieldEffectsOfStandIn;
@@ -80,8 +83,34 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
         BattleEffects.Add(BattleEffectsOfStandIn, StandIn.Priority);
     }
 
+    // Bot: Once every replacement is in, so a stand-in for a weapon wins over realizing it whatever the load order.
+    Effective.AddRealizedWeapons(ReplacedModels);
+
     Effective.FieldEffectRules  = MoveTemp(FieldEffects.Merged);
     Effective.SpellRules        = MoveTemp(Spells.Merged);
     Effective.BattleEffectRules = MoveTemp(BattleEffects.Merged);
     return Effective;
+}
+
+void FFXEffectiveReplacements::AddRealizedWeapons(const TSet<FString>& ReplacedModels)
+{
+    const TSoftClassPtr<AActor> RealizedWeapon(AFFXRealizedWeapon::StaticClass());
+    for (const FFXWeaponOwners::FOwnedRange& Range : FFXWeaponOwners::OwnedRanges)
+    {
+        FString Owner;
+        if (!FFXModelPath::ToPath(Range.OwnerModel, Owner) || !ReplacedModels.Contains(Owner)) continue;
+
+        for (uint16 Weapon = Range.FirstWeapon; Weapon <= Range.LastWeapon; ++Weapon)
+        {
+            FString Model;
+            if (FFXModelPath::ToPath(Weapon, Model) && !ReplacedModels.Contains(Model)) AddReplacement({ Model, RealizedWeapon, RealizedWeapon });
+        }
+    }
+}
+
+void FFXEffectiveReplacements::AddReplacement(const FFFXActorStandIn& Replacement)
+{
+    ActorReplacements.Add(Replacement);
+    // Bot: An empty shape name tells the mod to match every shape in the model.
+    Suppression.AddUnique(TPair<FString, FString>(Replacement.Model, FString()));
 }

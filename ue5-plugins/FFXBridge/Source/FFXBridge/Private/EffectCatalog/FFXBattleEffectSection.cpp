@@ -2,6 +2,7 @@
 
 #if WITH_EDITOR
 
+#include "ActorReplacement/FFXModelPath.h"
 #include "Effects/FFXBattleEffectKey.h"
 #include "StandIns/FFXStandInEditor.h"
 
@@ -20,8 +21,6 @@ namespace
         TEXT("Every model"), TEXT("Tidus"), TEXT("Yuna"), TEXT("Auron"), TEXT("Kimahri"), TEXT("Wakka"), TEXT("Lulu"),
         TEXT("Rikku"), TEXT("Other weapons"), TEXT("Aeons"), TEXT("Monsters"), TEXT("Seen in battle"), TEXT("Battle common"),
     };
-
-    constexpr uint16 WeaponKind = 4;
 
     FString RoleLabel(EFFXBattleEffectRole Role) { return UEnum::GetDisplayValueAsText(Role).ToString(); }
 
@@ -214,7 +213,7 @@ TArray<FFFXEffectItemPtr> FFFXBattleEffectSection::Build() const
         Rows.Group = Model.Group;
         Rows.Names = Model.Names;
         Rows.Roles.Add(EFFXBattleEffectRole::Hit);
-        if (Model.ModelId >> 12 == WeaponKind) Rows.Roles.Add(EFFXBattleEffectRole::Trail);
+        if (FFXModelPath::KindOf(Model.ModelId) == FFXModelPath::WeaponKind) Rows.Roles.Add(EFFXBattleEffectRole::Trail);
         for (const FFFXCatalogBattleEffect& Effect : Model.Effects)
         {
             FModelNumber& Number = Rows.Numbers.FindOrAdd(Effect.EffNo);

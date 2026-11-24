@@ -185,6 +185,7 @@ namespace
             }
 
             FFXFxsk::FMesh& Mesh = Meshes[MeshIndex];
+            for (int32 Segment = 0; Segment < Mesh.Segments.Num(); ++Segment) Mesh.Segments[Segment].Id = { uint16(MeshIndex), uint16(Segment) };
             if (Mesh.IsRigid()) Model.AddRigid(Mesh, Placements[MeshIndex]);
             else if (!Model.AddSkinned(Mesh, MeshIndex, OutSegments, Error)) return false;
         }
@@ -204,6 +205,11 @@ bool FFFXSkeletonFile::ReadModel(const FString& Path, FFFXModelSkeleton& OutSkel
     TArray<uint8> Bytes;
     FFileHelper::LoadFileToArray(Bytes, *Path);
     return Parse(Bytes, Path, OutSkeleton, &OutSegments, Error);
+}
+
+bool FFFXSkeletonFile::ParseModel(const TArray<uint8>& Bytes, const FString& Label, FFFXModelSkeleton& OutSkeleton, TArray<FFFXMeshSegment>& OutSegments, FString& Error)
+{
+    return Parse(Bytes, Label, OutSkeleton, &OutSegments, Error);
 }
 
 bool FFFXSkeletonFile::ReadClipOwners(const FString& Path, TArray<uint16>& OutOwners, FString& Error)

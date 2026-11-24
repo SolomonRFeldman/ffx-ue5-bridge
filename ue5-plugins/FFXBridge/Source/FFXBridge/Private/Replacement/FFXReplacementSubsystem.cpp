@@ -66,6 +66,9 @@ void UFFXReplacementSubsystem::Publish()
 
 void UFFXReplacementSubsystem::CheckLoadedStandIn(const UClass& Loaded)
 {
+    // Bot: Native classes (the realized weapon) are no saved Blueprint, so they have no summary to drift from.
+    if (Loaded.HasAnyClassFlags(CLASS_Native)) return;
+
     const FSoftObjectPath Path(&Loaded);
     if (CheckedStandIns.Contains(Path)) return;
     CheckedStandIns.Add(Path);

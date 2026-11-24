@@ -6,7 +6,7 @@
 FFFXActorClipFeed::FFFXActorClipFeed(UFFXActorHub& InHub, const FFFXActorHandle& InFfxActor, TSharedRef<FFFXMotionClipLibrary> Library)
     : Hub(&InHub)
     , FfxActor(InFfxActor)
-    , Player(InFfxActor.Slot, MoveTemp(Library))
+    , Player(MoveTemp(Library))
 {
 }
 

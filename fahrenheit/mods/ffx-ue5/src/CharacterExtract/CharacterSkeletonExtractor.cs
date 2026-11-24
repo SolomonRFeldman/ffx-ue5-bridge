@@ -30,6 +30,8 @@ internal sealed class ExtractedVertexBlock
 // it belongs to (m_modeIndex), plus its indices and vertex blocks when the extraction read geometry.
 internal sealed class ExtractedSkinBinding
 {
+    // Bot: The PMeshSegment, as FFX's draws of it name it while its cluster stays resident.
+    public required nint Address       { get; init; }
     public required uint MaterialIndex { get; init; }
     public required int  MatrixIndex   { get; init; }
     public required int  ModeIndex     { get; init; }
@@ -266,6 +268,7 @@ internal sealed unsafe class CharacterSkeletonExtractor
 
             ExtractedSkinBinding binding = new()
             {
+                Address       = segment,
                 MaterialIndex = *(uint*)(segment + SegmentMaterialIndex),
                 MatrixIndex   = *(int*)(segment + SegmentMatrixIndex),
                 ModeIndex     = *(int*)(segment + SegmentModeIndex),
