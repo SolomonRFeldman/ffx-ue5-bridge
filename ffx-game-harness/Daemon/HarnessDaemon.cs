@@ -69,6 +69,7 @@ internal static class HarnessDaemon
             new LeaseMethods(lease, ownership, status, log),
             new RunnerMethods(ffxLauncher, ue5Launcher),
             new GameMethods(ffx),
+            new BattleMethods(ffx),
             new NavigationMethods(walker, new RoomLayout(ffx, walkmesh, exits)),
             new RecordingMethods(new ScenarioRunner(ffx, walker, new SessionRecorder(driver, trace), ownership, paths, log),
                                  recorder, new CaptureService(paths, processes, ffx), lease, ownership),

@@ -1,3 +1,4 @@
+#Requires -Version 7
 # Builds ffx-game-harness into bin\Release\net10.0-windows while its daemon and MCP servers run from there.
 #
 # Usage: .\build.ps1

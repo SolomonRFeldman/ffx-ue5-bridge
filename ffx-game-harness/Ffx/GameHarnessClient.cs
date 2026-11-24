@@ -68,7 +68,8 @@ internal sealed class GameHarnessClient : IDisposable
                 ReadPlayer(),
                 _view.ReadByte(OffBattleState),
                 ((SteerState)_view.ReadByte(OffSteerState)).ToString(),
-                EncounterRates.Name(_view.ReadByte(OffEncounterRate)));
+                EncounterRates.Name(_view.ReadByte(OffEncounterRate)),
+                null);
 
             if (_view.ReadUInt32(OffSnapshotVersion) != before) continue;
 
@@ -80,6 +81,7 @@ internal sealed class GameHarnessClient : IDisposable
             {
                 Level      = text.Level,
                 MenuChoice = choiceWindow == NoChoice ? null : new MenuChoice(choiceWindow, MenuNames.Of(choiceWindow), choiceCursor, text.Options),
+                Battle     = text.Battle,
             };
         }
     }

@@ -27,6 +27,7 @@ internal static unsafe class GameStateSource
             PlayerPoseSource.ReadStickAxes().ForwardYaw,
             Globals.Battle.btl->battle_state,
             steer,
-            (byte)FhUtil.get_at<int>(OffsetEncounterRate));
+            (byte)FhUtil.get_at<int>(OffsetEncounterRate),
+            BattleTurnSource.Read());
     }
 }

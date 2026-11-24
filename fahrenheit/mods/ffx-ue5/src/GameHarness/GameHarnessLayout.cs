@@ -149,10 +149,11 @@ internal static class ExitsLayout
     public const int OffDestinationEntrance  = 2;
 }
 
-// Bot: FFX_UE5_GameHarnessText, a generational section holding the snapshot's text, all UTF-8: u32 length and the level
-// name, then u32 option count and per option u32 length and the choice's option label.
+// Bot: FFX_UE5_GameHarnessText, a generational section holding the snapshot's text, strings as u32 length and UTF-8:
+// the level name, then u32 option count and each of the choice's option labels, then u8 in battle and, when 1, u8 acting
+// and (when 1) the acting character's name, u32 frontline count and each frontline character's name.
 internal static class SnapshotTextLayout
 {
     public const string AnchorName    = "FFX_UE5_GameHarnessText";
-    public const uint   LayoutVersion = 1;
+    public const uint   LayoutVersion = 2;
 }

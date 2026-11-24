@@ -41,7 +41,7 @@ internal sealed class GameHarnessChannel
     {
         if (!_channel.IsOpen) return;
 
-        _text.Publish(snapshot.LevelName, snapshot.Choice?.Options ?? []);
+        _text.Publish(snapshot.LevelName, snapshot.Choice?.Options ?? [], snapshot.Battle);
 
         _channel.WriteUInt32(OffSnapshotVersion, ++_snapshotVersion);
         _channel.WriteUInt16(OffRoomId,           snapshot.RoomId);
