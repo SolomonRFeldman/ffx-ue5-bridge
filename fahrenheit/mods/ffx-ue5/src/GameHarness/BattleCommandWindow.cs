@@ -6,8 +6,8 @@ using Fahrenheit.FFX.Battle;
 
 namespace FfxUe5;
 
-// Bot: Finds the battle window waiting on the player's input: a command list, or target picking. Other lists
-// (equipment, party changes, Mix, Yojimbo's pay) aren't covered.
+// Bot: Finds the battle window waiting on the player's input: a command list, target picking, or a party change.
+// Other lists (equipment, Mix, Yojimbo's pay) aren't covered.
 internal static unsafe class BattleCommandWindow
 {
     // Bot: DAT_023cc092, the top of the window stack, signed: FUN_0089bb10 resets it to -1.
@@ -39,6 +39,12 @@ internal static unsafe class BattleCommandWindow
     {
         BtlWindow* window = TopHoldingInput();
         return window != null && PicksTargets(window) ? window : null;
+    }
+
+    public static BtlWindow* ChangingParty()
+    {
+        BtlWindow* window = TopHoldingInput();
+        return window != null && !PicksTargets(window) && window->type == BtlWindowType.Change ? window : null;
     }
 
     private static BtlWindow* TopHoldingInput()

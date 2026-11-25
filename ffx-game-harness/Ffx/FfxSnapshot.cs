@@ -49,6 +49,7 @@ internal static class MenuNames
         MenuWindow.PauseCommands  => "pause_commands",
         MenuWindow.BattleCommands => "battle_commands",
         MenuWindow.BattleGrid     => "battle_list",
+        MenuWindow.BattlePartyChange => "battle_party",
         _                         => "message",
     };
 }

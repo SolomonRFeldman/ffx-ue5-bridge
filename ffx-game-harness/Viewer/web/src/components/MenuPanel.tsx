@@ -9,6 +9,7 @@ const MENU_NAMES: Record<string, string> = {
   pause_commands: "Pause menu",
   battle_commands: "Commands",
   battle_list: "Battle list",
+  battle_party: "Switch in",
 };
 
 // Bot: The menu FFX is waiting on, floating over the map so it never moves the page. It follows the cursor.

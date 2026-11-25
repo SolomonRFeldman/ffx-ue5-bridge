@@ -23,5 +23,6 @@ internal sealed class MenuChoiceSource
         ?? MessageChoiceSource.Read()
         ?? TkWindowChoiceSource.Read()
         ?? PauseMenuChoiceSource.Read()
-        ?? BattleCommandChoiceSource.Read();
+        ?? BattleCommandChoiceSource.Read()
+        ?? PartyChangeChoiceSource.Read();
 }

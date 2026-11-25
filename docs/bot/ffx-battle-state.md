@@ -22,6 +22,15 @@ Addresses are VAs in FFX.exe (image base 0x400000); Fahrenheit's `Globals` take 
 - The command list waiting on input is the top of FFX's battle window stack (`BattleCommandWindow`); its
   `cur_chr_id` (+0x08) is the character it's for. Verified for the party (2026-11-24).
 
+## Switching party members
+- L1 on a character's command list (`FUN_0089c900`, `FUN_0089cde0`) opens window type 0xA (input
+  `FUN_008a2160`) unless `FUN_00784ff0`'s per-character flag blocks it. It ignores the pad for 0.3 s, then Up / Down
+  move, wrapping, Cross confirms and Circle backs out.
+- The list (`FUN_00785410` case 10): reserves in order from `DAT_0112c8a3`, their count in `DAT_0134080c`, the cursor
+  at window +0x42. A KO'd reserve is refused (`FUN_0079a080`).
+- Cross queues command 0x3002 (`FUN_007ae370`); `FUN_007adae0` gives the newcomer the formation slot in
+  `DAT_0112c895` and the one leaving the reserve's place in `DAT_0112c8a3`.
+
 ## Turn order
 - `Btl.ctb_list` (Btl+0x130, VA 0x0112AA00): 32 entries of u8 chr and u16 ctb, unused entries chr 0xFF.
   `FUN_0079a200` rebuilds it: entry 0 is the character acting now (`DAT_0112bdf0` while `DAT_0112c9e6`), the rest

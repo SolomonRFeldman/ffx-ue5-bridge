@@ -100,6 +100,7 @@ internal enum MenuWindow : byte
     PauseCommands  = 12,
     BattleCommands = 13,
     BattleGrid     = 14, // Bot: a battle list two columns wide (magic, items)
+    BattlePartyChange = 15,
 }
 
 internal enum SteerState : byte

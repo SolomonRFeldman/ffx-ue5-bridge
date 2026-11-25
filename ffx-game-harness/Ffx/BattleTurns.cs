@@ -16,8 +16,7 @@ public sealed record PassTurnResult(string Outcome, int Passed, FfxSnapshot Snap
 // last of them) the menu stays up and ignores Triangle until the raw battle state moves off its value, some 200 ticks on.
 internal sealed class BattleTurns(FfxCommands ffx)
 {
-    private const uint PressTicks      = 3;
-    private const uint OpenSettleTicks = 30;
+    private const uint PressTicks = 3;
 
     // Bot: Room for enemy turns and their animations, should they come before the next party member's, or a battle's end.
     private const uint NextTurnWithin = 1800;
@@ -60,26 +59,20 @@ internal sealed class BattleTurns(FfxCommands ffx)
     {
         int inputState = ffx.LastSnapshot().BattleState;
         await ffx.PressAsync("Triangle", PressTicks, ct);
-        FfxSnapshot closed = await ffx.WaitUntilAsync(s => !s.InBattle || !IsCommandMenu(s) || s.BattleState != inputState,
+        FfxSnapshot closed = await ffx.WaitUntilAsync(s => !s.InBattle || !BattleCommandMenu.IsOpen(s) || s.BattleState != inputState,
                                                       NextTurnWithin, "the command menu to close on Triangle", ct);
         if (!closed.InBattle) return closed;
-        FfxSnapshot reopened = await ffx.WaitUntilAsync(s => !s.InBattle || (IsCommandMenu(s) && s.BattleState == inputState),
+        FfxSnapshot reopened = await ffx.WaitUntilAsync(s => !s.InBattle || (BattleCommandMenu.IsOpen(s) && s.BattleState == inputState),
                                                         NextTurnWithin, "the next turn's command menu or the battle's end", ct);
         return reopened.InBattle ? await SettleAsync(ct) : reopened;
     }
 
     private async Task<FfxSnapshot> SettleAsync(CancellationToken ct)
     {
-        FfxSnapshot settled = await ffx.WaitTicksAsync(OpenSettleTicks, ct);
+        FfxSnapshot settled = await ffx.WaitTicksAsync(BattleCommandMenu.OpenSettleTicks, ct);
         if (settled.InBattle) RequireCommandMenu(settled);
         return settled;
     }
 
-    private static bool IsCommandMenu(FfxSnapshot s) => s.MenuChoice?.Window == (int)MenuWindow.BattleCommands;
-
-    private static void RequireCommandMenu(FfxSnapshot s)
-    {
-        if (!IsCommandMenu(s))
-            throw new HarnessException($"pass_turn needs the battle command menu waiting on the player; menu_choice is {(s.MenuChoice is { } m ? m.Menu : "null")}");
-    }
+    private static void RequireCommandMenu(FfxSnapshot s) => BattleCommandMenu.Require(s, "pass_turn");
 }

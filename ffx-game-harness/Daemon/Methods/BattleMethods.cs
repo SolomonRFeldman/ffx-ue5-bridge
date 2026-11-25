@@ -12,6 +12,11 @@ internal sealed class BattleMethods(FfxCommands ffx) : IMethodGroup
             [Param.Required("to", ParamType.String, "The party member, as named in battle.party")],
             async c => await new BattleTurns(ffx).PassToAsync(c.Str("to"), c.Ct)),
 
+        new("switch_member", MethodAccess.Drive,
+            "Switch a reserve party member in for the one whose turn it is: opens FFX's list with L1 on the command menu, picks them, and returns the snapshot once their command menu takes input. They act straight away, so it costs no turn. It fails, back on the command menu, listing the reserves when the name isn't one, and when FFX refuses them (KO'd). Needs the lease.",
+            [Param.Required("name", ParamType.String, "The reserve to bring in")],
+            async c => await new PartySwitcher(ffx).SwitchInAsync(c.Str("name"), c.Ct)),
+
         new("pick_target", MethodAccess.Drive,
             "Pick the target of the battle command just chosen, by its name in snapshot's battle (party or enemies): moves FFX's target cursor there, checking each press, then presses Cross and returns the snapshot. battle.can_target lists the choices; a command that hits a group takes any of its members' names. It fails, listing the choices, when the command can't reach that fighter, or when no target is being picked: choose the command with pick_menu first. Needs the lease.",
             [Param.Required("name", ParamType.String, "The fighter, as named in battle"),

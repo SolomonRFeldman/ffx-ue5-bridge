@@ -37,6 +37,7 @@ internal static unsafe class BattleReportSource
 
         BtlWindow* targeting = BattleCommandWindow.PickingTarget();
         BtlWindow* waiting = targeting != null ? targeting : BattleCommandWindow.HoldingInput();
+        if (waiting == null) waiting = BattleCommandWindow.ChangingParty();
         Combatant[] combatants = Combatants(characters);
         var report = new BattleReport(
             waiting == null ? GameHarnessLayout.NoChr : waiting->cur_chr_id,

@@ -47,8 +47,9 @@ menu (map/titl/titl00). The save list's top row is the auto save. Menus with no 
 and battle's equipment screen, have no menu_choice though they wait on the player.
 
 Battles: choose a command with pick_menu and its target with pick_target, never with the D-pad, whose directions change
-from battle to battle. Cross confirms, Circle goes back and Triangle passes a turn (pass_turn). When the battle is over,
-call close_results rather than pressing Cross yourself: it presses only when the results screen waits.
+from battle to battle. Cross confirms, Circle goes back and Triangle passes a turn (pass_turn). switch_member
+brings a reserve in. When the battle is over, call close_results rather than pressing Cross yourself: it presses only
+when the results screen waits.
 
 ## Crashes
 When FFX crashes (it vanishes, or the harness reports it exited), start_ffx again with debugger true and repeat what
