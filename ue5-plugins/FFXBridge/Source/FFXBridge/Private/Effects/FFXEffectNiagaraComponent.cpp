@@ -115,6 +115,9 @@ void UFFXEffectNiagaraComponent::TickComponent(float DeltaTime, ELevelTick TickT
     {
         if (Niagara.IsValid()) SetParameters(*Niagara, *State, bNewHit);
     }
+    if (AwaitingStart.IsEmpty()) return;
+    SecondsOnEffect += DeltaTime;
+    if (SecondsOnEffect < StartDelay) return;
     for (const TWeakObjectPtr<UNiagaraComponent>& Niagara : AwaitingStart)
     {
         if (Niagara.IsValid()) Niagara->Activate(true);
