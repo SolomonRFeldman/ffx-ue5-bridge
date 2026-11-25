@@ -33,7 +33,17 @@ Addresses are VAs in FFX.exe (image base 0x400000); Fahrenheit's `Globals` take 
 - `FUN_0089a860` pushes it in place of a command list: window +0x02 = 1, +0x42 the cursor, +0xD8 from
   `DAT_0133d178`, the selection mask in the targeting block at 0x0133D0D0 (`FUN_0089abd0` clears and seeds it).
 - +0xD8 is one u32 with a bit per chr (bit 0x14 the first monster), not Fahrenheit's `sel_chrs` / `sel_mons` halves,
-  and follows the cursor as it moves (2026-11-24). `Chr.stat_cursor` (+0xDD9) is unexamined.
+  and follows the cursor as it moves (2026-11-24).
+- The window stays at state 4 after the pick is confirmed, until the action plays out; `DAT_023cc08c`, a bit per
+  character given a turn, clears on the confirm (`FUN_008975a0`) (2026-11-25).
+- `FUN_0089d390` is its input: one list of masks per side, party `DAT_0133d180` (count `DAT_0133d17c`) in formation order,
+  enemies `DAT_0133d1d4` (count `DAT_0133d1d0`) in slot order, built by `FUN_00898640` from those targetable
+  (`Chr.stat_cursor`, not dead). Index `DAT_0133d1fc`, side `DAT_0133d200` (1 the enemies), `DAT_0133d1fe` 1 when the
+  command reaches both sides; a group command has one entry per side. Lists wrap. Switching sides goes to the nearest by
+  angle and distance (`FUN_008990f0`).
+- `DAT_0112c9cd`, set by battle script (`FUN_007a7340`), picks what the D-pad means, previous / next / switch side:
+  0 Up / Down / Left or Right, 1 Down / Up / Left or Right, 2 Right / Left / Up or Down, 3 Left / Right / Up or Down.
+  24 presses in layouts 0 and 1 matched (2026-11-25).
 
 ## After a battle
 - `in_battle` goes false some 160 ticks after `battle_state` leaves 1 (2, 25-31, then 0), and the field has no player while

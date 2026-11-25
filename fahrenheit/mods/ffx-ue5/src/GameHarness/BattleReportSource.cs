@@ -42,7 +42,8 @@ internal static unsafe class BattleReportSource
             waiting == null ? GameHarnessLayout.NoChr : waiting->cur_chr_id,
             TurnOrder(),
             combatants,
-            targeting == null ? null : *(uint*)((byte*)targeting + OffsetTargetMask));
+            targeting == null ? null : *(uint*)((byte*)targeting + OffsetTargetMask),
+            targeting == null ? null : TargetPickSource.Read());
         return new BattleReading(report, Places(characters, combatants));
     }
 

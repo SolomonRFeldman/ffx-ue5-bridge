@@ -25,11 +25,21 @@ public enum ResultsScreen
 }
 
 // Bot: The character acting (NoChr while neither a command list nor target picking waits on input), FFX's predicted turn
-// order, everyone in the fight, and while a target is being picked, the selection mask, a bit per chr.
-public sealed record BattleReport(byte Acting, byte[] TurnOrder, Combatant[] Combatants, uint? Targets)
+// order, everyone in the fight, and while a target is being picked, the selection mask, a bit per chr, and what can be picked.
+public sealed record BattleReport(byte Acting, byte[] TurnOrder, Combatant[] Combatants, uint? Targets, TargetPick? Pick)
 {
-    public IEnumerable<byte>? Targeted()
-        => Targets is uint mask ? Enumerable.Range(0, 32).Where(chr => (mask & (1u << chr)) != 0).Select(chr => (byte)chr) : null;
+    public IEnumerable<byte>? Targeted() => Targets is uint mask ? ChrsIn(mask) : null;
+
+    public static IEnumerable<byte> ChrsIn(uint mask) => Enumerable.Range(0, 32).Where(chr => (mask & (1u << chr)) != 0).Select(chr => (byte)chr);
+}
+
+// Bot: The target list of each side, an entry being a mask with a bit per chr (several for a group), the cursor's index
+// in its side's list, whether the command reaches both sides, and the D-pad buttons that move the cursor in this battle.
+// The lists wrap.
+public sealed record TargetPick(uint[] Party, uint[] Enemies, int Index, bool OnEnemies, bool ReachesBoth,
+                                string Previous, string Next, string SwitchSide)
+{
+    public uint[] Side(bool enemies) => enemies ? Enemies : Party;
 }
 
 // Bot: A battle character in the fight or dead in it, by its battle character slot (GameHarnessLayout.FirstMonsterChr on

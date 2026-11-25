@@ -81,7 +81,7 @@ internal sealed class BattleEnd(FfxCommands ffx)
     }
 
     // Bot: A battle that is won keeps its last command list up for a while, so an open list means nothing once no enemy stands.
-    private static bool IsFightOn(FfxSnapshot s) => s.MenuChoice?.Window == (int)MenuWindow.BattleCommands && Standing(s).Length > 0;
+    private static bool IsFightOn(FfxSnapshot s) => s.Battle?.Acting != null && Standing(s).Length > 0;
 
     private static string[] Standing(FfxSnapshot s)
         => (s.Battle?.Enemies ?? []).Where(enemy => enemy.Hp > 0).Select(enemy => enemy.Name).ToArray();

@@ -24,7 +24,7 @@ internal static class LegacySnapshotText
 
         string? acting = ReadFlag(view, ref at) ? ReadString(view, ref at) : null;
         Fighter[] party = ReadStrings(view, ref at).Select(name => new Fighter(name, null, null, null, null, null, null)).ToArray();
-        return new BattleView(acting, null, party, null, null, null);
+        return new BattleView(acting, null, party, null, null, null, null);
     }
 
     private static string[] ReadStrings(MemoryMappedViewAccessor view, ref int at)

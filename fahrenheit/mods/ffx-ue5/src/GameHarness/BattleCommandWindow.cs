@@ -13,6 +13,9 @@ internal static unsafe class BattleCommandWindow
     // Bot: DAT_023cc092, the top of the window stack, signed: FUN_0089bb10 resets it to -1.
     private const nint OffsetTopWindow = 0x1FCC092;
 
+    // Bot: DAT_023cc08c, a bit per character given a turn; FFX clears it once the action is settled, and leaves the windows up.
+    private const nint OffsetTurnsOpen = 0x1FCC08C;
+
     // Bot: FUN_0089ae20 steps a window 1 opening, 2 on top, 3 sliding in, then 4, where it calls the window's input function each frame.
     private const byte WindowHoldsInput = 4;
 
@@ -41,6 +44,8 @@ internal static unsafe class BattleCommandWindow
     private static BtlWindow* TopHoldingInput()
     {
         if (Fahrenheit.FhCall.MsBattleCheck.fnptr!() == 0) return null;
+
+        if (FhUtil.get_at<uint>(OffsetTurnsOpen) == 0) return null;
 
         sbyte top = FhUtil.get_at<sbyte>(OffsetTopWindow);
         if (top < 0) return null;
