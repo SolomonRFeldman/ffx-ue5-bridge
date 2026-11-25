@@ -7,11 +7,21 @@ namespace FfxUe5;
 // Bot: The snapshot's text and battle, published as JSON in FFX_UE5_GameHarnessText. Compiled into both the mod and
 // ffx-game-harness, so it holds no Fahrenheit types. The two are built apart: either may have fields the other lacks, so
 // a field added later is nullable and null means the mod doesn't publish it.
-public sealed record SnapshotPayload(string Level, string[] Options, BattleReport? Battle)
+public sealed record SnapshotPayload(string Level, string[] Options, BattleReport? Battle, ResultsScreen? Results)
 {
     public byte[] Encode() => JsonSerializer.SerializeToUtf8Bytes(this);
 
     public static SnapshotPayload Decode(byte[] json) => JsonSerializer.Deserialize<SnapshotPayload>(json)!;
+}
+
+// Bot: FFX's battle results screen: closed, counting or sliding between pages, waiting on Cross to turn the page, or on the
+// list where the player drops gear from a full inventory.
+public enum ResultsScreen
+{
+    Closed       = 0,
+    Animating    = 1,
+    Waiting      = 2,
+    DroppingGear = 3,
 }
 
 // Bot: The character acting (NoChr while neither a command list nor target picking waits on input), FFX's predicted turn

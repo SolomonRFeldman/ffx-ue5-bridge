@@ -36,5 +36,13 @@ Addresses are VAs in FFX.exe (image base 0x400000); Fahrenheit's `Globals` take 
   and follows the cursor as it moves (2026-11-24). `Chr.stat_cursor` (+0xDD9) is unexamined.
 
 ## After a battle
-- `in_battle` goes false and the field has no player while FFX shows its results screen, which has no reader; three
-  Cross presses a second apart got back to the field from it (2026-11-24).
+- `in_battle` goes false some 160 ticks after `battle_state` leaves 1 (2, 25-31, then 0), and the field has no player while
+  FFX shows its results screen: Tk menu 0x11 (`PTR_FUN_00c59524`; init `FUN_008bdb70`, control `FUN_008ba660`, draw
+  `FUN_008bb7a0`). Open while bit 0x11 of `DAT_018408ec` is set; the menu's own active byte stays set afterwards
+  (2026-11-25).
+- `DAT_01869f08` is its step, 0 to 43. Waiting on Cross: 14 the AP page, 19 its stand-in when nobody earned AP, 26 the
+  gil and items page. 12 and 24 count AP and gil up, and Cross skips the count. 32-41 is the list for dropping gear
+  from a full inventory, 35 and 41 notices any button closes. A fight's path, seen live: 10, 11, 13, 14, Cross, 15,
+  20-24, 26, Cross, 27, 6, 8 (2026-11-25).
+- What it shows: `Globals.Battle.reward_data` (`DAT_02310ea0`). The step-12 count empties `get_ap_temp`, and the
+  screen's end clears the rest.

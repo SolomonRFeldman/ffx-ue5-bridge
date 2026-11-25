@@ -4,7 +4,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Publishes the snapshot's text and battle to ffx-game-harness: a new generation whenever any of it changes. Wire
+// Bot: Publishes the snapshot's text, battle and results screen to ffx-game-harness: a new generation whenever any of it changes. Wire
 // layout: SnapshotTextLayout.
 internal sealed class SnapshotTextChannel
 {

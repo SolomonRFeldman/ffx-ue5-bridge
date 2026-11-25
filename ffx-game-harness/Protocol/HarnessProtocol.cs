@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace FfxGameHarness;
 
@@ -13,6 +14,7 @@ internal static class HarnessProtocol
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        Converters           = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
     };
 }
 

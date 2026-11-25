@@ -44,7 +44,9 @@ Moving around: use walk_to and take_exit, not hold, with points and exits read f
 Menus: never assume where a cursor starts. Use pick_menu with the option's label, from snapshot's menu_choice. From
 boot FFX plays the intro credits (map/znkd/znkd06), then rests on map/titl/titl02; Start from either opens the title
 menu (map/titl/titl00). The save list's top row is the auto save. Menus with no reader, such as pause submenus, shops,
-target picking and battle's equipment or results screens, have no menu_choice though they wait on the player.
+target picking and battle's equipment screen, have no menu_choice though they wait on the player.
+
+After a battle, call close_results rather than pressing Cross yourself: it presses only when the results screen waits.
 
 ## Crashes
 When FFX crashes (it vanishes, or the harness reports it exited), start_ffx again with debugger true and repeat what
