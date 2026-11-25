@@ -1,5 +1,5 @@
 # Harness Viewer
-The user's read-only live view of the harness: lease, room map, and the lease holder's harness calls. Any number of
+The user's read-only live view of the harness: lease, room map or battle, and the lease holder's harness calls. Any number of
 viewers can watch the same FFX and daemon; none needs the lease.
 
 ```powershell
@@ -14,9 +14,8 @@ python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # 
 ## Layout
 - `harness_viewer.py` serves `/state`, captures and recordings from `run/captures` under `/captures/` (in byte ranges,
   for video seeking), and the built page from `web/dist`
-- `ffx_sections.py` reads the mod's harness sections; it mirrors `fahrenheit/mods/ffx-ue5/src/GameHarness/GameHarnessLayout.cs`,
-  and the viewer refuses to start when that file's layout versions differ from it
-- `harness_daemon.py` polls the daemon's `status` over its pipe, never taking the lease
+- `harness_daemon.py` polls the daemon's `status` over its pipe and asks its `watch` (`Daemon/ViewerFeed.cs`) for the game
+  when a page polls, never taking the lease. The mod's shared memory is the daemon's to read, not the viewer's
 - `call_journal.py` tails the daemon's call journal, `run/calls.jsonl` (`Daemon/CallJournal.cs` writes it), and follows
   the lease holder, or the last one, by its client name
 - `claude_sessions.py` names the holder's Claude Code session from `~/.claude/sessions/<pid>.json` while it runs

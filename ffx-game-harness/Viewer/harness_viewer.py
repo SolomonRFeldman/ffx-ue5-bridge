@@ -1,6 +1,5 @@
-# Bot: Live view of the harness for the user: who holds it and what FFX and UE5 run, the room's walkmesh, exits and
-# player as the mod publishes them, and the lease holder's harness calls from the daemon's call journal. Read-only. Serves on
-# localhost, and with --tailscale on this machine's Tailscale address too:
+# Bot: Live view of the harness for the user: who holds it and what FFX and UE5 run, the room or battle FFX is in as the
+# daemon reports it, and the lease holder's harness calls from the daemon's call journal. Read-only. Serves on localhost, and with --tailscale on this machine's Tailscale address too:
 #   python ffx-game-harness/Viewer/harness_viewer.py [--tailscale] [--port N]
 # It builds the page in web/ with npm first. From the game folder it serves on the user's port, 8765; from a worktree on
 # a free port, so agents' viewers run beside the user's.
@@ -16,16 +15,14 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-import ffx_sections
 from call_journal import AgentLog
-from harness_daemon import DaemonStatus, qualify
+from harness_daemon import DaemonGame, DaemonStatus, qualify
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
 PAGE_DIR = os.path.join(WEB_DIR, "dist")
 TAILSCALE_EXE = r"C:\Program Files\Tailscale\tailscale.exe"
 USER_PORT = 8765
-LAYOUT_SOURCE = ("fahrenheit", "mods", "ffx-ue5", "src", "GameHarness", "GameHarnessLayout.cs")
 CAPTURES_URL = "/captures/"
 CAPTURE_CACHE = "max-age=31536000, immutable"
 
@@ -64,13 +61,6 @@ def build_page():
             raise SystemExit(f"building the viewer's page failed at: {' '.join(step[1:])}")
 
 
-def check_layouts():
-    layout_source = os.path.join(os.path.dirname(os.path.dirname(HERE)), *LAYOUT_SOURCE)
-    mismatches = ffx_sections.layout_mismatches(layout_source)
-    if mismatches:
-        raise SystemExit("ffx_sections.py is behind the mod's GameHarnessLayout.cs:\n  " + "\n  ".join(mismatches))
-
-
 # Bot: A file under folder for a URL path, or None for a path outside it. Backslashes, drives and NULs are refused
 # before touching the disk: a decoded \\host\share would have realpath open an SMB connection to that host.
 def file_under(folder, url_path):
@@ -95,15 +85,13 @@ def parse_range(header, size):
 class ViewerState:
     """Everything the page shows, gathered for one poll."""
 
-    def __init__(self, daemon, agent_log):
-        self.daemon, self.agent_log = daemon, agent_log
+    def __init__(self, daemon, game, agent_log):
+        self.daemon, self.game, self.agent_log = daemon, game, agent_log
 
     def gather(self, known_mesh_key, known_calls_version):
-        snapshot = ffx_sections.read_snapshot()
         status = self.daemon.current()
-        return {"snapshot": snapshot,
+        return {**self.game.current(known_mesh_key),
                 "harness": status,
-                "room": ffx_sections.read_room(snapshot, known_mesh_key),
                 "agent": self.agent_log.view(status, known_calls_version)}
 
 
@@ -203,10 +191,9 @@ def main():
     args = parser.parse_args()
     hosts = ["127.0.0.1"] + ([tailscale_address()] if args.tailscale else [])
     game = game_dir()
-    check_layouts()
 
     run_dir = os.path.join(game, "ffx-game-harness", qualify("run"))
-    handler = handler_for(ViewerState(DaemonStatus(), AgentLog(run_dir)), os.path.join(run_dir, "captures"))
+    handler = handler_for(ViewerState(DaemonStatus(), DaemonGame(), AgentLog(run_dir)), os.path.join(run_dir, "captures"))
     # Bot: The ports are taken before the build, so a second viewer on the same port stops before rebuilding the page.
     first = serve(hosts[0], default_port(game) if args.port is None else args.port, handler)
     port = first.server_address[1]

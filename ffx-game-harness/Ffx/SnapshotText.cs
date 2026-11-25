@@ -8,8 +8,8 @@ using static FfxUe5.SnapshotTextLayout;
 
 namespace FfxGameHarness;
 
-// Bot: A snapshot's text: FFX's level name, the option labels of the choice being picked, and the battle's turn.
-internal sealed record SnapshotText(string Level, string[] Options, BattleTurn? Battle)
+// Bot: A snapshot's text: FFX's level name, the option labels of the choice being picked, and the battle.
+internal sealed record SnapshotText(string Level, string[] Options, BattleView? Battle)
 {
     public static SnapshotText None { get; } = new("", [], null);
 }
@@ -18,6 +18,8 @@ internal sealed record SnapshotText(string Level, string[] Options, BattleTurn? 
 internal sealed class SnapshotTextReader : IDisposable
 {
     private readonly GenerationalSectionReader<SnapshotText> _section = new(AnchorName, LayoutVersion, "snapshot text", Load);
+
+    public bool IsLive => _section.IsLive;
 
     public SnapshotText? At(uint session, uint generation) => _section.At((session, generation));
 
@@ -32,15 +34,42 @@ internal sealed class SnapshotTextReader : IDisposable
         return new SnapshotText(level, options, ReadBattle(view, ref at));
     }
 
-    private static BattleTurn? ReadBattle(MemoryMappedViewAccessor view, ref int at)
+    private static BattleView? ReadBattle(MemoryMappedViewAccessor view, ref int at)
     {
-        if (ReadFlag(view, ref at) == false) return null;
+        if (!ReadFlag(view, ref at)) return null;
 
-        string? acting = ReadFlag(view, ref at) ? ReadString(view, ref at) : null;
-        var party = new string[view.ReadUInt32(at)];
-        at += sizeof(uint);
-        for (int i = 0; i < party.Length; i++) party[i] = ReadString(view, ref at);
-        return new BattleTurn(acting, party);
+        byte acting = view.ReadByte(at++);
+        var turns = new byte[view.ReadByte(at++)];
+        view.ReadArray(at, turns, 0, turns.Length);
+        at += turns.Length;
+
+        var combatants = new RawCombatant[view.ReadByte(at++)];
+        for (int i = 0; i < combatants.Length; i++) combatants[i] = ReadCombatant(view, ref at);
+
+        uint? targets = null;
+        if (ReadFlag(view, ref at))
+        {
+            targets = view.ReadUInt32(at);
+            at += sizeof(uint);
+        }
+        return BattleViews.From(new RawBattle(acting, turns, combatants, targets));
+    }
+
+    private static RawCombatant ReadCombatant(MemoryMappedViewAccessor view, ref int at)
+    {
+        byte chr = view.ReadByte(at++);
+        string name = ReadString(view, ref at);
+        int hp = ReadInt(view, ref at), maxHp = ReadInt(view, ref at), mp = ReadInt(view, ref at), maxMp = ReadInt(view, ref at);
+        var statuses = new string[view.ReadByte(at++)];
+        for (int i = 0; i < statuses.Length; i++) statuses[i] = ReadString(view, ref at);
+        return new RawCombatant(chr, name, hp, maxHp, mp, maxMp, statuses);
+    }
+
+    private static int ReadInt(MemoryMappedViewAccessor view, ref int at)
+    {
+        int value = view.ReadInt32(at);
+        at += sizeof(int);
+        return value;
     }
 
     private static bool ReadFlag(MemoryMappedViewAccessor view, ref int at) => view.ReadByte(at++) != 0;

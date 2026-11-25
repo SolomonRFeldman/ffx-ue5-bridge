@@ -19,6 +19,8 @@ public sealed class Walkmesh(Vector3[] vertices, WalkTriangle[] triangles, uint[
 {
     public WalkTriangle[] Triangles => triangles;
 
+    public int VertexCount => vertices.Length;
+
     public Vector2 Ground(int vertex) => new(vertices[vertex].X, vertices[vertex].Z);
 
     public Vector2 Centroid(int triangle)

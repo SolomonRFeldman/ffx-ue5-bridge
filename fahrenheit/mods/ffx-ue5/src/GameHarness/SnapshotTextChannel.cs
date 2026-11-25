@@ -19,7 +19,7 @@ internal sealed class SnapshotTextChannel
 
     public void Open(FhLogger logger) => _section.Open(logger);
 
-    public void Publish(string levelName, string[] options, BattleTurn? battle)
+    public void Publish(string levelName, string[] options, BattleReport? battle)
     {
         if (!_section.IsOpen) return;
 
@@ -32,7 +32,7 @@ internal sealed class SnapshotTextChannel
         _section.Publish();
     }
 
-    private static byte[] Encode(string levelName, string[] options, BattleTurn? battle)
+    private static byte[] Encode(string levelName, string[] options, BattleReport? battle)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -45,15 +45,30 @@ internal sealed class SnapshotTextChannel
         return stream.ToArray();
     }
 
-    private static void WriteBattle(BinaryWriter writer, BattleTurn? battle)
+    private static void WriteBattle(BinaryWriter writer, BattleReport? battle)
     {
         writer.Write(battle is null ? (byte)0 : (byte)1);
-        if (battle is not BattleTurn turn) return;
+        if (battle is not BattleReport report) return;
 
-        writer.Write(turn.Acting is null ? (byte)0 : (byte)1);
-        if (turn.Acting is not null) Write(writer, turn.Acting);
-        writer.Write((uint)turn.Frontline.Length);
-        foreach (string name in turn.Frontline) Write(writer, name);
+        writer.Write(report.Acting);
+        writer.Write((byte)report.TurnOrder.Length);
+        writer.Write(report.TurnOrder);
+        writer.Write((byte)report.Combatants.Length);
+        foreach (Combatant combatant in report.Combatants) WriteCombatant(writer, combatant);
+        writer.Write(report.Targets is null ? (byte)0 : (byte)1);
+        if (report.Targets is uint targets) writer.Write(targets);
+    }
+
+    private static void WriteCombatant(BinaryWriter writer, Combatant combatant)
+    {
+        writer.Write(combatant.Chr);
+        Write(writer, combatant.Name);
+        writer.Write(combatant.Hp);
+        writer.Write(combatant.MaxHp);
+        writer.Write(combatant.Mp);
+        writer.Write(combatant.MaxMp);
+        writer.Write((byte)combatant.Statuses.Length);
+        foreach (string status in combatant.Statuses) Write(writer, status);
     }
 
     private static void Write(BinaryWriter writer, string text)

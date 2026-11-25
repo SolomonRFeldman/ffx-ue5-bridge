@@ -6,8 +6,8 @@ using Fahrenheit.FFX.Battle;
 
 namespace FfxUe5;
 
-// Bot: Finds the battle command list waiting on the player's input. Other lists (equipment, party changes, Mix,
-// Yojimbo's pay) and target picking aren't covered.
+// Bot: Finds the battle window waiting on the player's input: a command list, or target picking. Other lists
+// (equipment, party changes, Mix, Yojimbo's pay) aren't covered.
 internal static unsafe class BattleCommandWindow
 {
     // Bot: DAT_023cc092, the top of the window stack, signed: FUN_0089bb10 resets it to -1.
@@ -27,13 +27,27 @@ internal static unsafe class BattleCommandWindow
 
     public static BtlWindow* HoldingInput()
     {
+        BtlWindow* window = TopHoldingInput();
+        if (window == null || PicksTargets(window)) return null;
+        return Array.IndexOf(CommandLists, window->type) < 0 ? null : window;
+    }
+
+    public static BtlWindow* PickingTarget()
+    {
+        BtlWindow* window = TopHoldingInput();
+        return window != null && PicksTargets(window) ? window : null;
+    }
+
+    private static BtlWindow* TopHoldingInput()
+    {
         if (Fahrenheit.FhCall.MsBattleCheck.fnptr!() == 0) return null;
 
         sbyte top = FhUtil.get_at<sbyte>(OffsetTopWindow);
         if (top < 0) return null;
 
         BtlWindow* window = Globals.Battle.windows + top;
-        if (window->state != WindowHoldsInput || ((byte*)window)[OffsetPicksTargets] != 0) return null;
-        return Array.IndexOf(CommandLists, window->type) < 0 ? null : window;
+        return window->state == WindowHoldsInput ? window : null;
     }
+
+    private static bool PicksTargets(BtlWindow* window) => ((byte*)window)[OffsetPicksTargets] != 0;
 }

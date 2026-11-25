@@ -1,0 +1,40 @@
+# FFX battle state
+
+How FFX holds a battle's state, for the game harness's `battle` snapshot and the viewer's battle panel.
+Addresses are VAs in FFX.exe (image base 0x400000); Fahrenheit's `Globals` take RVAs.
+
+## Characters
+- One array of 0x1F `Chr` (0xF90 bytes each) at `Globals.Battle.player_characters`. Slots 0x00-0x11 are the party
+  and aeons, 0x14-0x1B the encounter's monsters in its list's order (`EncounterReader.FirstMonsterChr`).
+- In the fight: `in_battle` (+0xDC8). A monster killed leaves it (`stat_death` (+0xDCC) 2, `ram.status_suffer`
+  DEATH, HP 0) but keeps `in_hp_list` (+0xDD8), which unused monster slots don't have; every party member and aeon
+  has `in_hp_list`, fighting or not. `stat_exist_flag` (+0xDD2) is set in every slot, used or not (2026-11-24).
+- Name: `ram.name` (+0x540), FFX-encoded, the name FFX shows (a renamed Tidus included); monsters' too
+  (2026-11-24).
+- HP and MP: `ram.current_hp` / `ram.max_hp`, `ram.current_mp` / `ram.max_mp`.
+- Statuses: `ram.status_suffer` (permanent: KO, Zombie, Petrify, Poison, the Breaks, Confuse, Berserk, Provoke,
+  Threaten), `ram.status_suffer_turns_left` (timed, a turn count each: Sleep, Silence, Darkness, Shell, Protect,
+  Reflect, the NulX, Regen, Haste, Slow), `ram.status_suffer_extra` (Scan, the Distills, Shield, Boost, Eject,
+  Auto-Life, Curse, Defend, Guard, Sentinel, Doom).
+- Position: `actor`, the FFX actor the mod already places (`ActorPlacementReader`).
+
+## Whose turn
+- The command list waiting on input is the top of FFX's battle window stack (`BattleCommandWindow`); its
+  `cur_chr_id` (+0x08) is the character it's for. Verified for the party (2026-11-24).
+
+## Turn order
+- `Btl.ctb_list` (Btl+0x130, VA 0x0112AA00): 32 entries of u8 chr and u16 ctb, unused entries chr 0xFF.
+  `FUN_0079a200` rebuilds it: entry 0 is the character acting now (`DAT_0112bdf0` while `DAT_0112c9e6`), the rest
+  FFX's prediction of the turns after it, stepping every eligible character's `ram.ctb` (+0x65C) forward. Eligible:
+  `in_battle`, `in_ctb_list` (+0xDD7), not `stat_death`, not Petrified (`ram.status_suffer` bit 2, +0x606).
+  This is the list FFX draws on screen, so the harness reads it rather than predicting.
+
+## Target picking
+- `FUN_0089a860` pushes it in place of a command list: window +0x02 = 1, +0x42 the cursor, +0xD8 from
+  `DAT_0133d178`, the selection mask in the targeting block at 0x0133D0D0 (`FUN_0089abd0` clears and seeds it).
+- +0xD8 is one u32 with a bit per chr (bit 0x14 the first monster), not Fahrenheit's `sel_chrs` / `sel_mons` halves,
+  and follows the cursor as it moves (2026-11-24). `Chr.stat_cursor` (+0xDD9) is unexamined.
+
+## After a battle
+- `in_battle` goes false and the field has no player while FFX shows its results screen, which has no reader; three
+  Cross presses a second apart got back to the field from it (2026-11-24).

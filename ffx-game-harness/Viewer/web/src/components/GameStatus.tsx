@@ -12,7 +12,7 @@ export function GameStatus({ snapshot, failure }: { snapshot: SnapshotState; fai
   return (
     <StatusRow>
       <span className="text-[15px] font-semibold">{snapshot.level || "(no level)"}</span>
-      <Field label="room">{snapshot.room}</Field>
+      <Field label="room">{snapshot.room_id}</Field>
       <Field label="tick"><Fixed width="7ch">{snapshot.tick}</Fixed></Field>
       <Field label="encounters">{snapshot.encounters}</Field>
       {snapshot.in_battle && <span className="badge badge-sm badge-warning">battle</span>}

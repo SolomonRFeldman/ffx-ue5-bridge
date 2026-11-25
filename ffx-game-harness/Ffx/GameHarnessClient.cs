@@ -53,6 +53,7 @@ internal sealed class GameHarnessClient : IDisposable
             uint textGeneration = _view.ReadUInt32(OffTextGeneration);
             byte choiceWindow   = _view.ReadByte(OffChoiceWindow);
             byte choiceCursor   = _view.ReadByte(OffChoiceCursor);
+            bool inBattle       = _view.ReadByte(OffInBattle) != 0;
             var snapshot = new FfxSnapshot(
                 Tick,
                 Session,
@@ -61,7 +62,7 @@ internal sealed class GameHarnessClient : IDisposable
                 _view.ReadUInt16(OffMapNo),
                 _view.ReadUInt16(OffStoryProgress),
                 _view.ReadInt32(OffEventId),
-                _view.ReadByte(OffInBattle) != 0,
+                inBattle,
                 _view.ReadUInt32(OffScriptTicksLeft),
                 _view.ReadUInt32(OffScriptedPolls),
                 null,
@@ -69,7 +70,8 @@ internal sealed class GameHarnessClient : IDisposable
                 _view.ReadByte(OffBattleState),
                 ((SteerState)_view.ReadByte(OffSteerState)).ToString(),
                 EncounterRates.Name(_view.ReadByte(OffEncounterRate)),
-                null);
+                null,
+                inBattle ? ReadBattlePlaces() : []);
 
             if (_view.ReadUInt32(OffSnapshotVersion) != before) continue;
 
@@ -91,6 +93,17 @@ internal sealed class GameHarnessClient : IDisposable
         if (generation != 0) return _text.At(session, generation);
         if (snapshotVersion == 0) return SnapshotText.None;
         throw new HarnessException("FFX publishes snapshots without their text; see FfxUe5.GameHarnessModule.log");
+    }
+
+    private GroundPlace[] ReadBattlePlaces()
+    {
+        var places = new GroundPlace[BattleChrCount];
+        for (int chr = 0; chr < places.Length; chr++)
+        {
+            int at = OffBattlePlaces + chr * BattlePlaceSize;
+            places[chr] = new GroundPlace(_view.ReadSingle(at), _view.ReadSingle(at + 4), _view.ReadSingle(at + 8));
+        }
+        return places;
     }
 
     private PlayerState? ReadPlayer()
@@ -125,6 +138,14 @@ internal sealed class GameHarnessClient : IDisposable
         if (!await IsTickingAsync(TimeSpan.FromSeconds(10), ct))
             throw new HarnessException($"FFX isn't ticking: it isn't running, is paused in a hang, or wasn't launched with {LaunchFlag} set (start_ffx sets it)");
 
+        RequireLayout();
+    }
+
+    // Bot: False before any FFX has published, and once the one that did has exited.
+    public bool IsPublishing => _view.ReadUInt32(OffLayoutVersion) != 0 && _text.IsLive;
+
+    public void RequireLayout()
+    {
         uint layout = _view.ReadUInt32(OffLayoutVersion);
         if (layout != LayoutVersion)
             throw new HarnessException($"FFX's game harness is layout v{layout}, the harness expects v{LayoutVersion}: rebuild the mod and the harness together");

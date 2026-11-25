@@ -112,8 +112,8 @@ function PlayerMarker({ player, unit }: { player: Player; unit: number }) {
   const ray = (yaw: number, length: number) => ({ x1: x, y1: y, x2: x + Math.cos(yaw) * length * unit, y2: y - Math.sin(yaw) * length * unit });
   return (
     <g>
-      {player.stick_yaw != null && (
-        <line {...ray(player.stick_yaw, 7)} stroke={colors.stick} strokeWidth={2} strokeDasharray="3 3"
+      {player.stick_forward_yaw != null && (
+        <line {...ray(player.stick_forward_yaw, 7)} stroke={colors.stick} strokeWidth={2} strokeDasharray="3 3"
               vectorEffect="non-scaling-stroke" />
       )}
       <line {...ray(player.facing, 4.5)} stroke={colors.player} strokeWidth={3} vectorEffect="non-scaling-stroke" />

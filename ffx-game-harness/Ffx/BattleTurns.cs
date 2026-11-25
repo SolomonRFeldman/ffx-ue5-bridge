@@ -28,6 +28,11 @@ internal sealed class BattleTurns(FfxCommands ffx)
     {
         FfxSnapshot now = await ffx.CurrentAsync(ct);
         string wanted = PartyMember(now, character);
+        if (!Named(now.Battle?.Acting, wanted))
+        {
+            RequireCommandMenu(now);
+            now = await SettleAsync(ct);
+        }
 
         for (int passed = 0; ; passed++)
         {
@@ -43,25 +48,30 @@ internal sealed class BattleTurns(FfxCommands ffx)
     private static string PartyMember(FfxSnapshot now, string character)
     {
         if (now.Battle is not { } battle) throw new HarnessException("pass_turn needs a battle; in_battle is false");
-        return battle.Party.FirstOrDefault(name => Named(name, character))
-            ?? throw new HarnessException($"no frontline party member is named '{character}'; the party is {string.Join(", ", battle.Party)}");
+        return battle.Party.Select(member => member.Name).FirstOrDefault(name => Named(name, character))
+            ?? throw new HarnessException($"no party member in the battle is named '{character}'; the party is {string.Join(", ", battle.Party.Select(m => m.Name))}");
     }
 
     private static bool Named(string? name, string wanted) => string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase);
 
+    // Bot: Returns once the next character's command menu takes input, so the caller's next press isn't ignored.
     private async Task<FfxSnapshot> PassOneAsync(CancellationToken ct)
     {
-        FfxSnapshot settled = await ffx.WaitTicksAsync(OpenSettleTicks, ct);
-        if (!settled.InBattle) return settled;
-        RequireCommandMenu(settled);
-
-        int inputState = settled.BattleState;
+        int inputState = ffx.LastSnapshot().BattleState;
         await ffx.PressAsync("Triangle", PressTicks, ct);
         FfxSnapshot closed = await ffx.WaitUntilAsync(s => !s.InBattle || !IsCommandMenu(s) || s.BattleState != inputState,
                                                       NextTurnWithin, "the command menu to close on Triangle", ct);
         if (!closed.InBattle) return closed;
-        return await ffx.WaitUntilAsync(s => !s.InBattle || (IsCommandMenu(s) && s.BattleState == inputState),
-                                        NextTurnWithin, "the next turn's command menu or the battle's end", ct);
+        FfxSnapshot reopened = await ffx.WaitUntilAsync(s => !s.InBattle || (IsCommandMenu(s) && s.BattleState == inputState),
+                                                        NextTurnWithin, "the next turn's command menu or the battle's end", ct);
+        return reopened.InBattle ? await SettleAsync(ct) : reopened;
+    }
+
+    private async Task<FfxSnapshot> SettleAsync(CancellationToken ct)
+    {
+        FfxSnapshot settled = await ffx.WaitTicksAsync(OpenSettleTicks, ct);
+        if (settled.InBattle) RequireCommandMenu(settled);
+        return settled;
     }
 
     private static bool IsCommandMenu(FfxSnapshot s) => s.MenuChoice?.Window == (int)MenuWindow.BattleCommands;

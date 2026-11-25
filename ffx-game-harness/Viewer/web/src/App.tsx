@@ -1,3 +1,4 @@
+import { BattleMap } from "./components/BattleMap";
 import { CallLog } from "./components/CallLog";
 import { GameStatus } from "./components/GameStatus";
 import { HarnessStatus } from "./components/HarnessStatus";
@@ -17,9 +18,13 @@ export function App() {
       </header>
       <main className="grid min-h-0 grid-cols-1 grid-rows-[55vh_1fr] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:grid-rows-1">
         <section className="relative min-h-0 border-b border-base-300 md:border-r md:border-b-0">
-          {snapshot?.menu && <MenuPanel menu={snapshot.menu} />}
-          <RoomMap room={viewer.room} mesh={viewer.mesh} meshKey={viewer.meshKey} player={snapshot?.player ?? null}
-                   ffxRunning={snapshot != null} />
+          {viewer.battle ? <BattleMap battle={viewer.battle} menu={snapshot?.menu_choice ?? null} /> : (
+            <>
+              {snapshot?.menu_choice && <MenuPanel menu={snapshot.menu_choice} />}
+              <RoomMap room={viewer.room} mesh={viewer.mesh} meshKey={viewer.meshKey} player={snapshot?.player ?? null}
+                       ffxRunning={snapshot != null} />
+            </>
+          )}
         </section>
         <section className="min-h-0">
           <CallLog agent={viewer.agent} calls={viewer.calls}

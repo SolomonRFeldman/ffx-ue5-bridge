@@ -22,11 +22,36 @@ internal sealed class GenerationalSectionReader<T>(string anchorName, uint layou
     private T?                        _cached;
     private (uint Session, uint Generation) _cachedKey;
 
-    public T Current()
+    public T Current() => CurrentKeyed().Section;
+
+    // Bot: The section published now with a key naming its generation.
+    public (string Key, T Section) CurrentKeyed()
     {
         (uint Session, uint Generation) key = Published();
         if (key.Generation == 0) throw new HarnessException($"FFX hasn't published its {channel} yet");
-        return At(key) ?? Current();
+        return At(key) is { } section ? ($"{key.Session}_{key.Generation}", section) : CurrentKeyed();
+    }
+
+    // Bot: Whether the published section exists: only FFX keeps it open, so it goes when FFX exits.
+    public bool IsLive
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (_anchorView == null && !OpenAnchor()) return false;
+                (uint session, uint generation) = (_anchorView!.ReadUInt32(AnchorSession), _anchorView.ReadUInt32(AnchorGeneration));
+                try
+                {
+                    using MemoryMappedFile section = MemoryMappedFile.OpenExisting($"{anchorName}_{session}_{generation}", MemoryMappedFileRights.Read);
+                    return true;
+                }
+                catch (FileNotFoundException)
+                {
+                    return false;
+                }
+            }
+        }
     }
 
     // Bot: The generation a snapshot names, or null when FFX has replaced it since.
@@ -59,24 +84,28 @@ internal sealed class GenerationalSectionReader<T>(string anchorName, uint layou
     {
         lock (_lock)
         {
-            if (_anchorView == null)
-            {
-                try
-                {
-                    _anchor     = MemoryMappedFile.OpenExisting(anchorName, MemoryMappedFileRights.Read);
-                    _anchorView = _anchor.CreateViewAccessor(0, AnchorSize, MemoryMappedFileAccess.Read);
-                }
-                catch (FileNotFoundException)
-                {
-                    throw new HarnessException($"FFX publishes no {channel}: FFX isn't running, or its mod predates the {channel} channel");
-                }
-            }
+            if (_anchorView == null && !OpenAnchor())
+                throw new HarnessException($"FFX publishes no {channel}: FFX isn't running, or its mod predates the {channel} channel");
 
-            uint layout = _anchorView.ReadUInt32(AnchorLayoutVersion);
+            uint layout = _anchorView!.ReadUInt32(AnchorLayoutVersion);
             if (layout != layoutVersion)
                 throw new HarnessException($"FFX's {channel} channel is layout v{layout}, the harness expects v{layoutVersion}: rebuild the mod and the harness together");
 
             return (_anchorView.ReadUInt32(AnchorSession), _anchorView.ReadUInt32(AnchorGeneration));
+        }
+    }
+
+    private bool OpenAnchor()
+    {
+        try
+        {
+            _anchor     = MemoryMappedFile.OpenExisting(anchorName, MemoryMappedFileRights.Read);
+            _anchorView = _anchor.CreateViewAccessor(0, AnchorSize, MemoryMappedFileAccess.Read);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
         }
     }
 

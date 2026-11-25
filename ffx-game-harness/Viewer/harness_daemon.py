@@ -1,5 +1,5 @@
-# Bot: The harness daemon's status, polled over its pipe as a client that never takes the lease. A daemon that isn't
-# running is reported, never started: starting it is the harness's job.
+# Bot: The harness daemon's status and its feed of the game, read over its pipe as a client that never takes the lease.
+# A daemon that isn't running is reported, never started: starting it is the harness's job.
 import json
 import os
 import threading
@@ -17,6 +17,8 @@ PIPE_PATH = "\\\\.\\pipe\\" + qualify("ffx-game-harness")
 CLIENT_NAME = "viewer"
 POLL_SECONDS = 1.0
 RETRY_SECONDS = 2.0
+GAME_FRESH_SECONDS = 0.1
+NOT_RUNNING = "the harness daemon isn't running"
 
 
 class DaemonRefused(Exception):
@@ -51,6 +53,52 @@ class DaemonConnection:
         self.pipe.close()
 
 
+class DaemonGame:
+    """The game as the daemon's watch call reports it, asked for when a page polls and shared between pages."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.connection, self.retry_at = None, 0.0
+        self.latest, self.asked_at = None, 0.0
+        self.mesh_key, self.mesh = None, None
+
+    # Bot: The walkmesh comes along only when it isn't the one the page has.
+    def current(self, known_mesh_key):
+        with self.lock:
+            if self.latest is None or time.monotonic() - self.asked_at >= GAME_FRESH_SECONDS:
+                self.latest, self.asked_at = self.ask(), time.monotonic()
+            room = self.latest["room"]
+            mesh = self.mesh if room["mesh_key"] and room["mesh_key"] != known_mesh_key else None
+            return {**self.latest, "room": {**room, "mesh": mesh}}
+
+    def ask(self):
+        if self.connection is None and time.monotonic() < self.retry_at:
+            return self.latest
+        try:
+            if self.connection is None:
+                self.connection = DaemonConnection()
+            game = self.connection.call("watch", {"mesh_key": self.mesh_key})
+        except DaemonRefused as refusal:
+            return unseen(f"the harness daemon refused the viewer ({refusal})")
+        except (OSError, ValueError):
+            self.drop()
+            return unseen(NOT_RUNNING)
+        room = game["room"]
+        if room["mesh"] is not None or room["mesh_key"] is None:
+            self.mesh_key, self.mesh = room["mesh_key"], room["mesh"]
+        return game
+
+    def drop(self):
+        if self.connection is not None:
+            self.connection.close()
+        self.connection, self.retry_at = None, time.monotonic() + RETRY_SECONDS
+
+
+def unseen(reason):
+    return {"snapshot": {"error": reason}, "battle": None,
+            "room": {"mesh_key": None, "mesh_status": reason, "mesh": None, "exits": []}}
+
+
 class DaemonStatus:
 
     def __init__(self):
@@ -71,7 +119,7 @@ class DaemonStatus:
             try:
                 connection = DaemonConnection()
             except OSError:
-                self.publish({"error": "the harness daemon isn't running"})
+                self.publish({"error": NOT_RUNNING})
                 time.sleep(RETRY_SECONDS)
                 continue
             except DaemonRefused as refusal:

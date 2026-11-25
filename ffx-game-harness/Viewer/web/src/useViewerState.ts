@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import type { AgentView, Call, HarnessState, Room, SnapshotState, Walkmesh } from "./state";
+import type { AgentView, Battle, Call, HarnessState, Room, SnapshotState, Walkmesh } from "./state";
 
 const POLL_MS = 150;
 
 export interface Viewer {
   failure: string | null;
   snapshot: SnapshotState;
+  battle: Battle | null;
   harness: HarnessState;
   room: Room;
   mesh: Walkmesh | null;
@@ -17,8 +18,9 @@ export interface Viewer {
 const initial: Viewer = {
   failure: null,
   snapshot: null,
+  battle: null,
   harness: { error: "not asked yet" },
-  room: { mesh_key: null, exits: [] },
+  room: { mesh_key: null, mesh_status: null, mesh: null, exits: [] },
   mesh: null,
   meshKey: "",
   agent: null,
@@ -45,6 +47,7 @@ export function useViewerState(): Viewer {
         setViewer(previous => ({
           failure: null,
           snapshot: state.snapshot,
+          battle: state.battle,
           harness: state.harness,
           room: state.room,
           mesh: state.room.mesh ?? (state.room.mesh_key ? previous.mesh : null),

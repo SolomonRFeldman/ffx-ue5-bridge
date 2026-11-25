@@ -9,7 +9,7 @@ internal static class GameHarnessLayout
     public const string LaunchFlag    = "FFX_UE5_GAMEHARNESS";
     public const string MmfName       = "FFX_UE5_GameHarness";
     public const int    MmfSize       = 1024;
-    public const uint   LayoutVersion = 8;
+    public const uint   LayoutVersion = 9;
 
     public const int OffLayoutVersion = 0;
     public const int OffTick          = 4;
@@ -42,6 +42,11 @@ internal static class GameHarnessLayout
 
     public const byte NoChoice = 0xFF;
 
+    // Bot: Battle character slots: the party and aeons below FirstMonsterChr, the encounter's monsters from it.
+    public const byte NoChr           = 0xFF;
+    public const byte FirstMonsterChr = 0x14;
+    public const int  BattleChrCount  = 0x1F;
+
     public const int OffRequestSeq  = 256;
     public const int OffCommandKind = 260;
     public const int OffArgs        = 264; // Bot: ArgCount u32s
@@ -50,6 +55,11 @@ internal static class GameHarnessLayout
     public const int OffResponseSeq  = 288;
     public const int OffResponseCode = 292;
     public const int OffResponseTick = 296; // Bot: the first tick published after the command ran
+
+    // Bot: Per battle character slot f32 x, z and facing, as the player's; meant for the snapshot's combatants, x NaN
+    // without an actor.
+    public const int OffBattlePlaces = 304;
+    public const int BattlePlaceSize = 12;
 
     // Bot: Hold: Arg0 = button mask in ButtonNames bit order, Arg1 = ticks, Arg2-5 = LX, LY, RX, RY as float bits.
     // Warp: Arg0 = room, Arg1 = entrance, Arg2 = fade (0 or 1).
@@ -149,11 +159,13 @@ internal static class ExitsLayout
     public const int OffDestinationEntrance  = 2;
 }
 
-// Bot: FFX_UE5_GameHarnessText, a generational section holding the snapshot's text, strings as u32 length and UTF-8:
-// the level name, then u32 option count and each of the choice's option labels, then u8 in battle and, when 1, u8 acting
-// and (when 1) the acting character's name, u32 frontline count and each frontline character's name.
+// Bot: FFX_UE5_GameHarnessText, a generational section holding the snapshot's text and battle, strings as u32 length
+// and UTF-8: the level name, u32 option count and each of the choice's option labels, then u8 in battle. In battle:
+// u8 acting chr (NoChr for none), u8 turn count and each turn's chr, u8 combatant count and per combatant u8 chr, the
+// name, i32 hp, max hp, mp and max mp, u8 status count and each status, then u8 picking a target and, when 1, u32 its
+// selection mask, a bit per chr.
 internal static class SnapshotTextLayout
 {
     public const string AnchorName    = "FFX_UE5_GameHarnessText";
-    public const uint   LayoutVersion = 2;
+    public const uint   LayoutVersion = 3;
 }

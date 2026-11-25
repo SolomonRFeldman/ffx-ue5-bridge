@@ -17,14 +17,12 @@ internal sealed record JournalEnd(string Id, DateTime Time, string Client, strin
     public string Event => "end";
 }
 
-// Bot: Every client's calls and their replies, one JSON line as each starts and one as it ends, in run/calls.jsonl. Polls
-// (hello, cancel, catalog, status, harness_status) aren't
-// recorded. Past MaxBytes the file moves to calls.1.jsonl, replacing the one before.
+// Bot: Every client's calls and their replies, one JSON line as each starts and one as it ends, in run/calls.jsonl. Polls aren't recorded. Past MaxBytes the file moves to calls.1.jsonl, replacing the one before.
 internal sealed class CallJournal(HarnessPaths paths, DaemonLog log)
 {
     private const long MaxBytes = 16 * 1024 * 1024;
 
-    private static readonly HashSet<string> Polls = ["hello", "cancel", "catalog", "status", "harness_status"];
+    private static readonly HashSet<string> Polls = ["hello", "cancel", "catalog", "status", "harness_status", "watch"];
 
     private readonly object _lock = new();
     private long _calls;

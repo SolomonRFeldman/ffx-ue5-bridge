@@ -8,28 +8,49 @@ export interface Player {
   y: number;
   z: number;
   facing: number;
-  stick_yaw: number | null;
+  stick_forward_yaw: number | null;
   triangle: number;
 }
 
 export interface Snapshot {
   tick: number;
   level: string;
-  room: number;
-  story: number;
+  room_id: number;
   in_battle: boolean;
-  event: number;
   steer: string;
   encounters: string;
   player: Player | null;
-  menu?: Menu;
+  menu_choice: Menu | null;
 }
 
-// Bot: window is a message window 0-7 or one of GameHarnessLayout.cs's MenuWindow values; cursor is 0-based into options.
+// Bot: menu names the window, "message" for FFX's message windows 0-7; cursor is 0-based into options.
 export interface Menu {
   window: number;
+  menu: string;
   cursor: number;
   options: string[];
+}
+
+// Bot: A battle character by FFX's slot (chr); place is null without an actor.
+export interface Fighter {
+  chr: number;
+  enemy: boolean;
+  name: string;
+  hp: number;
+  max_hp: number;
+  mp: number;
+  max_mp: number;
+  status: string[];
+  place: { x: number; z: number; facing: number } | null;
+}
+
+// Bot: Fighters by chr. acting is null unless a command or target waits on the player; targeting is null unless a target
+// is being picked.
+export interface Battle {
+  acting: number | null;
+  turn_order: number[];
+  targeting: number[] | null;
+  fighters: Fighter[];
 }
 
 export type SnapshotState = Snapshot | { error: string } | null;
@@ -44,7 +65,6 @@ export interface Walkmesh {
 
 export interface Exit {
   index: number;
-  worker: number;
   armed: boolean;
   leads_to: [room: number, entrance: number][];
   start: Point;
@@ -53,8 +73,8 @@ export interface Exit {
 
 export interface Room {
   mesh_key: string | null;
-  mesh_status?: string;
-  mesh?: Walkmesh;
+  mesh_status: string | null;
+  mesh: Walkmesh | null;
   exits: Exit[];
 }
 
@@ -151,6 +171,7 @@ export interface AgentView {
 
 export interface ViewerState {
   snapshot: SnapshotState;
+  battle: Battle | null;
   harness: HarnessState;
   room: Room;
   agent: AgentView;

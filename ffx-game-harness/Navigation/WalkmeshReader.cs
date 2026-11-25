@@ -15,6 +15,8 @@ internal sealed class WalkmeshReader : IDisposable
 
     public Walkmesh Current() => _section.Current();
 
+    public (string Key, Walkmesh Section) CurrentKeyed() => _section.CurrentKeyed();
+
     private static Walkmesh Load(MemoryMappedViewAccessor view)
     {
         int   triangleCount = (int)view.ReadUInt32(OffTriangleCount);

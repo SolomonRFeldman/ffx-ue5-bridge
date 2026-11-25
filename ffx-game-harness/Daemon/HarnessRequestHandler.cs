@@ -8,7 +8,7 @@ namespace FfxGameHarness;
 // Bot: Answers one client's request: a catalog method under its access rules, or one of the protocol's (hello, cancel,
 // catalog) or the user's commands (status, claim, return, shutdown). Drive methods run one at a time.
 internal sealed class HarnessRequestHandler(MethodRegistry methods, HarnessOwnership ownership, HarnessLease lease, HarnessStatus status,
-                                            FfxCommands ffx, DaemonRestart restart, CallJournal journal, HarnessPaths paths, DaemonLog log)
+                                            ViewerFeed feed, FfxCommands ffx, DaemonRestart restart, CallJournal journal, HarnessPaths paths, DaemonLog log)
 {
     private readonly object _drivingLock = new();
     private string?         _driving;
@@ -111,6 +111,8 @@ internal sealed class HarnessRequestHandler(MethodRegistry methods, HarnessOwner
             case "catalog":  return methods.Catalog;
             // Bot: The user's command and the viewer's poll; agents call harness_status.
             case "status":   return await status.ReportAsync(ct);
+            // Bot: The viewer's poll of the game.
+            case "watch":    return feed.Report(HarnessParams.OptStr(request.Params, "mesh_key"));
             case "claim":    ownership.Claim("the user claimed the harness"); lease.PreemptCalls(); log.Info("user claimed the harness"); return await status.ReportAsync(ct);
             case "return":   ownership.Return(); lease.RestartIdle(); log.Info("user returned the harness"); return await status.ReportAsync(ct);
             case "shutdown": return Shutdown(HarnessParams.Bool(request.Params, "force", false));

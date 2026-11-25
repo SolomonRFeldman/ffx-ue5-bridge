@@ -68,9 +68,19 @@ internal sealed class GameHarnessChannel
             _channel.WriteSingle(OffPlayerZ,        player.Position.Z);
             _channel.WriteSingle(OffPlayerFacing,   player.Facing);
         }
+        if (snapshot.Battle is BattleReport battle)
+            foreach (Combatant combatant in battle.Combatants) WritePlace(combatant);
         _channel.WriteUInt32(OffSnapshotVersion, ++_snapshotVersion);
 
         _channel.WriteUInt32(OffTick, ++_tick);
+    }
+
+    private void WritePlace(Combatant combatant)
+    {
+        int at = OffBattlePlaces + combatant.Chr * BattlePlaceSize;
+        _channel.WriteSingle(at,     combatant.Place.X);
+        _channel.WriteSingle(at + 4, combatant.Place.Z);
+        _channel.WriteSingle(at + 8, combatant.Place.Facing);
     }
 
     public GameHarnessRequest? TakeRequest()

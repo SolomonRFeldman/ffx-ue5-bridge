@@ -2,3 +2,12 @@
 @plugin "daisyui" {
   themes: dark --default;
 }
+
+@keyframes target-line {
+  to { stroke-dashoffset: -20; }
+}
+
+.target-line {
+  stroke-dasharray: 6 4;
+  animation: target-line 0.8s linear infinite;
+}
