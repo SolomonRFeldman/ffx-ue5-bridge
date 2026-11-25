@@ -31,7 +31,7 @@ public sealed record RoomExit(int Index, Vector2 Start, Vector2 End, bool Armed,
 // Bot: Reads FFX_UE5_GameHarnessExits, the room's exits as the mod last published them.
 internal sealed class ExitsReader : IDisposable
 {
-    private readonly GenerationalSectionReader<IReadOnlyList<RoomExit>> _section = new(AnchorName, LayoutVersion, "exits", Load);
+    private readonly GenerationalSectionReader<IReadOnlyList<RoomExit>> _section = new(AnchorName, [LayoutVersion], "exits", (view, _) => Load(view));
 
     public IReadOnlyList<RoomExit> Current() => _section.Current();
 

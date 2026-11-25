@@ -41,7 +41,7 @@ internal sealed class GameHarnessChannel
     {
         if (!_channel.IsOpen) return;
 
-        _text.Publish(snapshot.LevelName, snapshot.Choice?.Options ?? [], snapshot.Battle);
+        _text.Publish(new SnapshotPayload(snapshot.LevelName, snapshot.Choice?.Options ?? [], snapshot.Battle?.Report));
 
         _channel.WriteUInt32(OffSnapshotVersion, ++_snapshotVersion);
         _channel.WriteUInt16(OffRoomId,           snapshot.RoomId);
@@ -68,19 +68,18 @@ internal sealed class GameHarnessChannel
             _channel.WriteSingle(OffPlayerZ,        player.Position.Z);
             _channel.WriteSingle(OffPlayerFacing,   player.Facing);
         }
-        if (snapshot.Battle is BattleReport battle)
-            foreach (Combatant combatant in battle.Combatants) WritePlace(combatant);
+        foreach (GroundPlace place in snapshot.Battle?.Places ?? []) WritePlace(place);
         _channel.WriteUInt32(OffSnapshotVersion, ++_snapshotVersion);
 
         _channel.WriteUInt32(OffTick, ++_tick);
     }
 
-    private void WritePlace(Combatant combatant)
+    private void WritePlace(GroundPlace place)
     {
-        int at = OffBattlePlaces + combatant.Chr * BattlePlaceSize;
-        _channel.WriteSingle(at,     combatant.Place.X);
-        _channel.WriteSingle(at + 4, combatant.Place.Z);
-        _channel.WriteSingle(at + 8, combatant.Place.Facing);
+        int at = OffBattlePlaces + place.Chr * BattlePlaceSize;
+        _channel.WriteSingle(at,     place.X);
+        _channel.WriteSingle(at + 4, place.Z);
+        _channel.WriteSingle(at + 8, place.Facing);
     }
 
     public GameHarnessRequest? TakeRequest()

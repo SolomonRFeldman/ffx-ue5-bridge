@@ -1,14 +1,15 @@
 using System;
 using System.IO;
 using System.IO.MemoryMappedFiles;
+using System.Linq;
 
 namespace FfxGameHarness;
 
 // Bot: Reads one of the mod's generational sections: a fixed anchor {name} holding the layout version, session and
-// generation of the published section {name}_{session}_{generation}. Loads a generation once and keeps it. Safe to
+// generation of the published section {name}_{session}_{generation}, loaded by its layout. Loads a generation once and keeps it. Safe to
 // share between threads.
-internal sealed class GenerationalSectionReader<T>(string anchorName, uint layoutVersion, string channel,
-                                                   Func<MemoryMappedViewAccessor, T> load) : IDisposable where T : class
+internal sealed class GenerationalSectionReader<T>(string anchorName, uint[] layoutVersions, string channel,
+                                                   Func<MemoryMappedViewAccessor, uint, T> load) : IDisposable where T : class
 {
     private const int AnchorLayoutVersion = 0;
     private const int AnchorSession       = 4;
@@ -65,7 +66,7 @@ internal sealed class GenerationalSectionReader<T>(string anchorName, uint layou
             {
                 using MemoryMappedFile section = MemoryMappedFile.OpenExisting($"{anchorName}_{key.Session}_{key.Generation}", MemoryMappedFileRights.Read);
                 using MemoryMappedViewAccessor view = section.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
-                _cached    = load(view);
+                _cached    = load(view, Layout());
                 _cachedKey = key;
                 return _cached;
             }
@@ -84,15 +85,20 @@ internal sealed class GenerationalSectionReader<T>(string anchorName, uint layou
     {
         lock (_lock)
         {
-            if (_anchorView == null && !OpenAnchor())
-                throw new HarnessException($"FFX publishes no {channel}: FFX isn't running, or its mod predates the {channel} channel");
-
-            uint layout = _anchorView!.ReadUInt32(AnchorLayoutVersion);
-            if (layout != layoutVersion)
-                throw new HarnessException($"FFX's {channel} channel is layout v{layout}, the harness expects v{layoutVersion}: rebuild the mod and the harness together");
-
-            return (_anchorView.ReadUInt32(AnchorSession), _anchorView.ReadUInt32(AnchorGeneration));
+            Layout();
+            return (_anchorView!.ReadUInt32(AnchorSession), _anchorView.ReadUInt32(AnchorGeneration));
         }
+    }
+
+    private uint Layout()
+    {
+        if (_anchorView == null && !OpenAnchor())
+            throw new HarnessException($"FFX publishes no {channel}: FFX isn't running, or its mod predates the {channel} channel");
+
+        uint layout = _anchorView!.ReadUInt32(AnchorLayoutVersion);
+        if (!layoutVersions.Contains(layout))
+            throw new HarnessException($"FFX's {channel} channel is layout v{layout}, the harness reads v{string.Join(", v", layoutVersions)}: merge main into the checkout FFX's mod was built in and rebuild it");
+        return layout;
     }
 
     private bool OpenAnchor()

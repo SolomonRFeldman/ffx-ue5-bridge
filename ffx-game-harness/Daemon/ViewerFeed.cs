@@ -33,15 +33,15 @@ internal sealed class ViewerFeed(GameHarnessClient driver, WalkmeshReader walkme
         }
     }
 
-    private static object? Battle(FfxSnapshot snapshot) => snapshot.Battle is not { } battle ? null : new
+    private static object? Battle(FfxSnapshot snapshot) => snapshot.Battle is not { Report: { } report, Enemies: { } enemies } battle ? null : new
     {
-        Acting    = battle.Raw.Acting == GameHarnessLayout.NoChr ? (int?)null : battle.Raw.Acting,
-        TurnOrder = battle.Raw.TurnOrder.Select(chr => (int)chr),
-        Targeting = battle.Raw.Targeted?.Select(chr => (int)chr),
-        Fighters  = battle.Fighters.Select(f => new
+        Acting    = report.Acting == GameHarnessLayout.NoChr ? (int?)null : report.Acting,
+        TurnOrder = report.TurnOrder.Select(chr => (int)chr),
+        Targeting = report.Targeted()?.Select(chr => (int)chr),
+        Fighters  = battle.Party.Concat(enemies).Select(f => new
         {
             f.Chr, Enemy = f.Chr >= GameHarnessLayout.FirstMonsterChr, f.Name, f.Hp, f.MaxHp, f.Mp, f.MaxMp, f.Status,
-            Place = Place(snapshot.BattlePlaces[f.Chr]),
+            Place = Place(snapshot.BattlePlaces[f.Chr!.Value]),
         }),
     };
 

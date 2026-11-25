@@ -3,13 +3,15 @@ namespace FfxUe5;
 // Bot: Wire layout of FFX_UE5_GameHarness, compiled into both the mod and ffx-game-harness, so it holds no Fahrenheit types.
 // The mod publishes Tick and a seqlocked snapshot every game tick. The harness writes one command, bumping
 // RequestSeq last; the mod answers with ResponseCode, then ResponseSeq = RequestSeq.
+// The harness runs main's build and the mod a worktree's, so a layout version changes only when an older mod would be
+// misread: data goes in SnapshotPayload, or here in space an older mod leaves, with a SnapshotPayload field to say it's there.
 internal static class GameHarnessLayout
 {
     // Bot: Without it in the environment both halves stay off. Mirrored by FFXGameHarnessTraceChannel::LaunchFlag.
     public const string LaunchFlag    = "FFX_UE5_GAMEHARNESS";
     public const string MmfName       = "FFX_UE5_GameHarness";
     public const int    MmfSize       = 1024;
-    public const uint   LayoutVersion = 9;
+    public const uint   LayoutVersion = 8;
 
     public const int OffLayoutVersion = 0;
     public const int OffTick          = 4;
@@ -56,7 +58,7 @@ internal static class GameHarnessLayout
     public const int OffResponseCode = 292;
     public const int OffResponseTick = 296; // Bot: the first tick published after the command ran
 
-    // Bot: Per battle character slot f32 x, z and facing, as the player's; meant for the snapshot's combatants, x NaN
+    // Bot: Per battle character slot f32 x, z and facing, as the player's; set for the battle's combatants, x NaN
     // without an actor.
     public const int OffBattlePlaces = 304;
     public const int BattlePlaceSize = 12;
@@ -159,13 +161,12 @@ internal static class ExitsLayout
     public const int OffDestinationEntrance  = 2;
 }
 
-// Bot: FFX_UE5_GameHarnessText, a generational section holding the snapshot's text and battle, strings as u32 length
-// and UTF-8: the level name, u32 option count and each of the choice's option labels, then u8 in battle. In battle:
-// u8 acting chr (NoChr for none), u8 turn count and each turn's chr, u8 combatant count and per combatant u8 chr, the
-// name, i32 hp, max hp, mp and max mp, u8 status count and each status, then u8 picking a target and, when 1, u32 its
-// selection mask, a bit per chr.
+// Bot: FFX_UE5_GameHarnessText, a generational section holding a SnapshotPayload: u32 byte count, then its JSON.
 internal static class SnapshotTextLayout
 {
     public const string AnchorName    = "FFX_UE5_GameHarnessText";
-    public const uint   LayoutVersion = 3;
+    public const uint   LayoutVersion = 4;
+
+    public const int OffJsonBytes = 0;
+    public const int OffJson      = 4;
 }

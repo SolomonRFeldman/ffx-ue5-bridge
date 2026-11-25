@@ -47,7 +47,8 @@ internal sealed class BattleTurns(FfxCommands ffx)
 
     private static string PartyMember(FfxSnapshot now, string character)
     {
-        if (now.Battle is not { } battle) throw new HarnessException("pass_turn needs a battle; in_battle is false");
+        if (!now.InBattle) throw new HarnessException("pass_turn needs a battle; in_battle is false");
+        if (now.Battle is not { } battle) throw new HarnessException("this FFX's mod doesn't publish the battle; merge main into the checkout it was built in and rebuild it");
         return battle.Party.Select(member => member.Name).FirstOrDefault(name => Named(name, character))
             ?? throw new HarnessException($"no party member in the battle is named '{character}'; the party is {string.Join(", ", battle.Party.Select(m => m.Name))}");
     }

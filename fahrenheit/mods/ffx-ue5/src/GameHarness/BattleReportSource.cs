@@ -7,17 +7,11 @@ using Fahrenheit.FFX.Battle;
 
 namespace FfxUe5;
 
-// Bot: A battle character in the fight or dead in it, by its battle character slot (GameHarnessLayout.FirstMonsterChr on
-// are monsters).
-internal readonly record struct Combatant(byte Chr, string Name, int Hp, int MaxHp, int Mp, int MaxMp, string[] Statuses, GroundPlace Place);
-
 // Bot: Where a battle character's actor stands from above, in FFX's units, and its facing; X is NaN without an actor.
-internal readonly record struct GroundPlace(float X, float Z, float Facing);
+internal readonly record struct GroundPlace(byte Chr, float X, float Z, float Facing);
 
-// Bot: A battle as the game harness reports it: the character acting (NoChr while neither a command list nor target
-// picking waits on input), FFX's predicted turn order, everyone in the fight, and while a target is being picked, the
-// selection mask, a bit per chr.
-internal readonly record struct BattleReport(byte Acting, byte[] TurnOrder, Combatant[] Combatants, uint? Targets);
+// Bot: The battle and where each of its combatants stands.
+internal readonly record struct BattleReading(BattleReport Report, GroundPlace[] Places);
 
 // Bot: Reads the battle from FFX's battle characters, its turn list and its battle windows (docs/bot/ffx-battle-state.md).
 internal static unsafe class BattleReportSource
@@ -34,7 +28,7 @@ internal static unsafe class BattleReportSource
     private static readonly string[] TimedStatuses     = FlagNames<StatusTemporalFlags>();
     private static readonly string[] ExtraStatuses     = FlagNames<StatusExtraFlags>();
 
-    public static BattleReport? Read()
+    public static BattleReading? Read()
     {
         if (Fahrenheit.FhCall.MsBattleCheck.fnptr!() == 0) return null;
 
@@ -43,11 +37,13 @@ internal static unsafe class BattleReportSource
 
         BtlWindow* targeting = BattleCommandWindow.PickingTarget();
         BtlWindow* waiting = targeting != null ? targeting : BattleCommandWindow.HoldingInput();
-        return new BattleReport(
+        Combatant[] combatants = Combatants(characters);
+        var report = new BattleReport(
             waiting == null ? GameHarnessLayout.NoChr : waiting->cur_chr_id,
             TurnOrder(),
-            Combatants(characters),
+            combatants,
             targeting == null ? null : *(uint*)((byte*)targeting + OffsetTargetMask));
+        return new BattleReading(report, Places(characters, combatants));
     }
 
     private static byte[] TurnOrder()
@@ -69,7 +65,7 @@ internal static unsafe class BattleReportSource
 
             ref ChrRam ram = ref character->ram;
             fighting.Add(new Combatant((byte)slot, FfxMenuText.Label((byte*)&character->ram.name),
-                                       ram.current_hp, ram.max_hp, ram.current_mp, ram.max_mp, Statuses(character), PlaceOf(character->actor)));
+                                       ram.current_hp, ram.max_hp, ram.current_mp, ram.max_mp, Statuses(character)));
         }
         return fighting.ToArray();
     }
@@ -79,8 +75,18 @@ internal static unsafe class BattleReportSource
     private static bool InFight(Chr* character, int slot)
         => character->in_battle != 0 || (slot >= GameHarnessLayout.FirstMonsterChr && character->in_hp_list);
 
-    private static GroundPlace PlaceOf(Actor* actor)
-        => actor == null ? new GroundPlace(float.NaN, 0, 0) : new GroundPlace(actor->chr_pos_vec.X, actor->chr_pos_vec.Z, actor->chr_rotation_rad);
+    private static GroundPlace[] Places(Chr* characters, Combatant[] combatants)
+    {
+        var places = new GroundPlace[combatants.Length];
+        for (int i = 0; i < places.Length; i++)
+        {
+            byte chr = combatants[i].Chr;
+            Actor* actor = characters[chr].actor;
+            places[i] = actor == null ? new GroundPlace(chr, float.NaN, 0, 0)
+                                      : new GroundPlace(chr, actor->chr_pos_vec.X, actor->chr_pos_vec.Z, actor->chr_rotation_rad);
+        }
+        return places;
+    }
 
     private static string[] Statuses(Chr* character)
     {

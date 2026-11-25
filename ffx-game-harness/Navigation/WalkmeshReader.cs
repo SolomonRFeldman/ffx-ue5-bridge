@@ -11,7 +11,7 @@ namespace FfxGameHarness;
 // Bot: Reads FFX_UE5_GameHarnessWalkmesh, a generational section the mod replaces whenever FFX loads another walkmesh.
 internal sealed class WalkmeshReader : IDisposable
 {
-    private readonly GenerationalSectionReader<Walkmesh> _section = new(AnchorName, LayoutVersion, "walkmesh", Load);
+    private readonly GenerationalSectionReader<Walkmesh> _section = new(AnchorName, [LayoutVersion], "walkmesh", (view, _) => Load(view));
 
     public Walkmesh Current() => _section.Current();
 

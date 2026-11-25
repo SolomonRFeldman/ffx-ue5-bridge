@@ -148,7 +148,7 @@ internal sealed class GameHarnessClient : IDisposable
     {
         uint layout = _view.ReadUInt32(OffLayoutVersion);
         if (layout != LayoutVersion)
-            throw new HarnessException($"FFX's game harness is layout v{layout}, the harness expects v{LayoutVersion}: rebuild the mod and the harness together");
+            throw new HarnessException($"FFX's game harness is layout v{layout}, the harness reads v{LayoutVersion}: merge main into the checkout FFX's mod was built in and rebuild it");
     }
 
     // Bot: Returns the tick the command's effects first show in.
