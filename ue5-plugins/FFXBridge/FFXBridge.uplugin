@@ -18,6 +18,11 @@
             "Name": "FFXBridge",
             "Type": "Runtime",
             "LoadingPhase": "Default"
+        },
+        {
+            "Name": "FFXBridgeEditor",
+            "Type": "UncookedOnly",
+            "LoadingPhase": "Default"
         }
     ],
     "Plugins": [

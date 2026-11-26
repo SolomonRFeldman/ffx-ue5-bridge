@@ -360,11 +360,12 @@ Built on that API:
   doesn't draw it.
 - Effects: a battle character a stand-in shows has its model points at the stand-in's `FFX_<Point>` sockets where it
   has them (`FFXPointSockets::PlaceAtSockets`), else at FFX's.
-- `UFFXActorAnimationComponent`: plays the clips on `TargetMesh` through `SourceSkeleton` (default FFX) and
+- `FFFXAnimNode_Pose` (the anim graph's FFX Pose node, editor side `UAnimGraphNode_FFXPose` in FFXBridgeEditor):
+  plays the clips of the FFX actor the mesh's owner is bound to, through `SourceSkeleton` (default FFX) and
   `Retargeter` (empty copies by bone name). `FFXRetargetSourceCheck` first checks the retargeter's root and
-  chain bones exist on the built skeleton, or it logs every miss and plays nothing. In the editor the same
-  check runs on the Blueprint's template and in data validation, against the dump of every model the
-  ReplacementMap replaces with it (`FFXActorAnimationValidation`).
+  chain bones exist on the built skeleton, or it logs every miss and holds the ref pose. Templates:
+  `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile, `IK_FFX_Humanoid_Retargeter`) and `ABP_FFXModel`
+  (FFX's own skeleton).
 
 ### Skeleton profiles
 
