@@ -7,8 +7,7 @@
 
 class FFFXSourcePoseMapper;
 
-// Bot: An FFX actor's live clip, mapped onto a skeleton profile's source mesh. On a clip switch the pose
-// blends from a snapshot of the last pose given, as FFX moves current values toward the new clip.
+// Bot: An FFX actor's live clip, mapped onto a skeleton profile's source mesh.
 class FFXBRIDGE_API FFFXActorPoseSource : public FFFXPoseSource, public FGCObject
 {
 public:
@@ -26,15 +25,10 @@ public:
     virtual FString GetReferencerName() const override { return TEXT("FFFXActorPoseSource"); }
 
 private:
-    void BlendFromSnapshot(TArray<FTransform>& LocalPose);
-
     TObjectPtr<USkeletalMesh> SourceMesh;
     TSharedRef<const FFFXSourcePoseMapper> PoseMapper;
     FCurrentPose CurrentPose;
 
     FFFXActorClipPose ActorPose;
     TArray<FTransform> JointPose;
-    TArray<FTransform> BlendSnapshot;
-    TArray<FTransform> LastShownPose;
-    uint32 LastSwitchSerial = 0;
 };

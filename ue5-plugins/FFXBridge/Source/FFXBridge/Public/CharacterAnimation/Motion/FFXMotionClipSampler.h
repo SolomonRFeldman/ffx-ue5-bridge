@@ -16,6 +16,11 @@ public:
     // Held is, per FFX joint, the parent-local matrix each joint the clip leaves alone keeps; null keeps rest.
     void SampleJointPose(int32 FrameA, int32 FrameB, float Alpha, TArray<FTransform>& OutComponentPose, const TArray<FMatrix>* Held = nullptr) const;
 
+    // Bot: A component-space joint pose as each joint relative to its FFX parent, and the blend from such a pose to a
+    // component-space one, in place. Parent-relative, so bone lengths hold.
+    void ToLocal(const TArray<FTransform>& ComponentPose, TArray<FTransform>& OutLocal) const;
+    void BlendFrom(const TArray<FTransform>& FromLocal, float Weight, TArray<FTransform>& InOutComponentPose) const;
+
     // Bot: Writes the joints this clip drives into Held as they stand at Frame: what FFX leaves in them
     // for the next clip.
     void WriteDriven(int32 Frame, TArray<FMatrix>& Held) const;

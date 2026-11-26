@@ -4,8 +4,7 @@
 
 namespace
 {
-    using FMatrixScratch    = TArray<FMatrix, TInlineAllocator<128>>;
-    using FTransformScratch = TArray<FTransform, TInlineAllocator<128>>;
+    using FMatrixScratch = TArray<FMatrix, TInlineAllocator<128>>;
 }
 
 FFFXMotionClipSampler::FFFXMotionClipSampler(FFFXMotionClip InClip, TArray<int32> InClipBoneByJoint, const FFFXModelSkeleton& Model)
@@ -43,24 +42,37 @@ void FFFXMotionClipSampler::SampleJointPose(int32 FrameA, int32 FrameB, float Al
     JointPoseAtFrame(FrameA, HeldLocal, OutComponentPose);
     if (FrameA == FrameB || Alpha <= 0.0f) return;
 
-    TArray<FTransform> PoseB;
-    JointPoseAtFrame(FrameB, HeldLocal, PoseB);
+    TArray<FTransform> LocalA;
+    ToLocal(OutComponentPose, LocalA);
+    JointPoseAtFrame(FrameB, HeldLocal, OutComponentPose);
+    BlendFrom(LocalA, Alpha, OutComponentPose);
+}
 
-    // Bot: Blended parent-relative, so bone lengths hold between frames, then composed back down the tree.
-    FTransformScratch Blended;
-    Blended.SetNumUninitialized(FfxParents.Num());
+void FFFXMotionClipSampler::ToLocal(const TArray<FTransform>& ComponentPose, TArray<FTransform>& OutLocal) const
+{
+    check(ComponentPose.Num() == FfxParents.Num());
+
+    OutLocal.SetNumUninitialized(FfxParents.Num());
     for (int32 Joint = 0; Joint < FfxParents.Num(); ++Joint)
     {
         const int32 Parent = FfxParents[Joint];
-        const FTransform LocalA = Parent != INDEX_NONE ? OutComponentPose[Joint].GetRelativeTransform(OutComponentPose[Parent]) : OutComponentPose[Joint];
-        const FTransform LocalB = Parent != INDEX_NONE ? PoseB[Joint].GetRelativeTransform(PoseB[Parent]) : PoseB[Joint];
-        Blended[Joint].Blend(LocalA, LocalB, Alpha);
+        OutLocal[Joint] = Parent != INDEX_NONE ? ComponentPose[Joint].GetRelativeTransform(ComponentPose[Parent]) : ComponentPose[Joint];
     }
+}
+
+void FFFXMotionClipSampler::BlendFrom(const TArray<FTransform>& FromLocal, float Weight, TArray<FTransform>& InOutComponentPose) const
+{
+    TArray<FTransform> ToLocalPose;
+    ToLocal(InOutComponentPose, ToLocalPose);
+    check(FromLocal.Num() == FfxParents.Num());
 
     for (int32 Joint = 0; Joint < FfxParents.Num(); ++Joint)
     {
+        FTransform Blended;
+        Blended.Blend(FromLocal[Joint], ToLocalPose[Joint], Weight);
+
         const int32 Parent = FfxParents[Joint];
-        OutComponentPose[Joint] = Parent != INDEX_NONE ? Blended[Joint] * OutComponentPose[Parent] : Blended[Joint];
+        InOutComponentPose[Joint] = Parent != INDEX_NONE ? Blended * InOutComponentPose[Parent] : Blended;
     }
 }
 

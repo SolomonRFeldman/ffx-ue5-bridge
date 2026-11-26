@@ -321,9 +321,10 @@ area[+4] + 8)` from the event's script chunk (`FUN_00875510` → `FUN_0083b460` 
 also exceed 64.
 
 **Playback**: frames into a clip = `tick − start tick`, plus the time since the last tick × 30, clamped to
-one tick. Cyclic clips wrap; play-once clips hold their last frame. On a switch the pose source blends from
-a snapshot of the last pose over the record's blend frames (≤ 1 cuts). FFX blends Euler channels, UE5
-quaternions, so large rotations can differ.
+one tick. Cyclic clips wrap; play-once clips hold their last frame. On a switch the clip pose crossfades from the
+pose shown, per FFX joint, over the record's blend frames (≤ 1 cuts), reaching 1/n on the start tick as FFX does.
+FFX blends Euler channels, UE5 quaternions: over a Tidus attack the weapon joint stayed within 6.4° and 6.9 cm of
+FFX's placement while blending, and exact once blended. After a skipped FFX tick pose and placement can disagree for a tick.
 
 ## UE5 runtime
 
