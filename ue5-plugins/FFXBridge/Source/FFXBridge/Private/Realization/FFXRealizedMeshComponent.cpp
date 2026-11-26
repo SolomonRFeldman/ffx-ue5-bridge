@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "FFXMirrorTexture.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Realization/Cloth/FFXClothRig.h"
 #include "Realization/FFXRealizationSubsystem.h"
 #include "SceneCapture/FFXSceneTextureLibrary.h"
 
@@ -29,6 +30,9 @@ UFFXRealizedMeshComponent::UFFXRealizedMeshComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.bStartWithTickEnabled = false;
+
+    // Bot: Cloth hangs from the weapon where its holder's posed hand puts it, and hands are posed before physics.
+    PrimaryComponentTick.TickGroup = TG_PostPhysics;
 }
 
 void UFFXRealizedMeshComponent::BeginPlay()
@@ -107,17 +111,19 @@ void UFFXRealizedMeshComponent::Show(const FFFXRealizedMesh& Realized)
         SectionMaterials.Add(SectionMaterial);
     }
 
-    PlayFfxAnimations();
+    PlayFfxAnimations(Realized);
 }
 
-void UFFXRealizedMeshComponent::PlayFfxAnimations()
+void UFFXRealizedMeshComponent::PlayFfxAnimations(const FFFXRealizedMesh& Realized)
 {
     UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
     const TSharedPtr<FFFXActorPoseSource> PoseSource = Hub->MakePoseSource(FfxActor, *GetDefault<UFFXVanillaSkeletonProfile>());
     if (!PoseSource) return;
 
     SetAnimInstanceClass(UFFXClipAnimInstance::StaticClass());
-    CastChecked<UFFXClipAnimInstance>(GetAnimInstance())->SetPoseSource(PoseSource.ToSharedRef(), nullptr);
+    UFFXClipAnimInstance* Animation = CastChecked<UFFXClipAnimInstance>(GetAnimInstance());
+    Animation->SetPoseSource(PoseSource.ToSharedRef(), nullptr);
+    Animation->SetCloth(Realized.Cloth ? MakeShared<FFFXClothRig>(Realized.Cloth.ToSharedRef(), Cloth) : TSharedPtr<FFFXClothRig>());
 }
 
 void UFFXRealizedMeshComponent::ApplyLooks(const FFFXRealizedModelLooks& Looks)

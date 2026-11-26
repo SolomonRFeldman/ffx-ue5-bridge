@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Realization/Cloth/FFXClothModel.h"
 #include "Realization/FFXRealizationRequestChannel.h"
 #include "Realization/FFXRealizedLooks.h"
 #include "Realization/FFXRealizedModelMirror.h"
@@ -10,10 +11,12 @@
 class USkeletalMesh;
 
 // Bot: A realized model's FFX geometry as a mesh on its character source's skeleton, one section per segment.
+// Cloth is null for a model without any.
 struct FFFXRealizedMesh
 {
     TObjectPtr<USkeletalMesh> Mesh;
     TArray<FFFXSegmentId> Sections;
+    TSharedPtr<const FFFXClothModel> Cloth;
 };
 
 struct FFFXRealizedModelLooks

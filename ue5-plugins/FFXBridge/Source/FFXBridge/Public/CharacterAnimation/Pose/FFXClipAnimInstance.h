@@ -6,6 +6,7 @@
 #include "CharacterAnimation/Pose/FFXTargetPoseWriter.h"
 #include "FFXClipAnimInstance.generated.h"
 
+class FFFXClothRig;
 class FFFXPoseSource;
 class UIKRetargeter;
 
@@ -27,6 +28,7 @@ private:
     const UIKRetargeter* Retargeter = nullptr;
     FFFXTargetPoseWriter Writer;
     TArray<FTransform> SourceLocalPose;
+    TSharedPtr<FFFXClothRig> Cloth;
 };
 
 template<>
@@ -45,6 +47,9 @@ public:
     // Bot: A null retargeter copies the source pose onto same-named bones.
     void SetPoseSource(TSharedRef<FFFXPoseSource> InSource, UIKRetargeter* InRetargeter);
 
+    // Bot: Simulated over the source's pose; null for none.
+    void SetCloth(TSharedPtr<FFFXClothRig> InCloth);
+
 protected:
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
     virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
@@ -54,6 +59,8 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UIKRetargeter> Retargeter;
+
+    TSharedPtr<FFFXClothRig> Cloth;
 
     TSharedPtr<FFFXPoseSource> Source;
 };

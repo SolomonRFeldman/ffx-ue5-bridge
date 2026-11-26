@@ -4,6 +4,8 @@
 #include "CharacterAnimation/Skeleton/FFXBoundSegments.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 #include "Engine/SkeletalMesh.h"
+#include "Realization/Cloth/FFXClothModel.h"
+#include "Realization/Cloth/FFXClothModelBuilder.h"
 #include "glTFRuntimeAsset.h"
 #include "glTFRuntimeFunctionLibrary.h"
 
@@ -57,7 +59,7 @@ namespace
 }
 
 USkeletalMesh* FFXRealizedMeshBuilder::Build(const TArray<FFFXMeshSegment>& Segments, const TArray<FFFXSkeletonJoint>& FfxJoints,
-                                             const FFFXCharacterSource& Source, UObject* Outer, FString& Error)
+                                             const FFFXCharacterSource& Source, UObject* Outer, FFFXClothModel& OutCloth, FString& Error)
 {
     TArray<FglTFRuntimeMeshLOD> LODs;
     FglTFRuntimeMeshLOD& LOD = LODs.AddDefaulted_GetRef();
@@ -65,10 +67,9 @@ USkeletalMesh* FFXRealizedMeshBuilder::Build(const TArray<FFFXMeshSegment>& Segm
     LOD.bHasNormals = true;
     LOD.bHasUV      = true;
 
-    for (const FFXBoundSegments::FSegment& Segment : FFXBoundSegments::Bind(Segments, FfxJoints, *Source.PoseMapper, Source.SourceMesh->GetRefSkeleton()))
-    {
-        LOD.Primitives.Add(ToPrimitive(Segment));
-    }
+    TArray<FFXBoundSegments::FSegment> Bound = FFXBoundSegments::Bind(Segments, FfxJoints, *Source.PoseMapper, Source.SourceMesh->GetRefSkeleton());
+    OutCloth = FFXClothModelBuilder::Build(Segments, Bound, LOD.Skeleton);
+    for (const FFXBoundSegments::FSegment& Segment : Bound) LOD.Primitives.Add(ToPrimitive(Segment));
 
     if (LOD.Primitives.IsEmpty())
     {

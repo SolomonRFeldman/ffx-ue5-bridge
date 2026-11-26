@@ -4,6 +4,7 @@
 #include "ActorReplacement/FFXActorTypes.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Realization/FFXClothSettings.h"
 #include "FFXRealizedMeshComponent.generated.h"
 
 class UFFXMirrorTexture;
@@ -34,13 +35,17 @@ public:
     UPROPERTY(EditAnywhere, Category = "FFX")
     FName TextureParameter = TEXT("Texture");
 
+    // How the model's cloth moves, where FFX gives it any.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    FFFXClothSettings Cloth;
+
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
     void Show(const FFFXRealizedMesh& Realized);
-    void PlayFfxAnimations();
+    void PlayFfxAnimations(const FFFXRealizedMesh& Realized);
     void ApplyLooks(const FFFXRealizedModelLooks& Looks);
     bool ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look);
     UFFXMirrorTexture* OpenTexture(int32 TextureId);

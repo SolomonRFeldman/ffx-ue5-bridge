@@ -57,7 +57,8 @@ struct FFFXSegmentId
 
 // Bot: One segment of an FFX mesh in its bind pose, in FFX model space. Each vertex names up to four
 // joints by index into the skeleton, with matching weights. Indices is a triangle list. UVs are zero
-// for a model that declares none.
+// for a model that declares none. ClothFree is empty where FFX runs no cloth on the segment, else true for
+// each vertex its cloth moves.
 struct FFFXMeshSegment
 {
     TArray<FVector3f>   Positions;
@@ -66,6 +67,7 @@ struct FFFXMeshSegment
     TArray<FIntVector4> Joints;
     TArray<FVector4f>   Weights;
     TArray<uint16>      Indices;
+    TArray<bool>        ClothFree;
 
     FFFXSegmentId Id;
 };

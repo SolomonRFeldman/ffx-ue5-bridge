@@ -105,9 +105,10 @@ void UFFXRealizationSubsystem::TryBuild(uint16 ModelId, FRealizedModel& Realized
     TArray<FFFXMeshSegment> Segments;
     FString Error;
     USkeletalMesh* Mesh = nullptr;
+    FFFXClothModel Cloth;
     if (FFFXSkeletonFile::ParseModel(Payload, Model, Skeleton, Segments, Error))
     {
-        Mesh = FFXRealizedMeshBuilder::Build(Segments, Skeleton.Joints, *Source, this, Error);
+        Mesh = FFXRealizedMeshBuilder::Build(Segments, Skeleton.Joints, *Source, this, Cloth, Error);
     }
 
     if (!Mesh)
@@ -119,6 +120,7 @@ void UFFXRealizationSubsystem::TryBuild(uint16 ModelId, FRealizedModel& Realized
 
     FFFXRealizedMesh& Built = Realized.Mesh.Emplace();
     Built.Mesh = Mesh;
+    if (!Cloth.IsEmpty()) Built.Cloth = MakeShared<const FFFXClothModel>(MoveTemp(Cloth));
     for (const FFFXMeshSegment& Segment : Segments) Built.Sections.Add(Segment.Id);
 }
 
