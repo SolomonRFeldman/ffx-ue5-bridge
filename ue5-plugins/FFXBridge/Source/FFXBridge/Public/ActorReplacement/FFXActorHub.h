@@ -104,6 +104,8 @@ private:
     void EndOccupanciesOfChangedModels(const TMap<uint16, TArray<FModelStandIn>>& Previous);
     void SpawnReplacements(int32 Slot, const FFFXActorPlacement& Placement);
     FFFXActorHandle HandleFor(int32 Slot) const;
+    // Bot: Unset for a slot out of range or with no model.
+    FFFXActorHandle OccupantHandle(int32 Slot) const;
     bool ResolveModel(const FString& Model, uint16& OutModelId);
     void Fail(const FString& Reason);
 

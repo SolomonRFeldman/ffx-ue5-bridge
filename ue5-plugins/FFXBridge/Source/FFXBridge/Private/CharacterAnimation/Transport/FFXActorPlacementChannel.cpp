@@ -1,22 +1,29 @@
 #include "CharacterAnimation/Transport/FFXActorPlacementChannel.h"
 
+#include "Effects/FFXModelPoint.h"
+
 namespace
 {
     const TCHAR*     PlacementAnchorName    = TEXT("FFX_UE5_ActorPlacement");
-    constexpr uint32 PlacementLayoutVersion = 3;
+    constexpr uint32 PlacementLayoutVersion = 5;
 
     constexpr int32 OffPlacementFrameId    = 0;
     constexpr int32 OffPlacementActorCount = 4;
     constexpr int32 OffSlots               = 16;
 
     // Bot: The mod's ActorPlacement struct.
-    constexpr int32 PlacementSize    = 68;
-    constexpr int32 PlacementModelId = 0;
-    constexpr int32 PlacementFlags   = 2;
-    constexpr int32 PlacementMatrix  = 4;
+    constexpr int32 PlacementSize            = 84;
+    constexpr int32 PlacementModelId         = 0;
+    constexpr int32 PlacementFlags           = 2;
+    constexpr int32 PlacementAttachedToPoint = 3;
+    constexpr int32 PlacementAttachedToSlot  = 4;
+    constexpr int32 PlacementMatrix          = 6;
+    constexpr int32 PlacementAttachedToJoint = 70;
+    constexpr int32 PlacementAttachedOffset  = 72;
 
-    constexpr uint8 FlagEnabled = 1 << 0;
-    constexpr uint8 FlagDrawn   = 1 << 1;
+    constexpr uint8 FlagEnabled  = 1 << 0;
+    constexpr uint8 FlagDrawn    = 1 << 1;
+    constexpr uint8 FlagAttached = 1 << 2;
 }
 
 FFXActorPlacementChannel::FFXActorPlacementChannel()
@@ -46,6 +53,17 @@ bool FFXActorPlacementChannel::ReadFrame(uint32 FrameId, TArray<FFFXActorPlaceme
         {
             for (int32 Column = 0; Column < 4; ++Column) Placement.RenderMatrix.M[Row][Column] = Matrix[Row * 4 + Column];
         }
+
+        Placement.AttachedToPoint = Records.ReadByte(At + PlacementAttachedToPoint);
+        const bool bAttached = (Flags & FlagAttached) != 0 && ensureMsgf(Placement.AttachedToPoint < FFXModelPoints::Count,
+            TEXT("[actor-placement] FFX attaches slot %d to model point %u, past the %d points UE5 knows; it stays where FFX puts it"),
+            Slot, Placement.AttachedToPoint, FFXModelPoints::Count);
+        Placement.AttachedToSlot = bAttached ? Records.ReadUInt16(At + PlacementAttachedToSlot) : INDEX_NONE;
+
+        FVector3f AttachedOffset;
+        Records.ReadBytes(At + PlacementAttachedOffset, reinterpret_cast<uint8*>(&AttachedOffset), sizeof(AttachedOffset));
+        Placement.AttachedToJoint = static_cast<int16>(Records.ReadUInt16(At + PlacementAttachedToJoint));
+        Placement.AttachedOffset  = FVector(AttachedOffset);
     }
     return true;
 }

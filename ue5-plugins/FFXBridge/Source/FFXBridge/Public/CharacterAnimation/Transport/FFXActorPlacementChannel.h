@@ -11,6 +11,12 @@ struct FFFXActorPlacement
     bool    bEnabled = false;
     bool    bDrawn = false;
     FMatrix RenderMatrix = FMatrix::Identity;
+    // Bot: For an actor FFX attached to another's model point (a weapon in a hand): that actor's slot; else INDEX_NONE.
+    int32   AttachedToSlot = INDEX_NONE;
+    uint8   AttachedToPoint = 0;
+    // Bot: What FFX resolved that point to: a joint of the holder's model, and an offset in its space, FFX model units.
+    int32   AttachedToJoint = INDEX_NONE;
+    FVector AttachedOffset = FVector::ZeroVector;
 };
 
 // Bot: Reads FFX_UE5_ActorPlacement: one placement per slot of FFX's actor array under the frameId of the update that

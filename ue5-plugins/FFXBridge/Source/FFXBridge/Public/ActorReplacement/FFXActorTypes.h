@@ -20,4 +20,12 @@ struct FFXBRIDGE_API FFFXActorPlacementState
     FTransform Transform;
     bool       bDrawn = false;
     uint32     FrameId = 0;
+
+    // Bot: The FFX actor whose model point FFX attached this one to (a weapon in a hand), and the point; unset if none.
+    FFFXActorHandle AttachedTo;
+    uint8           AttachedToPoint = 0;
+    // Bot: What FFX resolved the point to: a joint of the holder's model, and this actor's grip in that joint's space,
+    // a translation in component centimetres (as FFXModelBasis maps the model).
+    int32           AttachedToJoint = INDEX_NONE;
+    FVector         AttachedOffset = FVector::ZeroVector;
 };

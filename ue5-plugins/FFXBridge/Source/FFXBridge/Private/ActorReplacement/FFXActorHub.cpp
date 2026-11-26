@@ -188,6 +188,12 @@ FFFXActorHandle UFFXActorHub::HandleFor(int32 Slot) const
     return Handle;
 }
 
+FFFXActorHandle UFFXActorHub::OccupantHandle(int32 Slot) const
+{
+    if (!Slots.IsValidIndex(Slot) || Slots[Slot].ModelId == INDEX_NONE) return FFFXActorHandle();
+    return HandleFor(Slot);
+}
+
 bool UFFXActorHub::ResolveModel(const FString& Model, uint16& OutModelId)
 {
     if (FFXModelPath::ToModelId(Model, OutModelId)) return true;
@@ -229,9 +235,13 @@ bool UFFXActorHub::TryGetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPla
     if (!IsActorValid(FfxActor)) return false;
 
     const FFFXActorPlacement& Raw = FramePlacements[FfxActor.Slot];
-    Placement.Transform = ToUnreal(Raw.RenderMatrix);
-    Placement.bDrawn    = Raw.bDrawn;
-    Placement.FrameId   = PlacementFrameId;
+    Placement.Transform       = ToUnreal(Raw.RenderMatrix);
+    Placement.bDrawn          = Raw.bDrawn;
+    Placement.FrameId         = PlacementFrameId;
+    Placement.AttachedTo      = OccupantHandle(Raw.AttachedToSlot);
+    Placement.AttachedToPoint = Raw.AttachedToPoint;
+    Placement.AttachedToJoint = Raw.AttachedToJoint;
+    Placement.AttachedOffset  = FFXModelBasis::PointMatrix().TransformVector(Raw.AttachedOffset);
     return true;
 }
 

@@ -9,7 +9,7 @@ internal sealed class ActorPlacementChannel
 {
     public const string AnchorName = "FFX_UE5_ActorPlacement";
 
-    private const uint LayoutVersion = 3;
+    private const uint LayoutVersion = 5;
 
     private const int OffFrameId    = 0;
     private const int OffActorCount = 4;
