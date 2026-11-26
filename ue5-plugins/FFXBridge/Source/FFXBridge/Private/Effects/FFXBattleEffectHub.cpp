@@ -1,5 +1,6 @@
 #include "Effects/FFXBattleEffectHub.h"
 
+#include "ActorReplacement/FFXActorHub.h"
 #include "Effects/FFXEffectContextBuilder.h"
 #include "Effects/FFXBattleEffectKey.h"
 #include "Engine/Engine.h"
@@ -60,7 +61,7 @@ void UFFXBattleEffectHub::Tick(float DeltaTime)
 void UFFXBattleEffectHub::Follow(UFFXEffectRegistry& Registry, const FFFXBattleEffect& Effect)
 {
     CollectHits(Effect);
-    FFFXEffectState State{ FFXEffectContextBuilder::BattleEffect(Effect, Characters), HitsByInstance.FindRef(Effect.Instance) };
+    FFFXEffectState State{ FFXEffectContextBuilder::BattleEffect(Effect, Characters, *GetWorld()->GetSubsystem<UFFXActorHub>()), HitsByInstance.FindRef(Effect.Instance) };
     const FFFXEffectHandle Handle = Live.Publish(Registry, EFFXEffectFamily::BattleEffect, Effect.Instance, MoveTemp(State));
 
     TArray<FFFXWantedStandIn, TInlineAllocator<4>> Wanted;
@@ -68,7 +69,6 @@ void UFFXBattleEffectHub::Follow(UFFXEffectRegistry& Registry, const FFFXBattleE
     {
         for (const FFFXEffectRule* Rule : RulesFor(Effect)) Wanted.Add({ Rule });
     }
-    if (!Wanted.IsEmpty()) UnmappedPoints.ReportOnce(*GetWorld(), Effect.Anchor, TEXT("[battle-effects]"));
     StandIns.Keep(*GetWorld(), Effect.Instance, Wanted, Handle);
 }
 
@@ -116,7 +116,7 @@ void UFFXBattleEffectHub::CollectHits(const FFFXBattleEffect& Effect)
     for (const FFFXBattleEffectHitRecord& Record : Effect.Hits)
     {
         if (Record.Number < Collected) continue;
-        const FFFXEffectHit Hit = FFXEffectContextBuilder::BattleEffectHit(Record, Characters);
+        const FFFXEffectHit Hit = FFXEffectContextBuilder::BattleEffectHit(Record, Characters, *GetWorld()->GetSubsystem<UFFXActorHub>());
         if (bLog)
         {
             UE_LOG(LogTemp, Log, TEXT("[battle-effects] instance %d hit %d on chr %d: reaction %d, outcome %d, hp %d%s, mp %d%s, ctb %d%s"),

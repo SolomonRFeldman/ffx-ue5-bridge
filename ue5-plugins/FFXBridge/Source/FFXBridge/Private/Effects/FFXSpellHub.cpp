@@ -1,5 +1,6 @@
 #include "Effects/FFXSpellHub.h"
 
+#include "ActorReplacement/FFXActorHub.h"
 #include "Effects/FFXEffectContextBuilder.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -35,7 +36,7 @@ void UFFXSpellHub::Tick(float DeltaTime)
         const TPair<uint8, int32> CastKey(Cast.Caster.Chr, Cast.Counter);
         PresentCasts.Add(CastKey);
         const FFFXEffectHandle Effect = Live.Publish(Registry, EFFXEffectFamily::Spell, CastKey,
-                                                     FFFXEffectState{ FFXEffectContextBuilder::Spell(Cast), {} });
+                                                     FFFXEffectState{ FFXEffectContextBuilder::Spell(Cast, *GetWorld()->GetSubsystem<UFFXActorHub>()), {} });
 
         for (const FFFXBattleParticipant& Target : Cast.Targets) Follow(Cast, Effect, Target, Present);
     }
@@ -56,6 +57,5 @@ void UFFXSpellHub::Follow(const FFFXSpellCast& Cast, const FFFXEffectHandle& Eff
             if (Rule.SpawnsAnything()) Wanted.Add({ &Rule, Target.Chr });
         }
     }
-    if (!Wanted.IsEmpty()) UnmappedPoints.ReportOnce(*GetWorld(), Target, TEXT("[spells]"));
     StandIns.Keep(*GetWorld(), Key, Wanted, Effect);
 }

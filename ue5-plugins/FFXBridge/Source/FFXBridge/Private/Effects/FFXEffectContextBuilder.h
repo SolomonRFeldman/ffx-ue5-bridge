@@ -6,12 +6,15 @@
 #include "Effects/FFXFieldEffectInstanceChannel.h"
 #include "Effects/FFXSpellCastChannel.h"
 
-// Bot: Builds what a stand-in is told about its FFX effect from the channels' records, in UE5 world space.
+class UFFXActorHub;
+
+// Bot: Builds what a stand-in is told about its FFX effect from the channels' records, in UE5 world space. A character
+// a UE5 actor shows has its model points at that actor's FFX_<Point> sockets, where it has them.
 namespace FFXEffectContextBuilder
 {
-    FFFXEffectContext BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleEffectCharacter>& Characters);
-    FFFXEffectHit BattleEffectHit(const FFFXBattleEffectHitRecord& Record, const TArray<FFFXBattleEffectCharacter>& Characters);
+    FFFXEffectContext BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleEffectCharacter>& Characters, const UFFXActorHub& Actors);
+    FFFXEffectHit BattleEffectHit(const FFFXBattleEffectHitRecord& Record, const TArray<FFFXBattleEffectCharacter>& Characters, const UFFXActorHub& Actors);
     // Bot: A spell itself is drawn on no one; UFFXEffectRegistry gives each of its stand-ins its target as DrawnOn.
-    FFFXEffectContext Spell(const FFFXSpellCast& Cast);
+    FFFXEffectContext Spell(const FFFXSpellCast& Cast, const UFFXActorHub& Actors);
     FFFXEffectContext FieldEffect(const FString& LevelName, const FFFXFieldEffectInstance& Instance);
 }

@@ -3,8 +3,6 @@
 #include "CoreMinimal.h"
 #include "Effects/FFXModelPoint.h"
 
-class UWorld;
-
 // Bot: A battle character by chr id. With bHasActor: ActorSlot is its actor's slot in FFX's actor array,
 // RenderMatrix where FFX draws its model (row-vector) and Points its model points by EFFXModelPoint, both in
 // FFX render space.
@@ -25,15 +23,3 @@ namespace FFXBattleParticipantLayout
 
     FFXBRIDGE_API void Read(const uint8* Bytes, FFFXBattleParticipant& Out);
 }
-
-// Bot: Effect stand-ins on a battle character sit at FFX's model points, which fit FFX's model; a character shown by a
-// UE5 actor has no mapping of them yet, which this reports once per actor slot.
-class FFXBRIDGE_API FFXUnmappedPointReport
-{
-public:
-    // Bot: Tag prefixes the log line, e.g. "[spells]".
-    void ReportOnce(const UWorld& World, const FFFXBattleParticipant& Participant, const TCHAR* Tag);
-
-private:
-    TSet<int32> Reported;
-};

@@ -1,8 +1,6 @@
 #include "Effects/FFXBattleParticipant.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "Effects/FFXEffectChannelReader.h"
-#include "Engine/World.h"
 
 namespace
 {
@@ -30,15 +28,4 @@ void FFXBattleParticipantLayout::Read(const uint8* Bytes, FFFXBattleParticipant&
     {
         Out.Points[Point] = FVector(FFXReadUnaligned<FVector3f>(Bytes, ParticipantPoints + Point * PointStride));
     }
-}
-
-void FFXUnmappedPointReport::ReportOnce(const UWorld& World, const FFFXBattleParticipant& Participant, const TCHAR* Tag)
-{
-    const UFFXActorHub* Actors = World.GetSubsystem<UFFXActorHub>();
-    if (!Actors || !Actors->IsReplaced(Participant.ActorSlot) || Reported.Contains(Participant.ActorSlot)) return;
-
-    Reported.Add(Participant.ActorSlot);
-    UE_LOG(LogTemp, Error, TEXT("%s chr %u is shown by a UE5 actor, and UE5 actors have no model point mapping yet; stand-ins on "
-                                "it sit at FFX's model points, placed for FFX's model."),
-           Tag, Participant.Chr);
 }

@@ -46,7 +46,6 @@ private:
     TMap<int32, uint32> CollectedHitCount;
     TMap<int32, TArray<FFFXEffectHit>> HitsByInstance;
 
-    FFXUnmappedPointReport UnmappedPoints;
     TSet<int32> Described;
 
     TFFXLiveEffects<int32> Live;

@@ -484,9 +484,8 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
   - `SpellReplacements` (magic id = the `magic_NNNN` file number, name, ReplacedBy, enabled). `UFFXSpellHub`
     spawns one stand-in per rule and (caster, cast counter, target) while the cast plays, bound to that target
     (no Place On or Start At; a stand-in waits for the Hit phase itself), whose point its
-    placement follows as FFX computes it (rotation and scale from the render matrix), and retires it when the cast ends or its rule changes. A participant shown by a UE5
-    actor (`UFFXActorHub::IsReplaced`) still gets FFX's points, with an error once per slot
-    (`FFXUnmappedPointReport`), until UE5 actors get a point mapping.
+    placement follows as FFX computes it (rotation and scale from the render matrix), and retires it when the cast ends or its rule changes. On a participant shown by a UE5
+    actor, each point sits at the actor's `FFX_<Point>` socket (`FFXPointSockets::PlaceAtSockets`), else at FFX's.
     The three hubs share `TFFXEffectStandIns`.
   - **Spell catalog (Dump FFX):** `extract/effects/spells.json` (`SpellCatalogReader`), read by the FFX Effects
     tab's Spells section. Every magic id the kernel item, command, monmagic1 and monmagic2 files name as

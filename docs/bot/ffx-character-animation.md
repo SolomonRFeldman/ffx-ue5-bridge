@@ -354,10 +354,12 @@ its slots, so the next frame spawns the new ones. A self-destroyed instance isn'
 `TryGetClipStart`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
 character source (profile skeleton, source mesh, pose mapper) per profile.
 
-Components built on that API:
+Built on that API:
 
 - `UFFXActorPlacementComponent`: moves the root to the FFX actor in the shown frame, hidden while FFX
   doesn't draw it.
+- Effects: a battle character a stand-in shows has its model points at the stand-in's `FFX_<Point>` sockets where it
+  has them (`FFXPointSockets::PlaceAtSockets`), else at FFX's.
 - `UFFXActorAnimationComponent`: plays the clips on `TargetMesh` through `SourceSkeleton` (default FFX) and
   `Retargeter` (empty copies by bone name). `FFXRetargetSourceCheck` first checks the retargeter's root and
   chain bones exist on the built skeleton, or it logs every miss and plays nothing. In the editor the same

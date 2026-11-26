@@ -44,6 +44,11 @@ public:
     // Bot: Whether an actor the hub spawned replaces the FFX actor in Slot of FFX's actor array.
     bool IsReplaced(int32 Slot) const;
 
+    // Bot: The actors the hub spawned to replace the FFX actor; empty when FFX's own shows.
+    TArray<AActor*> GetReplacingActors(const FFFXActorHandle& FfxActor) const;
+    // Bot: The same, for the FFX actor in an actor array slot; none for an empty slot.
+    TArray<AActor*> GetReplacingActorsInSlot(int32 Slot) const { return GetReplacingActors(OccupantHandle(Slot)); }
+
     // Bot: FFX's game tick, once per 30 Hz update.
     int64 GetTick() const;
 

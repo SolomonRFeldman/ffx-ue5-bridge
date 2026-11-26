@@ -322,6 +322,18 @@ bool UFFXActorHub::IsReplaced(int32 Slot) const
     return false;
 }
 
+TArray<AActor*> UFFXActorHub::GetReplacingActors(const FFFXActorHandle& FfxActor) const
+{
+    TArray<AActor*> Actors;
+    if (!IsActorValid(FfxActor)) return Actors;
+
+    for (const TWeakObjectPtr<AActor>& Replacing : Slots[FfxActor.Slot].Replacing)
+    {
+        if (AActor* Actor = Replacing.Get()) Actors.Add(Actor);
+    }
+    return Actors;
+}
+
 FTransform UFFXActorHub::ToUnreal(const FMatrix& RenderMatrix)
 {
     // Bot: Component point -> FFX model point -> FFX render world -> Unreal world.

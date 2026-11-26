@@ -2,6 +2,7 @@
 
 #include "ActorReplacement/FFXActorHub.h"
 #include "ActorReplacement/FFXModelPath.h"
+#include "ActorReplacement/FFXPointSockets.h"
 #include "Effects/FFXBattleEffectKey.h"
 #include "Effects/FFXModelPoint.h"
 #include "SceneCapture/FFXWorldTransform.h"
@@ -13,7 +14,7 @@ namespace
     constexpr uint16 DamagesMp     = 1 << 1;
     constexpr uint16 DamagesCtb    = 1 << 2;
 
-    FFFXEffectCharacter Model(const FFFXBattleParticipant& Participant)
+    FFFXEffectCharacter Model(const FFFXBattleParticipant& Participant, const UFFXActorHub& Actors)
     {
         FFFXEffectCharacter Out;
         Out.Chr = Participant.Chr;
@@ -22,6 +23,7 @@ namespace
         {
             Out.Transform = UFFXActorHub::ToUnreal(Participant.RenderMatrix);
             for (const FVector& Point : Participant.Points) Out.Points.Add(FFXWorldTransform::PointMatrix().TransformPosition(Point));
+            FFXPointSockets::PlaceAtSockets(Actors.GetReplacingActorsInSlot(Participant.ActorSlot), Out.Points);
             Out.Centre = Out.Points[static_cast<int32>(EFFXModelPoint::BattleEffect)];
         }
         return Out;
@@ -29,7 +31,7 @@ namespace
 
     // Bot: The channel lists every character a live effect involves; one it does not is an error in the mod,
     // reported once per chr.
-    FFFXEffectCharacter Character(int32 Chr, const TArray<FFFXBattleEffectCharacter>& Characters)
+    FFFXEffectCharacter Character(int32 Chr, const TArray<FFFXBattleEffectCharacter>& Characters, const UFFXActorHub& Actors)
     {
         FFFXEffectCharacter Out;
         Out.Chr = Chr;
@@ -45,7 +47,7 @@ namespace
         }
 
         const FFFXBattleEffectCharacter& Record = Characters[Chr];
-        Out = Model(Record.Participant);
+        Out = Model(Record.Participant, Actors);
         Out.Chr = Chr;
         Out.bHasBody = true;
         if (Record.WeaponModel != NoWeapon)
@@ -66,16 +68,16 @@ namespace
     }
 }
 
-FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleEffectCharacter>& Characters)
+FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleEffectCharacter>& Characters, const UFFXActorHub& Actors)
 {
     FFFXEffectContext Context;
     Context.Family      = EFFXEffectFamily::BattleEffect;
     Context.Instance    = Effect.Instance;
     Context.bHasDrawnOn = true;
-    Context.DrawnOn     = Character(Effect.Anchor.Chr, Characters);
+    Context.DrawnOn     = Character(Effect.Anchor.Chr, Characters, Actors);
     Context.bHasAttacker = Effect.Attacker != INDEX_NONE;
-    if (Context.bHasAttacker) Context.Attacker = Character(Effect.Attacker, Characters);
-    for (const uint8 Target : Effect.Targets) Context.Targets.Add(Character(Target, Characters));
+    if (Context.bHasAttacker) Context.Attacker = Character(Effect.Attacker, Characters, Actors);
+    for (const uint8 Target : Effect.Targets) Context.Targets.Add(Character(Target, Characters, Actors));
     Context.HitCount = static_cast<int32>(Effect.HitCount);
 
     Context.BattleEffect.Source    = FFXBattleEffectKey::DescribeSource(Effect.Source);
@@ -94,11 +96,11 @@ FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& 
     return Context;
 }
 
-FFFXEffectHit FFXEffectContextBuilder::BattleEffectHit(const FFFXBattleEffectHitRecord& Record, const TArray<FFFXBattleEffectCharacter>& Characters)
+FFFXEffectHit FFXEffectContextBuilder::BattleEffectHit(const FFFXBattleEffectHitRecord& Record, const TArray<FFFXBattleEffectCharacter>& Characters, const UFFXActorHub& Actors)
 {
     FFFXEffectHit Hit;
     Hit.Number      = static_cast<int32>(Record.Number);
-    Hit.Target      = Character(Record.Target, Characters);
+    Hit.Target      = Character(Record.Target, Characters, Actors);
     Hit.Reaction    = Record.Reaction;
     Hit.Outcome     = Record.Outcome;
     Hit.bDamagesHp  = (Record.DamageMask & DamagesHp) != 0;
@@ -110,14 +112,14 @@ FFFXEffectHit FFXEffectContextBuilder::BattleEffectHit(const FFFXBattleEffectHit
     return Hit;
 }
 
-FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast)
+FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, const UFFXActorHub& Actors)
 {
     FFFXEffectContext Context;
     Context.Family       = EFFXEffectFamily::Spell;
     Context.Instance     = Cast.Counter;
     Context.bHasAttacker = true;
-    Context.Attacker     = Model(Cast.Caster);
-    for (const FFFXBattleParticipant& Target : Cast.Targets) Context.Targets.Add(Model(Target));
+    Context.Attacker     = Model(Cast.Caster, Actors);
+    for (const FFFXBattleParticipant& Target : Cast.Targets) Context.Targets.Add(Model(Target, Actors));
 
     Context.Spell.MagicId = Cast.MagicId;
     Context.Spell.Phase   = Cast.Phase;

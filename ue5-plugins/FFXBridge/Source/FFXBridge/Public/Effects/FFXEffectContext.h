@@ -69,7 +69,8 @@ struct FFXBRIDGE_API FFFXEffectCharacter
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FVector Centre = FVector::ZeroVector;
 
-    // Bot: Every model point, by EFFXModelPoint, as FFX computes it for its model; empty without a model.
+    // Bot: Every model point, by EFFXModelPoint, as FFX computes it for its model, or at the FFX_<Point> socket of the
+    // UE5 actor showing it; empty without a model.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     TArray<FVector> Points;
 
