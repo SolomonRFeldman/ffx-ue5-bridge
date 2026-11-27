@@ -72,6 +72,7 @@ internal sealed class GameHarnessClient : IDisposable
                 EncounterRates.Name(_view.ReadByte(OffEncounterRate)),
                 null,
                 null,
+                null,
                 inBattle ? ReadBattlePlaces() : []);
 
             if (_view.ReadUInt32(OffSnapshotVersion) != before) continue;
@@ -86,6 +87,7 @@ internal sealed class GameHarnessClient : IDisposable
                 MenuChoice = choiceWindow == NoChoice ? null : new MenuChoice(choiceWindow, MenuNames.Of(choiceWindow), choiceCursor, text.Options),
                 Battle     = text.Battle,
                 Results    = text.Results,
+                Frames     = text.Frames,
             };
         }
     }

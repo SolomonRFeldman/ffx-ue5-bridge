@@ -23,6 +23,7 @@ public sealed record FfxSnapshot(
     string Encounters,
     BattleView? Battle,
     ResultsScreen? Results,
+    FrameRate? Frames,
     [property: JsonIgnore] GroundPlace[] BattlePlaces);
 
 // Bot: Where a battle character stands from above, in FFX's units; X is NaN when it has no actor. BattlePlaces holds one

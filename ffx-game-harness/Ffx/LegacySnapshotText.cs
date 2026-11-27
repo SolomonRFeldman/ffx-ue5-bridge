@@ -15,7 +15,7 @@ internal static class LegacySnapshotText
         int at = 0;
         string level = ReadString(view, ref at);
         string[] options = ReadStrings(view, ref at);
-        return new SnapshotText(level, options, layout >= 2 ? ReadBattle(view, ref at) : null, null);
+        return new SnapshotText(level, options, layout >= 2 ? ReadBattle(view, ref at) : null, null, null);
     }
 
     private static BattleView? ReadBattle(MemoryMappedViewAccessor view, ref int at)

@@ -60,7 +60,7 @@ internal static class HarnessDaemon
             finally { ue5Launcher.Stop(); }
         });
         var connections = new ClientConnections();
-        var status      = new HarnessStatus(ownership, lease, ffx);
+        var status      = new HarnessStatus(ownership, lease, ffx, new Ue5FrameRateReader());
         var feed        = new ViewerFeed(driver, walkmesh, exits);
         var restart     = new DaemonRestart();
         var handoff     = new LeaseHandoff(paths, lease, connections, log);

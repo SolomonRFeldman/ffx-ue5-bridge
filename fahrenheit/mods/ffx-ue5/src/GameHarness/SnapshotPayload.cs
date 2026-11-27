@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -7,11 +8,21 @@ namespace FfxUe5;
 // Bot: The snapshot's text and battle, published as JSON in FFX_UE5_GameHarnessText. Compiled into both the mod and
 // ffx-game-harness, so it holds no Fahrenheit types. The two are built apart: either may have fields the other lacks, so
 // a field added later is nullable and null means the mod doesn't publish it.
-public sealed record SnapshotPayload(string Level, string[] Options, BattleReport? Battle, ResultsScreen? Results)
+public sealed record SnapshotPayload(string Level, string[] Options, BattleReport? Battle, ResultsScreen? Results, FrameRate? Frames)
 {
     public byte[] Encode() => JsonSerializer.SerializeToUtf8Bytes(this);
 
     public static SnapshotPayload Decode(byte[] json) => JsonSerializer.Deserialize<SnapshotPayload>(json)!;
+}
+
+// Bot: Frames per second over the last second, and the shortest and longest time between two frames in it; the frame
+// times are null while nothing draws. UE5's frame rate in harness_status takes the same shape.
+public sealed record FrameRate(int Fps, float? ShortestFrameMs, float? LongestFrameMs)
+{
+    public static FrameRate Stopped { get; } = new(0, null, null);
+
+    public static FrameRate Of(double fps, double shortestMs, double longestMs)
+        => new((int)Math.Round(fps), (float)Math.Round(shortestMs, 1), (float)Math.Round(longestMs, 1));
 }
 
 // Bot: FFX's battle results screen: closed, counting or sliding between pages, waiting on Cross to turn the page, or on the

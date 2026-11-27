@@ -16,4 +16,5 @@ internal readonly record struct GameHarnessSnapshot(
     SteerState     Steer,
     byte           EncounterRate,
     BattleReading? Battle,
-    ResultsScreen  Results);
+    ResultsScreen  Results,
+    FrameRate      Frames);

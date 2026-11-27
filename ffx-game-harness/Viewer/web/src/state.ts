@@ -21,6 +21,14 @@ export interface Snapshot {
   encounters: string;
   player: Player | null;
   menu_choice: Menu | null;
+  frames: FrameRate | null;
+}
+
+// Bot: Frames per second over the last second, with the shortest and longest frame time in it, null while nothing draws.
+export interface FrameRate {
+  fps: number;
+  shortest_frame_ms: number | null;
+  longest_frame_ms: number | null;
 }
 
 // Bot: menu names the window, "message" for FFX's message windows 0-7; cursor is 0-based into options.
@@ -107,6 +115,7 @@ export interface DaemonStatus {
   lease: Lease | null;
   processes: HarnessProcess[];
   ffx_ticking: boolean;
+  ue5_frames: FrameRate | { error: string } | null;
 }
 
 export type HarnessState = DaemonStatus | { error: string };

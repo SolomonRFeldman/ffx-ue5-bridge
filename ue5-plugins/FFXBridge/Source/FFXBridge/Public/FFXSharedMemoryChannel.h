@@ -30,6 +30,8 @@ public:
 
     void WriteUInt32(int32 Offset, uint32 Value) { if (IsOpen()) *reinterpret_cast<uint32*>(At(Offset)) = Value; }
     void WriteUInt16(int32 Offset, uint16 Value) { if (IsOpen()) *reinterpret_cast<uint16*>(At(Offset)) = Value; }
+    void WriteInt64(int32 Offset, int64 Value) { if (IsOpen()) *reinterpret_cast<int64*>(At(Offset)) = Value; }
+    void WriteFloat(int32 Offset, float Value) { if (IsOpen()) *reinterpret_cast<float*>(At(Offset)) = Value; }
     void WriteBytes(int32 Offset, const uint8* Src, int32 Count) { if (IsOpen()) FMemory::Memcpy(At(Offset), Src, Count); }
 
 private:

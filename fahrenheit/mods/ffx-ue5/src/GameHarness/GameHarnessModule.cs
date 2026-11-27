@@ -18,6 +18,7 @@ public sealed class GameHarnessModule : FhModule
     private readonly ExitsChannel      _exits    = new();
     private readonly PlayerSteering    _steering;
     private readonly MenuChoiceSource  _menuChoices = new();
+    private readonly FrameMeter        _presents    = new();
 
     private const int PadPriority = int.MaxValue;
 
@@ -41,8 +42,11 @@ public sealed class GameHarnessModule : FhModule
         _menuChoices.Install(this, _logger);
 
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
+        RenderingEvents.PresentCalled.Subscribe(on_present_called);
         return true;
     }
+
+    private void on_present_called(PresentCalledEventArgs e) => _presents.Count();
 
     private void on_post_update(UpdateLoopEventArgs e)
     {
@@ -60,7 +64,7 @@ public sealed class GameHarnessModule : FhModule
 
         _walkmesh.Publish();
         _exits.Publish();
-        _channel.Publish(GameStateSource.Read(_pad, _steering.State, _menuChoices.Read()));
+        _channel.Publish(GameStateSource.Read(_pad, _steering.State, _menuChoices.Read(), _presents.Current()));
     }
 
     private GameHarnessResponse Execute(GameHarnessRequest request)
