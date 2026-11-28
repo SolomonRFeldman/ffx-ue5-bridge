@@ -51,7 +51,6 @@ private:
     FFXSpellCastChannel Channel;
     TArray<FFFXSpellCast> Casts;
 
-
     // Bot: Casts by (caster chr, counter).
     TFFXLiveEffects<TPair<uint8, int32>> Live;
     TFFXEffectStandIns<FFFXSpellStandInKey> StandIns;

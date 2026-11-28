@@ -22,6 +22,7 @@ public class FFXBridge : ModuleRules
             "IKRig",
             "DeveloperSettings",
             "Niagara",
+            "AnimGraphRuntime",
         });
 
         // Bot: The effect pass builds its own PSOs and reads scene textures.
@@ -33,6 +34,7 @@ public class FFXBridge : ModuleRules
             "JsonUtilities",
             "glTFRuntime",
             "Chaos",
+            "AnimationCore",
         });
 
         // Bot: level creation (duplicating the SceneTemplate level), proxy import and the FFX source
@@ -46,7 +48,6 @@ public class FFXBridge : ModuleRules
                 "ToolMenus",
                 "Slate",
                 "SlateCore",
-                "AnimationCore",
                 "ContentBrowser",
                 "DirectoryWatcher",
                 "IKRigEditor",

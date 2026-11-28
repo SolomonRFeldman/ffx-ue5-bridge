@@ -6,15 +6,36 @@
 class AActor;
 class USceneComponent;
 
-// Bot: The socket names a stand-in's meshes use for FFX's model points, so mods join up by name alone: FFX_<Point>
-// on a character (FFX_WeaponHand for point 14).
+// Bot: Where a named point is on a stand-in: a socket (or bone) of one of its components, or a component of that name.
+struct FFXBRIDGE_API FFFXPointSocket
+{
+    USceneComponent* Parent = nullptr;
+    FName            Socket;
+
+    FTransform GetWorldTransform() const;
+};
+
+// Bot: The point names a stand-in uses for FFX's model points, so mods join up by name alone: FFX_<Point> on a
+// character (FFX_WeaponHand for point 14), FFX_AttachPoint where an actor FFX attaches to another's point sits on it,
+// and FFX_OffHandGrip where the off hand takes a weapon. A point is a socket or bone of that name, or a component of
+// that name.
 namespace FFXPointSockets
 {
+    FFXBRIDGE_API extern const FName AttachPoint;
+    FFXBRIDGE_API extern const FName OffHandGrip;
+
     FFXBRIDGE_API FName ForPoint(EFFXModelPoint Point);
 
-    // Bot: The first of the actors' components with the socket, bone or mesh socket alike; null if none has it.
-    FFXBRIDGE_API USceneComponent* FindOwnerOf(TConstArrayView<AActor*> Actors, FName Socket);
+    // Bot: The actors' point of that name; on a follower mesh's shared socket, its leader's, the mesh that animates.
+    // False when none has it.
+    FFXBRIDGE_API bool FindPoint(TConstArrayView<AActor*> Actors, FName Name, FFFXPointSocket& Out);
 
-    // Bot: Moves each of Points, by EFFXModelPoint, to the actors' FFX_<Point> socket where they have one.
+    FFXBRIDGE_API bool Find(TConstArrayView<AActor*> Actors, EFFXModelPoint Point, FFFXPointSocket& Out);
+
+    // Bot: Where Actor's FFX_AttachPoint is in its own space, its location as it lies with the actor at ActorScale; its
+    // origin without one.
+    FFXBRIDGE_API FTransform AttachPointOf(const AActor& Actor, const FVector& ActorScale);
+
+    // Bot: Moves each of Points, by EFFXModelPoint, to where the actors have it.
     FFXBRIDGE_API void PlaceAtSockets(TConstArrayView<AActor*> Actors, TArray<FVector>& Points);
 }

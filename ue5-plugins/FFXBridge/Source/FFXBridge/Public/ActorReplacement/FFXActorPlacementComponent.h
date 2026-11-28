@@ -5,7 +5,11 @@
 #include "Components/ActorComponent.h"
 #include "FFXActorPlacementComponent.generated.h"
 
-// Positions this actor where FFX places its FFX actor, at the start of each frame before anything on it ticks.
+class UFFXActorHub;
+
+// Puts this actor where FFX places its FFX actor, each FFX update before anything on it ticks, and hides it while FFX
+// doesn't draw it. One FFX attaches to another actor's model point (a weapon in a hand) is attached by its
+// FFX_AttachPoint socket (else its origin) to the holder's stand-in at that point's FFX_<Point> socket.
 UCLASS(ClassGroup=(FFX), meta=(BlueprintSpawnableComponent))
 class FFXBRIDGE_API UFFXActorPlacementComponent : public UActorComponent
 {
@@ -16,10 +20,14 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
-    void Place();
-    void Apply(const FFFXActorPlacementState& Placement);
+    void OnFrameStart(bool bNewUpdate);
+    void Apply(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement);
+    bool TryAttach(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement);
+    void Detach();
+    void ReportMissingSocket(const AActor& Holder, FName Socket);
 
     FFFXActorHandle FfxActor;
-    FDelegateHandle FrameReadHandle;
+    FDelegateHandle FrameStartHandle;
     TOptional<bool> LastDrawn;
+    FString ReportedMissingSocket;
 };

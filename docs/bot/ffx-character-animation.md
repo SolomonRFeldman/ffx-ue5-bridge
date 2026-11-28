@@ -357,16 +357,64 @@ character source (profile skeleton, source mesh, pose mapper) per profile.
 
 Built on that API:
 
-- `UFFXActorPlacementComponent`: moves the root to the FFX actor in the shown frame, hidden while FFX
-  doesn't draw it.
-- Effects: a battle character a stand-in shows has its model points at the stand-in's `FFX_<Point>` sockets where it
-  has them (`FFXPointSockets::PlaceAtSockets`), else at FFX's.
 - `FFFXAnimNode_Pose` (the anim graph's FFX Pose node, editor side `UAnimGraphNode_FFXPose` in FFXBridgeEditor):
   plays the clips of the FFX actor the mesh's owner is bound to, through `SourceSkeleton` (default FFX) and
   `Retargeter` (empty copies by bone name). `FFXRetargetSourceCheck` first checks the retargeter's root and
-  chain bones exist on the built skeleton, or it logs every miss and holds the ref pose. Templates:
-  `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile, `IK_FFX_Humanoid_Retargeter`) and `ABP_FFXModel`
-  (FFX's own skeleton).
+  chain bones exist on the built skeleton, or it logs every miss and holds the ref pose. A model FFX hasn't sent the
+  skeleton of yet holds the ref pose until it arrives. In the editor, an FFX Stand-In's data validation
+  (`FFXStandInAnimationCheck`) runs the same check for each dumped model it claims, on every mesh whose Animation
+  Blueprint has FFX Pose. Templates: `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile,
+  `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).
+- `UFFXActorPlacementComponent`, on an actor the hub spawns: each FFX update, moves the root to the FFX actor in the
+  shown frame, hidden while FFX doesn't draw it. An actor FFX attaches to another's model point (the mod's
+  `ActorAttachments` hooks FFX's attach, placement channel layout v5) is attached by its `FFX_AttachPoint` socket, else
+  its origin, to the holder's stand-in where `FFXPointSockets::Find` puts that point; a holder without it logs once
+  and the actor stays where FFX puts it. An actor FFX detaches (a thrown weapon) stands where FFX puts it again.
+  Placement knows nothing of weapons: a weapon, Lulu's doll and a prop FFX puts in a hand all attach the same way.
+- `FFXPointSockets::Find`: point N on a stand-in is its `FFX_<Point>` socket or bone, or a component of that name
+  (named from `EFFXModelPoint`, so point 14 is `FFX_WeaponHand`); a follower mesh's shared socket resolves to its
+  leader. It only looks names up; the character owns its points. Placement, the grip node and effects
+  (`PlaceAtSockets`) all ask it.
+- A character whose Animation Blueprint runs FFX Weapon Grip and has no `FFX_WeaponHand` gets one from the node as the
+  Animation Blueprint starts (`FFXWeaponHandPoint`): a transient component on `hand_r` at the mesh's own palm (wrist,
+  index and pinky knuckles), where the grip placed by hand on BP_Tidus's MetaHuman lies, kept in palm terms and sized to
+  each hand. The mesh asset is never changed.
+- Effects: a battle character a stand-in shows has its model points where `FFXPointSockets::Find` puts them, else at
+  FFX's.
+
+#### Held weapons
+
+FFX holds a weapon at a joint of the holder at a fixed offset (owner +0x1A0, +0x1A4): the hand joint + 8 (Kimahri + 9),
+offset 0 for every party weapon. Its clips move that joint in the hand (at rest it points the weapon down the forearm;
+Tidus's battle idle tilts the sword up to 12° either way, Yuna's not at all). Placement seats the weapon by sockets, as
+above; the holder poses its hands:
+
+- `FFFXAnimNode_WeaponGrip` (FFX Weapon Grip) in the holder's Animation Blueprint, after FFX Pose, with no wiring.
+  Before each anim update, on the game thread, its `FFFXHandsOnWeapon` finds the weapon itself: the FFX actor FFX attaches
+  to its character's weapon hand (`UFFXActorHub::GetAttachedActors`), and that weapon's stand-in attached to this mesh.
+  It works out `hand_r`'s rotation that gives the weapon FFX's angle, and where the left hand goes and the shaft it
+  slides along (`FFFXPalmFit` on FFX's left palm, or the weapon's `FFX_OffHandGrip`). Both are taken on FFX's joint
+  (`FFFXFfxHold`) every UE5 frame, from the same interpolated, crossfaded clip pose the holder shows, never from the
+  weapon's placement, which only moves with FFX's ticks. It then turns `hand_r` and reaches the left arm by two-bone
+  IK. It works on Epic's standard skeleton only (MetaHumans, the UE5 mannequins; names in `FFXGripBones`), and logs
+  once on a skeleton without those bones. It is optional: without it the weapon still rides its socket, but the wrist
+  keeps the retargeted pose rather than FFX's angle, and the left hand stays off the weapon.
+
+Attach points and weapon-hand sockets share one orientation (`FFXGripStandard`): a weapon lies in the hand as Tidus's
+sword does in that placed grip. On FFX's side the same grip sits on FFX's palm, and FFX's clips move the weapon against
+it: a joint between hand and anchor turns (Tidus up to 21°, Auron 81°, Wakka's ball 120° and 25 cm; Yuna's staff stays
+rigid). `UFFXFfxWeaponGrips` learns where that grip lies in each FFX weapon model's space the first time FFX's palm
+holds it, from the holder's battle idle (frame 0 of clip 0 in its battle bank `m{model}_g1`, the idle FFX starts each
+battle on) rather than whatever clip plays then, and keeps it, so the weapon sits still in the hand; FFX's rocking is given up. The grip is turned to the
+nearest square turn, and placed so the weapon's origin, FFX's anchor, sits in the hand where FFX's palm puts it (Wakka's
+ball, whose origin is its centre, so rests on the palm). The grip node reads the grip for FFX's palm angle, so a weapon
+with an authored `FFX_AttachPoint` stays put in the hand as FFX's wrist turns. A realized weapon (`AFFXRealizedWeapon`) has its grip as
+its origin and its mesh at the learned hold. Only authors who use FFX Weapon Grip need to follow the standard.
+
+Worn weapons, such as Lulu's doll, are held the same way in FFX: its joint stays rigid to her hand (her forearm turns
+17° against it in a cast). It only looks arm-borne because its anchor sits 13.5 cm off the wrist, on top of the
+forearm. A stand-in author places `FFX_WeaponHand` where the weapon should sit (on `lowerarm_r`, say) and leaves FFX
+Weapon Grip out of that character's Animation Blueprint. There is no worn-or-held flag.
 
 ### Skeleton profiles
 

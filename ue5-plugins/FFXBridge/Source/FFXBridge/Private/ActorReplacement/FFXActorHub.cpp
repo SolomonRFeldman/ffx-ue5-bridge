@@ -40,7 +40,7 @@ void UFFXActorHub::OnWorldPreActorTick(UWorld* World, ELevelTick TickType, float
 {
     if (World != GetWorld()) return;
 
-    if (ReadFrame()) OnFrameRead.Broadcast();
+    OnFrameStart.Broadcast(ReadFrame());
 }
 
 bool UFFXActorHub::ReadFrame()
@@ -239,10 +239,23 @@ bool UFFXActorHub::TryGetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPla
     Placement.bDrawn          = Raw.bDrawn;
     Placement.FrameId         = PlacementFrameId;
     Placement.AttachedTo      = OccupantHandle(Raw.AttachedToSlot);
-    Placement.AttachedToPoint = Raw.AttachedToPoint;
+    Placement.AttachedToPoint = static_cast<EFFXModelPoint>(Raw.AttachedToPoint);
     Placement.AttachedToJoint = Raw.AttachedToJoint;
     Placement.AttachedOffset  = FFXModelBasis::PointMatrix().TransformVector(Raw.AttachedOffset);
     return true;
+}
+
+TArray<FFFXActorHandle> UFFXActorHub::GetAttachedActors(const FFFXActorHandle& Holder) const
+{
+    TArray<FFFXActorHandle> Attached;
+    if (!IsActorValid(Holder)) return Attached;
+
+    for (int32 Slot = 0; Slot < FramePlacements.Num(); ++Slot)
+    {
+        const FFFXActorHandle Occupant = OccupantHandle(Slot);
+        if (Occupant.IsSet() && FramePlacements[Slot].AttachedToSlot == Holder.Slot) Attached.Add(Occupant);
+    }
+    return Attached;
 }
 
 bool UFFXActorHub::TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const
@@ -290,11 +303,30 @@ TSharedPtr<FFFXActorPoseSource> UFFXActorHub::MakePoseSource(const FFFXActorHand
     const TSharedPtr<const FFFXCharacterSource> Source = GetCharacterSource(FfxActor.ModelId, Profile);
     if (!Source) return nullptr;
 
-    TSharedPtr<FFFXActorClipFeed>& Feed = Slots[FfxActor.Slot].ClipFeed;
-    if (!Feed) Feed = MakeShared<FFFXActorClipFeed>(*this, FfxActor, Source->Library.ToSharedRef());
-
+    EnsureClipFeed(FfxActor, Source->Library.ToSharedRef());
     return MakeShared<FFFXActorPoseSource>(Source->SourceMesh, Source->PoseMapper.ToSharedRef(),
-                                           [SharedFeed = Feed.ToSharedRef()]() -> const FFFXActorClipPose& { return SharedFeed->CurrentPose(); });
+                                           [SharedFeed = Slots[FfxActor.Slot].ClipFeed.ToSharedRef()]() -> const FFFXActorClipPose& { return SharedFeed->CurrentPose(); });
+}
+
+bool UFFXActorHub::SampleJointPose(const FFFXActorHandle& FfxActor, TArray<FTransform>& OutComponentPose)
+{
+    if (!IsActorValid(FfxActor)) return false;
+
+    const TSharedPtr<FFFXMotionClipLibrary> Library = GetMotionLibrary(FfxActor.ModelId);
+    if (!Library) return false;
+
+    const FFFXActorClipPose& Pose = EnsureClipFeed(FfxActor, Library.ToSharedRef()).CurrentPose();
+    if (!Pose.IsValid()) return false;
+
+    Pose.SampleJointPose(OutComponentPose);
+    return true;
+}
+
+FFFXActorClipFeed& UFFXActorHub::EnsureClipFeed(const FFFXActorHandle& FfxActor, TSharedRef<FFFXMotionClipLibrary> Library)
+{
+    TSharedPtr<FFFXActorClipFeed>& Feed = Slots[FfxActor.Slot].ClipFeed;
+    if (!Feed) Feed = MakeShared<FFFXActorClipFeed>(*this, FfxActor, MoveTemp(Library));
+    return *Feed;
 }
 
 bool UFFXActorHub::EnsureChannels()

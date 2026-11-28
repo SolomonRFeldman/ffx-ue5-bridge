@@ -1,6 +1,8 @@
 #include "ActorReplacement/FFXActorPlacementComponent.h"
 
 #include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXPointSockets.h"
+#include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
@@ -14,29 +16,82 @@ void UFFXActorPlacementComponent::BeginPlay()
     FfxActor = Hub ? Hub->GetBoundActor(GetOwner()) : FFFXActorHandle();
     if (!FfxActor.IsSet()) return;
 
-    FrameReadHandle = Hub->OnFrameRead.AddUObject(this, &UFFXActorPlacementComponent::Place);
+    FrameStartHandle = Hub->OnFrameStart.AddUObject(this, &UFFXActorPlacementComponent::OnFrameStart);
 }
 
 void UFFXActorPlacementComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    if (UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>()) Hub->OnFrameRead.Remove(FrameReadHandle);
+    if (UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>()) Hub->OnFrameStart.Remove(FrameStartHandle);
     Super::EndPlay(EndPlayReason);
 }
 
-void UFFXActorPlacementComponent::Place()
+void UFFXActorPlacementComponent::OnFrameStart(bool bNewUpdate)
 {
+    if (!bNewUpdate) return;
+
+    const UFFXActorHub& Hub = *GetWorld()->GetSubsystem<UFFXActorHub>();
     FFFXActorPlacementState Placement;
-    if (GetWorld()->GetSubsystem<UFFXActorHub>()->TryGetPlacement(FfxActor, Placement)) Apply(Placement);
+    if (Hub.TryGetPlacement(FfxActor, Placement)) Apply(Hub, Placement);
 }
 
-void UFFXActorPlacementComponent::Apply(const FFFXActorPlacementState& Placement)
+void UFFXActorPlacementComponent::Apply(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement)
 {
     AActor* Owner = GetOwner();
-    Owner->SetActorTransform(Placement.Transform, false, nullptr, ETeleportType::TeleportPhysics);
+    if (!TryAttach(Hub, Placement))
+    {
+        Detach();
+        Owner->SetActorTransform(Placement.Transform, false, nullptr, ETeleportType::TeleportPhysics);
+    }
 
     if (!LastDrawn.IsSet() || LastDrawn.GetValue() != Placement.bDrawn)
     {
         LastDrawn = Placement.bDrawn;
         Owner->SetActorHiddenInGame(!Placement.bDrawn);
     }
+}
+
+bool UFFXActorPlacementComponent::TryAttach(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement)
+{
+    if (!Placement.AttachedTo.IsSet()) return false;
+
+    // Bot: FFX's own holder shows, and FFX draws what it holds there.
+    const TArray<AActor*> Holders = Hub.GetReplacingActors(Placement.AttachedTo);
+    if (Holders.IsEmpty()) return false;
+
+    const EFFXModelPoint Point = Placement.AttachedToPoint;
+    FFFXPointSocket Target;
+    if (!FFXPointSockets::Find(Holders, Point, Target))
+    {
+        ReportMissingSocket(*Holders[0], FFXPointSockets::ForPoint(Point));
+        return false;
+    }
+
+    AActor* Owner = GetOwner();
+    USceneComponent* Root = Owner->GetRootComponent();
+    if (Root->GetAttachParent() != Target.Parent || Root->GetAttachSocketName() != Target.Socket)
+    {
+        Owner->AttachToComponent(Target.Parent, FAttachmentTransformRules::KeepWorldTransform, Target.Socket);
+    }
+
+    // Bot: The actor sits so its attach point lands on the target, at FFX's scale, in the socket's units.
+    const FVector InSocket = Placement.Transform.GetScale3D() / Target.Parent->GetSocketTransform(Target.Socket).GetScale3D();
+    FTransform Relative = FFXPointSockets::AttachPointOf(*Owner, InSocket).Inverse();
+    Relative.SetScale3D(InSocket);
+    Root->SetRelativeTransform(Relative, false, nullptr, ETeleportType::TeleportPhysics);
+    return true;
+}
+
+void UFFXActorPlacementComponent::Detach()
+{
+    if (GetOwner()->GetRootComponent()->GetAttachParent()) GetOwner()->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+}
+
+void UFFXActorPlacementComponent::ReportMissingSocket(const AActor& Holder, FName Socket)
+{
+    const FString Missing = Holder.GetName() + Socket.ToString();
+    if (Missing == ReportedMissingSocket) return;
+
+    ReportedMissingSocket = Missing;
+    UE_LOG(LogTemp, Error, TEXT("[actor-placement] FFX attaches %s to %s, which has no %s point; it stays where FFX puts it"),
+           *GetNameSafe(GetOwner()), *Holder.GetName(), *Socket.ToString());
 }

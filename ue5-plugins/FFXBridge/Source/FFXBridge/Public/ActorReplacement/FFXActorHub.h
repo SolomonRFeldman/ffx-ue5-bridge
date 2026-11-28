@@ -31,9 +31,9 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
 
-    // Bot: Broadcast once the hub has read a new FFX update, before any actor ticks.
-    DECLARE_MULTICAST_DELEGATE(FOnFrameRead);
-    FOnFrameRead OnFrameRead;
+    // Bot: Broadcast each frame before any actor ticks, with whether the hub has just read a new FFX update.
+    DECLARE_MULTICAST_DELEGATE_OneParam(FOnFrameStart, bool);
+    FOnFrameStart OnFrameStart;
 
     // Bot: The FFX actor the hub spawned Actor for; unset for anything it did not spawn.
     FFFXActorHandle GetBoundActor(const AActor* Actor) const;
@@ -55,6 +55,9 @@ public:
     // Bot: The placement in the frame the bridge camera shows; false once the FFX actor is gone.
     bool TryGetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPlacementState& Placement) const;
 
+    // Bot: The FFX actors FFX attaches to one of Holder's model points (a weapon in its hand) in that frame.
+    TArray<FFFXActorHandle> GetAttachedActors(const FFFXActorHandle& Holder) const;
+
     bool TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const;
 
     // Bot: The model's FFX motion, no skeleton profile involved: its joints and every clip it plays,
@@ -70,6 +73,10 @@ public:
     // instance or node. Every source on one actor shares its clip player. Game thread. Null, logged once, for
     // a gone actor or a model the profile does not serve.
     TSharedPtr<FFFXActorPoseSource> MakePoseSource(const FFFXActorHandle& FfxActor, const UFFXSkeletonProfile& Profile);
+
+    // Bot: The FFX actor's clip pose this frame, the one its pose sources give: a component-space transform per FFX
+    // joint, Unreal basis. Before FFX starts a clip, the held rest pose FFX draws it in. False for a gone actor.
+    bool SampleJointPose(const FFFXActorHandle& FfxActor, TArray<FTransform>& OutComponentPose);
 
     // Bot: Component-to-world for a root whose space is FFXModelBasis, from FFX's render matrix.
     static FTransform ToUnreal(const FMatrix& RenderMatrix);
@@ -109,6 +116,7 @@ private:
     void EndOccupanciesOfChangedModels(const TMap<uint16, TArray<FModelStandIn>>& Previous);
     void SpawnReplacements(int32 Slot, const FFFXActorPlacement& Placement);
     FFFXActorHandle HandleFor(int32 Slot) const;
+    FFFXActorClipFeed& EnsureClipFeed(const FFFXActorHandle& FfxActor, TSharedRef<FFFXMotionClipLibrary> Library);
     // Bot: Unset for a slot out of range or with no model.
     FFFXActorHandle OccupantHandle(int32 Slot) const;
     bool ResolveModel(const FString& Model, uint16& OutModelId);

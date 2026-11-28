@@ -12,6 +12,10 @@ namespace FFXMotionBankKey
 
     inline FString OwnerPrefix(uint16 Owner) { return FString::Printf(TEXT("m%04X_"), Owner); }
 
+    // Bot: A party member's battle bank, and its first clip: the idle FFX starts each battle on (c00N_idle1 or _idle2).
+    inline FString Battle(uint16 Owner) { return OwnerPrefix(Owner) + TEXT("g1"); }
+    inline constexpr int32 BattleIdleClip = 0;
+
     inline uint16 Owner(const FString& BankKey)
     {
         return static_cast<uint16>(FParse::HexNumber(*BankKey.Mid(1, OwnerPrefixLength - 2)));

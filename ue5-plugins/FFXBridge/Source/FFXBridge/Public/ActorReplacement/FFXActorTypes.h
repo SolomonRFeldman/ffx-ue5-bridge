@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Effects/FFXModelPoint.h"
 
 // Bot: Names one FFX actor for as long as it holds its slot. Once FFX frees the slot or gives it to
 // another model the handle stops resolving, so it never reads the new occupant.
@@ -23,9 +24,9 @@ struct FFXBRIDGE_API FFFXActorPlacementState
 
     // Bot: The FFX actor whose model point FFX attached this one to (a weapon in a hand), and the point; unset if none.
     FFFXActorHandle AttachedTo;
-    uint8           AttachedToPoint = 0;
-    // Bot: What FFX resolved the point to: a joint of the holder's model, and this actor's grip in that joint's space,
-    // a translation in component centimetres (as FFXModelBasis maps the model).
+    EFFXModelPoint  AttachedToPoint = EFFXModelPoint::Root;
+    // Bot: What FFX resolved the point to: a joint of the holder's model, and where this actor's origin sits in that
+    // joint's space, a translation in component centimetres (as FFXModelBasis maps the model).
     int32           AttachedToJoint = INDEX_NONE;
     FVector         AttachedOffset = FVector::ZeroVector;
 };
