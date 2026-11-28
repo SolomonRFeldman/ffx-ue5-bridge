@@ -39,12 +39,13 @@ internal sealed class HarnessTool(CatalogMethod method, HarnessClient client) : 
         Task heartbeat = request.Params?.ProgressToken is { } token ? BeatAsync(request.Server, token, running.Token) : Task.CompletedTask;
         try
         {
-            JsonNode? result = await client.CallAsync(method.Name, arguments, ct);
-            return Text(result?.ToJsonString() ?? "null", isError: false);
+            HarnessReply reply = await client.SendAsync(method.Name, arguments, ct);
+            string answer = reply.Ok ? reply.Result?.ToJsonString() ?? "null" : reply.Error ?? $"{method.Name} failed";
+            return Text(answer, isError: !reply.Ok, reply.Notice);
         }
         catch (HarnessException ex)
         {
-            return Text(ex.Message, isError: true);
+            return Text(ex.Message, isError: true, notice: null);
         }
         finally
         {
@@ -72,9 +73,11 @@ internal sealed class HarnessTool(CatalogMethod method, HarnessClient client) : 
         catch (OperationCanceledException) { }
     }
 
-    private static CallToolResult Text(string text, bool isError) => new()
+    private static CallToolResult Text(string text, bool isError, string? notice) => new()
     {
-        Content = [new TextContentBlock { Text = text }],
+        Content = notice == null
+            ? [new TextContentBlock { Text = text }]
+            : [new TextContentBlock { Text = text }, new TextContentBlock { Text = notice }],
         IsError = isError,
     };
 }

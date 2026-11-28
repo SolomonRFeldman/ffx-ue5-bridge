@@ -60,8 +60,12 @@ crashed it, for a core dump in `fahrenheit/crash`; then go back to debugger fals
 The harness is shared, and the user outranks agents: while they run FFX or the editor themselves, or have claimed the
 harness, driving tools are refused (snapshot, wait_* and observe still work if they launched FFX with
 FFX_UE5_GAMEHARNESS=1). Take the lease with acquire_harness before driving, and release_harness when done; ending it
-stops the FFX and editor the harness started. After 10 minutes with no calls from you another agent's acquire takes it
-over, and after 30 it ends by itself, along with a hand_to_user still unanswered. `ffx-game-harness claim`, `return`
+stops the FFX and editor the harness started. When it's busy, wait_for_harness puts you in line: agents get the lease
+in the order they started waiting. A wait that times out keeps your place for 2 minutes, so call it again at once: a
+lease freed while you aren't waiting goes to the next agent who is. A harness build restarting the daemon empties the
+line; running waits resend themselves and line up afresh. While you hold the lease and others wait, each harness result ends with a "Harness queue" notice: finish the test
+you are in, then release once you have what you need from live runs rather than keep the lease for later. After 10 minutes with no calls from you the
+first agent in line takes it over, and after 30 it ends by itself, along with a hand_to_user still unanswered. `ffx-game-harness claim`, `return`
 and `stop-daemon` are the user's commands; never run them.
 
 ## Changing the harness

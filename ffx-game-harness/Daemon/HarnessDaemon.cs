@@ -59,15 +59,16 @@ internal static class HarnessDaemon
             try { ffxLauncher.Stop(); }
             finally { ue5Launcher.Stop(); }
         });
+        var queue       = new HarnessQueue();
         var connections = new ClientConnections();
-        var status      = new HarnessStatus(ownership, lease, ffx, new Ue5FrameRateReader());
+        var status      = new HarnessStatus(ownership, lease, queue, ffx, new Ue5FrameRateReader());
         var feed        = new ViewerFeed(driver, walkmesh, exits);
         var restart     = new DaemonRestart();
         var handoff     = new LeaseHandoff(paths, lease, connections, log);
         var builds      = new BuildWatcher(restart, recorder, log);
         var methods = new MethodRegistry(
         [
-            new LeaseMethods(lease, ownership, status, log),
+            new LeaseMethods(lease, queue, ownership, status, log),
             new RunnerMethods(ffxLauncher, ue5Launcher),
             new GameMethods(ffx),
             new BattleMethods(ffx),
@@ -75,7 +76,7 @@ internal static class HarnessDaemon
             new RecordingMethods(new ScenarioRunner(ffx, walker, new SessionRecorder(driver, trace), ownership, paths, log),
                                  recorder, new CaptureService(paths, processes, ffx), lease, ownership),
         ]);
-        var handler = new HarnessRequestHandler(methods, ownership, lease, status, feed, ffx, restart, new CallJournal(paths, log), paths, log);
+        var handler = new HarnessRequestHandler(methods, ownership, lease, queue, status, feed, ffx, restart, new CallJournal(paths, log), paths, log);
 
         using var shutdown = new CancellationTokenSource();
         handler.ShutdownRequested += () =>

@@ -10,7 +10,8 @@ internal sealed record LeaseHolder(string Client, string Reason, Checkout Checko
 }
 
 // Bot: The one agent allowed to drive the harness, and the checkout whose builds it runs. A lease ends when its holder
-// releases it or disconnects, when another client acquires it after TakeoverAfter with no call from its holder, or when
+// releases it or disconnects, when another client (the first in HarnessQueue's line, which LeaseMethods checks)
+// acquires it after TakeoverAfter with no call from its holder, or when
 // IdleLeaseReaper ends it after longer still; the holder's own calls never end it. Ending one, starting one and
 // switching its checkout all run tearDown (the harness's FFX and editor stop) under the lock, until the daemon closes it
 // to stop. The user claiming the harness cancels the

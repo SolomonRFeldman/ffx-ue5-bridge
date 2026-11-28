@@ -18,6 +18,12 @@ internal sealed class HarnessClient(string identity)
 
     public async Task<JsonNode?> CallAsync(string method, JsonObject? parameters, CancellationToken ct)
     {
+        HarnessReply reply = await SendAsync(method, parameters, ct);
+        return reply.Ok ? reply.Result : throw new HarnessException(reply.Error ?? $"{method} failed");
+    }
+
+    public async Task<HarnessReply> SendAsync(string method, JsonObject? parameters, CancellationToken ct)
+    {
         while (true)
         {
             await using HarnessPipe pipe = await ConnectAsync(ct);
@@ -31,7 +37,7 @@ internal sealed class HarnessClient(string identity)
                 throw new HarnessException($"lost the harness daemon during {method} ({ex.Message}); see ffx-game-harness/run/daemon.log");
             }
 
-            if (!reply.Restarting) return reply.Ok ? reply.Result : throw new HarnessException(reply.Error ?? $"{method} failed");
+            if (!reply.Restarting) return reply;
             await Task.Delay(RestartRetry, ct);
         }
     }

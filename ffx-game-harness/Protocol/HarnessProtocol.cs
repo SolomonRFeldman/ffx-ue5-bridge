@@ -31,8 +31,9 @@ internal static class HarnessInstance
 
 internal sealed record HarnessRequest(string Method, JsonObject? Params);
 
-// Bot: Restarting means the daemon is moving onto a new build and didn't run the call; the client sends it again.
-internal sealed record HarnessReply(bool Ok, JsonNode? Result, string? Error, bool Restarting = false)
+// Bot: Restarting means the daemon is moving onto a new build and didn't run the call; the client sends it again. Notice
+// is news for the caller beside the answer, such as agents waiting on its lease.
+internal sealed record HarnessReply(bool Ok, JsonNode? Result, string? Error, bool Restarting = false, string? Notice = null)
 {
     public static HarnessReply Success(object? result) => new(true, JsonSerializer.SerializeToNode(result, HarnessProtocol.Json), null);
 

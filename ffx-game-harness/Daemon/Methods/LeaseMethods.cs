@@ -1,14 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-internal sealed record AcquireReply(bool Granted, string Holder, string? Reason, string? Checkout);
+// Bot: Holder is "queue" when the lease is free but agents who started waiting first go before you.
+internal sealed record AcquireReply(bool Granted, string Holder, string? Reason, string? Checkout, int Waiting);
 
-// Bot: Who holds the harness: the lease, waiting for it, and handing it to the user and back.
-internal sealed class LeaseMethods(HarnessLease lease, HarnessOwnership ownership, HarnessStatus status, DaemonLog log) : IMethodGroup
+// Bot: Who holds the harness: the lease, the line waiting for it, and handing it to the user and back.
+internal sealed class LeaseMethods(HarnessLease lease, HarnessQueue queue, HarnessOwnership ownership, HarnessStatus status, DaemonLog log) : IMethodGroup
 {
     private const string CheckoutDescription = "Absolute path of the checkout you build in: the game folder, or your git worktree of it";
 
@@ -17,17 +19,17 @@ internal sealed class LeaseMethods(HarnessLease lease, HarnessOwnership ownershi
     public IEnumerable<HarnessMethod> Methods() =>
     [
         new("harness_status", MethodAccess.Open,
-            "Who holds the harness (the user, an agent's lease, or nobody), which FFX/fhstage0/UnrealEditor processes run, whose they are and, for the harness's, the checkout and content hash of the build they run, FFX's state if it is ticking, and ue5_frames: the UE5 play session's frames, shaped as snapshot's frames (null with no play session, {error} when the plugin and harness builds disagree).",
+            "Who holds the harness (the user, an agent's lease, or nobody), the agents waiting for it in turn order, which FFX/fhstage0/UnrealEditor processes run, whose they are and, for the harness's, the checkout and content hash of the build they run, FFX's state if it is ticking, and ue5_frames: the UE5 play session's frames, shaped as snapshot's frames (null with no play session, {error} when the plugin and harness builds disagree).",
             [], async c => await status.ReportAsync(c.Ct)) { ReadOnly = true },
 
         new("acquire_harness", MethodAccess.Open,
-            "Take the harness lease before driving FFX (input, warp, start/stop, scenarios), for the checkout you build in: start_ffx and start_ue5 run its builds. Returns granted=false with the holder when the user or another agent has it; then work without the harness or call wait_for_harness. The lease ends on release_harness or when this session ends; after 10 minutes with no harness calls from you, another agent's acquire takes it over, and after 30 it ends by itself. Ending it stops the FFX and editor the harness started.",
+            "Take the harness lease before driving FFX (input, warp, start/stop, scenarios), for the checkout you build in: start_ffx and start_ue5 run its builds. Returns granted=false with the holder when the user or another agent has it, or when agents already wait for it (they go first); then work without the harness or call wait_for_harness. The lease ends on release_harness or when this session ends; after 10 minutes with no harness calls from you, the first agent waiting takes it over, and after 30 it ends by itself. Ending it stops the FFX and editor the harness started.",
             [Param.Required("reason", ParamType.String, "What you are testing, shown to others who find the harness busy"),
              Param.Required("checkout", ParamType.String, CheckoutDescription)],
             c => Task.FromResult<object?>(Acquire(c.Client, c.Str("reason"), Checkout.At(c.Str("checkout"))))),
 
         new("wait_for_harness", MethodAccess.Open,
-            "Block until the harness is free, then take the lease. In the main conversation a call still waiting after two minutes moves to the background, so you can keep working meanwhile.",
+            "Join the line for the harness and block until your turn, then take the lease. Agents get it in the order they started waiting; the user outranks the line. A wait that times out keeps your place for 2 minutes, so call it again straight away to stay in line: a lease freed while you aren't waiting goes to the next agent who is. In the main conversation a call still waiting after two minutes moves to the background, so you can keep working meanwhile.",
             [Param.Required("reason", ParamType.String, "What you are testing, shown to others who find the harness busy"),
              Param.Required("checkout", ParamType.String, CheckoutDescription),
              Param.Defaulted("timeout_seconds", ParamType.Integer, 600, "Give up after this many seconds")],
@@ -49,12 +51,21 @@ internal sealed class LeaseMethods(HarnessLease lease, HarnessOwnership ownershi
 
     private AcquireReply Acquire(string client, string reason, Checkout checkout)
     {
+        int waiting = queue.Line.Count(q => q.Waiting && q.Client != client);
         UserHold user = ownership.Evaluate();
-        if (user.Holds) return new AcquireReply(false, "user", user.Reason, null);
+        if (user.Holds) return new AcquireReply(false, "user", user.Reason, null, waiting);
+        if (lease.Current is var current && current?.Client != client && !queue.IsNext(client))
+            return current != null
+                ? new AcquireReply(false, current.Client, current.Reason, current.Checkout.Root, waiting)
+                : new AcquireReply(false, "queue", "agents who started waiting before you go first", null, waiting);
 
         bool granted = lease.TryAcquire(client, reason, checkout, out LeaseHolder holder);
-        if (granted) log.Info($"lease to {client} for {checkout.Root}: {reason}");
-        return new AcquireReply(granted, holder.Client, holder.Reason, holder.Checkout.Root);
+        if (granted)
+        {
+            queue.Remove(client);
+            log.Info($"lease to {client} for {checkout.Root}: {reason}");
+        }
+        return new AcquireReply(granted, holder.Client, holder.Reason, holder.Checkout.Root, waiting);
     }
 
     private async Task<AcquireReply> WaitAsync(MethodCall c)
@@ -62,12 +73,16 @@ internal sealed class LeaseMethods(HarnessLease lease, HarnessOwnership ownershi
         Checkout checkout = Checkout.At(c.Str("checkout"));
         int timeoutSeconds = c.Int("timeout_seconds");
         var clock = Stopwatch.StartNew();
+        using HarnessQueue.Place place = queue.Join(c.Client, c.Str("reason"), checkout);
         while (true)
         {
             AcquireReply reply = Acquire(c.Client, c.Str("reason"), checkout);
             if (reply.Granted) return reply;
             if (clock.Elapsed.TotalSeconds > timeoutSeconds)
-                throw new HarnessException($"the harness didn't free up within {timeoutSeconds}s; {reply.Holder} has it ({reply.Reason})");
+            {
+                string busy = reply.Holder == "queue" ? "the harness is passing to an agent ahead of you" : $"{reply.Holder} has the harness ({reply.Reason})";
+                throw new HarnessException($"your turn didn't come within {timeoutSeconds}s: {busy} and you are #{queue.PositionOf(c.Client)} in line. Call wait_for_harness again straight away to keep your place; it's held for 2 minutes, though a lease freed while you aren't waiting goes to the next agent who is");
+            }
             await Task.Delay(LeasePoll, c.Ct);
         }
     }

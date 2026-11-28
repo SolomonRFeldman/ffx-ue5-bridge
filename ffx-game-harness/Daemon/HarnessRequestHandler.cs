@@ -6,8 +6,9 @@ using System.Threading.Tasks;
 namespace FfxGameHarness;
 
 // Bot: Answers one client's request: a catalog method under its access rules, or one of the protocol's (hello, cancel,
-// catalog) or the user's commands (status, claim, return, shutdown). Drive methods run one at a time.
-internal sealed class HarnessRequestHandler(MethodRegistry methods, HarnessOwnership ownership, HarnessLease lease, HarnessStatus status,
+// catalog) or the user's commands (status, claim, return, shutdown). Drive methods run one at a time, and the lease
+// holder's answers carry a notice while other agents wait for the harness.
+internal sealed class HarnessRequestHandler(MethodRegistry methods, HarnessOwnership ownership, HarnessLease lease, HarnessQueue queue, HarnessStatus status,
                                             ViewerFeed feed, FfxCommands ffx, DaemonRestart restart, CallJournal journal, HarnessPaths paths, DaemonLog log)
 {
     private readonly object _drivingLock = new();
@@ -16,6 +17,13 @@ internal sealed class HarnessRequestHandler(MethodRegistry methods, HarnessOwner
     public event Action? ShutdownRequested;
 
     public async Task<HarnessReply> HandleAsync(string client, HarnessRequest request, CancellationToken ct)
+    {
+        HarnessReply reply = await JournaledAsync(client, request, ct);
+        bool holds = lease.Current?.Client == client;
+        return holds && methods.Find(request.Method) != null && !reply.Restarting ? reply with { Notice = queue.NoticeFor(client) } : reply;
+    }
+
+    private async Task<HarnessReply> JournaledAsync(string client, HarnessRequest request, CancellationToken ct)
     {
         if (!journal.Records(request.Method)) return await AnswerAsync(client, request, ct);
 
