@@ -31,7 +31,8 @@ internal sealed record RecordedMaster(string Source, string Path, double Seconds
 internal sealed record RecordedMasters(string Directory, IReadOnlyList<RecordedMaster> Masters);
 
 // Bot: The lease holder's recording of chosen windows, into the capture folder. It runs while its starter drives with
-// other calls and stops itself after its length unless stop_recording comes first; stop_recording then hands over AV1
+// other calls and stops itself after its length unless stop_recording comes first; stop_recording or wait_for_recording
+// then hands over AV1
 // mp4s small enough to share, with frame strips and tick maps. The lease ending discards a recording still going. The
 // latest recording's masters stay, for trim_recording.
 internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses processes, FfxCommands ffx, Ffmpeg ffmpeg, ShareEncoder share,
@@ -65,7 +66,7 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
             // left as it is on disk.
             if (_current is { Discarded: true } discarded) await Task.WhenAny(discarded.Finished);
             if (_current is { Finished.IsCompleted: true }) _current = null;
-            if (_current is { } running) throw new HarnessException($"the recording into {running.Directory} is still going; stop_recording first");
+            if (_current is { } running) throw new HarnessException($"the recording into {running.Directory} is still going; stop_recording or wait_for_recording first");
 
             (List<CaptureWindow> windows, List<string> notRunning, List<string> notDisplayed) = CaptureWindows.Find(processes, sources.Distinct());
             if (windows.Count == 0)
@@ -127,27 +128,34 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
         Directory.Delete(session.Directory, recursive: true);
     }
 
-    public async Task<RecordingResult> StopAsync(string client, CancellationToken ct)
+    public Task<RecordingResult> StopAsync(string client, CancellationToken ct) => CollectAsync(client, stopNow: true, ct);
+
+    public Task<RecordingResult> WaitForEndAsync(string client, CancellationToken ct) => CollectAsync(client, stopNow: false, ct);
+
+    private async Task<RecordingResult> CollectAsync(string client, bool stopNow, CancellationToken ct)
     {
-        RecordingSession session = _current ?? throw new HarnessException("no recording to stop; start_recording first");
+        RecordingSession session = _current ?? throw new HarnessException("no recording to collect; start_recording first");
         if (session.Client != client) throw new HarnessException($"the recording is {session.Client}'s");
         if (session.Discarded) throw new HarnessException($"the recording into {session.Directory} was discarded when its lease ended");
 
-        session.StopEarly();
+        if (stopNow) session.StopEarly();
         try
         {
             await Task.WhenAny(session.Finished).WaitAsync(ct);
         }
         catch (OperationCanceledException)
         {
-            throw new HarnessException($"stop_recording was interrupted, but the recording into {session.Directory} goes on encoding; the next stop_recording collects it");
+            throw new HarnessException($"collecting the recording was interrupted, but the recording into {session.Directory} goes on; the next stop_recording or wait_for_recording collects it");
         }
+        if (session.Discarded) throw new HarnessException($"the recording into {session.Directory} was discarded when its lease ended");
 
         // Bot: A failed recording is collected like a finished one, so the next start_recording isn't blocked by it, and
         // keeps whichever masters it made for trim_recording.
         await _gate.WaitAsync(CancellationToken.None);
         try
         {
+            if (_current is { } newer && newer != session)
+                throw new HarnessException($"the recording into {session.Directory} was replaced by the one into {newer.Directory} before it was collected");
             if (_current == session) _current = null;
             if (session.Masters.Count > 0) _latest = new RecordedMasters(session.Directory, session.Masters);
         }
@@ -158,7 +166,7 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
         return await session.Finished;
     }
 
-    // Bot: A recording still going, or one that stopped itself and waits for stop_recording to collect it.
+    // Bot: A recording still going, or one that stopped itself and waits to be collected.
     public bool HoldsRecording => _current is { Discarded: false };
 
     // Bot: The lease ended, so nobody can collect the recording: it stops at once without encoding, its masters left for
@@ -168,7 +176,7 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
     public async Task<TrimResult> TrimAsync(ClipRange range, CancellationToken ct)
     {
         if (range.From < 0 || range.To <= range.From) throw new HarnessException($"trim needs 0 <= from < to, not {range.From} to {range.To}");
-        RecordedMasters latest = _latest ?? throw new HarnessException("no stopped recording to trim; stop_recording first");
+        RecordedMasters latest = _latest ?? throw new HarnessException("no stopped recording to trim; stop_recording or wait_for_recording first");
 
         // Bot: Every window is checked before any is encoded, so a refusal wastes no encode.
         var cuts = new List<MasterCut>();

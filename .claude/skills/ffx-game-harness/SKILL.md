@@ -28,8 +28,9 @@ UE5 does against what FFX did, frame by frame. Time is game ticks (30 per second
 
 ## One call at a time
 The harness acts on the live game, so order matters. Send each harness call on its own and wait for its result before
-the next; never put two in one parallel block (a start_recording and its stop_recording in one block stops the
-recording at once). Calls that drive FFX are refused while another runs. In the main conversation a call still
+the next; never put two in one parallel block. To record a moment, give start_recording seconds, drive the moment,
+then collect the clips with wait_for_recording, which waits for the recording to end; stop_recording stops it at once.
+Calls that drive FFX are refused while another runs. In the main conversation a call still
 running after two minutes (start_ue5, wait_for_harness, a long scenario) moves to the background: keep working, but
 make no driving call until its result is in.
 

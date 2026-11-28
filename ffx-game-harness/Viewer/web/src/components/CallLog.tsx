@@ -47,13 +47,15 @@ function CallCard({ call, running }: { call: Call; running: boolean }) {
   );
 }
 
+const RECORDING_METHODS = new Set(["stop_recording", "wait_for_recording", "trim_recording"]);
+
 function Reply({ call, running }: { call: Call; running: boolean }) {
   if (!call.done) return <Text>{running ? "running…" : "no reply: the connection dropped"}</Text>;
   if (!call.ok) return <Text>{call.error ?? "failed"}</Text>;
   return (
     <>
       {call.method === "capture" && <Captures result={call.result} />}
-      {(call.method === "stop_recording" || call.method === "trim_recording") && <Recordings result={call.result} />}
+      {RECORDING_METHODS.has(call.method) && <Recordings result={call.result} />}
       <Text>{readable(call.result)}</Text>
     </>
   );

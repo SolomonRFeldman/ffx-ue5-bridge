@@ -106,6 +106,7 @@ internal sealed class MethodCall
     public string    Str(string name)     => HarnessParams.Value<string>(Node(name), name);
     public string?   OptStr(string name)  => Node(name) is { } node ? HarnessParams.Value<string>(node, name) : null;
     public int       Int(string name)     => HarnessParams.Value<int>(Node(name), name);
+    public int?      OptInt(string name)  => Node(name) is { } node ? HarnessParams.Value<int>(node, name) : null;
     public float     Float(string name)   => HarnessParams.Value<float>(Node(name), name);
     public double    Double(string name)  => HarnessParams.Value<double>(Node(name), name);
     public bool      Bool(string name)    => HarnessParams.Value<bool>(Node(name), name);
