@@ -48,6 +48,7 @@ fahrenheit/mods/*/*.pdb
 fahrenheit/mods/*/*.deps.json
 fahrenheit/mods/*/*.runtimeconfig.json
 fahrenheit/mods/*/*.manifest.json
+fahrenheit/mods/*/harness/
 
 # Claude internal, but for the project's skills
 .claude/*

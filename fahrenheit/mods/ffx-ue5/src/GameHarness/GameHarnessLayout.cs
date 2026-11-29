@@ -1,3 +1,7 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
 namespace FfxUe5;
 
 // Bot: Wire layout of FFX_UE5_GameHarness, compiled into both the mod and ffx-game-harness, so it holds no Fahrenheit types.
@@ -63,10 +67,33 @@ internal static class GameHarnessLayout
     public const int OffBattlePlaces = 304;
     public const int BattlePlaceSize = 12;
 
+    // Bot: Relative to the deployed mod folder (fahrenheit/mods/ffx-ue5).
+    public const string RoomStateFile = "harness/room_state.json";
+
+    public static uint[] PackRoomName(string room)
+    {
+        byte[] bytes = new byte[ArgCount * 4];
+        if (room.Length >= bytes.Length || Encoding.ASCII.GetBytes(room, bytes) != room.Length)
+            throw new ArgumentException($"room name '{room}' isn't ASCII under {bytes.Length} characters");
+        return MemoryMarshal.Cast<byte, uint>(bytes).ToArray();
+    }
+
+    public static string UnpackRoomName(uint[] args)
+    {
+        ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(args.AsSpan());
+        int end = bytes.IndexOf((byte)0);
+        return Encoding.ASCII.GetString(end < 0 ? bytes : bytes[..end]);
+    }
+
     // Bot: Hold: Arg0 = button mask in ButtonNames bit order, Arg1 = ticks, Arg2-5 = LX, LY, RX, RY as float bits.
     // Warp: Arg0 = room, Arg1 = entrance, Arg2 = fade (0 or 1).
     // Steer: Arg0 / Arg1 = target x / z as float bits, Arg2 = ticks before giving up.
     // Booster: Arg0 = GameHarnessBooster, pressed for one pad poll.
+    // SetSaveVar: Arg0 = script save offset (as atel var tables carry it), Arg1 = width in bytes (1, 2, 4), Arg2 = value.
+    // StartBattle: Arg0 = encounter id (field << 16 | encounter), Arg1 = screen transition (scripts pass 0 or 1).
+    // BattleDebug: Arg0 = BtlDbgFlagId, Arg1 = on (0 or 1).
+    // WriteRoomState: Args = a room folder (e.g. bsil05) as PackRoomName packs it; the mod writes RoomStateFile.
+    // LoadSave: Args[0] = a save slot of Fahrenheit's active save set (0 the auto save); the mod loads it and jumps to its room.
     public static readonly string[] ButtonNames =
     {
         "Square", "Cross", "Circle", "Triangle", "L1", "R1", "L2", "R2",
@@ -82,6 +109,11 @@ internal enum GameHarnessCommand : uint
     ReleaseInput = 3,
     Steer        = 4,
     Booster      = 5,
+    SetSaveVar   = 6,
+    StartBattle  = 7,
+    BattleDebug  = 8,
+    WriteRoomState = 9,
+    LoadSave     = 10,
 }
 
 // Bot: The booster toggles FFX binds to function keys.

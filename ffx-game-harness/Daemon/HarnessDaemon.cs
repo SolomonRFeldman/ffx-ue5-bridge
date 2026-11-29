@@ -47,7 +47,10 @@ internal static class HarnessDaemon
         var ffx = new FfxCommands(driver);
         using var exits = new ExitsReader();
         var walker = new Walker(driver, walkmesh, exits);
-        var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModDeployer(paths, log), driver, log);
+        var autoSave = new AutoSaveGuard(paths, ownership, log);
+        autoSave.Resume();
+        var state = new StateSetup(ffx, autoSave);
+        var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModDeployer(paths, log), autoSave, driver, log);
         var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, log), trace, log);
         var ffmpeg   = new Ffmpeg();
         var recorder = new RecordingService(paths, processes, ffx, ffmpeg, new ShareEncoder(ffmpeg), new FrameStrip(ffmpeg));
@@ -69,9 +72,9 @@ internal static class HarnessDaemon
         var methods = new MethodRegistry(
         [
             new LeaseMethods(lease, queue, ownership, status, log),
-            new RunnerMethods(ffxLauncher, ue5Launcher),
-            new GameMethods(ffx),
-            new BattleMethods(ffx),
+            new RunnerMethods(ffxLauncher, ue5Launcher, new SaveLoader(ffxLauncher, ownership, autoSave, ffx)),
+            new GameMethods(ffx, state, new RoomStateReader(ffx, paths)),
+            new BattleMethods(ffx, state),
             new NavigationMethods(walker, new RoomLayout(ffx, walkmesh, exits)),
             new RecordingMethods(new ScenarioRunner(ffx, walker, new SessionRecorder(driver, trace), ownership, paths, log),
                                  recorder, new CaptureService(paths, processes, ffx), lease, ownership),

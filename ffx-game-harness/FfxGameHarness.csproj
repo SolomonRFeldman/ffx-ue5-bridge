@@ -15,6 +15,12 @@
         <Compile Include="..\fahrenheit\mods\ffx-ue5\src\GameHarness\SnapshotPayload.cs" Link="Ffx\SnapshotPayload.cs" />
     </ItemGroup>
 
+    <!-- Bot: Fahrenheit's encounter and battle debug names, so tools take them by name. -->
+    <ItemGroup>
+        <Compile Include="..\fahrenheit-src\src\core\ffx\ids\btl.cs" Link="Ffx\Ids\btl.cs" />
+        <Compile Include="..\fahrenheit-src\src\core\ffx\ids\btl_dbg.cs" Link="Ffx\Ids\btl_dbg.cs" />
+    </ItemGroup>
+
     <!-- Bot: The loop procedure, sent to agents as the MCP server's instructions. -->
     <ItemGroup>
         <None Include="instructions.md" CopyToOutputDirectory="PreserveNewest" />

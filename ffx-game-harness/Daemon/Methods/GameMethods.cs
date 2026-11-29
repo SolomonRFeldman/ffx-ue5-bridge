@@ -2,8 +2,9 @@ using System.Collections.Generic;
 
 namespace FfxGameHarness;
 
-// Bot: Reading FFX's state, waiting on it, and driving it with pad input, menus, boosters and warps.
-internal sealed class GameMethods(FfxCommands ffx) : IMethodGroup
+// Bot: Reading FFX's state, waiting on it, and driving it with pad input, menus, boosters, warps and
+// state edits.
+internal sealed class GameMethods(FfxCommands ffx, StateSetup state, RoomStateReader rooms) : IMethodGroup
 {
     private const string ButtonNames = "Square, Cross, Circle, Triangle, L1, R1, L2, R2, Select, Start, L3, R3, DPadUp, DPadRight, DPadDown, DPadLeft";
 
@@ -48,6 +49,17 @@ internal sealed class GameMethods(FfxCommands ffx) : IMethodGroup
             "Jump FFX to a room and entrance (AtelSetEventJump2). room is snapshot's room_id (not map_no), as walkmesh exits list them. Only from a loaded game, not the title screen. Follow with wait_for_level. Needs the lease.",
             [Param.Required("room", ParamType.Integer), Param.Required("entrance", ParamType.Integer), Param.Defaulted("fade", ParamType.Boolean, true)],
             async c => await ffx.WarpAsync(c.Int("room"), c.Int("entrance"), c.Bool("fade"), c.Ct)),
+
+        new("set_state", MethodAccess.Drive,
+            "Write FFX's script save variables: the story progress and flags that event scripts read to decide what a room shows (its NPCs, events, gates). Rooms read them as they load, so follow with warp to see a room in that state. variables are written offset:type=value, e.g. 0xA9A:u8=1, with the offsets event scripts' variable tables carry (FFX's save data + 0x1EC; story_progress is 0xA00, u16). The first state edit copies the auto saves aside and stopping FFX restores them, so tests don't leak into the user's saves. Returns the snapshot. Needs the lease.",
+            [Param.Optional("story_progress", ParamType.Integer, "FFX's story progress, as snapshot's story_progress reads it"),
+             Param.Optional("variables", ParamType.StringList, "Script save variables, each offset:type=value with types u8 i8 u16 i16 u32 i32")],
+            async c => await state.SetStateAsync(c.OptInt("story_progress"), c.List("variables"), c.Ct)),
+
+        new("room_state", MethodAccess.Drive,
+            "What a room shows depends on: the script save variables its event scripts read, read from the scripts themselves. Each lists offset and type (as set_state takes them), compared (the constants scripts test it against, e.g. \">= 210\", so the story points where the room changes) and stored (what scripts set it to, \"?\" where computed: a story_progress value stored here is a story moment this room plays). A variable with elements is an array, whose indexed reads and writes aren't listed: its offset is only its first element. level is a room like map/bsil/bsil05 or bsil05, else FFX's current one. Pick values from compared, set_state them, then warp. Needs the lease (FFX reads the scripts).",
+            [Param.Optional("level", ParamType.String)],
+            async c => await rooms.ReadAsync(c.OptStr("level"), c.Ct)),
 
         new("wait_ticks", MethodAccess.Open,
             "Wait a number of FFX game ticks, then return the snapshot.",

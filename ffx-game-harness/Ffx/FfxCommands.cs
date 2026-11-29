@@ -87,6 +87,30 @@ internal sealed class FfxCommands(GameHarnessClient driver)
         return await driver.WaitUntilAsync(s => s.Tick >= shownAt, 30, "the warp command", ct);
     }
 
+    public async Task<FfxSnapshot> SetScriptVariableAsync(ScriptVariableWrite write, CancellationToken ct)
+    {
+        uint shownAt = await driver.SendAsync(GameHarnessCommand.SetSaveVar, [(uint)write.Offset, (uint)write.Width, write.Value], ct);
+        return await driver.WaitUntilAsync(s => s.Tick >= shownAt, 30, "the save variable write", ct);
+    }
+
+    public async Task<FfxSnapshot> QueueBattleAsync(uint encounter, uint transition, CancellationToken ct)
+    {
+        uint shownAt = await driver.SendAsync(GameHarnessCommand.StartBattle, [encounter, transition], ct);
+        return await driver.WaitUntilAsync(s => s.Tick >= shownAt, 30, "the battle request", ct);
+    }
+
+    public async Task<FfxSnapshot> SetBattleDebugAsync(int flag, bool on, CancellationToken ct)
+    {
+        uint shownAt = await driver.SendAsync(GameHarnessCommand.BattleDebug, [(uint)flag, on ? 1u : 0u], ct);
+        return await driver.WaitUntilAsync(s => s.Tick >= shownAt, 30, "the battle debug flag", ct);
+    }
+
+    public Task<uint> LoadSaveAsync(int slot, CancellationToken ct)
+        => driver.SendAsync(GameHarnessCommand.LoadSave, [(uint)slot], ct);
+
+    public Task<uint> WriteRoomStateAsync(uint[] packedRoom, CancellationToken ct)
+        => driver.SendAsync(GameHarnessCommand.WriteRoomState, packedRoom, ct);
+
     public async Task<FfxSnapshot> WaitTicksAsync(uint ticks, CancellationToken ct)
     {
         uint until = driver.Tick + ticks;

@@ -52,6 +52,14 @@ from battle to battle. Cross confirms, Circle goes back and Triangle passes a tu
 brings a reserve in. When the battle is over, call close_results rather than pressing Cross yourself: it presses only
 when the results screen waits.
 
+## Getting anywhere
+Don't walk or play to a scene, and skip the title menus: load_save puts FFX on the field of a save from any state.
+room_state lists the script save variables a room's event scripts read, with the values they compare them against;
+set_state those (story_progress and flags), then warp, and the room loads in that state. start_battle starts any
+encounter by Fahrenheit's BtlId name (e.g. kino03_10) from the field. battle_debug full_commands teaches every
+party member every ability, for casting any spell; toggles like all_invincible keep a test battle going. State edits
+never reach the auto save: it is copied aside first and put back when FFX exits.
+
 ## Crashes
 When FFX crashes (it vanishes, or the harness reports it exited), start_ffx again with debugger true and repeat what
 crashed it, for a core dump in `fahrenheit/crash`; then go back to debugger false, as the debugger stalls scene loads.

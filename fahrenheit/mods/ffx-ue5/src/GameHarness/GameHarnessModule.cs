@@ -7,7 +7,8 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Bot: Lets ffx-game-harness observe and drive FFX: publishes a game snapshot every tick, and runs scripted pad input and warps.
+// Bot: Lets ffx-game-harness observe and drive FFX: publishes a game snapshot every tick, and runs scripted pad input, warps,
+// script save variable writes, battles and battle debug.
 // Runs only when FFX was launched with GameHarnessLayout.LaunchFlag set.
 [FhLoad(FhGameId.FFX)]
 public sealed class GameHarnessModule : FhModule
@@ -19,6 +20,7 @@ public sealed class GameHarnessModule : FhModule
     private readonly PlayerSteering    _steering;
     private readonly MenuChoiceSource  _menuChoices = new();
     private readonly FrameMeter        _presents    = new();
+    private RoomStateWriter?           _roomState;
 
     private const int PadPriority = int.MaxValue;
 
@@ -34,6 +36,7 @@ public sealed class GameHarnessModule : FhModule
             return true;
         }
 
+        _roomState = new RoomStateWriter(mod_context.Paths.ModDir.FullName);
         _channel.Open(_logger);
         _logger.Info($"[game-harness] channel {GameHarnessLayout.MmfName} open: {_channel.IsOpen}");
         _walkmesh.Open(_logger);
@@ -96,6 +99,21 @@ public sealed class GameHarnessModule : FhModule
                     Fahrenheit.FFX.FhCall.AtelSetEventJump2.fnptr!((int)args[0], (int)args[1], (int)args[2]);
                     return GameHarnessResponse.Accepted;
 
+                case GameHarnessCommand.SetSaveVar:
+                    return Answer(ScriptSaveVariables.TryWrite((int)args[0], (int)args[1], args[2], _logger));
+
+                case GameHarnessCommand.StartBattle:
+                    return Answer(BattleStarter.TryStart(args[0], (byte)args[1], _logger));
+
+                case GameHarnessCommand.BattleDebug:
+                    return Answer(BattleDebug.TryApply((int)args[0], args[1] != 0, _logger));
+
+                case GameHarnessCommand.WriteRoomState:
+                    return Answer(_roomState!.TryWrite(GameHarnessLayout.UnpackRoomName(args), _logger));
+
+                case GameHarnessCommand.LoadSave:
+                    return Answer(SaveSlotLoader.TryLoad((int)args[0], _logger));
+
                 default:
                     _logger.Warning($"[game-harness] unknown command {(uint)kind}");
                     return GameHarnessResponse.Rejected;
@@ -107,6 +125,8 @@ public sealed class GameHarnessModule : FhModule
             return GameHarnessResponse.Error;
         }
     }
+
+    private static GameHarnessResponse Answer(bool done) => done ? GameHarnessResponse.Accepted : GameHarnessResponse.Rejected;
 
     // Bot: The booster function keys as input manager bits FUN_00657140 tests for a fresh press.
     private static uint BoosterKeyFor(GameHarnessBooster booster) => booster switch

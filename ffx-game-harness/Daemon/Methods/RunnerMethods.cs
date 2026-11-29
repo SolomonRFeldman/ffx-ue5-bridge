@@ -3,8 +3,9 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: Starting and stopping the FFX and UE5 editor the harness runs, on the lease's checkout's builds.
-internal sealed class RunnerMethods(FfxLauncher ffx, Ue5Launcher ue5) : IMethodGroup
+// Bot: Starting and stopping the FFX and UE5 editor the harness runs, on the lease's checkout's builds, and loading
+// FFX into a save.
+internal sealed class RunnerMethods(FfxLauncher ffx, Ue5Launcher ue5, SaveLoader saves) : IMethodGroup
 {
     public IEnumerable<HarnessMethod> Methods() =>
     [
@@ -17,6 +18,11 @@ internal sealed class RunnerMethods(FfxLauncher ffx, Ue5Launcher ue5) : IMethodG
         new("stop_ffx", MethodAccess.Drive,
             "Kill the FFX the harness started. Never touches a game the user started. Needs the lease.",
             [], c => Task.FromResult<object?>(new { Stopped = ffx.Stop() })) { Destructive = true },
+
+        new("load_save", MethodAccess.Drive,
+            "Put FFX on the field of a save with no menus, from any state: starts FFX if it isn't running, restarts it if a game is loaded (keeping its debugger and native_display settings), skips the intro credits and loads the save from Fahrenheit's active save set into its room. Returns the snapshot once the player is on the field. The auto saves are copied aside first and put back when FFX exits, so nothing played after it stays in them. Needs the lease.",
+            [Param.Defaulted("save", ParamType.String, "Autosave", "\"Autosave\" or a save slot number")],
+            async c => await saves.LoadAsync(c.Checkout, c.Str("save"), c.Ct)) { Destructive = true },
 
         new("start_ue5", MethodAccess.Drive,
             "Deploy the lease's checkout's UE5 plugin (ue5-plugins/FFXBridge) to the UE5 project (paths in ffx-game-harness/harness.local.json), build the editor target (clearing the deployed plugin's Intermediate first when a header or the file set changed), launch the editor straight into a play session, and wait until the plugin answers from the play world; can take many minutes. A failed build returns its errors; the full log is ffx-game-harness/run/ue5-build.log. Needs the lease. UE5 mods (plugins in the project's Mods folder) are off unless listed in mods, which enables them, and the mods they depend on, for this session's build and editor only; Mods/loadorder still ranks the enabled ones. Never turn a mod on for everyone (its .uplugin's EnabledByDefault or the .uproject). When the harness's editor is already in a play session on this checkout's plugin source with the same mods it is left running (already_running true); otherwise it is restarted. The reply's build is the checkout, content hash and mods the editor runs.",

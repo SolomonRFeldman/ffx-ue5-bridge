@@ -14,10 +14,11 @@ public sealed record FfxStart(int Pid, bool AlreadyRunning, double BootSeconds, 
 
 // Bot: Starts and stops the FFX the harness owns, through Fahrenheit's stage0 as launch_fh.bat does, running the caller's
 // checkout's mod build; starting leaves the harness's FFX running when it already runs that build, else restarts it. It
-// never stops a game it didn't start. Ready means the mod's game harness is ticking in a new session. Stage0's debugger stalls scene loads, so it is attached only when asked for,
+// never stops a game it didn't start; stopping restores the auto
+// saves state edits set aside (AutoSaveGuard also does once its FFX exits any other way). Ready means the mod's game harness is ticking in a new session. Stage0's debugger stalls scene loads, so it is attached only when asked for,
 // to catch a crash in a core dump. FFX's own display stays off, as it ships, unless asked for.
 internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, ModDeployer mod,
-                                  GameHarnessClient driver, DaemonLog log)
+                                  AutoSaveGuard autoSave, GameHarnessClient driver, DaemonLog log)
 {
     private static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan ReadyTimeout   = TimeSpan.FromSeconds(180);
@@ -77,6 +78,7 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
             if (killed.Count > 0) log.Info($"stopped {name} pid {string.Join(", ", killed)}");
             stopped.AddRange(killed);
         }
+        autoSave.Restore();
         return stopped;
     }
 

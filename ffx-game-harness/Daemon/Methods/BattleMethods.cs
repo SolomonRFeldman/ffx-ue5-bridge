@@ -2,11 +2,23 @@ using System.Collections.Generic;
 
 namespace FfxGameHarness;
 
-// Bot: Driving battles.
-internal sealed class BattleMethods(FfxCommands ffx) : IMethodGroup
+// Bot: Starting and driving battles.
+internal sealed class BattleMethods(FfxCommands ffx, StateSetup state) : IMethodGroup
 {
     public IEnumerable<HarnessMethod> Methods() =>
     [
+        new("start_battle", MethodAccess.Drive,
+            "Start any battle from the field, as event scripts do: FFX fades into it and the call returns the snapshot once a party member's command menu takes input. encounter is Fahrenheit's BtlId name (fahrenheit-src/src/core/ffx/ids/btl.cs) with or without BTL_, e.g. bsil05_00, kino03_10, or the id in hex (field << 16 | encounter). The party is the save's. It fails if a battle already runs, or FFX doesn't queue it (unknown encounter, or a scene that locks battles). Needs the lease.",
+            [Param.Required("encounter", ParamType.String),
+             Param.Defaulted("transition", ParamType.Integer, 0, "FFX's screen transition into the battle; event scripts pass 0, sometimes 1")],
+            async c => await state.StartBattleAsync(c.Str("encounter"), c.Count("transition"), c.Ct)),
+
+        new("battle_debug", MethodAccess.Drive,
+            "Turn one of FFX's developer battle debug flags on or off (Fahrenheit's BtlDbgFlagId, without BTL_DBG_). Toggles hold until turned off: ply_invincible, mon_invincible, all_invincible, no_mp_consumption, limit_any_time, always_hit, dmg_always_9999, command_skip, first_strike and more. Grants run once and change the save data: full_commands (every party member learns every ability, so any spell can be cast), full_summons, full_items, full_sp_gil. The auto saves are copied aside first and restored when FFX stops. Works on the field or in battle. Needs the lease.",
+            [Param.Required("flag", ParamType.String),
+             Param.Defaulted("on", ParamType.Boolean, true)],
+            async c => await state.SetBattleDebugAsync(c.Str("flag"), c.Bool("on"), c.Ct)),
+
         new("pass_turn", MethodAccess.Drive,
             "Pass battle turns with Triangle on the command menu until it is the named party member's turn (snapshot's battle.acting). Passing gives enemies turns, and counterattacks can end the battle. outcome: arrived or battle_over, which leaves FFX on its results screen: call close_results. Needs the lease.",
             [Param.Required("to", ParamType.String, "The party member, as named in battle.party")],

@@ -48,8 +48,9 @@ dotnet build -c Release .\Fahrenheit.slnx
   itself (`Mcp/`, `Protocol/`, `instructions.md`) needs `/mcp reconnect ffx-game-harness` in each session
 - A tool is one `HarnessMethod` in `ffx-game-harness/Daemon/Methods/`: its name, description, parameters and access
 - The game folder's build is every agent's harness, so build there only once a change is on main. Try one in a worktree
-  first: with `$env:FFX_GAME_HARNESS_INSTANCE = "dev"` its commands and MCP server (an `--mcp-config` naming its exe,
-  with that variable in `env`) start a daemon with its own pipe and run folder (`ffx-game-harness/run-dev`). It takes
+  first: with `$env:FFX_GAME_HARNESS_INSTANCE` set to the worktree's name its commands and MCP server (an `--mcp-config`
+  naming its exe, with that variable in `env`) start a daemon with its own pipe and run folder
+  (`ffx-game-harness/run-<name>`). A name another worktree already uses reaches that worktree's daemon and tools. It takes
   the real harness's FFX and editor for the user's, and the real one takes its for the user's, so neither drives the other's
 - `ffx-game-harness mcp` is the MCP server agents use (registered in `.mcp.json`); its procedure is the
   `ffx-game-harness` skill, `.claude/skills/ffx-game-harness/SKILL.md`

@@ -23,8 +23,8 @@ python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # 
 
 ## Testing a harness change
 The daemon agents use is the game folder's build. To try this checkout's beside it, build it here with
-`ffx-game-harness\build.ps1` and set `$env:FFX_GAME_HARNESS_INSTANCE = "dev"` for its commands and for a viewer run
-from here: the daemon it starts has its own pipe and run folder (`ffx-game-harness/run-dev`). AGENTS.md at the repo
+`ffx-game-harness\build.ps1` and set `$env:FFX_GAME_HARNESS_INSTANCE` to the worktree's name for its commands and for
+a viewer run from here: the daemon it starts has its own pipe and run folder (`ffx-game-harness/run-<name>`). AGENTS.md at the repo
 root (Build ffx-game-harness) has the rest.
 
 ## npm
