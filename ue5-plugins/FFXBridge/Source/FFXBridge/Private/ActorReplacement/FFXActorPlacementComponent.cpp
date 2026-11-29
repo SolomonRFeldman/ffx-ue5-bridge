@@ -73,16 +73,34 @@ bool UFFXActorPlacementComponent::TryAttach(const UFFXActorHub& Hub, const FFFXA
         Owner->AttachToComponent(Target.Parent, FAttachmentTransformRules::KeepWorldTransform, Target.Socket);
     }
 
-    // Bot: The actor sits so its attach point lands on the target, at FFX's scale, in the socket's units.
-    const FVector InSocket = Placement.Transform.GetScale3D() / Target.Parent->GetSocketTransform(Target.Socket).GetScale3D();
-    FTransform Relative = FFXPointSockets::AttachPointOf(*Owner, InSocket).Inverse();
-    Relative.SetScale3D(InSocket);
-    Root->SetRelativeTransform(Relative, false, nullptr, ETeleportType::TeleportPhysics);
+    ScaleOnPoint = Placement.Transform.GetScale3D() / Target.Parent->GetSocketTransform(Target.Socket).GetScale3D();
+    PlaceOnPoint();
     return true;
+}
+
+void UFFXActorPlacementComponent::SetHeldOffset(const FTransform& Offset)
+{
+    HeldOffset = Offset;
+    if (ScaleOnPoint) PlaceOnPoint();
+}
+
+void UFFXActorPlacementComponent::PlaceOnPoint()
+{
+    // Bot: The actor sits so its attach point lands on the point, held off it by HeldOffset, at FFX's scale, in the
+    // point's units.
+    USceneComponent* Root = GetOwner()->GetRootComponent();
+    const USceneComponent* Point = Root->GetAttachParent();
+    const FVector PointScale = Point->GetSocketTransform(Root->GetAttachSocketName()).GetScale3D();
+    const FTransform Held(HeldOffset.GetRotation(), HeldOffset.GetLocation() / PointScale);
+
+    FTransform Relative = FFXPointSockets::AttachPointOf(*GetOwner(), *ScaleOnPoint).Inverse() * Held;
+    Relative.SetScale3D(*ScaleOnPoint);
+    Root->SetRelativeTransform(Relative, false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void UFFXActorPlacementComponent::Detach()
 {
+    ScaleOnPoint.Reset();
     if (GetOwner()->GetRootComponent()->GetAttachParent()) GetOwner()->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 }
 

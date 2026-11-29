@@ -2,7 +2,7 @@
 
 #include "ActorReplacement/FFXActorHub.h"
 #include "ActorReplacement/FFXActorPlacementComponent.h"
-#include "ActorReplacement/FFXFfxWeaponGrips.h"
+#include "ActorReplacement/FFXPartyHolds.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 #include "Realization/FFXRealizedMeshComponent.h"
@@ -46,9 +46,7 @@ FTransform AFFXRealizedWeapon::MeshInGrip() const
     FFFXActorPlacementState FfxPlacement;
     if (!FfxActor.IsSet() || !Hub->TryGetPlacement(FfxActor, FfxPlacement)) return FTransform::Identity;
 
-    const TOptional<FTransform> FfxGrip = World->GetSubsystem<UFFXFfxWeaponGrips>()->Find(FfxActor);
-    if (!FfxGrip) return FTransform::Identity;
-
-    // Bot: FFX's grip is in world centimetres; the mesh sits in the grip's space, which FFX scales.
-    return FTransform(FfxGrip->GetRotation(), FfxGrip->GetLocation() / FfxPlacement.Transform.GetScale3D()).Inverse();
+    const bool bInHand = FfxPlacement.AttachedToPoint == EFFXModelPoint::WeaponHand;
+    const FFFXPartyHold* Hold = bInHand ? FFXPartyHolds::Find(FfxPlacement.AttachedTo.ModelId) : nullptr;
+    return Hold ? Hold->GetGripOnWeapon().Inverse() : FTransform::Identity;
 }

@@ -4,6 +4,70 @@
 #include "ActorReplacement/FFXFfxHold.h"
 #include "AnimationRuntime.h"
 #include "Engine/SkeletalMesh.h"
+#include "Retargeter/IKRetargeter.h"
+#include "Retargeter/IKRetargetProcessor.h"
+
+namespace
+{
+    bool RefPoseOf(const USkeletalMesh& Mesh, const FName Bone, FTransform& Out, FString& OutError)
+    {
+        const FReferenceSkeleton& RefSkeleton = Mesh.GetRefSkeleton();
+        const int32 Found = RefSkeleton.FindBoneIndex(Bone);
+        if (Found == INDEX_NONE)
+        {
+            OutError = FString::Printf(TEXT("%s has no %s bone"), *Mesh.GetName(), *Bone.ToString());
+            return false;
+        }
+        Out = FAnimationRuntime::GetComponentSpaceTransformRefPose(RefSkeleton, Found);
+        return true;
+    }
+
+    bool RetargetPosePalm(const FIKRetargetProcessor& Processor, const ERetargetSourceOrTarget Side, const FFFXFfxHand::FPalmBones& Bones,
+                          FFFXPalm& Out, FString& OutError)
+    {
+        for (const FName Bone : { Bones.Wrist, Bones.Index, Bones.Outer })
+        {
+            if (Processor.GetBoneIndexFromName(Bone, Side) != INDEX_NONE) continue;
+            OutError = FString::Printf(TEXT("the retargeter's %s skeleton has no %s bone"), Side == ERetargetSourceOrTarget::Source ? TEXT("source") : TEXT("target"),
+                                       *Bone.ToString());
+            return false;
+        }
+        const auto At = [&](const FName Bone) { return Processor.GetRetargetPoseBoneTransform(Bone, Side, ERetargetBoneSpace::Global).GetLocation(); };
+        Out.Wrist = At(Bones.Wrist);
+        Out.Index = At(Bones.Index);
+        Out.Outer = At(Bones.Outer);
+        return true;
+    }
+
+    // Bot: The turn from FFX's palm onto the mesh's between the retargeter's source and target retarget poses.
+    TOptional<FQuat> RetargetPalmTurn(const FFFXCharacterSource& Source, const USkeletalMesh& Mesh, const UIKRetargeter& Retargeter,
+                                      const FFFXFfxHand::FPalmBones& FfxBones, const FFXGripBones::FArm& Arm, FString& OutError)
+    {
+        FRetargetProfile Profile;
+        Profile.FillProfileWithAssetSettings(&Retargeter);
+
+        FRetargetInitParameters Params;
+        Params.SourceSkeletalMesh = Source.SourceMesh;
+        Params.TargetSkeletalMesh = &Mesh;
+        Params.RetargeterAsset    = &Retargeter;
+        Params.CustomProfile      = &Profile;
+        Params.bSuppressWarnings  = true;
+
+        FIKRetargetProcessor Processor;
+        Processor.Initialize(Params);
+        if (!Processor.IsInitialized())
+        {
+            OutError = FString::Printf(TEXT("%s doesn't initialize from %s onto %s"), *Retargeter.GetName(), *GetNameSafe(Source.SourceMesh), *Mesh.GetName());
+            return NullOpt;
+        }
+
+        FFFXPalm Ffx, OnMesh;
+        const FFFXFfxHand::FPalmBones MeshBones{ Arm.Hand, Arm.Index, Arm.Pinky };
+        if (!RetargetPosePalm(Processor, ERetargetSourceOrTarget::Source, FfxBones, Ffx, OutError)
+            || !RetargetPosePalm(Processor, ERetargetSourceOrTarget::Target, MeshBones, OnMesh, OutError)) return NullOpt;
+        return Ffx.Facing().Inverse() * OnMesh.Facing();
+    }
+}
 
 FTransform FFFXPalm::Place(const FTransform& PalmRelative) const
 {
@@ -13,21 +77,8 @@ FTransform FFFXPalm::Place(const FTransform& PalmRelative) const
 
 TOptional<FFFXPalm> FFFXPalm::OnMesh(const USkeletalMesh& Mesh, const FFXGripBones::FArm& Arm, FString& OutError)
 {
-    const FReferenceSkeleton& RefSkeleton = Mesh.GetRefSkeleton();
-    const auto Bone = [&](const FName Name, FTransform& Out)
-    {
-        const int32 Found = RefSkeleton.FindBoneIndex(Name);
-        if (Found == INDEX_NONE)
-        {
-            OutError = FString::Printf(TEXT("%s has no %s bone"), *Mesh.GetName(), *Name.ToString());
-            return false;
-        }
-        Out = FAnimationRuntime::GetComponentSpaceTransformRefPose(RefSkeleton, Found);
-        return true;
-    };
-
     FTransform Hand, IndexKnuckle, PinkyKnuckle;
-    if (!Bone(Arm.Hand, Hand) || !Bone(Arm.Index, IndexKnuckle) || !Bone(Arm.Pinky, PinkyKnuckle)) return NullOpt;
+    if (!RefPoseOf(Mesh, Arm.Hand, Hand, OutError) || !RefPoseOf(Mesh, Arm.Index, IndexKnuckle, OutError) || !RefPoseOf(Mesh, Arm.Pinky, PinkyKnuckle, OutError)) return NullOpt;
 
     FFFXPalm Palm;
     Palm.Index = Hand.InverseTransformPosition(IndexKnuckle.GetLocation());
@@ -37,20 +88,28 @@ TOptional<FFFXPalm> FFFXPalm::OnMesh(const USkeletalMesh& Mesh, const FFXGripBon
 
 TOptional<FFFXFfxHand> FFFXFfxHand::Make(const FFFXCharacterSource& Source, const TCHAR* Side, FString& OutError)
 {
-    const auto Joint = [&](const TCHAR* Bone)
+    const auto Named = [Side](const TCHAR* Bone) { return FName(FString::Printf(TEXT("%s_%s"), Bone, Side)); };
+    const auto Joint = [&Source](const FName Bone)
     {
-        const int32 Found = Source.Skeleton.FindBone(FName(FString::Printf(TEXT("%s_%s"), Bone, Side)));
+        const int32 Found = Source.Skeleton.FindBone(Bone);
         return Found != INDEX_NONE ? Source.Skeleton.Bones[Found].Joint : INDEX_NONE;
     };
 
     FFFXFfxHand Hand;
-    Hand.Wrist = Joint(TEXT("ffx_hand"));
-    Hand.Index = Joint(TEXT("ffx_index_01"));
-    Hand.Outer = Joint(TEXT("ffx_pinky_01"));
-    if (Hand.Outer == INDEX_NONE) Hand.Outer = Joint(TEXT("ffx_middle_01"));
-    if (Hand.Wrist == INDEX_NONE || Hand.Index == INDEX_NONE || Hand.Outer == INDEX_NONE)
+    Hand.PalmBones.Wrist = Named(TEXT("ffx_hand"));
+    Hand.PalmBones.Index = Named(TEXT("ffx_index_01"));
+    Hand.PalmBones.Outer = Named(TEXT("ffx_pinky_01"));
+    if (Joint(Hand.PalmBones.Outer) == INDEX_NONE) Hand.PalmBones.Outer = Named(TEXT("ffx_middle_01"));
+
+    Hand.Shoulder = Joint(Named(TEXT("ffx_upperarm")));
+    Hand.Elbow    = Joint(Named(TEXT("ffx_lowerarm")));
+    Hand.Wrist    = Joint(Hand.PalmBones.Wrist);
+    Hand.Index    = Joint(Hand.PalmBones.Index);
+    Hand.Outer    = Joint(Hand.PalmBones.Outer);
+    if (Hand.Shoulder == INDEX_NONE || Hand.Elbow == INDEX_NONE || Hand.Wrist == INDEX_NONE || Hand.Index == INDEX_NONE || Hand.Outer == INDEX_NONE)
     {
-        OutError = FString::Printf(TEXT("its source skeleton lacks the ffx_hand_%s, ffx_index_01_%s or outer finger joint"), Side, Side);
+        OutError = FString::Printf(TEXT("its source skeleton lacks the ffx_upperarm_%s, ffx_lowerarm_%s, ffx_hand_%s, ffx_index_01_%s or outer finger joint"),
+                                   Side, Side, Side, Side);
         return NullOpt;
     }
     return Hand;
@@ -58,7 +117,7 @@ TOptional<FFFXFfxHand> FFFXFfxHand::Make(const FFFXCharacterSource& Source, cons
 
 bool FFFXFfxHand::FitsPose(const TArray<FTransform>& Pose) const
 {
-    return Pose.IsValidIndex(Wrist) && Pose.IsValidIndex(Index) && Pose.IsValidIndex(Outer);
+    return Pose.IsValidIndex(Shoulder) && Pose.IsValidIndex(Elbow) && Pose.IsValidIndex(Wrist) && Pose.IsValidIndex(Index) && Pose.IsValidIndex(Outer);
 }
 
 FFFXPalm FFFXFfxHand::InGrip(const FFFXFfxHold& Hold) const
@@ -70,27 +129,38 @@ FFFXPalm FFFXFfxHand::InGrip(const FFFXFfxHold& Hold) const
     return Palm;
 }
 
-TOptional<FFFXPalmFit> FFFXPalmFit::Make(const FFFXCharacterSource& Source, const USkeletalMesh& Mesh, const FFXGripBones::FArm& Arm, FString& OutError)
+double FFFXFfxHand::ArmLength(const FFFXFfxHold& Hold) const
 {
-    TOptional<FFFXPalm> MeshPalm = FFFXPalm::OnMesh(Mesh, Arm, OutError);
-    TOptional<FFFXFfxHand> Ffx = MeshPalm ? FFFXFfxHand::Make(Source, Arm.Side, OutError) : NullOpt;
+    return FVector::Dist(Hold.InHolder(Shoulder), Hold.InHolder(Elbow)) + FVector::Dist(Hold.InHolder(Elbow), Hold.InHolder(Wrist));
+}
+
+TOptional<FFFXPalmFit> FFFXPalmFit::Make(const FFFXCharacterSource& Source, const USkeletalMesh& Mesh, const UIKRetargeter* Retargeter,
+                                         const FFXGripBones::FArm& Arm, FString& OutError)
+{
+    const TOptional<FFFXPalm> MeshPalm = FFFXPalm::OnMesh(Mesh, Arm, OutError);
+    const TOptional<FFFXFfxHand> Ffx = MeshPalm ? FFFXFfxHand::Make(Source, Arm.Side, OutError) : NullOpt;
     if (!Ffx) return NullOpt;
+
+    const TOptional<FQuat> PalmTurn = Retargeter ? RetargetPalmTurn(Source, Mesh, *Retargeter, Ffx->GetPalmBones(), Arm, OutError) : FQuat::Identity;
+    if (!PalmTurn) return NullOpt;
 
     FFFXPalmFit Fit;
     Fit.Ffx = *Ffx;
     Fit.MeshPalm = *MeshPalm;
+    Fit.PalmTurn = *PalmTurn;
     return Fit;
 }
 
-FTransform FFFXPalmFit::Fit(const FFFXPalm& FfxPalm, double MeshScale, const FVector& Shaft) const
+FTransform FFFXPalmFit::Fit(const FFFXPalm& FfxPalm, double MeshScale, const FVector& Shaft, double ArmRatio) const
 {
     FFFXPalm Mesh = MeshPalm;
     Mesh.Index *= MeshScale;
     Mesh.Outer *= MeshScale;
 
-    const FVector FromShaft = FfxPalm.Knuckles() - (FfxPalm.Knuckles() | Shaft) * Shaft;
-    const FVector Knuckles  = FfxPalm.Knuckles() + FromShaft * (Mesh.Length() / FfxPalm.Length() - 1.0);
+    const FVector AlongShaft = (FfxPalm.Knuckles() | Shaft) * Shaft;
+    const FVector FromShaft  = FfxPalm.Knuckles() - AlongShaft;
+    const FVector Knuckles   = AlongShaft * ArmRatio + FromShaft * (Mesh.Length() / FfxPalm.Length());
 
-    const FQuat Turn = FfxPalm.Facing() * Mesh.Facing().Inverse();
+    const FQuat Turn = FfxPalm.Facing() * PalmTurn * Mesh.Facing().Inverse();
     return FTransform(Turn, Knuckles - Turn.RotateVector(Mesh.Knuckles()));
 }

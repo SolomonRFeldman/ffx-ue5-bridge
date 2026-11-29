@@ -8,9 +8,8 @@ class UFFXActorPlacementComponent;
 class UFFXRealizedMeshComponent;
 
 // FFX's own weapon, realized, for a party member a stand-in replaces where no stand-in replaces the weapon.
-// FFXEffectiveReplacements spawns it; it is no stand-in Blueprint. Its origin is its grip, which sits on the holder's
-// FFX_WeaponHand, with its mesh where FFX's palm holds the weapon (UFFXFfxWeaponGrips). Anywhere else its origin is
-// FFX's anchor, as FFX attaches its weapons.
+// FFXEffectiveReplacements spawns it; it is no stand-in Blueprint. Its origin is FFX's anchor. Held on a party member's
+// FFX_WeaponHand, it turns to the standard grip's axes (FFXPartyHolds), so it lies in the hand as a stand-in weapon does.
 UCLASS(NotBlueprintable)
 class FFXBRIDGE_API AFFXRealizedWeapon : public AActor
 {

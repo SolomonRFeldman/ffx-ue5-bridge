@@ -3,18 +3,26 @@
 #include "CoreMinimal.h"
 #include "ActorReplacement/FFXPalmFit.h"
 #include "ActorReplacement/FFXFfxHold.h"
+#include "ActorReplacement/FFXPointSockets.h"
 #include "CharacterAnimation/Grip/FFXGripTargets.h"
 
 class AActor;
 class UFFXActorHub;
-class UFFXFfxWeaponGrips;
+class UAnimInstance;
+class UFFXActorPlacementComponent;
+class UIKRetargeter;
 class USkeletalMeshComponent;
+struct FFFXPartyHold;
 
-// Bot: Works out, each frame on the game thread, how a mesh's hands take the weapon FFX puts in its character's weapon
-// hand (FFFXGripTargets): the weapon hand turned so the weapon keeps FFX's angle, and the off hand where FFX's is on
-// FFX's weapon, or on the weapon's FFX_OffHandGrip socket. Both come from the FFX pose the holder shows
-// (FFFXFfxHold). The weapon hand fades in while the mesh holds the weapon, the off hand within GripDistance of it
-// and out by ReleaseDistance, at BlendRate.
+// Bot: Works out, each frame on the game thread, how a mesh's hands take the weapon FFX puts in its party member's weapon
+// hand (FFFXGripTargets). The weapon hand's FFX_WeaponHand is the standard grip (FFXGripStandard) on the mesh's palm, and
+// FFX's hold is measured from the spot on FFX's palm that the FFX Pose node's retargeter carries onto it: the weapon sits
+// off FFX_WeaponHand as FFX's sits off that spot, its slide along the shaft sized from FFX's arm to the mesh's and its
+// distance across it from FFX's hand to the mesh's, so it carries FFX's twirls, spins and slides, turned exactly as FFX's
+// and in the fist as FFX's, on the hand where the retargeter puts it. The off hand goes where FFX's is on
+// FFX's weapon, turned as the retargeter turns it and its spacing along the shaft sized to the mesh's arm, or on the
+// weapon's FFX_OffHandGrip socket; off a socket it may slide along the shaft, on the weapon and clear of the weapon hand,
+// so the arm keeps its retargeted bend. It fades in at BlendRate within GripDistance of the weapon and out by ReleaseDistance.
 class FFFXHandsOnWeapon
 {
 public:
@@ -22,7 +30,7 @@ public:
     static constexpr float ReleaseDistance = 20.0f;
     static constexpr float BlendRate       = 8.0f;
 
-    const FFFXGripTargets& Update(USkeletalMeshComponent& Mesh, float DeltaSeconds);
+    const FFFXGripTargets& Update(const UAnimInstance& AnimInstance, USkeletalMeshComponent& Mesh, float DeltaSeconds);
 
 private:
     struct FHeld
@@ -31,25 +39,38 @@ private:
         FFFXActorHandle Holder;
         FFFXActorPlacementState HolderPlacement;
         FFFXActorPlacementState WeaponPlacement;
+        const FFFXPartyHold* Hold = nullptr;
         AActor* Weapon = nullptr;
-        FTransform FfxGrip;
+        UFFXActorPlacementComponent* WeaponPlacer = nullptr;
+        FFFXPointSocket HandPoint;
     };
 
-    // Bot: False while FFX puts no weapon in the character's weapon hand that this mesh holds.
-    bool FindHeld(USkeletalMeshComponent& Mesh, FHeld& Out) const;
-    void Hold(USkeletalMeshComponent& Mesh, const FHeld& Held, float DeltaSeconds);
+    // Bot: One of the mesh's hands fitted to FFX's, kept while the mesh, FFX's holder and the retargeter stay the same.
+    struct FHandFit
+    {
+        TOptional<FFFXPalmFit> Fit;
+        TWeakObjectPtr<const USkeletalMesh> Mesh;
+        TWeakObjectPtr<const UIKRetargeter> Retargeter;
+        uint16 Model = 0;
+        FString LastFailure;
+    };
+
+    // Bot: False while FFX puts no weapon in the party member's weapon hand that this mesh holds there.
+    bool FindHeld(USkeletalMeshComponent& Mesh, FHeld& Out);
+    void Hold(const UAnimInstance& AnimInstance, USkeletalMeshComponent& Mesh, const FHeld& Held, float DeltaSeconds);
     void Release(float DeltaSeconds);
-    // Bot: The mesh's off hand fitted to FFX's; null, logged once, when it doesn't fit.
-    const FFFXPalmFit* PrepareOffHand(const FHeld& Held, const USkeletalMeshComponent& Mesh);
+    void LetGoOfPlacer();
+    // Bot: The mesh's Arm hand fitted to FFX's; null, logged once, when it doesn't fit.
+    const FFFXPalmFit* PrepareHand(FHandFit& Hand, const FHeld& Held, const UAnimInstance& AnimInstance, const USkeletalMeshComponent& Mesh,
+                                   const FFXGripBones::FArm& Arm);
     void MeasureShape(const AActor& Weapon, const FTransform& AttachPoint);
 
     FFFXFfxHold FfxHold;
     FFFXGripTargets Targets;
-
-    TOptional<FFFXPalmFit> OffHand;
-    TWeakObjectPtr<const USkeletalMesh> OffHandMesh;
-    uint16 OffHandModel = 0;
-    FString LastOffHandFailure;
+    FHandFit WeaponHand;
+    FHandFit OffHand;
+    TWeakObjectPtr<UFFXActorPlacementComponent> HeldPlacer;
+    TSet<uint16> ReportedHolders;
 
     // Bot: The weapon's bounds in its attach point's space, and its longest side through it.
     FBox Bounds;

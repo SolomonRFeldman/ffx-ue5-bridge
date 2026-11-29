@@ -13,15 +13,14 @@
 
 void FFFXAnimNode_WeaponGrip::InitializeBoneReferences(const FBoneContainer& RequiredBones)
 {
-    const FFXGripBones::FArm& Weapon = FFXGripBones::WeaponArm();
-    const FFXGripBones::FArm& Off    = FFXGripBones::OffArm();
-    WeaponHand  = FBoneReference(Weapon.Hand);
-    OffUpperArm = FBoneReference(Off.UpperArm);
-    OffLowerArm = FBoneReference(Off.LowerArm);
-    OffHand     = FBoneReference(Off.Hand);
+    const FFXGripBones::FArm& Off = FFXGripBones::OffArm();
+    WeaponHand   = FBoneReference(FFXGripBones::WeaponArm().Hand);
+    OffArm.Upper = FBoneReference(Off.UpperArm);
+    OffArm.Lower = FBoneReference(Off.LowerArm);
+    OffArm.Hand  = FBoneReference(Off.Hand);
 
     TArray<FString> Missing;
-    for (FBoneReference* Bone : { &WeaponHand, &OffUpperArm, &OffLowerArm, &OffHand })
+    for (FBoneReference* Bone : { &WeaponHand, &OffArm.Upper, &OffArm.Lower, &OffArm.Hand })
     {
         Bone->Initialize(RequiredBones);
         if (RequiredBones.GetReferenceSkeleton().FindBoneIndex(Bone->BoneName) == INDEX_NONE) Missing.Add(Bone->BoneName.ToString());
@@ -50,55 +49,89 @@ void FFFXAnimNode_WeaponGrip::PreUpdate(const UAnimInstance* InAnimInstance)
 {
     USkeletalMeshComponent* Mesh = InAnimInstance->GetSkelMeshComponent();
     const UWorld* World = Mesh ? Mesh->GetWorld() : nullptr;
-    if (Grip && World) Targets = Grip->Update(*Mesh, World->GetDeltaSeconds());
+    if (Grip && World) Targets = Grip->Update(*InAnimInstance, *Mesh, World->GetDeltaSeconds());
 }
 
 bool FFFXAnimNode_WeaponGrip::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-    return (Targets.WeaponHandAlpha > 0.0f || Targets.OffHandAlpha > 0.0f)
-        && WeaponHand.IsValidToEvaluate(RequiredBones) && OffUpperArm.IsValidToEvaluate(RequiredBones)
-        && OffLowerArm.IsValidToEvaluate(RequiredBones) && OffHand.IsValidToEvaluate(RequiredBones);
+    if (Targets.OffHandAlpha <= 0.0f) return false;
+    for (const FBoneReference* Bone : { &WeaponHand, &OffArm.Upper, &OffArm.Lower, &OffArm.Hand })
+    {
+        if (!Bone->IsValidToEvaluate(RequiredBones)) return false;
+    }
+    return true;
 }
 
 void FFFXAnimNode_WeaponGrip::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
 {
     const FBoneContainer& Bones = Output.Pose.GetPose().GetBoneContainer();
-    const FCompactPoseBoneIndex Weapon = WeaponHand.GetCompactPoseIndex(Bones);
-    const FCompactPoseBoneIndex Upper  = OffUpperArm.GetCompactPoseIndex(Bones);
-    const FCompactPoseBoneIndex Lower  = OffLowerArm.GetCompactPoseIndex(Bones);
-    const FCompactPoseBoneIndex Hand   = OffHand.GetCompactPoseIndex(Bones);
+    const FTransform Holding = Output.Pose.GetComponentSpaceTransform(WeaponHand.GetCompactPoseIndex(Bones));
+    const FVector    Shaft   = Holding.GetRotation().RotateVector(Targets.ShaftInWeaponHand).GetSafeNormal();
 
-    FTransform Holding = Output.Pose.GetComponentSpaceTransform(Weapon);
-    Holding.SetRotation(FQuat::Slerp(Holding.GetRotation(), Targets.WeaponHandRotation.Quaternion(), Targets.WeaponHandAlpha).GetNormalized());
-    OutBoneTransforms.Add(FBoneTransform(Weapon, Holding));
+    const FVector Shoulder  = Output.Pose.GetComponentSpaceTransform(OffArm.Upper.GetCompactPoseIndex(Bones)).GetLocation();
+    const FVector Elbow     = Output.Pose.GetComponentSpaceTransform(OffArm.Lower.GetCompactPoseIndex(Bones)).GetLocation();
+    const FVector Wrist     = Output.Pose.GetComponentSpaceTransform(OffArm.Hand.GetCompactPoseIndex(Bones)).GetLocation();
+    const double ArmLength  = FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Wrist);
 
-    if (Targets.OffHandAlpha > 0.0f)
-    {
-        const FTransform Reach = Targets.OffHandInWeaponHand * Holding;
-        const FVector    Shaft = Holding.GetRotation().RotateVector(Targets.ShaftInWeaponHand).GetSafeNormal();
-
-        const FTransform UpperBefore = Output.Pose.GetComponentSpaceTransform(Upper);
-        const FTransform LowerBefore = Output.Pose.GetComponentSpaceTransform(Lower);
-        const FTransform HandBefore  = Output.Pose.GetComponentSpaceTransform(Hand);
-        FTransform UpperPose = UpperBefore, LowerPose = LowerBefore, HandPose = HandBefore;
-
-        const double ArmLength = FVector::Dist(UpperPose.GetLocation(), LowerPose.GetLocation()) + FVector::Dist(LowerPose.GetLocation(), HandPose.GetLocation());
-        const FVector Spot = WithinReach(Reach.GetLocation(), Shaft, UpperPose.GetLocation(), ArmLength);
-        AnimationCore::SolveTwoBoneIK(UpperPose, LowerPose, HandPose, LowerPose.GetLocation(), Spot, false, 1.0, 1.0);
-        HandPose.SetRotation(Reach.GetRotation());
-
-        const auto Blend = [this](const FTransform& Before, const FTransform& After)
-        {
-            FTransform Blended;
-            Blended.Blend(Before, After, Targets.OffHandAlpha);
-            return Blended;
-        };
-        OutBoneTransforms.Add(FBoneTransform(Upper, Blend(UpperBefore, UpperPose)));
-        OutBoneTransforms.Add(FBoneTransform(Lower, Blend(LowerBefore, LowerPose)));
-        OutBoneTransforms.Add(FBoneTransform(Hand, Blend(HandBefore, HandPose)));
-    }
-
+    FTransform OffHand = Targets.OffHandInWeaponHand * Holding;
+    const double Slide = FMath::Clamp(KeepingBend(OffHand.GetLocation(), Shaft, Shoulder, Wrist), Targets.OffHandSlideBack, Targets.OffHandSlideAhead);
+    OffHand.AddToTranslation(Shaft * Slide);
+    const FVector Spot      = Softened(WithinReach(OffHand.GetLocation(), Shaft, Shoulder, ArmLength), Shoulder, ArmLength);
+    Reach(Output, OffArm, Spot, OffHand.GetRotation(), Targets.OffHandAlpha, OutBoneTransforms);
     OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
+void FFFXAnimNode_WeaponGrip::Reach(FComponentSpacePoseContext& Output, const FArmBones& Arm, const FVector& Spot, const FQuat& Rotation, float Alpha,
+                                    TArray<FBoneTransform>& OutBoneTransforms)
+{
+    const FBoneContainer& Bones = Output.Pose.GetPose().GetBoneContainer();
+    const FCompactPoseBoneIndex Upper = Arm.Upper.GetCompactPoseIndex(Bones);
+    const FCompactPoseBoneIndex Lower = Arm.Lower.GetCompactPoseIndex(Bones);
+    const FCompactPoseBoneIndex Hand  = Arm.Hand.GetCompactPoseIndex(Bones);
+
+    const FTransform UpperBefore = Output.Pose.GetComponentSpaceTransform(Upper);
+    const FTransform LowerBefore = Output.Pose.GetComponentSpaceTransform(Lower);
+    const FTransform HandBefore  = Output.Pose.GetComponentSpaceTransform(Hand);
+    FTransform UpperPose = UpperBefore, LowerPose = LowerBefore, HandPose = HandBefore;
+
+    AnimationCore::SolveTwoBoneIK(UpperPose, LowerPose, HandPose, LowerPose.GetLocation(), Spot, false, 1.0, 1.0);
+    HandPose.SetRotation(Rotation);
+
+    const auto Blend = [Alpha](const FTransform& Before, const FTransform& After)
+    {
+        FTransform Blended;
+        Blended.Blend(Before, After, Alpha);
+        return Blended;
+    };
+    OutBoneTransforms.Add(FBoneTransform(Upper, Blend(UpperBefore, UpperPose)));
+    OutBoneTransforms.Add(FBoneTransform(Lower, Blend(LowerBefore, LowerPose)));
+    OutBoneTransforms.Add(FBoneTransform(Hand, Blend(HandBefore, HandPose)));
+}
+
+FVector FFFXAnimNode_WeaponGrip::Softened(const FVector& Spot, const FVector& Shoulder, double ArmLength)
+{
+    const double SoftStart = SoftReachStart * ArmLength;
+    const double ToSpot    = FVector::Dist(Shoulder, Spot);
+    if (ToSpot <= SoftStart) return Spot;
+
+    // Bot: Soft IK: the reach past SoftStart closes on full extension exponentially, never arriving.
+    const double Easing = ArmLength - SoftStart;
+    const double Eased  = SoftStart + Easing * (1.0 - FMath::Exp(-(ToSpot - SoftStart) / Easing));
+    return Shoulder + (Spot - Shoulder) / ToSpot * Eased;
+}
+
+double FFFXAnimNode_WeaponGrip::KeepingBend(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, const FVector& Wrist)
+{
+    // Bot: A two-bone arm's bend follows from its reach alone, so of the shaft's points as far from the shoulder as the
+    // retargeted wrist, the one nearer that wrist; the shaft's point nearest the shoulder when the shaft passes beyond.
+    const FVector FromShoulder = Spot - Shoulder;
+    const double Nearest  = -(FromShoulder | Shaft);
+    const double Spare    = Nearest * Nearest - (FromShoulder.SizeSquared() - FVector::DistSquared(Wrist, Shoulder));
+    if (Spare < 0.0) return Nearest;
+
+    const double TowardWrist = (Wrist - Spot) | Shaft;
+    const double Back = Nearest - FMath::Sqrt(Spare), Ahead = Nearest + FMath::Sqrt(Spare);
+    return FMath::Abs(Back - TowardWrist) < FMath::Abs(Ahead - TowardWrist) ? Back : Ahead;
 }
 
 FVector FFFXAnimNode_WeaponGrip::WithinReach(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, double Reach)

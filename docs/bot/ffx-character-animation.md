@@ -392,29 +392,46 @@ above; the holder poses its hands:
 - `FFFXAnimNode_WeaponGrip` (FFX Weapon Grip) in the holder's Animation Blueprint, after FFX Pose, with no wiring.
   Before each anim update, on the game thread, its `FFFXHandsOnWeapon` finds the weapon itself: the FFX actor FFX attaches
   to its character's weapon hand (`UFFXActorHub::GetAttachedActors`), and that weapon's stand-in attached to this mesh.
-  It works out `hand_r`'s rotation that gives the weapon FFX's angle, and where the left hand goes and the shaft it
-  slides along (`FFFXPalmFit` on FFX's left palm, or the weapon's `FFX_OffHandGrip`). Both are taken on FFX's joint
-  (`FFFXFfxHold`) every UE5 frame, from the same interpolated, crossfaded clip pose the holder shows, never from the
-  weapon's placement, which only moves with FFX's ticks. It then turns `hand_r` and reaches the left arm by two-bone
-  IK. It works on Epic's standard skeleton only (MetaHumans, the UE5 mannequins; names in `FFXGripBones`), and logs
-  once on a skeleton without those bones. It is optional: without it the weapon still rides its socket, but the wrist
-  keeps the retargeted pose rather than FFX's angle, and the left hand stays off the weapon.
+  It reads FFX's hold on FFX's joint (`FFFXFfxHold`) every UE5 frame, from the same interpolated, crossfaded clip pose
+  the holder shows, never from the weapon's placement, which only moves with FFX's ticks. It works on Epic's standard
+  skeleton only (MetaHumans, the UE5 mannequins; names in `FFXGripBones`), and logs once on a skeleton without those
+  bones. It reads FFX's arms through the FFX Pose node's Source Skeleton and Retargeter, so that node must use the
+  humanoid profile, whose `ffx_` arm joints it looks up; on another profile it logs an error and leaves the hands be.
+  Without the grip node the weapon's origin sits fixed on `FFX_WeaponHand` at the standard grip's axes. A fist weapon then
+  rests where it should but loses FFX's in-hand motion; a weapon FFX holds off the standard grip loses that offset too
+  (Wakka's ball sits centred in the hand instead of resting on the palm); and the left hand stays off the weapon.
 
-Attach points and weapon-hand sockets share one orientation (`FFXGripStandard`): a weapon lies in the hand as Tidus's
-sword does in that placed grip. On FFX's side the same grip sits on FFX's palm, and FFX's clips move the weapon against
-it: a joint between hand and anchor turns (Tidus up to 21°, Auron 81°, Wakka's ball 120° and 25 cm; Yuna's staff stays
-rigid). `UFFXFfxWeaponGrips` learns where that grip lies in each FFX weapon model's space the first time FFX's palm
-holds it, from the holder's battle idle (frame 0 of clip 0 in its battle bank `m{model}_g1`, the idle FFX starts each
-battle on) rather than whatever clip plays then, and keeps it, so the weapon sits still in the hand; FFX's rocking is given up. The grip is turned to the
-nearest square turn, and placed so the weapon's origin, FFX's anchor, sits in the hand where FFX's palm puts it (Wakka's
-ball, whose origin is its centre, so rests on the palm). The grip node reads the grip for FFX's palm angle, so a weapon
-with an authored `FFX_AttachPoint` stays put in the hand as FFX's wrist turns. A realized weapon (`AFFXRealizedWeapon`) has its grip as
-its origin and its mesh at the learned hold. Only authors who use FFX Weapon Grip need to follow the standard.
+The hold follows the FFX Pose node's retargeter. The standard grip (`FFXGripStandard`, a weapon lying in the hand as
+Tidus's sword does in the grip placed on BP_Tidus) on the mesh's palm is `FFX_WeaponHand`; on FFX it is the spot on FFX's
+palm that the retargeter carries onto it. The retargeter's FK arm chains copy each hand's turn away from its retarget
+pose, so FFX's palm and the mesh's keep one fixed turn in every frame (12.7-17.5 degrees for the party, within about 1
+degree); `FFFXPalmFit` reads it off the retargeter's source and target retarget poses. For the four fist holders the
+spot is instead where FFX's weapon origin rests on FFX's palm (`FFFXPartyHold::FistOnFfxPalm`): measured from the dump,
+every in-hand frame keeps it there to a hundredth of a palm except slides and throws, so the weapon's origin lands on
+`FFX_WeaponHand`. Each frame the weapon sits off
+`FFX_WeaponHand` as FFX's sits off that spot (`UFFXActorPlacementComponent::SetHeldOffset`): its slide along the shaft
+sized from FFX's arm (`ffx_upperarm` to `ffx_hand`, the retargeter's Arm chain) to the mesh's as posed, its distance
+across the shaft from FFX's palm to the mesh's within one palm of the grip (so the shaft sits in the mesh's fist as in
+FFX's; Kimahri's hands are 2.4 times Rosa's against 1.3 times for his arms) and by arm beyond. It turns exactly as FFX's
+and carries FFX's rocks, Auron's spins, Kimahri's slides along the lance and Tidus's victory twirl. The weapon arm stays as
+the retargeter puts it: on its hand the weapon lands within a few centimetres and a degree of FFX's at the mesh's size.
+Then:
 
-Worn weapons, such as Lulu's doll, are held the same way in FFX: its joint stays rigid to her hand (her forearm turns
-17° against it in a cast). It only looks arm-borne because its anchor sits 13.5 cm off the wrist, on top of the
-forearm. A stand-in author places `FFX_WeaponHand` where the weapon should sit (on `lowerarm_r`, say) and leaves FFX
-Weapon Grip out of that character's Animation Blueprint. There is no worn-or-held flag.
+- Rikku's worn claws are skipped; they follow the bone their stand-in wears them on;
+- the left arm reaches the weapon by two-bone IK while FFX's left hand is on it (`FFFXPalmFit` on FFX's left palm,
+  turned by the left hands' retargeter turn, its place along the shaft sized by arm length, or the weapon's
+  `FFX_OffHandGrip`). Off a socket it first slides along the shaft to the point as far from the shoulder as the
+  retargeted hand, so the elbow keeps the retargeter's (FFX's) bend: a two-bone arm's bend follows from its reach alone.
+  The slide stays on the weapon, half a palm in from its ends, and a palm clear of the weapon hand's grip on its own side
+  of it (Kimahri's left elbow went from 32° against FFX's 59° to 58° against 58°). Out of reach it slides to the nearest
+  spot in reach. Past 90% of the arm's length the reach eases
+  toward full extension (soft IK), as a plain two-bone solve snaps a nearly straight arm fully straight for a few
+  centimetres more.
+
+`FFXPartyHolds` keeps each party member's hold style and the axes FFX builds that member's weapon models on (every model
+of one member shares them), so nothing waits on a clip bank. A stand-in weapon's `FFX_AttachPoint` goes where FFX's
+weapon has its origin, with the standard's axes: the middle of a sword's or staff's grip, the centre of Wakka's ball, the
+middle of Lulu's doll. A realized weapon (`AFFXRealizedWeapon`) keeps FFX's origin and turns its mesh to those axes.
 
 ### Skeleton profiles
 

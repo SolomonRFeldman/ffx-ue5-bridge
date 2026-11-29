@@ -26,6 +26,9 @@ struct FFXBRIDGE_API FFFXAnimNode_Pose : public FAnimNode_Base
 
     FFFXAnimNode_Pose();
 
+    // Bot: The first FFX Pose node of AnimInstance's Animation Blueprint, or null.
+    static const FFFXAnimNode_Pose* FindIn(const UAnimInstance& AnimInstance);
+
     virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override;
     virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override;
     virtual void Evaluate_AnyThread(FPoseContext& Output) override;

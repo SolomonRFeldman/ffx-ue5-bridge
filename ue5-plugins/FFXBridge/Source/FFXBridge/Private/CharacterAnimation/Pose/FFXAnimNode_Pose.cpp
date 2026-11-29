@@ -4,6 +4,7 @@
 #include "ActorReplacement/FFXCharacterSource.h"
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXRetargetSourceCheck.h"
+#include "Animation/AnimClassInterface.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "CharacterAnimation/Pose/FFXActorPoseSource.h"
@@ -17,6 +18,17 @@
 FFFXAnimNode_Pose::FFFXAnimNode_Pose()
     : SourceSkeleton(UFFXVanillaSkeletonProfile::StaticClass())
 {
+}
+
+const FFFXAnimNode_Pose* FFFXAnimNode_Pose::FindIn(const UAnimInstance& AnimInstance)
+{
+    const IAnimClassInterface* AnimClass = IAnimClassInterface::GetFromClass(AnimInstance.GetClass());
+    if (!AnimClass) return nullptr;
+    for (const FStructProperty* Property : AnimClass->GetAnimNodeProperties())
+    {
+        if (Property->Struct->IsChildOf(StaticStruct())) return Property->ContainerPtrToValuePtr<FFFXAnimNode_Pose>(&AnimInstance);
+    }
+    return nullptr;
 }
 
 void FFFXAnimNode_Pose::Initialize_AnyThread(const FAnimationInitializeContext& Context)
