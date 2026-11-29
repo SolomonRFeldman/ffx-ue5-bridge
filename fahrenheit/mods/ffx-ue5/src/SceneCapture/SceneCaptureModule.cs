@@ -26,7 +26,6 @@ public sealed unsafe class SceneCaptureModule : FhModule
         _suppression.Open(_logger);
 
         RenderingEvents.DrawIndexed.Subscribe(on_draw_indexed);
-        RenderingEvents.Draw.Subscribe(on_draw);
         RenderingEvents.VertexShaderCreated.Subscribe(on_vertex_shader_created);
         RenderingEvents.PixelShaderCreated.Subscribe(on_pixel_shader_created);
         RenderingEvents.TextureCreated.Subscribe(on_texture_created);
@@ -54,11 +53,6 @@ public sealed unsafe class SceneCaptureModule : FhModule
     private void on_platform_bound(PlatformBoundEventArgs e)
     {
         _capture.OnPlatformBound(this, e);
-    }
-
-    private void on_draw(DrawEventArgs e)
-    {
-        _capture.OnDraw(e.BoundPixelShader);
     }
 
     private void on_draw_indexed(DrawIndexedEventArgs e)

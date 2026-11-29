@@ -12,29 +12,28 @@ internal enum DrawKind { Indexed, NonIndexed }
 // A draw the game just issued, in the form needed to issue it a second time.
 internal readonly record struct MirroredDraw(DrawKind Kind, uint Count, uint Start, int BaseVertex);
 
-// Re-issues a qualifying UI draw call into a UiMirrorRenderTarget instead of the real backbuffer, so
-// UE5 displays the game's own real pixel output without reimplementing any shader.
+// Re-issues each draw of a mirrored frame layer into that layer's own UiMirrorRenderTarget instead of the real
+// backbuffer, so UE5 displays the game's own real pixel output without reimplementing any shader.
 internal sealed unsafe class UiMirrorRenderer
 {
-    private const string UnderFadeSharedName = "FFX_UE5_UIMirrorUnderFade";
-    private const string OverFadeSharedName  = "FFX_UE5_UIMirrorOverFade";
+    private const string LayerSharedNameBase = "FFX_UE5_FrameLayer";
 
     private readonly FhLogger _logger;
-    private readonly UiDrawFilter _filter;
-    private readonly UiMirrorRenderTarget _underFadeTarget;
-    private readonly UiMirrorRenderTarget _overFadeTarget;
+    private readonly FrameLayerTrack _layers;
+    private readonly UiMirrorRenderTarget[] _targets = new UiMirrorRenderTarget[FrameLayerTrack.TextureCount];
     private readonly UiLayerBlendStateCache _blendStates;
 
     private bool _isDrawing;
     private ulong _errorCount;
 
-    public UiMirrorRenderer(FhLogger logger, UiDrawFilter filter)
+    public UiMirrorRenderer(FhLogger logger, FrameLayerTrack layers)
     {
-        _logger          = logger;
-        _filter          = filter;
-        _underFadeTarget = new UiMirrorRenderTarget(logger, UnderFadeSharedName);
-        _overFadeTarget  = new UiMirrorRenderTarget(logger, OverFadeSharedName);
-        _blendStates     = new UiLayerBlendStateCache(logger);
+        _logger      = logger;
+        _layers      = layers;
+        _blendStates = new UiLayerBlendStateCache(logger);
+
+        for (int texture = 0; texture < _targets.Length; texture++)
+            _targets[texture] = new UiMirrorRenderTarget(logger, $"{LayerSharedNameBase}{texture}_");
     }
 
     public void OnDrawIndexed(DrawIndexedEventArgs e) =>
@@ -52,14 +51,13 @@ internal sealed unsafe class UiMirrorRenderer
         if (_isDrawing) return;
 
         var deviceContext = (ID3D11DeviceContext*)context;
-        if (!_filter.ShouldMirror(deviceContext, pixelShader)) return;
-
-        UiMirrorRenderTarget target = _filter.OverFade ? _overFadeTarget : _underFadeTarget;
+        int texture = _layers.OnDraw(deviceContext, pixelShader);
+        if (texture == FrameLayerTrack.NoTexture) return;
 
         _isDrawing = true;
         try
         {
-            MirrorDraw(deviceContext, target, draw);
+            MirrorDraw(deviceContext, _targets[texture], draw);
         }
         catch (Exception ex)
         {
@@ -72,9 +70,14 @@ internal sealed unsafe class UiMirrorRenderer
         }
     }
 
-    // Bot: Both at the first UI draw, so UE5 has the over-fade ring open before FFX first draws over a fade.
+    // Bot: All at the first mirrored draw, so UE5 has every layer's ring open before FFX first stacks that many.
     private bool EnsureTargetsCreated(ID3D11DeviceContext* deviceContext)
-        => _underFadeTarget.EnsureCreated(deviceContext) && _overFadeTarget.EnsureCreated(deviceContext);
+    {
+        foreach (UiMirrorRenderTarget target in _targets)
+            if (!target.EnsureCreated(deviceContext)) return false;
+
+        return true;
+    }
 
     // Reissues the draw with the game's colour blending intact; only alpha is varied.
     private void MirrorDraw(ID3D11DeviceContext* deviceContext, UiMirrorRenderTarget target, in MirroredDraw draw)

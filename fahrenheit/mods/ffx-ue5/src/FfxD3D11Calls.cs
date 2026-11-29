@@ -291,6 +291,15 @@ internal static unsafe class FfxD3D11Calls
         => new(new FhCallLocation(((ComObject*)ptr_device)->lpVtbl[20]));
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_D3D11_ID3D11Device_CreateDepthStencilState(
+        ID3D11Device*             pDevice,
+        D3D11_DEPTH_STENCIL_DESC* pDepthStencilDesc,
+        nint*                     ppDepthStencilState);
+    public static FhCallHandle<d_D3D11_ID3D11Device_CreateDepthStencilState> D3D11_ID3D11Device_CreateDepthStencilState
+        (ID3D11Device* ptr_device)
+        => new(new FhCallLocation(((ComObject*)ptr_device)->lpVtbl[21]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate void d_D3D11_ID3D11DeviceContext_GetDevice(
         ID3D11DeviceContext* pDeviceContext,
         ID3D11Device**       ppDevice);
@@ -704,4 +713,10 @@ internal static unsafe class FfxD3D11Calls
     public static FhCallHandle<d_DXGI_IDXGISwapChain_Present> DXGI_IDXGISwapChain_Present
         (nint ptr_swapchain)
         => new(new FhCallLocation(((ComObject*)ptr_swapchain)->lpVtbl[8]));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    public delegate HRESULT d_DXGI_IDXGISwapChain_GetDesc(nint pSwapChain, void* pDesc);
+    public static FhCallHandle<d_DXGI_IDXGISwapChain_GetDesc> DXGI_IDXGISwapChain_GetDesc
+        (nint ptr_swapchain)
+        => new(new FhCallLocation(((ComObject*)ptr_swapchain)->lpVtbl[12]));
 }

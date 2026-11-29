@@ -71,7 +71,7 @@ internal sealed unsafe class UiMirrorRenderTarget : IMirrorFrameLayer
         _clearedSlot = slot;
     }
 
-    public void Finish(ID3D11DeviceContext* deviceContext, int slot)
+    public void Finish(ID3D11DeviceContext* deviceContext, int slot, uint frameId)
     {
         ClearOnce(deviceContext, slot);
         _clearedSlot = NoSlot;

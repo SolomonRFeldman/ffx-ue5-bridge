@@ -56,18 +56,19 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         }
     }
 
-    public void ClearOnce(ID3D11DeviceContext* deviceContext, int slot)
+    // Bot: From the game's own clear colour, which the scene's blended edges fade into.
+    public void ClearOnce(ID3D11DeviceContext* deviceContext, int slot, ClearColour colour)
     {
         if (_drawnSlot == slot || !IsCreated) return;
 
-        _ring.ClearColour(deviceContext, slot);
+        _ring.ClearColour(deviceContext, slot, colour);
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
             .fnptr!(deviceContext, _depthStencilView, ClearDepthOnly, FarDepth, 0);
 
         _drawnSlot = slot;
     }
 
-    public void Finish(ID3D11DeviceContext* deviceContext, int slot)
+    public void Finish(ID3D11DeviceContext* deviceContext, int slot, uint frameId)
     {
         if (!IsCreated) return;
 
@@ -77,7 +78,7 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         }
         else
         {
-            _ring.ClearColour(deviceContext, slot);
+            _ring.ClearColour(deviceContext, slot, ClearColour.Transparent);
             _ring.ClearDepth(deviceContext, slot);
         }
         _drawnSlot = NoSlot;

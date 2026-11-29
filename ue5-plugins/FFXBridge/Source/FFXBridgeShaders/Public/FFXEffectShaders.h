@@ -24,8 +24,9 @@ BEGIN_SHADER_PARAMETER_STRUCT(FFFXEffectParameters, FFXBRIDGESHADERS_API)
     SHADER_PARAMETER(FVector4f, FFXTargetRectMinAndInvSize)
     SHADER_PARAMETER_TEXTURE(Texture2D, FFXEffectTexture)
     SHADER_PARAMETER_SAMPLER(SamplerState, FFXEffectSampler)
-    SHADER_PARAMETER_RDG_TEXTURE(Texture2D, FFXPreviousFrame)
-    SHADER_PARAMETER(float, FFXSamplesPreviousFrame)
+    // Bot: UE5's copy of the frame FFX held that a frame-copy batch samples.
+    SHADER_PARAMETER_RDG_TEXTURE(Texture2D, FFXHeldFrame)
+    SHADER_PARAMETER(float, FFXSamplesHeldFrame)
     // Bot: The batch's own cb0 blocks: Clut's colBs, colSs, lv; SubtractTarget's UvScaleBias.
     SHADER_PARAMETER_ARRAY(FVector4f, FFXEffectConstants, [3])
     // Bot: The frame as it stood before any effect drew, for SubtractTarget's TargetTexture.

@@ -10,7 +10,7 @@ namespace FfxUe5;
 internal unsafe interface IMirrorFrameLayer
 {
     // Bot: Clears the slot if nothing drew into it this frame, so it never shows the frame a ring's turn ago.
-    void Finish(ID3D11DeviceContext* deviceContext, int slot);
+    void Finish(ID3D11DeviceContext* deviceContext, int slot, uint frameId);
 
     void Abandon();
 }
@@ -64,7 +64,7 @@ internal static unsafe class MirrorFrame
 
         foreach (IMirrorFrameLayer layer in _layers)
         {
-            if (end == MirrorFrameEnd.Published) layer.Finish(deviceContext, SlotOf(frameId));
+            if (end == MirrorFrameEnd.Published) layer.Finish(deviceContext, SlotOf(frameId), frameId);
             else layer.Abandon();
         }
 

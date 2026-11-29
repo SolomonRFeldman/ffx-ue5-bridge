@@ -31,7 +31,8 @@ namespace
             && Last.bScreenSpace         == Next.bScreenSpace
             && Last.bIgnoresDepth        == Next.bIgnoresDepth
             && Last.bFrozenFrame         == Next.bFrozenFrame
-            && Last.bFrameCopy           == Next.bFrameCopy
+            && Last.FrameCopySource      == Next.FrameCopySource
+            && Last.LayerRun             == Next.LayerRun
             && Last.Texture              == Next.Texture
             && Last.bSoftParticleEnabled == Next.bSoftParticleEnabled
             && Last.SoftParticleScale    == Next.SoftParticleScale
@@ -147,7 +148,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
     const FMatrix& InverseViewProjection = Camera.GetInverseViewProjection();
 
     const auto EmitCorner = [&Frame, &Data](
-        int32 Index, const FVector3f& Position, bool bFlipV, bool bFrameCopy)
+        int32 Index, const FVector3f& Position, bool bFlipV, bool bSamplesHeldFrame)
     {
         const FVector2f& Captured = Frame.UVs[Index];
         const FVector3f& Clip     = Frame.Positions[Index];
@@ -157,7 +158,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
         Vertex.Position = Position;
         Vertex.Uv       = bFlipV ? FVector2f(Captured.X, 1.0f - Captured.Y) : Captured;
         Vertex.Tint     = UnpackTint(Frame.Colors[Index]);
-        Vertex.FfxClip  = bFrameCopy ? FVector3f(Clip.X, Clip.Y, ClipW) : FVector3f::ZeroVector;
+        Vertex.FfxClip  = bSamplesHeldFrame ? FVector3f(Clip.X, Clip.Y, ClipW) : FVector3f::ZeroVector;
     };
 
     for (const FDrawRange& Draw : Frame.Draws)
@@ -193,9 +194,10 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
         Batch.SoftParticleScale    = Effect.SoftParticleScale;
         Batch.SoftParticleContrast = Effect.SoftParticleContrast;
         Batch.bFrozenFrame         = Effect.bFrozenFrame;
-        Batch.bFrameCopy           = Effect.bFrameCopy;
+        Batch.FrameCopySource      = Effect.FrameCopySource;
+        Batch.LayerRun             = Draw.LayerRun;
         FMemory::Memcpy(Batch.EffectConstants, Effect.EffectConstants, sizeof(Batch.EffectConstants));
-        Batch.Texture              = Effect.bFrozenFrame || Effect.bFrameCopy
+        Batch.Texture              = Effect.bFrozenFrame || Batch.SamplesHeldFrame()
                                    ? FTextureRHIRef()
                                    : ResolveBatchTexture(TextureCache, Draw.TextureId);
 
@@ -212,7 +214,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
             {
                 for (int32 Corner = 0; Corner < 3; ++Corner)
                 {
-                    EmitCorner(Base + Corner, Frame.Positions[Base + Corner], bFlipV, Effect.bFrameCopy);
+                    EmitCorner(Base + Corner, Frame.Positions[Base + Corner], bFlipV, Batch.SamplesHeldFrame());
                 }
                 continue;
             }
@@ -235,14 +237,19 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
                 const FVector World = Rotation.RotateVector(
                     FVector(Source.X * PositionScale, Source.Y * PositionScale, Source.Z * PositionScale));
 
-                EmitCorner(Base + Corner, static_cast<FVector3f>(World), bFlipV, Effect.bFrameCopy);
+                EmitCorner(Base + Corner, static_cast<FVector3f>(World), bFlipV, Batch.SamplesHeldFrame());
             }
         }
 
         Batch.VertexCount = Data.Vertices.Num() - Batch.FirstVertex;
         if (Batch.VertexCount >= 3)
         {
-            AppendBatch(Effect.bTransitionLayer ? Data.TransitionBatches : Data.Batches, Batch);
+            AppendBatch(
+                Effect.bTransitionLayer ? Data.TransitionBatches
+                : Effect.bDistortionLayer ? Data.DistortionBatches
+                : Effect.bTransparentLayer ? Data.TransparentPassBatches
+                : Data.Batches,
+                Batch);
         }
     }
 

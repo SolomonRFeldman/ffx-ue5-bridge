@@ -17,6 +17,9 @@ namespace
 {
     constexpr double kHeaderPollSeconds        = 0.003;
     constexpr uint32 kEffectFrameBytesPerTexel = 16;
+
+    // Bot: UE5 shows a frame at most a frame or two behind FFX's latest.
+    constexpr int32 kKeptFrames = 4;
 }
 
 const TCHAR* FFXEffectFrameStream::DefaultSharedName()
@@ -62,8 +65,8 @@ struct FFXEffectFrameStream::FImpl
     TFuture<void> ReaderThread;
 
     FCriticalSection FrameLock;
-    FFrame SharedFrame;
-    bool bSharedFrameValid = false;
+    TArray<FFrame> ParsedFrames;
+    std::atomic<uint32> NewestSeenFrameId{ 0 };
 
     void ReleaseAll()
     {
@@ -98,8 +101,8 @@ struct FFXEffectFrameStream::FImpl
         }
     }
 
-    // Bot: Row 0 texel 0 is [vertexCount, strideBytes, frameSerial, drawCount].
-    bool TryReadHeaderSerial(uint32& OutSerial, uint32& OutVertexCount)
+    // Bot: Row 0 texel 0 is [vertexCount, strideBytes, frameId, drawCount].
+    bool TryReadHeaderFrameId(uint32& OutFrameId, uint32& OutVertexCount)
     {
         void* Mapped = nullptr;
         const D3D12_RANGE ReadRange = { 0, sizeof(FLinearColor) };
@@ -109,7 +112,7 @@ struct FFXEffectFrameStream::FImpl
         }
 
         const FLinearColor* Header = static_cast<const FLinearColor*>(Mapped);
-        OutSerial      = static_cast<uint32>(Header->B);
+        OutFrameId     = static_cast<uint32>(Header->B);
         OutVertexCount = static_cast<uint32>(Header->R);
 
         const D3D12_RANGE WrittenRange = { 0, 0 };
@@ -148,14 +151,15 @@ struct FFXEffectFrameStream::FImpl
                 break;
             }
 
-            uint32 HeaderSerial = 0;
+            uint32 HeaderFrameId = 0;
             uint32 HeaderVertexCount = 0;
-            if (!TryReadHeaderSerial(HeaderSerial, HeaderVertexCount))
+            if (!TryReadHeaderFrameId(HeaderFrameId, HeaderVertexCount))
             {
                 InterruptibleSleep(0.05);
                 continue;
             }
-            if (HeaderSerial == Parser.LastFrameSerial())
+            NewestSeenFrameId.store(HeaderFrameId);
+            if (HeaderFrameId == Parser.LastFrameId())
             {
                 InterruptibleSleep(kHeaderPollSeconds);
                 continue;
@@ -176,8 +180,8 @@ struct FFXEffectFrameStream::FImpl
             if (ParseReadback())
             {
                 FScopeLock Lock(&FrameLock);
-                SharedFrame = MoveTemp(ParseFrame);
-                bSharedFrameValid = true;
+                if (ParsedFrames.Num() == kKeptFrames) ParsedFrames.RemoveAt(0);
+                ParsedFrames.Add(MoveTemp(ParseFrame));
             }
         }
     }
@@ -358,13 +362,13 @@ void FFXEffectFrameStream::Reset()
 #endif
 }
 
-bool FFXEffectFrameStream::Poll(FFrame& OutFrame)
+FFXEffectFrameStream::ETake FFXEffectFrameStream::TakeFrame(uint32 FrameId, FFrame& OutFrame)
 {
 #if PLATFORM_WINDOWS
     FImpl* State = Impl.Get();
     if (State->bConnectFailed.load())
     {
-        return false;
+        return ETake::Lost;
     }
 
     if (!State->bReaderStarted)
@@ -377,15 +381,20 @@ bool FFXEffectFrameStream::Poll(FFrame& OutFrame)
     }
 
     FScopeLock Lock(&State->FrameLock);
-    if (!State->bSharedFrameValid)
+    const int32 Index = State->ParsedFrames.IndexOfByPredicate([FrameId](const FFrame& Frame) { return Frame.FrameId == FrameId; });
+    if (Index == INDEX_NONE)
     {
-        return false;
+        // Bot: The reader parses each frame before reading the next one's header, so a later header seen means
+        // this frame is never coming; nor is any while the reader hasn't read a header yet.
+        const uint32 NewestSeen = State->NewestSeenFrameId.load();
+        const bool bPassed = NewestSeen == 0 || static_cast<int32>(NewestSeen - FrameId) > 0;
+        return bPassed ? ETake::Lost : ETake::Pending;
     }
 
-    OutFrame = MoveTemp(State->SharedFrame);
-    State->bSharedFrameValid = false;
-    return true;
+    OutFrame = MoveTemp(State->ParsedFrames[Index]);
+    State->ParsedFrames.RemoveAt(0, Index + 1);
+    return ETake::Taken;
 #else
-    return false;
+    return ETake::Lost;
 #endif
 }

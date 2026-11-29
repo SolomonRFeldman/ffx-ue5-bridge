@@ -1,19 +1,24 @@
 ﻿using Windows.Win32.Graphics.Direct3D11;
 
+using Fahrenheit;
+
 namespace FfxUe5;
 
 // Bot: Resolves the material identity of the draw currently bound on the pipeline - shader, texture,
 // material slot, state flags - into the record UE5 receives for it.
 internal sealed unsafe class SceneDrawRecordBuilder
 {
+    private readonly FhLogger _logger;
     private readonly PipelineStateShadow _pipeline;
     private readonly MainShaderResolver _mainResolver;
     private readonly SceneMaterialParameters _materialParameters;
     private readonly SceneMaterialSlotCapture _materialSlots;
     private readonly SceneMaterialProbe _materialProbe;
     private readonly SceneTextureShare _textureShare;
+    private int _unheldFrameCopies;
 
     public SceneDrawRecordBuilder(
+        FhLogger logger,
         PipelineStateShadow pipeline,
         MainShaderResolver mainResolver,
         SceneMaterialParameters materialParameters,
@@ -21,6 +26,7 @@ internal sealed unsafe class SceneDrawRecordBuilder
         SceneMaterialProbe materialProbe,
         SceneTextureShare textureShare)
     {
+        _logger             = logger;
         _pipeline           = pipeline;
         _mainResolver       = mainResolver;
         _materialParameters = materialParameters;
@@ -54,11 +60,14 @@ internal sealed unsafe class SceneDrawRecordBuilder
         // depth bind ZBufferSampler at t0 and artwork at t1, the rest bind artwork at t0, and
         // the tint-only models sample none.
         bool isTransitionLayer = mainShader == FfxMainShader.Brokenscreen && effect.IsEffect;
+        bool isDistortionLayer = effect.IsEffect && FrameLayerMarkers.CurrentKind == FrameLayerKind.Distortion;
+        bool isTransparentLayer = effect.IsEffect && FrameLayerMarkers.CurrentKind == FrameLayerKind.Transparent;
         bool samplesFrozenFrame = isTransitionLayer && effect.ArtworkRegister >= 0;
-        bool samplesFrameCopy = !isTransitionLayer && effect.IsEffect && effect.ArtworkRegister >= 0
-            && IsCopyOfFrame(_pipeline.PixelShaderResource(effect.ArtworkRegister), _pipeline.RenderTargetView);
+        HeldFrame frameCopySource = !isTransitionLayer && effect.IsEffect && effect.ArtworkRegister >= 0
+            ? FrameCopySource(_pipeline.PixelShaderResource(effect.ArtworkRegister))
+            : HeldFrame.None;
 
-        int textureId = samplesFrozenFrame || samplesFrameCopy
+        int textureId = samplesFrozenFrame || frameCopySource != HeldFrame.None
             ? -1
             : !effect.IsEffect
             ? _materialProbe.ResolveTextureId(
@@ -97,16 +106,29 @@ internal sealed unsafe class SceneDrawRecordBuilder
             HasAlphaThreshold = hasAlphaThreshold,
             HasSoftParticle = hasSoftParticle && materialSlot >= 0,
             SamplesFrozenFrame = samplesFrozenFrame,
-            SamplesFrameCopy = samplesFrameCopy,
+            FrameCopySource = frameCopySource,
             IsTransitionLayer = isTransitionLayer,
+            IsDistortionLayer = isDistortionLayer,
+            IsTransparentLayer = isTransparentLayer,
+            LayerRun = FrameLayerMarkers.CurrentRun,
             AlphaThresholdComponent = (int)(alphaThresholdOffset & 15u) / 4,
             RenderTarget = _pipeline.RenderTargetView,
         };
     }
 
-    // Bot: FFX's distortion effects (the Besaid falls' sheets, Fira) bind a render target the size of
-    // the frame they draw into as their artwork: a copy of FFX's previous frame, not art.
-    private static bool IsCopyOfFrame(nint artworkView, nint renderTargetView)
+    // Bot: FFX's refraction and distortion effects (the Besaid falls' sheets, Fira) bind one of the frames FFX holds as
+    // their artwork: "D3D11FrameBuffer" is rt+0xac, "FrameBuffer" rt+0xa8 (material binder FUN_006a3b50). A
+    // frame-sized render target that is none of them is a copy UE5 has no frame for.
+    private HeldFrame FrameCopySource(nint artworkView)
+    {
+        HeldFrame held = FfxRenderTargets.OfView(artworkView);
+        if (held != HeldFrame.None) return held;
+        if (IsFrameSizedTarget(artworkView, _pipeline.RenderTargetView) && ++_unheldFrameCopies % 600 == 1)
+            _logger.Warning($"[effects] an effect samples a frame-sized target that is none of FFX's held frames; drawn with it as art ({_unheldFrameCopies} so far)");
+        return HeldFrame.None;
+    }
+
+    private static bool IsFrameSizedTarget(nint artworkView, nint renderTargetView)
     {
         if (!ViewedTexture.TryDescribe(artworkView, out D3D11_TEXTURE2D_DESC artwork)) return false;
         if (!ViewedTexture.TryDescribe(renderTargetView, out D3D11_TEXTURE2D_DESC target)) return false;

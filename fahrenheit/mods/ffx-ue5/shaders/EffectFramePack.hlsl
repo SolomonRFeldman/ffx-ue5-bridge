@@ -16,7 +16,7 @@ cbuffer PackParams : register(b0)
     uint TextureWidth;
     uint VertexStrideBytes;
     uint CameraPresent;
-    uint FrameSerial;
+    uint FrameId;
     uint DrawCount;
 };
 
@@ -87,7 +87,7 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
     if (LocalIndex == 0 && CameraPresent != 0)
     {
         const uint TailBase = TextureWidth - CameraTexelCount;
-        Destination[uint2(TailBase, 0)] = float4(1.0f, (float)FrameSerial, 0.0f, 0.0f);
+        Destination[uint2(TailBase, 0)] = float4(1.0f, (float)FrameId, 0.0f, 0.0f);
 
         [unroll]
         for (uint i = 0; i < 12; ++i)

@@ -18,6 +18,7 @@ internal sealed unsafe class PipelineStateShadow
 
     public nint BlendState;
     public nint DepthStencilState;
+    public uint StencilRef;
 
     public nint RenderTargetView;
     public nint DepthStencilView;
@@ -115,6 +116,7 @@ internal sealed unsafe class PipelineStateShadow
         ID3D11DeviceContext* deviceContext, nint depthStencilState, uint stencilRef)
     {
         DepthStencilState = depthStencilState;
+        StencilRef        = stencilRef;
 
         _omSetDepthStencilState!.Next(deviceContext, depthStencilState, stencilRef);
     }

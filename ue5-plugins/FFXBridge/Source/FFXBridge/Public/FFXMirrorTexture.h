@@ -5,7 +5,7 @@
 #include "FFXMirrorTexture.generated.h"
 
 // Wraps an externally-created RHI texture (imported from FFX's cross-process shared D3D11
-// texture — see AFFXBridgeHud's acquisition logic) as something Canvas/materials can sample,
+// texture — see FFXFrameLayerSource's acquisition logic) as something Canvas/materials can sample,
 // with zero CPU copy. Subclasses UTexture2DDynamic purely to reuse its existing SizeX/SizeY/
 // UpdateResource plumbing — CreateResource() is the only thing actually overridden; the base
 // class's own FTexture2DDynamicResource (which allocates its own texture) is never used.

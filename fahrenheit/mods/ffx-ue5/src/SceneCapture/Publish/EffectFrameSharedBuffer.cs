@@ -28,14 +28,13 @@ internal sealed unsafe class EffectFrameSharedBuffer
     private readonly SceneShareResources _resources;
     private readonly SceneDrawTableEncoder _encoder = new();
 
-    private uint _frameSerial;
-
     public EffectFrameSharedBuffer(FhLogger logger) => _resources = new SceneShareResources(logger);
 
     public bool EnsureCreated(ID3D11Device* device) => _resources.EnsureCreated(device);
 
     public bool Publish(
         ID3D11DeviceContext* deviceContext,
+        uint frameId,
         ID3D11Buffer* streamOutBuffer,
         uint vertexCount,
         IReadOnlyList<SceneDrawRecord> draws,
@@ -54,12 +53,11 @@ internal sealed unsafe class EffectFrameSharedBuffer
         {
             if (!_resources.EnsureSourceShaderResourceView(device, streamOutBuffer)) return false;
 
-            _frameSerial++;
             uint drawCount = Math.Min((uint)draws.Count, MaxDraws);
-            UpdateParams(deviceContext, clampedCount, drawCount, cameraConstantBuffer != 0);
+            UpdateParams(deviceContext, frameId, clampedCount, drawCount, cameraConstantBuffer != 0);
 
             _encoder.EncodeRowZero(
-                deviceContext, _resources.PackTexture, draws, clampedCount, _frameSerial);
+                deviceContext, _resources.PackTexture, draws, clampedCount, frameId);
             _encoder.UploadMaterialSlots(deviceContext, materialColours, draws);
 
             // Bot: Enough threads for the draw table and the camera thread even when the frame has no
@@ -123,14 +121,14 @@ internal sealed unsafe class EffectFrameSharedBuffer
     }
 
     private void UpdateParams(
-        ID3D11DeviceContext* deviceContext, uint vertexCount, uint drawCount, bool cameraPresent)
+        ID3D11DeviceContext* deviceContext, uint frameId, uint vertexCount, uint drawCount, bool cameraPresent)
     {
         uint* parameters = stackalloc uint[8];
         parameters[0] = vertexCount;
         parameters[1] = TextureWidth;
         parameters[2] = CanonicalVertex.StrideBytes;
         parameters[3] = cameraPresent ? 1u : 0u;
-        parameters[4] = _frameSerial;
+        parameters[4] = frameId;
         parameters[5] = drawCount;
 
         // Bot: PackParams declares six uints; the buffer is 32 bytes for cbuffer alignment.

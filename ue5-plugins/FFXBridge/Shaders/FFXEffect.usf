@@ -32,8 +32,9 @@ float FFXLinearDepth(float DeviceZ)
 Texture2D    FFXEffectTexture;
 SamplerState FFXEffectSampler;
 
-Texture2D FFXPreviousFrame;
-float     FFXSamplesPreviousFrame;
+// Bot: 1: a frame copy; 2: the held frame by the batch's Uv, as the swirl's glass samples its snapshot.
+Texture2D FFXHeldFrame;
+float     FFXSamplesHeldFrame;
 
 float4    FFXEffectConstants[3];
 Texture2D FFXSceneBeforeEffects;
@@ -203,11 +204,15 @@ float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
     const float2 PixelUv = (Input.Position.xy - FFXTargetRectMinAndInvSize.xy) * FFXTargetRectMinAndInvSize.zw;
 
     float4 Texel;
-    if (FFXSamplesPreviousFrame != 0.0f)
+    if (FFXSamplesHeldFrame == 1.0f)
     {
         const float2 FfxNdc  = Input.FfxClip.xy / Input.FfxClip.z;
         const float2 FfxUv   = float2(FfxNdc.x * 0.5f + 0.5f, 0.5f - FfxNdc.y * 0.5f);
-        Texel = FFXPreviousFrame.Sample(FFXEffectSampler, PixelUv + Input.Uv - FfxUv);
+        Texel = FFXHeldFrame.Sample(FFXEffectSampler, PixelUv + Input.Uv - FfxUv);
+    }
+    else if (FFXSamplesHeldFrame == 2.0f)
+    {
+        Texel = FFXHeldFrame.Sample(FFXEffectSampler, Input.Uv);
     }
     else
     {

@@ -6,7 +6,7 @@ using Windows.Win32.Graphics.Direct3D11;
 namespace FfxUe5;
 
 // Bot: Encodes the frame's draw records into the pack texture's header rows - the wire format UE5 parses.
-// Row 0: texel 0 = [vertexCount, strideBytes, frameSerial, drawCount], then three texels per draw, then
+// Row 0: texel 0 = [vertexCount, strideBytes, frameId, drawCount], then three texels per draw, then
 // the effect table in the row's slack. Row 1: each draw's effect constants, at the same three texels.
 internal sealed unsafe class SceneDrawTableEncoder
 {
@@ -29,7 +29,7 @@ internal sealed unsafe class SceneDrawTableEncoder
         ID3D11Texture2D* packTexture,
         IReadOnlyList<SceneDrawRecord> draws,
         uint vertexCount,
-        uint frameSerial)
+        uint frameId)
     {
         int drawCount = Math.Min(draws.Count, (int)EffectFrameSharedBuffer.MaxDraws);
         int texelCount = 1 + drawCount * (int)TexelsPerDraw;
@@ -39,7 +39,7 @@ internal sealed unsafe class SceneDrawTableEncoder
         float[] rowZero = new float[texelCount * 4];
         rowZero[0] = vertexCount;
         rowZero[1] = CanonicalVertex.StrideBytes;
-        rowZero[2] = frameSerial;
+        rowZero[2] = frameId;
         rowZero[3] = drawCount;
 
         _effectTable ??= new float[EffectFrameSharedBuffer.MaxDraws];
@@ -55,10 +55,11 @@ internal sealed unsafe class SceneDrawTableEncoder
             int texel = (1 + i * (int)TexelsPerDraw) * 4;
 
             // Bot: Bits 3-9 FfxMainShader (0 = unknown), 10 alpha threshold present, 11-12 which
-            // component of the scalar block carries it.
+            // component of the scalar block carries it, 13-20 the run of its layer kind.
             int flags = ((int)draw.MainShader << 3)
                       | (draw.HasAlphaThreshold ? 1 << 10 : 0)
-                      | ((draw.AlphaThresholdComponent & 3) << 11);
+                      | ((draw.AlphaThresholdComponent & 3) << 11)
+                      | (draw.LayerRun << 13);
 
             rowZero[texel + 0] = draw.FirstVertex;
             rowZero[texel + 1] = draw.VertexCount;
@@ -69,7 +70,8 @@ internal sealed unsafe class SceneDrawTableEncoder
 
             // Bot: Blend bits 0-2, shading model 3-8, screen-space 9, soft-particle present 10,
             // the draw's own blend equation 11-13, frozen-frame source 14, transition layer 15,
-            // frame-copy source 16, depth ignored 17, effect constants in row 1 18.
+            // depth ignored 17, effect constants in row 1 18, distortion layer 19, the held frame a
+            // frame copy samples 20-22, transparent layer 23.
             effectTable[i] = (int)draw.Effect.Blend
                            | ((int)draw.Effect.Variant << 3)
                            | (draw.Effect.IsScreenSpace ? 1 << 9 : 0)
@@ -77,9 +79,11 @@ internal sealed unsafe class SceneDrawTableEncoder
                            | (((int)draw.BlendEquation & 0x7) << 11)
                            | (draw.SamplesFrozenFrame ? 1 << 14 : 0)
                            | (draw.IsTransitionLayer ? 1 << 15 : 0)
-                           | (draw.SamplesFrameCopy ? 1 << 16 : 0)
                            | (draw.Effect.IgnoresDepth ? 1 << 17 : 0)
-                           | (draw.EffectConstants != null ? 1 << 18 : 0);
+                           | (draw.EffectConstants != null ? 1 << 18 : 0)
+                           | (draw.IsDistortionLayer ? 1 << 19 : 0)
+                           | (((int)draw.FrameCopySource & 0x7) << 20)
+                           | (draw.IsTransparentLayer ? 1 << 23 : 0);
 
             if (draw.EffectConstants != null)
             {

@@ -30,6 +30,8 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneMaterialSlotCapture _materialSlots;
     private readonly ConstantBufferShadow _shadow;
     private readonly PipelineStateShadow _pipeline;
+    private readonly GameClearColours _clearColours;
+    private readonly GameScreen _screen;
     private readonly SceneCaptureBuffers _buffers;
     private readonly MeshGeometryIdentity _geometryIdentity;
     private readonly MeshDrawScope _drawScope;
@@ -42,9 +44,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneMirrorRenderer _mirror;
     private readonly SceneFramePublisher _publisher;
     private readonly DrawnCameraBlock _drawnCamera;
-    private readonly ScreenFilterStateChannel _filterState = new();
     private readonly ActorPlacementChannel _actorPlacement = new();
-    private readonly ScreenShaderCapture _screenShaders;
     private readonly NativeDrawGate _nativeDraws;
     private readonly EffectReplacement _effectReplacement;
     private readonly RealizedModelMirror _realizedModels;
@@ -75,6 +75,8 @@ internal sealed unsafe class SceneDrawCapture
         _sharedBuffer  = new EffectFrameSharedBuffer(logger);
         _materialProbe = new SceneMaterialProbe();
         _pipeline = new PipelineStateShadow(logger);
+        _clearColours = new GameClearColours(logger);
+        _screen = new GameScreen(logger);
         _nativeDraws = new NativeDrawGate(logger, _pipeline, _shaderCache);
         _textureShare  = new SceneTextureShare(logger, _nativeDraws);
         _effectClassifier = new SceneEffectClassifier();
@@ -91,16 +93,14 @@ internal sealed unsafe class SceneDrawCapture
         _sceneGeneration = new SceneGeneration(logger);
         _identity = new MeshIdentityTracker(logger, _geometryIdentity);
         _recordBuilder = new SceneDrawRecordBuilder(
-            _pipeline, _mainResolver, _materialParameters, _materialSlots, _materialProbe, _textureShare);
+            logger, _pipeline, _mainResolver, _materialParameters, _materialSlots, _materialProbe, _textureShare);
         _backdropDepth = new BackdropDepthCapture(_shadow);
         _backdropCamera = new BackdropCamera();
-        _mirror = new SceneMirrorRenderer(logger);
+        _mirror = new SceneMirrorRenderer(logger, _clearColours, _screen);
         _publisher = new SceneFramePublisher(
             _sharedBuffer, _buffers, _materialColourCapture, _camera);
         _drawnCamera = new DrawnCameraBlock(_shadow);
-        _screenShaders = new ScreenShaderCapture(_pipeline, _shadow);
         _effectReplacement = new EffectReplacement(logger);
-        _filterState.Open(logger);
         _actorPlacement.Open(logger);
         _textureAnimation = new ChrTextureAnimationCapture(_pipeline, pixelConstants);
         _realizedModels = new RealizedModelMirror(
@@ -129,7 +129,6 @@ internal sealed unsafe class SceneDrawCapture
         _effectClassifier.OnPixelShaderCreated(e);
         _mainResolver.OnPixelShaderCreated(e);
         _materialParameters.OnPixelShaderCreated(e);
-        _screenShaders.OnPixelShaderCreated(e);
         _textureAnimation.OnPixelShaderCreated(e);
     }
 
@@ -152,6 +151,8 @@ internal sealed unsafe class SceneDrawCapture
 
         _shadow.Install(owner, deviceContext);
         _pipeline.Install(owner, deviceContext);
+        _clearColours.Install(owner, deviceContext);
+        _screen.Bind(e.SwapChain);
         _nativeDraws.Install(owner, deviceContext, e.SwapChain);
         _realizedModels.OnPlatformBound(e.Device);
     }
@@ -211,13 +212,6 @@ internal sealed unsafe class SceneDrawCapture
         AppendDraw(deviceContext, indexCount, startIndexLocation, baseVertexLocation, pixelShader);
     }
 
-    public void OnDraw(nint pixelShader)
-    {
-        FfxMainShader main = _mainResolver.Resolve(pixelShader);
-
-        _screenShaders.NoteDraw(main, pixelShader);
-    }
-
     private void AppendDraw(
         ID3D11DeviceContext* deviceContext, uint indexCount, uint startIndexLocation, int baseVertexLocation,
         nint pixelShader)
@@ -229,6 +223,16 @@ internal sealed unsafe class SceneDrawCapture
         bool ownGeometryShaderStillBound = boundGeometryShader != 0 && !gameOwnsGeometryShader;
 
         if (gameOwnsGeometryShader) return;
+
+        // Bot: Only the scene, its transparent pass, the swirl's glass and the distortions are UE5's to draw; the
+        // interface, movie and fades are the frame layers' own.
+        FrameLayerKind layer = FrameLayerMarkers.CurrentKind;
+        if (layer is not (FrameLayerKind.Scene or FrameLayerKind.Transparent or FrameLayerKind.Transition
+            or FrameLayerKind.Distortion))
+        {
+            if (ownGeometryShaderStillBound) ClearOwnStreamOutBindings(deviceContext);
+            return;
+        }
 
         FfxMainShader main = _mainResolver.Resolve(pixelShader);
 
@@ -248,7 +252,8 @@ internal sealed unsafe class SceneDrawCapture
             if (!_geometryIdentity.IsSuppressed(_drawScope.CurrentSegment))
             {
                 _mirror.Replay(
-                    deviceContext, _pipeline.RenderTargetView,
+                    deviceContext, _pipeline.RenderTargetView, _pipeline.DepthStencilState, _pipeline.StencilRef,
+                    drawsOwnSurface: main != FfxMainShader.Chry0shadow,
                     indexCount, startIndexLocation, baseVertexLocation);
             }
             else
@@ -390,12 +395,10 @@ internal sealed unsafe class SceneDrawCapture
         uint frameId = FrameSequence.TakeForPresent(out bool stepped);
         NoteDrawnCamera(frameId, CaptureBackdropCamera());
 
-        ScreenShaderFrame screenShaders = _screenShaders.Take();
         // Bot: A frame with no step behind it isn't published: under the last frame's number it would replace the
-        // pixels and filters UE5 may be showing.
-        if (stepped) _filterState.Publish(frameId, screenShaders);
-        _mirror.Publish(deviceContext, frameId, stepped);
-        _publisher.Publish(deviceContext, _records, _appendOffset);
+        // pixels UE5 may be showing.
+        // Bot: UE5 takes each frame's effects with its layer list and mirror, so they go out together or not at all.
+        if (_mirror.Publish(deviceContext, frameId, stepped)) _publisher.Publish(deviceContext, frameId, _records, _appendOffset);
     }
 
     private void NoteDrawnCamera(uint frameId, bool backdropCamera)

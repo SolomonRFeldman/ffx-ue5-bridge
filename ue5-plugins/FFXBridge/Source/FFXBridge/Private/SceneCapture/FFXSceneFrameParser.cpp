@@ -1,13 +1,10 @@
 #include "SceneCapture/FFXSceneFrameParser.h"
 
-#include "Hash/xxhash.h"
-
 namespace
 {
     constexpr uint32 kTexelsPerVertex         = FFXSceneFrameParser::TexelsPerVertex;
     constexpr uint32 kFirstVertexRow          = FFXSceneFrameParser::FirstVertexRow;
     constexpr uint32 kExpectedStride          = 32;
-    constexpr uint32 kSceneFrameBytesPerTexel = 16;
 
     constexpr uint32 kCameraTailTexels = 13;
     constexpr uint32 kTexelsPerDraw    = 3;
@@ -30,7 +27,7 @@ bool FFXSceneFrameParser::Parse(
     const FLinearColor& Header = Texels[0];
     const uint32 VertexCount = static_cast<uint32>(Header.R);
     const uint32 StrideBytes = static_cast<uint32>(Header.G);
-    const uint32 FrameSerial = static_cast<uint32>(Header.B);
+    const uint32 FrameId = static_cast<uint32>(Header.B);
     // Bot: Clamped to the table the producer actually writes, not to the row: the side tables sit
     // past the draw table, so a torn header claiming more draws would read off the end of row 0.
     const uint32 DrawCount   = FMath::Min(static_cast<uint32>(Header.A), kMaxDraws);
@@ -65,12 +62,13 @@ bool FFXSceneFrameParser::Parse(
         return false;
     }
 
-    if (FrameSerial == LastSerial)
+    if (FrameId == LastFrameIdParsed)
     {
         return false;
     }
 
     FFrame& Target = OutFrame;
+    Target.FrameId = FrameId;
 
     Target.Draws.Reset(DrawCount);
 
@@ -86,11 +84,13 @@ bool FFXSceneFrameParser::Parse(
         Range.VertexCount = static_cast<uint32>(Entry.G);
         Range.TextureId   = static_cast<int32>(Entry.B);
 
-        // Flags: bits 3-9 main shader, 10 alpha threshold present, 11-12 its scalar component.
+        // Flags: bits 3-9 main shader, 10 alpha threshold present, 11-12 its scalar component, 13-20 the run of
+        // its layer kind.
         const uint32 Flags = static_cast<uint32>(Entry.A);
         Range.MainShader     = static_cast<EFFXMainShader>((Flags >> 3) & 0x7F);
         Range.MaterialColour = Material;
         Range.AlphaThreshold = (Flags & (1 << 10)) != 0 ? (&Scalars.R)[(Flags >> 11) & 3] : 0.0f;
+        Range.LayerRun       = static_cast<uint8>((Flags >> 13) & 0xFF);
 
         // Bot: Own table because the flags word has no room.
         const uint32 EffectBits = static_cast<uint32>(
@@ -118,44 +118,15 @@ bool FFXSceneFrameParser::Parse(
         {
             UE_LOG(LogTemp, Warning,
                 TEXT("FFXBridge: [scene-geo] Discarded torn frame %u: %u of %u draw ranges point past the vertex data (%u torn total)"),
-                FrameSerial, RejectedRanges, DrawCount, TornFrameCount);
+                FrameId, RejectedRanges, DrawCount, TornFrameCount);
         }
         return false;
     }
 
-    LastSerial = FrameSerial;
-
-    FXxHash64Builder HashBuilder;
-    HashBuilder.Update(&VertexCount, sizeof(VertexCount));
-    HashBuilder.Update(&DrawCount, sizeof(DrawCount));
-    HashBuilder.Update(Texels + 1, static_cast<uint64>(DrawCount) * kTexelsPerDraw * kSceneFrameBytesPerTexel);
-    HashBuilder.Update(Texels + kEffectTableTexel,
-                       static_cast<uint64>((DrawCount + kEffectsPerTexel - 1) / kEffectsPerTexel) * kSceneFrameBytesPerTexel);
-    HashBuilder.Update(EffectConstants, static_cast<uint64>(DrawCount) * kTexelsPerDraw * kSceneFrameBytesPerTexel);
-
-    uint32 TexelsRemaining = VertexCount * kTexelsPerVertex;
-    for (uint32 Row = kFirstVertexRow; TexelsRemaining > 0; ++Row)
-    {
-        const uint32 RowTexels = FMath::Min(TexelsRemaining, Width);
-        HashBuilder.Update(Texels + static_cast<uint64>(Row) * PitchInTexels,
-                           static_cast<uint64>(RowTexels) * kSceneFrameBytesPerTexel);
-        TexelsRemaining -= RowTexels;
-    }
-
-    const float* const CameraFloats =
-        reinterpret_cast<const float*>(Texels + (Width - kCameraTailTexels + 1));
-    HashBuilder.Update(CameraFloats + 12, 3 * sizeof(float));
-    HashBuilder.Update(CameraFloats + 16, 17 * sizeof(float));
-
-    const uint64 ContentHash = HashBuilder.Finalize().Hash;
-    if (ContentHash == LastContentHash)
-    {
-        return false;
-    }
-    LastContentHash = ContentHash;
+    LastFrameIdParsed = FrameId;
 
     const FLinearColor& CameraFlag = Texels[Width - kCameraTailTexels];
-    Target.bHasCamera = CameraFlag.R == 1.0f && static_cast<uint32>(CameraFlag.G) == FrameSerial;
+    Target.bHasCamera = CameraFlag.R == 1.0f && static_cast<uint32>(CameraFlag.G) == FrameId;
     if (Target.bHasCamera)
     {
         FMemory::Memcpy(Target.CameraBlock, Texels + (Width - kCameraTailTexels + 1),

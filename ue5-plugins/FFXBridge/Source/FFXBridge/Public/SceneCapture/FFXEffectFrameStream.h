@@ -12,8 +12,8 @@
 //   row 2 onwards:  texel 2n+0 = position.xyz, uv.x | 2n+1 = uv.y, color.rgb
 // World geometry never arrives here - the mod mirrors it as pixels instead. Reads run on a dedicated
 // thread over a private D3D12 copy queue (externally opened resources can't enter UE's RHI), paced by
-// the producer's publish rate. Torn frames are detected and rejected during parse; Poll only returns
-// frames whose content actually changed.
+// the producer's publish rate. Torn frames are detected and rejected during parse. Each frame carries FFX's
+// frame number, and the last few wait to be taken by it.
 class FFXBRIDGE_API FFXEffectFrameStream
 {
 public:
@@ -37,10 +37,15 @@ public:
         FLinearColor MaterialColour = FLinearColor::White;
 
         float AlphaThreshold = 0.0f;
+
+        // Bot: Which run of its layer kind's draws this frame; matches FFXFrameLayer::Run.
+        uint8 LayerRun = 0;
     };
 
     struct FFrame
     {
+        uint32 FrameId = 0;
+
         TArray<FVector3f>    Positions;
         TArray<FVector2f>    UVs;
         // Bot: On effect draws the slot carries clip w and the packed tint instead of a colour.
@@ -61,7 +66,12 @@ public:
     FFXEffectFrameStream(const FFXEffectFrameStream&) = delete;
     FFXEffectFrameStream& operator=(const FFXEffectFrameStream&) = delete;
 
-    bool Poll(FFrame& OutFrame);
+    enum class ETake { Taken, Pending, Lost };
+
+    // Bot: Takes FFX frame FrameId's effects once they have arrived, dropping the frames before it. Lost once the
+    // reader has seen a later frame without it (FFX overwrote it before the reader finished copying it), or while the
+    // reader hasn't connected.
+    ETake TakeFrame(uint32 FrameId, FFrame& OutFrame);
 
     void Reset();
 

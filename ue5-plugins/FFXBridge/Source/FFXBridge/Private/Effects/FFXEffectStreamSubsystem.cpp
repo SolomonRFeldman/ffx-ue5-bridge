@@ -1,7 +1,7 @@
 #include "Effects/FFXEffectStreamSubsystem.h"
 
 #include "Effects/FFXEffectDrawCollector.h"
-#include "Effects/FFXEffectRenderer.h"
+#include "Compositor/FFXLayerCompositor.h"
 #include "Effects/FFXEffectTextureCache.h"
 #include "SceneViewExtension.h"
 
@@ -25,17 +25,16 @@ void UFFXEffectStreamSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
     // Bot: FSceneViewExtensions registers itself with the engine on construction and draws for every
     // view; this subsystem only feeds it.
-    if (!EffectRenderer.IsValid())
+    if (!Compositor.IsValid())
     {
-        EffectRenderer = FSceneViewExtensions::NewExtension<FFXEffectRenderer>();
+        Compositor = FSceneViewExtensions::NewExtension<FFXLayerCompositor>();
     }
-
 }
 
 void UFFXEffectStreamSubsystem::Deinitialize()
 {
     Stream.Reset();
-    EffectRenderer.Reset();
+    Compositor.Reset();
 
     Super::Deinitialize();
 }
@@ -43,28 +42,6 @@ void UFFXEffectStreamSubsystem::Deinitialize()
 void UFFXEffectStreamSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
-
-    if (!Stream.IsValid())
-    {
-        return;
-    }
-
-    FFXEffectFrameStream::FFrame Frame;
-    if (!Stream->Poll(Frame))
-    {
-        return;
-    }
-
-    if (Frame.bHasCamera)
-    {
-        StreamCamera.Read(Frame.CameraBlock);
-    }
-
-    if (EffectRenderer.IsValid())
-    {
-        EffectRenderer->SetFrameData(
-            FFXEffectDrawCollector::Collect(Frame, StreamCamera, TextureCache));
-    }
 
     // Bot: An effect texture reaches no material, so nothing releases it on a material's behalf.
     if (TextureCache && ++TicksSinceTexturePrune >= kTicksBetweenTexturePrunes)
@@ -74,17 +51,35 @@ void UFFXEffectStreamSubsystem::Tick(float DeltaTime)
     }
 }
 
-FFXCrossFade* UFFXEffectStreamSubsystem::GetCrossFade() const
+void UFFXEffectStreamSubsystem::SetFrameComposition(FFXFrameComposition&& Composition)
 {
-    return EffectRenderer.IsValid() ? &EffectRenderer->GetCrossFade() : nullptr;
+    if (!Compositor.IsValid()) return;
+
+    Compositor->SetFrame(MoveTemp(Composition), MoveTemp(TakenEffects));
+    TakenEffects.Reset();
 }
 
-FFXFrozenFrame* UFFXEffectStreamSubsystem::GetFrozenFrame() const
+bool UFFXEffectStreamSubsystem::TryTakeEffects(uint32 FrameId)
 {
-    return EffectRenderer.IsValid() ? &EffectRenderer->GetFrozenFrame() : nullptr;
-}
+    if (!Stream.IsValid() || FrameId == 0 || FrameId == EffectsFrameId) return true;
 
-FFXScreenCover* UFFXEffectStreamSubsystem::GetScreenCover() const
-{
-    return EffectRenderer.IsValid() ? &EffectRenderer->GetScreenCover() : nullptr;
+    FFXEffectFrameStream::FFrame Frame;
+    const FFXEffectFrameStream::ETake Take = Stream->TakeFrame(FrameId, Frame);
+    if (Take == FFXEffectFrameStream::ETake::Pending) return false;
+
+    EffectsFrameId = FrameId;
+    if (Take == FFXEffectFrameStream::ETake::Lost)
+    {
+        if (++FramesLost % 300 == 1)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [effects] frame %u's effects were lost before UE5 read them; it shows none (%d so far)"),
+                FrameId, FramesLost);
+        }
+        TakenEffects = FFXEffectRenderer::FFrameData();
+        return true;
+    }
+
+    if (Frame.bHasCamera) StreamCamera.Read(Frame.CameraBlock);
+    TakenEffects = FFXEffectDrawCollector::Collect(Frame, StreamCamera, TextureCache);
+    return true;
 }

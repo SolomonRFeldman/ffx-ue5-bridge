@@ -1,0 +1,17 @@
+// A mirrored FFX layer laid over the frame being composed. The mirror texture holds FFX's own 8-bit values but is
+// read through an sRGB view, so the read is re-encoded to give back exactly what FFX wrote; the premultiplied blend
+// state does the compositing.
+
+#include "/Engine/Public/Platform.ush"
+#include "/Engine/Private/GammaCorrectionCommon.ush"
+
+Texture2D    FFXLayerTexture;
+SamplerState FFXLayerSampler;
+float4       FFXOutputRectMinAndInvSize;
+
+void MainPS(float4 SvPosition : SV_POSITION, out float4 OutColour : SV_Target0)
+{
+    const float2 Uv     = (SvPosition.xy - FFXOutputRectMinAndInvSize.xy) * FFXOutputRectMinAndInvSize.zw;
+    const float4 Layer  = FFXLayerTexture.SampleLevel(FFXLayerSampler, Uv, 0);
+    OutColour = float4(LinearToSrgb(Layer.rgb), Layer.a);
+}

@@ -3,8 +3,9 @@
 #include "CoreMinimal.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ActorComponent.h"
+#include "Compositor/FFXFrameLayerSource.h"
+#include "Compositor/FFXFrameWait.h"
 #include "Input/FFXInputForwarder.h"
-#include "PostProcess/FFXScreenFilterStateChannel.h"
 #include "SceneCapture/FFXMirrorFence.h"
 #include "SceneCapture/FFXStreamCamera.h"
 #include "Sync/FFXFrameClock.h"
@@ -54,16 +55,10 @@ private:
 
     void OnWorldTickStart(UWorld* World, ELevelTick TickType, float DeltaSeconds);
 
-    FFXScreenFilterStateChannel FilterState;
-    uint32 LastFilterFrameId = 0;
-    float SecondsSinceFrame = 0.0f;
-
     UPROPERTY()
     TObjectPtr<UCameraComponent> TargetCamera;
 
     bool bWarnedProjectionOffsetUnsupported = false;
-
-    void DriveFrameAccurateFilters(float DeltaTime);
 
     APlayerController* GetPlayerController() const;
 
@@ -75,7 +70,10 @@ private:
     void Select(uint32 FrameId, bool bHasCamera, const FFXStreamCamera& Camera);
 
     void ApplyCameraSample(const FFXCameraPose& Sample);
-    void SpawnHUD();
+
+    void ComposeFrameLayers(float DeltaTime);
+    FFXFrameLayerSource LayerSource;
+    FFXFrameWait FrameWait;
 
     FFXEarlyFrameChannel EarlyFrames;
     FFXMirrorFence MirrorFence;
@@ -84,7 +82,4 @@ private:
     uint32 SelectedFrameId = 0;
     uint64 FreshOnFrame = 0;
     bool bHasSelectedCamera = false;
-
-    FFXScreenFilterFrame LastFilterFrame;
-    bool bHaveFilterFrame = false;
 };

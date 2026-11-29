@@ -40,10 +40,10 @@ internal sealed unsafe class SceneMirrorRing
         => FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
             .fnptr!(deviceContext, _depth.Texture(slot), (ID3D11Resource*)depthSource);
 
-    public void ClearColour(ID3D11DeviceContext* deviceContext, int slot)
+    public void ClearColour(ID3D11DeviceContext* deviceContext, int slot, ClearColour colour)
     {
-        float* transparent = stackalloc float[4];
-        _colour.Clear(deviceContext, slot, transparent);
+        float* rgba = stackalloc float[4] { colour.R, colour.G, colour.B, colour.A };
+        _colour.Clear(deviceContext, slot, rgba);
     }
 
     public void ClearDepth(ID3D11DeviceContext* deviceContext, int slot)

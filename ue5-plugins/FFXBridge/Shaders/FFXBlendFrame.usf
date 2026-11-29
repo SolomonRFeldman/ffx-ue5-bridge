@@ -1,0 +1,27 @@
+// FFX's held-frame blends: Blendframe's mix, a held frame copied over the frame, and Blur's zoomed trail. The held
+// frame is sampled through FFX's UvScaleBias, its alpha raised to the layer's floor, then scaled by the layer's colour;
+// the blend state does the rest (Blendframe: Held * Weight + Frame * (1 - Weight)). A feedback trail stepping several
+// FFX frames at once compounds the colour and the weight that many times.
+
+#include "/Engine/Public/Platform.ush"
+
+Texture2D    FFXHeldFrame;
+SamplerState FFXHeldFrameSampler;
+float4       FFXColour;
+float        FFXSteps;
+float4       FFXUvScaleBias;
+float        FFXAlphaFloor;
+// Bot: Maps the view's 0..1 uv to the held frame's texture uv, as the held frame is a copy of the whole target.
+float4       FFXViewToTexture;
+float4       FFXViewRect;
+
+void MainPS(float4 SvPosition : SV_POSITION, out float4 OutColour : SV_Target0)
+{
+    const float2 ViewUv = (SvPosition.xy - FFXViewRect.xy) / FFXViewRect.zw;
+    const float2 QuadUv = float2(ViewUv.x, 1.0f - ViewUv.y) * FFXUvScaleBias.xy + FFXUvScaleBias.zw;
+    const float2 HeldUv = float2(QuadUv.x, 1.0f - QuadUv.y) * FFXViewToTexture.xy + FFXViewToTexture.zw;
+
+    const float4 Held = FFXHeldFrame.SampleLevel(FFXHeldFrameSampler, HeldUv, 0);
+    const float  Weight = saturate(max(Held.a, FFXAlphaFloor) * FFXColour.a);
+    OutColour = float4(Held.rgb * pow(max(FFXColour.rgb, 0.0f), FFXSteps), pow(Weight, FFXSteps));
+}

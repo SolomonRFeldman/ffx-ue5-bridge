@@ -69,9 +69,9 @@ sends in the pack texture's row 1 (`EffectShadingConstants`). The models still d
    `inverse(ViewProj)` from `FFXStreamCamera` — the camera that rendered those very vertices — then
    applies the FFX→UE world transform. Tint is unpacked from colour slot .y.
 8. Batched by blend + texture into `FFXEffectRenderer::FFrameData`.
-9. `FFXEffectRenderer` (an `FSceneViewExtension`) draws at `PrePostProcessPass_RenderThread` — after
-   translucency, before post, where scene colour is final HDR and depth is readable. One RDG pass,
-   one volatile vertex buffer, a PSO per distinct blend state, non-indexed triangle lists (stream
+9. `FFXEffectRenderer` draws them for `FFXLayerCompositor` (an `FSceneViewExtension` after the
+   tonemapper), layer by layer in FFX's order, depth-tested against UE5's scene depth. A volatile
+   vertex buffer per pass, a PSO per distinct blend state, non-indexed triangle lists (stream
    output already de-indexed them). Positions are absolute world; the vertex shader adds UE's
    pre-view translation.
 
