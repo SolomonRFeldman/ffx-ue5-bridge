@@ -102,28 +102,12 @@ internal sealed unsafe class SceneTextureShare
             return;
         }
 
-        var cloneDesc = new D3D11_TEXTURE2D_DESC
+        string sharedName = $"{SharedNamePrefix}{FfxSession.Id}_{textureId}";
+        ID3D11Texture2D* clone = GpuTexture.Create(
+            _logger, device, sharedName, sourceDesc.Width, sourceDesc.Height, sourceDesc.Format,
+            D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE, shared: true);
+        if (clone == null)
         {
-            Width          = sourceDesc.Width,
-            Height         = sourceDesc.Height,
-            MipLevels      = 1,   // sharing requires a non-mipmapped texture
-            ArraySize      = 1,
-            Format         = sourceDesc.Format,
-            SampleDesc     = sourceDesc.SampleDesc,
-            Usage          = D3D11_USAGE.D3D11_USAGE_DEFAULT,
-            BindFlags      = D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE,
-            CPUAccessFlags = 0,
-            MiscFlags      = D3D11_RESOURCE_MISC_FLAG.D3D11_RESOURCE_MISC_SHARED
-                           | D3D11_RESOURCE_MISC_FLAG.D3D11_RESOURCE_MISC_SHARED_NTHANDLE,
-        };
-
-        ID3D11Texture2D* clone = null;
-        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D(device).fnptr!(device, &cloneDesc, null, &clone);
-        if (hr != HRESULT.S_OK || clone == null)
-        {
-            _logger.Warning(
-                $"[texture-share] Clone of texture {textureId} failed: 0x{(uint)hr:X8} " +
-                $"({sourceDesc.Width}x{sourceDesc.Height} {sourceDesc.Format})");
             _failedTextureIds.Add(textureId);
             return;
         }
@@ -131,7 +115,6 @@ internal sealed unsafe class SceneTextureShare
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext)
             .fnptr!(deviceContext, (ID3D11Resource*)clone, 0, 0, 0, 0, (ID3D11Resource*)sourceTexture, 0, null);
 
-        string sharedName = $"{SharedNamePrefix}{FfxSession.Id}_{textureId}";
         nint sharedHandle = ExportSharedHandle((ID3D11Resource*)clone, sharedName);
         if (sharedHandle == 0)
         {

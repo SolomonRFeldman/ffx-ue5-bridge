@@ -123,7 +123,7 @@ internal sealed unsafe class MirrorTexturePool
         MirrorPoolTexture kind = _textures[texture];
         string sharedName = $"{kind.NameBase}{FfxSession.Id}_{index}";
 
-        ID3D11Texture2D* created = MirrorTexture.Create(
+        ID3D11Texture2D* created = GpuTexture.Create(
             _logger, device, sharedName, _width, _height, kind.Format,
             D3D11_BIND_FLAG.D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE, shared: true);
         if (created == null) return false;
@@ -152,9 +152,9 @@ internal sealed unsafe class MirrorTexturePool
     {
         for (int texture = 0; texture < entry.Textures.Length; texture++)
         {
-            MirrorTexture.Release(entry.Views[texture]);
+            GpuTexture.Release(entry.Views[texture]);
             SharedResourceHandle.Close(entry.SharedHandles[texture]);
-            MirrorTexture.Release(entry.Textures[texture]);
+            GpuTexture.Release(entry.Textures[texture]);
         }
     }
 }

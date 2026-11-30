@@ -12,11 +12,13 @@ namespace FfxUe5;
 
 // Bot: Records the raw bytes CreateBuffer receives while armed, keyed by the address of the out
 // parameter Phyre passes - which is the data block's m_buffers.m_u slot, so a captured buffer can be
-// matched back to the segment that owns it.
+// matched back to the segment that owns it. One capture, and one CreateBuffer hook, serves every extractor: each arms,
+// loads and collects within one call on the game thread, so they never overlap.
 internal sealed unsafe class VertexBufferCapture
 {
-    private readonly FhLogger _logger;
-    private readonly object   _lock = new();
+    public static VertexBufferCapture Shared { get; } = new();
+
+    private readonly object _lock = new();
 
     private readonly List<(byte[] Data, nint OutSlot)> _captured = new();
 
@@ -24,17 +26,21 @@ internal sealed unsafe class VertexBufferCapture
     private bool _installed;
 
     private ID3D11Device* _device;
+    private FhLogger?     _logger;
 
-    public VertexBufferCapture(FhLogger logger) => _logger = logger;
+    private VertexBufferCapture() { }
 
     public bool IsReady => _device != null && _installed;
 
-    public void OnPlatformBound(FhModule owner, nint device)
+    public void OnPlatformBound(FhModule owner, FhLogger logger, nint device)
     {
+        if (_installed) return;
+
+        _logger    = logger;
         _device    = (ID3D11Device*)device;
         _installed = FfxD3D11Calls.D3D11_ID3D11Device_CreateBuffer(_device).hook(owner, h_create_buffer);
 
-        if (!_installed) _logger.Warning("[buffer-capture] CreateBuffer hook failed; extraction unavailable.");
+        if (!_installed) logger.Warning("[buffer-capture] CreateBuffer hook failed; extraction unavailable.");
     }
 
     public void Arm()
@@ -90,7 +96,7 @@ internal sealed unsafe class VertexBufferCapture
             }
             catch (Exception ex)
             {
-                _logger.Error($"[buffer-capture] capturing a {desc->ByteWidth}-byte buffer threw: {ex}");
+                _logger!.Error($"[buffer-capture] capturing a {desc->ByteWidth}-byte buffer threw: {ex}");
             }
         }
 

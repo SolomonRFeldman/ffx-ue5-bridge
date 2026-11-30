@@ -16,7 +16,7 @@ public sealed class DevDumpModule : FhModule
     private const double BudgetMilliseconds = 12.0;
 
     private readonly DevDumpChannel      _channel = new();
-    private readonly VertexBufferCapture _capture;
+    private readonly VertexBufferCapture _capture = VertexBufferCapture.Shared;
     private readonly GpuBufferReadback   _readback;
 
     private MotionBankDump?    _motionDump;
@@ -27,7 +27,6 @@ public sealed class DevDumpModule : FhModule
 
     public DevDumpModule()
     {
-        _capture  = new VertexBufferCapture(_logger);
         _readback = new GpuBufferReadback();
     }
 
@@ -49,7 +48,7 @@ public sealed class DevDumpModule : FhModule
 
     private void on_platform_bound(PlatformBoundEventArgs e)
     {
-        _capture.OnPlatformBound(this, e.Device);
+        _capture.OnPlatformBound(this, _logger, e.Device);
         _readback.OnPlatformBound(e.Device);
     }
 

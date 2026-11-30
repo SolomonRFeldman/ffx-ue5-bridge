@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 
 namespace FfxUe5;
 
@@ -14,6 +15,11 @@ internal sealed class ClusterSourceMap
     private readonly ConcurrentDictionary<nint, string>     _objectSource   = new();
     private readonly ConcurrentDictionary<nint, string>     _clusterPath    = new();
     private readonly ConcurrentDictionary<nint, List<nint>> _clusterObjects = new();
+
+    private int _releaseCount;
+
+    // Bot: How many clusters the game has released so far.
+    public int ReleaseCount => Volatile.Read(ref _releaseCount);
 
     /// <summary>Bot: For a drawn mesh pass its PMesh: skinned actors draw per-actor PMeshInstance clones that
     /// are not cluster members, but every clone points at its cluster's PMesh.</summary>
@@ -49,6 +55,7 @@ internal sealed class ClusterSourceMap
     // Bot: The allocator recycles pointers, so a released cluster's objects must go or a later object is misnamed.
     public void RecordRelease(nint cluster)
     {
+        Interlocked.Increment(ref _releaseCount);
         _clusterPath.TryRemove(cluster, out _);
 
         if (!_clusterObjects.TryRemove(cluster, out List<nint>? objects)) return;

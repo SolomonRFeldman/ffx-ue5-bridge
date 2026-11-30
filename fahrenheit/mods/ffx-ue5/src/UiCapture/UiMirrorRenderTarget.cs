@@ -74,31 +74,16 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     private ID3D11DepthStencilView* CreateDepthStencilView(ID3D11Device* device)
     {
-        var desc = new D3D11_TEXTURE2D_DESC
-        {
-            Width      = Width,
-            Height     = Height,
-            MipLevels  = 1,
-            ArraySize  = 1,
-            Format     = DXGI_FORMAT.DXGI_FORMAT_D24_UNORM_S8_UINT,
-            SampleDesc = new DXGI_SAMPLE_DESC { Count = 1, Quality = 0 },
-            Usage      = D3D11_USAGE.D3D11_USAGE_DEFAULT,
-            BindFlags  = D3D11_BIND_FLAG.D3D11_BIND_DEPTH_STENCIL,
-        };
-
-        ID3D11Texture2D* texture = null;
-        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D(device).fnptr!(device, &desc, null, &texture);
-        if (hr != HRESULT.S_OK || texture == null)
-        {
-            _logger.Warning($"[ui-mirror] depth CreateTexture2D failed: 0x{(uint)hr:X8}");
-            return null;
-        }
+        ID3D11Texture2D* texture = GpuTexture.Create(
+            _logger, device, "ui-mirror depth", Width, Height, DXGI_FORMAT.DXGI_FORMAT_D24_UNORM_S8_UINT,
+            D3D11_BIND_FLAG.D3D11_BIND_DEPTH_STENCIL, shared: false);
+        if (texture == null) return null;
 
         ID3D11DepthStencilView* depthStencilView = null;
-        hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateDepthStencilView(device)
+        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateDepthStencilView(device)
             .fnptr!(device, (ID3D11Resource*)texture, null, &depthStencilView);
 
-        FfxD3D11Calls.ComRelease((nint)texture).fnptr!((nint)texture);
+        GpuTexture.Release((nint)texture);
 
         if (hr != HRESULT.S_OK || depthStencilView == null)
         {

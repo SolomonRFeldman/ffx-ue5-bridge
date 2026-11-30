@@ -90,7 +90,7 @@ internal sealed unsafe class SceneDrawCapture
         _materialSlots = new SceneMaterialSlotCapture(pixelConstants, _materialColourCapture);
         _geometryIdentity = new MeshGeometryIdentity(logger);
         _drawScope = new MeshDrawScope(logger);
-        _sceneGeneration = new SceneGeneration(logger);
+        _sceneGeneration = new SceneGeneration(ClusterSourceMap.Shared);
         _identity = new MeshIdentityTracker(logger, _geometryIdentity);
         _recordBuilder = new SceneDrawRecordBuilder(
             logger, _pipeline, _mainResolver, _materialParameters, _materialSlots, _materialProbe, _textureShare);
@@ -113,7 +113,6 @@ internal sealed unsafe class SceneDrawCapture
     {
         _identity.Install(owner);
         _drawScope.Install(owner);
-        _sceneGeneration.Install(owner);
         _nativeDraws.InstallAtLoad(owner);
         _effectReplacement.Install(owner);
     }

@@ -99,7 +99,7 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 
     private bool EnsureDepthCreated(ID3D11Device* device, uint width, uint height)
     {
-        _depthTexture = MirrorTexture.Create(
+        _depthTexture = GpuTexture.Create(
             _logger, device, "mirror depth", width, height, DXGI_FORMAT.DXGI_FORMAT_D32_FLOAT,
             D3D11_BIND_FLAG.D3D11_BIND_DEPTH_STENCIL, shared: false);
         if (_depthTexture == null) return false;
@@ -110,7 +110,7 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         if (hr != HRESULT.S_OK || depthView == null)
         {
             _logger.Warning($"[scene-mirror] CreateDepthStencilView failed: 0x{(uint)hr:X8}");
-            MirrorTexture.Release((nint)_depthTexture);
+            GpuTexture.Release((nint)_depthTexture);
             _depthTexture = null;
             return false;
         }

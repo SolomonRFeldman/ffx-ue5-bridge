@@ -51,17 +51,16 @@ internal sealed unsafe class ClusterGeometryExtractor
     private readonly FhLogger            _logger;
     private readonly PhyreLayout         _layout;
     private readonly ClusterLoader       _loader;
-    private readonly VertexBufferCapture _capture;
+    private readonly VertexBufferCapture _capture = VertexBufferCapture.Shared;
 
     public ClusterGeometryExtractor(FhLogger logger)
     {
         _logger  = logger;
         _layout  = new PhyreLayout(logger);
         _loader  = new ClusterLoader(logger);
-        _capture = new VertexBufferCapture(logger);
     }
 
-    public void OnPlatformBound(FhModule owner, nint device) => _capture.OnPlatformBound(owner, device);
+    public void OnPlatformBound(FhModule owner, nint device) => _capture.OnPlatformBound(owner, _logger, device);
 
     public LevelExtractResult Extract(string clusterPath, out List<ExtractedObject> objects)
     {

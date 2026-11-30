@@ -6,8 +6,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Creates and releases the mirror layer's textures.
-internal static unsafe class MirrorTexture
+// Bot: Creates and releases the mod's own single-mip 2D textures; shared ones are made for UE5 to open by NT handle.
+internal static unsafe class GpuTexture
 {
     public static ID3D11Texture2D* Create(
         FhLogger logger, ID3D11Device* device, string name, uint width, uint height,
@@ -34,7 +34,7 @@ internal static unsafe class MirrorTexture
             .fnptr!(device, &desc, null, &texture);
         if (hr == HRESULT.S_OK && texture != null) return texture;
 
-        logger.Warning($"[mirror] '{name}' CreateTexture2D failed: 0x{(uint)hr:X8}");
+        logger.Warning($"[texture] '{name}' CreateTexture2D ({width}x{height} {format}) failed: 0x{(uint)hr:X8}");
         return null;
     }
 

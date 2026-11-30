@@ -98,19 +98,10 @@ internal sealed unsafe class SceneShareResources
 
     private bool CreateSharedTexture(ID3D11Device* device)
     {
-        _packTexture = CreateTexture(
-            device,
-            D3D11_BIND_FLAG.D3D11_BIND_UNORDERED_ACCESS,
-            0,
-            "compute pack target");
+        _packTexture = CreateTexture(device, "compute pack target", D3D11_BIND_FLAG.D3D11_BIND_UNORDERED_ACCESS, shared: false);
         if (_packTexture == null) return false;
 
-        _sharedTexture = CreateTexture(
-            device,
-            D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE,
-            D3D11_RESOURCE_MISC_FLAG.D3D11_RESOURCE_MISC_SHARED
-            | D3D11_RESOURCE_MISC_FLAG.D3D11_RESOURCE_MISC_SHARED_NTHANDLE,
-            "shared publish target");
+        _sharedTexture = CreateTexture(device, SharedName, D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE, shared: true);
         if (_sharedTexture == null) return false;
 
         var uavDesc = new FfxD3D11Calls.FfxTexture2DUavDesc
@@ -133,34 +124,10 @@ internal sealed unsafe class SceneShareResources
         return ExportSharedHandle((ID3D11Resource*)_sharedTexture);
     }
 
-    private ID3D11Texture2D* CreateTexture(
-        ID3D11Device* device, D3D11_BIND_FLAG bindFlags, D3D11_RESOURCE_MISC_FLAG miscFlags, string purpose)
-    {
-        var desc = new D3D11_TEXTURE2D_DESC
-        {
-            Width          = EffectFrameSharedBuffer.TextureWidth,
-            Height         = EffectFrameSharedBuffer.TextureHeight,
-            MipLevels      = 1,
-            ArraySize      = 1,
-            Format         = DXGI_FORMAT.DXGI_FORMAT_R32G32B32A32_FLOAT,
-            SampleDesc     = new DXGI_SAMPLE_DESC { Count = 1, Quality = 0 },
-            Usage          = D3D11_USAGE.D3D11_USAGE_DEFAULT,
-            BindFlags      = bindFlags,
-            CPUAccessFlags = 0,
-            MiscFlags      = miscFlags,
-        };
-
-        ID3D11Texture2D* texture = null;
-        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D(device).fnptr!(device, &desc, null, &texture);
-        if (hr != HRESULT.S_OK || texture == null)
-        {
-            _logger.Warning(
-                $"[scene-share] CreateTexture2D ({purpose}) failed: 0x{(uint)hr:X8} " +
-                $"({EffectFrameSharedBuffer.TextureWidth}x{EffectFrameSharedBuffer.TextureHeight})");
-            return null;
-        }
-        return texture;
-    }
+    private ID3D11Texture2D* CreateTexture(ID3D11Device* device, string name, D3D11_BIND_FLAG bindFlags, bool shared)
+        => GpuTexture.Create(
+            _logger, device, name, EffectFrameSharedBuffer.TextureWidth, EffectFrameSharedBuffer.TextureHeight,
+            DXGI_FORMAT.DXGI_FORMAT_R32G32B32A32_FLOAT, bindFlags, shared);
 
     private bool CreateComputeShader(ID3D11Device* device)
     {
