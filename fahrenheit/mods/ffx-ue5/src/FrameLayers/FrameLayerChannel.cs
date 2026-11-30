@@ -41,7 +41,7 @@ internal sealed class FrameLayerChannel
         _channel.WriteUInt32(at + OffsetFrameId, frameId);
         _channel.WriteByte(at + OffsetCount, (byte)layers.Count);
         _channel.WriteByte(at + OffsetSceneEntry, (byte)(sbyte)sceneEntry);
-        _channel.WriteUInt32(at + OffsetSession, MirrorSession.Id);
+        _channel.WriteUInt32(at + OffsetSession, FfxSession.Id);
 
         for (int index = 0; index < layers.Count; index++)
         {

@@ -131,15 +131,16 @@ void UFFXRealizationSubsystem::ReadLooks(uint16 ModelId, FRealizedModel& Realize
     Realized.bLooksStale = false;
 
     FFFXRealizedLooks Looks;
+    uint32 Session = 0;
     FString Error;
-    if (!FFXRealizedLookPayload::Parse(Payload, Looks, Error))
+    if (!FFXRealizedLookPayload::Parse(Payload, Session, Looks, Error))
     {
         Fail(FString::Printf(TEXT("%s's looks don't parse: %s"), *FFXModelPath::Describe(ModelId), *Error));
         return;
     }
 
     const uint32 Revision = Realized.Looks ? Realized.Looks->Revision + 1 : 1;
-    Realized.Looks = FFFXRealizedModelLooks{ MoveTemp(Looks), Revision };
+    Realized.Looks = FFFXRealizedModelLooks{ MoveTemp(Looks), Session, Revision };
 }
 
 void UFFXRealizationSubsystem::PublishRequests()

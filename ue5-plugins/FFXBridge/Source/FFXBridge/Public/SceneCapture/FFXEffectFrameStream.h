@@ -13,12 +13,11 @@
 // World geometry never arrives here - the mod mirrors it as pixels instead. Reads run on a dedicated
 // thread over a private D3D12 copy queue (externally opened resources can't enter UE's RHI), paced by
 // the producer's publish rate. Torn frames are detected and rejected during parse. Each frame carries FFX's
-// frame number, and the last few wait to be taken by it.
+// frame number, and the last few wait to be taken by it. A stream reads one FFX session's texture; a restarted FFX
+// needs a new stream.
 class FFXBRIDGE_API FFXEffectFrameStream
 {
 public:
-    static const TCHAR* DefaultSharedName();
-
     struct FDrawRange
     {
         uint32 FirstVertex = 0;
@@ -60,7 +59,7 @@ public:
         float CameraBlock[48] = {};
     };
 
-    FFXEffectFrameStream();
+    explicit FFXEffectFrameStream(uint32 Session);
     ~FFXEffectFrameStream();
 
     FFXEffectFrameStream(const FFXEffectFrameStream&) = delete;

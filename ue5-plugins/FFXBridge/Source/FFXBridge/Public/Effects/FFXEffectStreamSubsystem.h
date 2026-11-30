@@ -30,9 +30,9 @@ public:
 
     virtual void Tick(float DeltaTime) override;
 
-    // Bot: False while frame FrameId's effects are still on their way; true once they're taken, or when none can come
-    // (a lost frame shows none).
-    bool TryTakeEffects(uint32 FrameId);
+    // Bot: False while frame FrameId of FFX session Session is still on its way; true once its effects are taken, or
+    // when none can come (a lost frame, or no session yet, shows none).
+    bool TryTakeEffects(uint32 Session, uint32 FrameId);
 
     // Bot: The FFX layers to compose over UE5's world this frame, with the effects taken since the last.
     void SetFrameComposition(FFXFrameComposition&& Composition);
@@ -43,6 +43,9 @@ public:
     }
 
 private:
+    // Bot: A restarted FFX publishes under a new session, so the stream and textures are reopened under it.
+    void Follow(uint32 Session);
+
     UPROPERTY(Transient)
     TObjectPtr<UFFXEffectTextureCache> TextureCache;
 
@@ -52,6 +55,7 @@ private:
     TSharedPtr<class FFXLayerCompositor, ESPMode::ThreadSafe> Compositor;
 
     TUniquePtr<FFXEffectFrameStream> Stream;
+    uint32 StreamSession = 0;
 
     TOptional<FFXEffectRenderer::FFrameData> TakenEffects;
     uint32 EffectsFrameId = 0;

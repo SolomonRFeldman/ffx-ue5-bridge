@@ -35,6 +35,9 @@ public:
     // Bot: Game thread, once per UE5 frame, after the FFX frame is taken.
     FFXFrameComposition Compose(float DeltaSeconds, double NowSeconds);
 
+    // Bot: Game thread: the FFX session of the newest list taken, or 0 before any.
+    uint32 GetSession() const { return Session; }
+
     // Bot: Game thread: the list of the frame shown, or null before any.
     const FFXFrameLayerList* GetShown() const;
 
@@ -58,6 +61,7 @@ private:
 
     FFXFrameLayerList Taken;
     bool bHaveTaken = false;
+    uint32 Session = 0;
 
     FFXFrameLayerList Shown;
     FFXFrameLayerList ShownBefore;

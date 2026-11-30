@@ -5,10 +5,10 @@
 namespace
 {
     constexpr uint32 LookPayloadMagic   = 0x4B4C5846; // 'FXLK'
-    constexpr uint16 LookPayloadVersion = 1;
+    constexpr uint16 LookPayloadVersion = 2;
 }
 
-bool FFXRealizedLookPayload::Parse(const TArray<uint8>& Bytes, FFFXRealizedLooks& Out, FString& Error)
+bool FFXRealizedLookPayload::Parse(const TArray<uint8>& Bytes, uint32& OutSession, FFFXRealizedLooks& Out, FString& Error)
 {
     FFXFxsk::FReader Reader{ Bytes };
     const uint32 Magic   = Reader.Read<uint32>();
@@ -27,6 +27,7 @@ bool FFXRealizedLookPayload::Parse(const TArray<uint8>& Bytes, FFFXRealizedLooks
     }
 
     Out.Reset();
+    OutSession = Reader.Read<uint32>();
     const int32 SegmentCount = Reader.Read<int32>();
     for (int32 Entry = 0; Entry < SegmentCount && !Reader.bOverrun; ++Entry)
     {

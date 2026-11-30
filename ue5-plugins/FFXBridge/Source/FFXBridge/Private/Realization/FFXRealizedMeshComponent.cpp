@@ -128,6 +128,12 @@ void UFFXRealizedMeshComponent::PlayFfxAnimations(const FFFXRealizedMesh& Realiz
 
 void UFFXRealizedMeshComponent::ApplyLooks(const FFFXRealizedModelLooks& Looks)
 {
+    if (Looks.Session != TexturesSession)
+    {
+        TexturesById.Empty();
+        TexturesSession = Looks.Session;
+    }
+
     bool bComplete = true;
     for (int32 Section = 0; Section < Sections.Num(); ++Section)
     {
@@ -166,7 +172,7 @@ UFFXMirrorTexture* UFFXRealizedMeshComponent::OpenTexture(int32 TextureId)
     if (TextureId == INDEX_NONE) return nullptr;
     if (const TObjectPtr<UFFXMirrorTexture>* Known = TexturesById.Find(TextureId)) return *Known;
 
-    UFFXMirrorTexture* Texture = FFXSceneTextureLibrary::OpenSharedTexture(TextureId, this);
+    UFFXMirrorTexture* Texture = FFXSceneTextureLibrary::OpenSharedTexture(TexturesSession, TextureId, this);
     if (Texture) TexturesById.Add(TextureId, Texture);
     return Texture;
 }

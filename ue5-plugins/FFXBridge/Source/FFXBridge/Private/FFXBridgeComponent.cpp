@@ -50,7 +50,7 @@ void UFFXBridgeComponent::ComposeFrameLayers(float DeltaTime)
     {
         const EFFXFrameTake Layers = LayerSource.TryTake(FrameId);
         if (Layers != EFFXFrameTake::Taken) return Layers;
-        return Effects->TryTakeEffects(FrameId) ? EFFXFrameTake::Taken : EFFXFrameTake::Pending;
+        return Effects->TryTakeEffects(LayerSource.GetSession(), FrameId) ? EFFXFrameTake::Taken : EFFXFrameTake::Pending;
     };
     if (FrameWait.Take(FrameId, TryTakeFrame))
     {

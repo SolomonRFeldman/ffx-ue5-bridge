@@ -3,6 +3,15 @@
 #include "FFXMirrorTexture.h"
 #include "SceneCapture/FFXSceneTextureLibrary.h"
 
+void UFFXEffectTextureCache::Follow(uint32 InSession)
+{
+    if (InSession == Session) return;
+
+    TexturesByTextureId.Empty();
+    LiveTextureIds.Reset();
+    Session = InSession;
+}
+
 void UFFXEffectTextureCache::PruneUnreferenced()
 {
     TSet<int32> Live = MoveTemp(LiveTextureIds);
@@ -32,7 +41,7 @@ UFFXMirrorTexture* UFFXEffectTextureCache::Resolve(int32 TextureId)
     }
 
     UFFXMirrorTexture* Opened = FFXSceneTextureLibrary::OpenSharedTexture(
-        TextureId, this, FFXSceneTextureLibrary::EColourSpace::Gamma);
+        Session, TextureId, this, FFXSceneTextureLibrary::EColourSpace::Gamma);
     if (Opened)
     {
         TexturesByTextureId.Add(TextureId, Opened);

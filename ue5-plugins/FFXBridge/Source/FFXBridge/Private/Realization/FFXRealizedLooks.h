@@ -29,11 +29,11 @@ struct FFFXRealizedSegmentLook
 // Bot: Only segments FFX has drawn since the model was realized.
 using FFFXRealizedLooks = TMap<FFFXSegmentId, FFFXRealizedSegmentLook>;
 
-// Bot: The 'FXLK' v1 payload the mod's RealizedLookCapture.cs writes, little-endian: u32 magic, u16 version, u16 patch
-// count, i32 segment count, then per segment u16 mesh, u16 segment, i32 texture id, f32 alpha threshold, f32 x4
+// Bot: The 'FXLK' v2 payload the mod's RealizedLookCapture.cs writes, little-endian: u32 magic, u16 version, u16 patch
+// count, u32 session, i32 segment count, then per segment u16 mesh, u16 segment, i32 texture id, f32 alpha threshold, f32 x4
 // MaterialColour and, per patch, i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the
-// FFX_GPU_Texture_<id> shares; -1 is none.
+// FFX_GPU_Texture_<session>_<id> shares; -1 is none.
 namespace FFXRealizedLookPayload
 {
-    bool Parse(const TArray<uint8>& Bytes, FFFXRealizedLooks& Out, FString& Error);
+    bool Parse(const TArray<uint8>& Bytes, uint32& OutSession, FFFXRealizedLooks& Out, FString& Error);
 }

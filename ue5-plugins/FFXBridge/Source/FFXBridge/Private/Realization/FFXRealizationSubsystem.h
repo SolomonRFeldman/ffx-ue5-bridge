@@ -23,6 +23,9 @@ struct FFFXRealizedModelLooks
 {
     FFFXRealizedLooks Looks;
 
+    // Bot: The FFX session whose shared textures the looks' texture ids name.
+    uint32 Session = 0;
+
     // Bot: Bumped whenever the mod republishes the looks.
     uint32 Revision = 0;
 };

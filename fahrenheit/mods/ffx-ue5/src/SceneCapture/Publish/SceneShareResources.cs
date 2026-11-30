@@ -13,8 +13,9 @@ namespace FfxUe5;
 // writes, the shared texture UE5 opens, and the shader/views/params that connect them.
 internal sealed unsafe class SceneShareResources
 {
-    private const string SharedName         = "FFX_GPU_EffectFrame";
     private const string ShaderResourceName = "EffectFramePack.cso";
+
+    private static readonly string SharedName = $"FFX_GPU_EffectFrame_{FfxSession.Id}";
 
     private const uint SrvDimensionBufferEx  = 11;
     private const uint BufferExSrvFlagRaw    = 1;

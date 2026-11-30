@@ -153,14 +153,14 @@ FTextureRHIRef OpenSharedTextureRHI(
 }
 
 UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(
-    int32 TextureId, UObject* Outer, EColourSpace ColourSpace)
+    uint32 Session, int32 TextureId, UObject* Outer, EColourSpace ColourSpace)
 {
     if (TextureId < 0)
     {
         return nullptr;
     }
     return OpenSharedTextureByName(
-        FString::Printf(TEXT("FFX_GPU_Texture_%d"), TextureId), Outer, ColourSpace);
+        FString::Printf(TEXT("FFX_GPU_Texture_%u_%d"), Session, TextureId), Outer, ColourSpace);
 }
 
 UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTextureByName(

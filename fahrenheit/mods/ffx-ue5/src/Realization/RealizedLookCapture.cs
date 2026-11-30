@@ -15,11 +15,11 @@ namespace FfxUe5;
 internal sealed unsafe class RealizedLookCapture
 {
     private const uint   PayloadMagic   = 0x4B4C5846; // 'FXLK'
-    private const ushort PayloadVersion = 1;
+    private const ushort PayloadVersion = 2;
 
     // Bot: A segment's look in its payload layout: i32 texture id, f32 alpha threshold, f32 x4 MaterialColour, then
-    // per patch i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the FFX_GPU_Texture_<id>
-    // shares; a missing texture is -1, and a patch without one weighs 0.
+    // per patch i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the
+    // FFX_GPU_Texture_<session>_<id> shares; a missing texture is -1, and a patch without one weighs 0.
     private const int PatchesAt  = sizeof(int) + 5 * sizeof(float);
     private const int PatchBytes = sizeof(int) + 5 * sizeof(float);
     private const int LookBytes  = PatchesAt + ChrTextureAnimationCapture.PatchCount * PatchBytes;
@@ -87,8 +87,8 @@ internal sealed unsafe class RealizedLookCapture
         }
     }
 
-    // Bot: u32 magic, u16 version, u16 patch count, i32 segment count, then per segment u16 mesh, u16 segment and
-    // its look.
+    // Bot: u32 magic, u16 version, u16 patch count, u32 session, i32 segment count, then per segment u16 mesh, u16
+    // segment and its look.
     private byte[] Payload(ushort modelId)
     {
         List<(RealizedSegment Segment, byte[] Look)> entries = new();
@@ -102,6 +102,7 @@ internal sealed unsafe class RealizedLookCapture
         writer.Write(PayloadMagic);
         writer.Write(PayloadVersion);
         writer.Write((ushort)ChrTextureAnimationCapture.PatchCount);
+        writer.Write(FfxSession.Id);
         writer.Write(entries.Count);
         foreach ((RealizedSegment segment, byte[] look) in entries)
         {

@@ -121,7 +121,7 @@ internal sealed unsafe class MirrorTexturePool
     private bool TryCreate(ID3D11Device* device, Entry entry, int index, int texture)
     {
         MirrorPoolTexture kind = _textures[texture];
-        string sharedName = $"{kind.NameBase}{MirrorSession.Id}_{index}";
+        string sharedName = $"{kind.NameBase}{FfxSession.Id}_{index}";
 
         ID3D11Texture2D* created = MirrorTexture.Create(
             _logger, device, sharedName, _width, _height, kind.Format,

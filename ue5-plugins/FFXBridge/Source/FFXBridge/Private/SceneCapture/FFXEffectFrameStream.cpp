@@ -22,15 +22,13 @@ namespace
     constexpr int32 kKeptFrames = 4;
 }
 
-const TCHAR* FFXEffectFrameStream::DefaultSharedName()
-{
-    return TEXT("FFX_GPU_EffectFrame");
-}
-
 // Bot: The D3D12 transport: opens the shared texture, copies rows into a readback buffer on its own
 // copy queue, and hands the mapped texels to FFXSceneFrameParser.
 struct FFXEffectFrameStream::FImpl
 {
+    explicit FImpl(uint32 Session) : SharedName(FString::Printf(TEXT("FFX_GPU_EffectFrame_%u"), Session)) {}
+
+    const FString SharedName;
     FFXSceneFrameParser Parser;
 
 #if PLATFORM_WINDOWS
@@ -202,7 +200,7 @@ struct FFXEffectFrameStream::FImpl
         }
 
         HANDLE NamedHandle = nullptr;
-        HRESULT Hr = Device->OpenSharedHandleByName(DefaultSharedName(), GENERIC_ALL, &NamedHandle);
+        HRESULT Hr = Device->OpenSharedHandleByName(*SharedName, GENERIC_ALL, &NamedHandle);
         if (FAILED(Hr) || !NamedHandle)
         {
             return false;
@@ -329,8 +327,8 @@ struct FFXEffectFrameStream::FImpl
 #endif
 };
 
-FFXEffectFrameStream::FFXEffectFrameStream()
-    : Impl(MakeUnique<FImpl>())
+FFXEffectFrameStream::FFXEffectFrameStream(uint32 Session)
+    : Impl(MakeUnique<FImpl>(Session))
 {
 }
 

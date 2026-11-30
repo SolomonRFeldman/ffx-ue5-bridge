@@ -62,4 +62,5 @@ private:
 
     UPROPERTY(Transient)
     TMap<int32, TObjectPtr<UFFXMirrorTexture>> TexturesById;
+    uint32 TexturesSession = 0;
 };

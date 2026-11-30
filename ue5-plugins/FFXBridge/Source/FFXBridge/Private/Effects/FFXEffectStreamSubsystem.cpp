@@ -21,8 +21,6 @@ void UFFXEffectStreamSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
     Super::OnWorldBeginPlay(InWorld);
 
-    Stream = MakeUnique<FFXEffectFrameStream>();
-
     // Bot: FSceneViewExtensions registers itself with the engine on construction and draws for every
     // view; this subsystem only feeds it.
     if (!Compositor.IsValid())
@@ -59,9 +57,22 @@ void UFFXEffectStreamSubsystem::SetFrameComposition(FFXFrameComposition&& Compos
     TakenEffects.Reset();
 }
 
-bool UFFXEffectStreamSubsystem::TryTakeEffects(uint32 FrameId)
+void UFFXEffectStreamSubsystem::Follow(uint32 Session)
 {
-    if (!Stream.IsValid() || FrameId == 0 || FrameId == EffectsFrameId) return true;
+    if (Stream.IsValid() && Session == StreamSession) return;
+
+    Stream = MakeUnique<FFXEffectFrameStream>(Session);
+    StreamSession = Session;
+    EffectsFrameId = 0;
+    TextureCache->Follow(Session);
+}
+
+bool UFFXEffectStreamSubsystem::TryTakeEffects(uint32 Session, uint32 FrameId)
+{
+    if (Session == 0 || FrameId == 0) return true;
+
+    Follow(Session);
+    if (FrameId == EffectsFrameId) return true;
 
     FFXEffectFrameStream::FFrame Frame;
     const FFXEffectFrameStream::ETake Take = Stream->TakeFrame(FrameId, Frame);

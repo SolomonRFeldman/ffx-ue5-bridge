@@ -58,6 +58,7 @@ void FFXFrameLayerSource::Close()
     SceneColours.Empty();
     SceneDepths.Empty();
     bHaveShown = false;
+    Session = 0;
 }
 
 const FFXFrameLayerList* FFXFrameLayerSource::GetShown() const
@@ -79,8 +80,10 @@ EFFXFrameTake FFXFrameLayerSource::TryTake(uint32 FrameId)
     }
 
     bHaveTaken = LayerChannel.TryGet(FrameId, Taken);
-    if (bHaveTaken) return EFFXFrameTake::Taken;
-    return LayerChannel.HasPassed(FrameId) ? EFFXFrameTake::Lost : EFFXFrameTake::Pending;
+    if (!bHaveTaken) return LayerChannel.HasPassed(FrameId) ? EFFXFrameTake::Lost : EFFXFrameTake::Pending;
+
+    Session = Taken.Session;
+    return EFFXFrameTake::Taken;
 }
 
 void FFXFrameLayerSource::ShowTaken()

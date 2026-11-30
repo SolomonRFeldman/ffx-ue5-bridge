@@ -7,7 +7,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Clones each texture bound during scene draws into a shared texture "FFX_GPU_Texture_<id>",
+// Clones each texture bound during scene draws into a shared texture "FFX_GPU_Texture_<session>_<id>",
 // refreshed while still drawn and evicted once stale. Ids are never reused.
 internal sealed unsafe class SceneTextureShare
 {
@@ -131,7 +131,7 @@ internal sealed unsafe class SceneTextureShare
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopySubresourceRegion(deviceContext)
             .fnptr!(deviceContext, (ID3D11Resource*)clone, 0, 0, 0, 0, (ID3D11Resource*)sourceTexture, 0, null);
 
-        string sharedName = SharedNamePrefix + textureId;
+        string sharedName = $"{SharedNamePrefix}{FfxSession.Id}_{textureId}";
         nint sharedHandle = ExportSharedHandle((ID3D11Resource*)clone, sharedName);
         if (sharedHandle == 0)
         {
