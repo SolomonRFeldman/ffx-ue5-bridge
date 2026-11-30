@@ -5,7 +5,7 @@ using Fahrenheit;
 namespace FfxUe5;
 
 // Bot: Render thread. Follows FFX's draws through its layers as the markers name them, builds the frame's layer list,
-// hands each mirrored layer its own texture, and publishes the list with the frame.
+// hands each mirrored layer its own pool entry, and publishes the list with the frame.
 internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
 {
     public const int TextureCount = 4;
@@ -13,6 +13,7 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
 
     private readonly FhLogger _logger;
     private readonly MirroredDrawRule _rule;
+    private readonly UiMirrorRenderTarget _targets;
     private readonly FrameLayerList _layers = new();
     private readonly FrameLayerChannel _channel = new();
 
@@ -20,12 +21,15 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
     private bool _overflowed;
     private int  _lastPayload = -1;
     private int  _texturesUsed;
+    private int  _lastTexture = NoTexture;
+    private bool _denied;
     private int  _overfullFrames;
 
-    public FrameLayerTrack(FhLogger logger, MirroredDrawRule rule)
+    public FrameLayerTrack(FhLogger logger, MirroredDrawRule rule, UiMirrorRenderTarget targets)
     {
-        _logger = logger;
-        _rule   = rule;
+        _logger  = logger;
+        _rule    = rule;
+        _targets = targets;
         _channel.Open(logger);
         MirrorFrame.AddLayer(this);
     }
@@ -35,7 +39,7 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
 
     public void EndImGuiOverlay() => _inImGuiOverlay = false;
 
-    // Bot: The mirror texture this draw goes into, or NoTexture when it isn't mirrored.
+    // Bot: The pool entry this draw goes into, or NoTexture when it isn't mirrored.
     public int OnDraw(ID3D11DeviceContext* deviceContext, nint pixelShader)
     {
         if (MirrorDrawScope.IsBorrowed) return NoTexture;
@@ -50,15 +54,15 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
             return NoTexture;
         }
 
-        if (_inImGuiOverlay || _rule.Mirrors(kind, deviceContext, pixelShader)) return MirroredTextureFor(kind);
+        if (_inImGuiOverlay || _rule.Mirrors(kind, deviceContext, pixelShader)) return MirroredTextureFor(deviceContext, kind);
 
         if (IsDrawnByUe5(kind)) OpenLayer(kind);
         return NoTexture;
     }
 
-    public void Finish(ID3D11DeviceContext* deviceContext, int slot, uint frameId)
+    public void Finish(ID3D11DeviceContext* deviceContext, uint frameId)
     {
-        _channel.Publish(frameId, _layers);
+        _channel.Publish(frameId, MirrorFrame.SceneEntry, _layers);
         Reset();
     }
 
@@ -93,26 +97,36 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
 
     // Bot: A mirrored layer opens only with a texture of its own, so a scene layer without one always means UE5's world.
     // A mirrored backdrop takes a texture per Scene run, as UE5 draws each run's effects over its own run's layer.
-    private int MirroredTextureFor(FrameLayerKind kind)
+    private int MirroredTextureFor(ID3D11DeviceContext* deviceContext, FrameLayerKind kind)
     {
         if (_layers.Count > 0 && _layers.Last.Kind == kind && _layers.Last.Texture != NoTexture
             && (kind != FrameLayerKind.Scene || _layers.Last.Run == FrameLayerMarkers.CurrentRun))
         {
             return _layers.Last.Texture;
         }
+        if (_denied || !MirrorFrame.TryGetFrame(out uint frameId)) return NoTexture;
         if (_texturesUsed == TextureCount) return JoinLastTexture();
         if (!_layers.TryOpen(kind, FrameLayerMarkers.CurrentRun, default)) return JoinLastTexture();
 
-        ref FrameLayer layer = ref _layers.Last;
-        layer.Texture = (sbyte)_texturesUsed++;
-        return layer.Texture;
+        int entry = _targets.Take(deviceContext, frameId);
+        if (entry == MirrorTexturePool.NoEntry)
+        {
+            _denied = true;
+            MirrorFrame.MarkIncomplete();
+            return NoTexture;
+        }
+
+        _texturesUsed++;
+        _lastTexture = entry;
+        _layers.Last.Texture = (sbyte)entry;
+        return entry;
     }
 
     // Bot: The draw goes into the last texture handed out, which UE5 still draws once, at its own layer's place.
     private int JoinLastTexture()
     {
         NoteOverflow();
-        return _texturesUsed == 0 ? NoTexture : _texturesUsed - 1;
+        return _lastTexture;
     }
 
     private void NoteOverflow()
@@ -129,6 +143,8 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
         FrameLayerMarkers.BeginFrame();
         _layers.Clear();
         _texturesUsed = 0;
+        _lastTexture  = NoTexture;
+        _denied       = false;
         _lastPayload  = -1;
         _overflowed   = false;
     }

@@ -46,18 +46,17 @@ internal sealed unsafe class SceneMirrorRenderer
         nint gameDepthStencilState, uint stencilRef, bool drawsOwnSurface,
         uint indexCount, uint startIndexLocation, int baseVertexLocation)
     {
-        if (!MirrorFrame.TryGetSlot(out int slot)) return;
+        if (!MirrorFrame.TryGetFrame(out uint frameId)) return;
         if (!TryGetTargetSize(gameRenderTargetView, out uint width, out uint height)) return;
-        if (!_screen.Shows(slot, width, height)) return;
+        if (!_screen.Shows(frameId, width, height)) return;
         if (!_target.EnsureCreated(deviceContext, width, height)) return;
-
-        _target.ClearOnce(deviceContext, slot, _clearColours.Of(gameRenderTargetView));
+        if (!_target.BeginReplay(deviceContext, frameId, _clearColours.Of(gameRenderTargetView))) return;
 
         _isReplaying = true;
         try
         {
             using var borrowed = MirrorDrawScope.Capture(deviceContext);
-            borrowed.BindMirror(_target.RenderTargetView(slot), _target.DepthStencilView, null);
+            borrowed.BindMirror(_target.RenderTargetView, _target.DepthStencilView, null);
 
             nint replayDepthStencilState = drawsOwnSurface
                 ? _depthWrites.ReplayStateFor(deviceContext, gameDepthStencilState)
@@ -82,7 +81,7 @@ internal sealed unsafe class SceneMirrorRenderer
         if (end == MirrorFrameEnd.DrawnForAnotherFrame && ++_framesDrawnForAnother % 30 == 1)
         {
             _logger.Warning(
-                $"[scene-mirror] frame {frameId} was drawn into another frame's slot; not published ({_framesDrawnForAnother} so far)");
+                $"[scene-mirror] frame {frameId} was drawn under another frame's number; not published ({_framesDrawnForAnother} so far)");
         }
         return end == MirrorFrameEnd.Published;
     }

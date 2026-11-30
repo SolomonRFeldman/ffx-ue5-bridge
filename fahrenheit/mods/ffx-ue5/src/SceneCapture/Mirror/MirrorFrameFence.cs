@@ -7,8 +7,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: A shared timeline fence whose value is the newest frameId whose ring slot has completed on the
-// GPU, so UE5 never consumes a frame whose pixels are not provably in their slot.
+// Bot: A shared timeline fence whose value is the newest frameId whose mirror textures have completed on
+// the GPU, so UE5 never consumes a frame whose pixels are not provably in its pool entries.
 internal sealed unsafe class MirrorFrameFence
 {
     public const string SharedName = "FFX_GPU_SceneMirrorFence";

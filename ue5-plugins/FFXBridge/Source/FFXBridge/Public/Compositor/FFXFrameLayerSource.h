@@ -3,14 +3,23 @@
 #include "CoreMinimal.h"
 #include "Compositor/FFXFrameComposition.h"
 #include "Compositor/FFXFrameWait.h"
-#include "UObject/StrongObjectPtr.h"
+#include "Compositor/FFXMirrorTexturePool.h"
 #include "UiCapture/FFXFrameLayerChannel.h"
 #include "UiCapture/FFXFrameLayers.h"
 
 class UFFXMirrorTexture;
 
+// Bot: The mirrored scene of the FFX frame UE5 shows; both null when that frame mirrored no scene draws.
+struct FFXShownScene
+{
+    UFFXMirrorTexture* Colour = nullptr;
+    UFFXMirrorTexture* Depth = nullptr;
+
+    bool IsValid() const { return Colour && Depth; }
+};
+
 // Bot: Turns the FFX frame UE5 shows into the layers to compose over its world: that frame's own layer list from the
-// mod, the mirror textures holding its layers' pixels, and its fades ramped to UE5's frame rate.
+// mod, the mirror textures holding its scene's and layers' pixels, and its fades ramped to UE5's frame rate.
 class FFXBRIDGE_API FFXFrameLayerSource
 {
 public:
@@ -26,16 +35,24 @@ public:
     // Bot: Game thread, once per UE5 frame, after the FFX frame is taken.
     FFXFrameComposition Compose(float DeltaSeconds, double NowSeconds);
 
-private:
-    void RetryAcquire(double NowSeconds);
-    bool AcquireRing(int32 Texture);
+    // Bot: Game thread: the list of the frame shown, or null before any.
+    const FFXFrameLayerList* GetShown() const;
 
-    FTextureRHIRef LayerTexture(int32 Texture, int32 Slot) const;
+    // Bot: Game thread, after the FFX frame is taken.
+    FFXShownScene GetShownScene();
+
+private:
+    static constexpr double OpenRetrySeconds = 3.0;
+
+    void RetryOpen(double NowSeconds);
+
+    FTextureRHIRef LayerTexture(int32 Entry);
     FLinearColor RampedColour(const FFXFrameLayer& Layer, int32 OrdinalOfKind) const;
     static bool ShowsWorld(const FFXFrameLayerList& List);
 
-    // Bot: Texture-major: layer texture T's ring slot S is at T * FFXMirrorRing::SlotCount + S.
-    TArray<TStrongObjectPtr<UFFXMirrorTexture>> LayerTextures;
+    FFXMirrorTexturePool LayerTextures { TEXT("FFX_UE5_FrameLayer_") };
+    FFXMirrorTexturePool SceneColours { TEXT("FFX_GPU_SceneMirrorColour_") };
+    FFXMirrorTexturePool SceneDepths { TEXT("FFX_GPU_SceneMirrorDepth_") };
 
     FFXFrameLayerChannel LayerChannel;
 
@@ -48,5 +65,5 @@ private:
     float SecondsSinceShown = 0.0f;
     bool bShownFresh = false;
 
-    double LastAcquireAttemptSeconds = -1000.0;
+    double LastOpenAttemptSeconds = -1000.0;
 };

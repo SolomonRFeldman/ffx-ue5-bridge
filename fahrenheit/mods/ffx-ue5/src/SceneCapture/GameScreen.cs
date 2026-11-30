@@ -14,7 +14,7 @@ internal sealed unsafe class GameScreen
     private readonly FhLogger _logger;
 
     private nint _swapChain;
-    private int  _readForSlot = -1;
+    private uint _readForFrame;
     private uint _width;
     private uint _height;
 
@@ -22,11 +22,11 @@ internal sealed unsafe class GameScreen
 
     public void Bind(nint swapChain) => _swapChain = swapChain;
 
-    public bool Shows(int slot, uint width, uint height)
+    public bool Shows(uint frameId, uint width, uint height)
     {
-        if (_readForSlot != slot)
+        if (_readForFrame != frameId)
         {
-            _readForSlot = slot;
+            _readForFrame = frameId;
             Read();
         }
 

@@ -12,28 +12,24 @@ internal enum DrawKind { Indexed, NonIndexed }
 // A draw the game just issued, in the form needed to issue it a second time.
 internal readonly record struct MirroredDraw(DrawKind Kind, uint Count, uint Start, int BaseVertex);
 
-// Re-issues each draw of a mirrored frame layer into that layer's own UiMirrorRenderTarget instead of the real
+// Bot: Re-issues each draw of a mirrored frame layer into that layer's own UiMirrorRenderTarget entry instead of the real
 // backbuffer, so UE5 displays the game's own real pixel output without reimplementing any shader.
 internal sealed unsafe class UiMirrorRenderer
 {
-    private const string LayerSharedNameBase = "FFX_UE5_FrameLayer";
-
     private readonly FhLogger _logger;
     private readonly FrameLayerTrack _layers;
-    private readonly UiMirrorRenderTarget[] _targets = new UiMirrorRenderTarget[FrameLayerTrack.TextureCount];
+    private readonly UiMirrorRenderTarget _targets;
     private readonly UiLayerBlendStateCache _blendStates;
 
     private bool _isDrawing;
     private ulong _errorCount;
 
-    public UiMirrorRenderer(FhLogger logger, FrameLayerTrack layers)
+    public UiMirrorRenderer(FhLogger logger, FrameLayerTrack layers, UiMirrorRenderTarget targets)
     {
         _logger      = logger;
         _layers      = layers;
+        _targets     = targets;
         _blendStates = new UiLayerBlendStateCache(logger);
-
-        for (int texture = 0; texture < _targets.Length; texture++)
-            _targets[texture] = new UiMirrorRenderTarget(logger, $"{LayerSharedNameBase}{texture}_");
     }
 
     public void OnDrawIndexed(DrawIndexedEventArgs e) =>
@@ -51,13 +47,13 @@ internal sealed unsafe class UiMirrorRenderer
         if (_isDrawing) return;
 
         var deviceContext = (ID3D11DeviceContext*)context;
-        int texture = _layers.OnDraw(deviceContext, pixelShader);
-        if (texture == FrameLayerTrack.NoTexture) return;
+        int entry = _layers.OnDraw(deviceContext, pixelShader);
+        if (entry == FrameLayerTrack.NoTexture) return;
 
         _isDrawing = true;
         try
         {
-            MirrorDraw(deviceContext, _targets[texture], draw);
+            MirrorDraw(deviceContext, entry, draw);
         }
         catch (Exception ex)
         {
@@ -70,27 +66,13 @@ internal sealed unsafe class UiMirrorRenderer
         }
     }
 
-    // Bot: All at the first mirrored draw, so UE5 has every layer's ring open before FFX first stacks that many.
-    private bool EnsureTargetsCreated(ID3D11DeviceContext* deviceContext)
-    {
-        foreach (UiMirrorRenderTarget target in _targets)
-            if (!target.EnsureCreated(deviceContext)) return false;
-
-        return true;
-    }
-
     // Reissues the draw with the game's colour blending intact; only alpha is varied.
-    private void MirrorDraw(ID3D11DeviceContext* deviceContext, UiMirrorRenderTarget target, in MirroredDraw draw)
+    private void MirrorDraw(ID3D11DeviceContext* deviceContext, int entry, in MirroredDraw draw)
     {
-        if (!EnsureTargetsCreated(deviceContext)) return;
-        if (!MirrorFrame.TryGetSlot(out int slot)) return;
-
-        target.ClearOnce(deviceContext, slot);
-
         using var borrowed = MirrorDrawScope.Capture(deviceContext);
 
-        borrowed.BindMirror(target.RenderTargetView(slot), target.DepthStencilView,
-                            _blendStates.GetOrCreate(target.Device, borrowed.GameBlendState));
+        borrowed.BindMirror(_targets.RenderTargetView(entry), _targets.DepthStencilView,
+                            _blendStates.GetOrCreate(_targets.Device, borrowed.GameBlendState));
         Reissue(deviceContext, draw);
     }
 

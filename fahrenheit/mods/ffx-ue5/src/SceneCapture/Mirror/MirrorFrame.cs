@@ -6,30 +6,35 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: A mirror layer that draws straight into the ring slot UE5 reads.
+// Bot: A mirror layer that draws into the pool entries its frame takes.
 internal unsafe interface IMirrorFrameLayer
 {
-    // Bot: Clears the slot if nothing drew into it this frame, so it never shows the frame a ring's turn ago.
-    void Finish(ID3D11DeviceContext* deviceContext, int slot, uint frameId);
+    void Finish(ID3D11DeviceContext* deviceContext, uint frameId);
 
     void Abandon();
 }
 
-internal enum MirrorFrameEnd { Published, NoStep, DrawnForAnotherFrame }
+internal enum MirrorFrameEnd { Published, NoStep, DrawnForAnotherFrame, Incomplete }
 
-// Bot: Render thread. The ring slot the frame being drawn goes into, shared by the scene and UI mirrors so UE5 reads
-// every layer of the frame it paired its camera with. Opened at the frame's first mirror draw, closed at its Present,
-// where its fence tells UE5 the slot is complete.
+// Bot: Render thread. The frame being drawn, shared by the scene and UI mirrors so UE5 reads every layer of the frame
+// it paired its camera with. Opened at the frame's first mirror draw, closed at its Present, where its fence tells UE5
+// the frame's pixels are complete.
 internal static unsafe class MirrorFrame
 {
-    public const int SlotCount = 8;
+    // Bot: How many frames' textures a pool holds at most. UE5 releases one FFX frame at a time and reads a frame about
+    // a frame after FFX draws it, so two are in flight; more means UE5 stopped telling FFX which frames it is done with.
+    public const int MaxFramesInFlight = 4;
 
     private static readonly List<IMirrorFrameLayer> _layers = [];
 
     private static MirrorFrameFence? _fence;
     private static bool _open;
     private static bool _stepped;
+    private static bool _incomplete;
     private static uint _frameId;
+
+    // Bot: The scene mirror's pool entry this frame, or MirrorTexturePool.NoEntry while it drew nothing.
+    public static int SceneEntry { get; private set; } = MirrorTexturePool.NoEntry;
 
     public static void AddLayer(IMirrorFrameLayer layer) => _layers.Add(layer);
 
@@ -41,7 +46,7 @@ internal static unsafe class MirrorFrame
     }
 
     // Bot: False when no step is behind the frame (FFX's few Presents at boot and loads): it's never published.
-    public static bool TryGetSlot(out int slot)
+    public static bool TryGetFrame(out uint frameId)
     {
         if (!_open)
         {
@@ -49,35 +54,46 @@ internal static unsafe class MirrorFrame
             _stepped = FrameSequence.TryPeekUnpresented(out _frameId);
         }
 
-        slot = SlotOf(_frameId);
+        frameId = _frameId;
         return _stepped;
     }
+
+    public static void UseSceneEntry(int entry) => SceneEntry = entry;
+
+    // Bot: A layer couldn't get a texture, so the frame would reach UE5 without it.
+    public static void MarkIncomplete() => _incomplete = true;
 
     public static MirrorFrameEnd Close(ID3D11DeviceContext* deviceContext, uint frameId, bool stepped)
     {
         bool drawnForAnotherFrame = _open && _stepped && _frameId != frameId;
-        _open = false;
 
         MirrorFrameEnd end = !stepped            ? MirrorFrameEnd.NoStep
                            : drawnForAnotherFrame ? MirrorFrameEnd.DrawnForAnotherFrame
+                           : _incomplete          ? MirrorFrameEnd.Incomplete
                            :                        MirrorFrameEnd.Published;
 
         foreach (IMirrorFrameLayer layer in _layers)
         {
-            if (end == MirrorFrameEnd.Published) layer.Finish(deviceContext, SlotOf(frameId), frameId);
+            if (end == MirrorFrameEnd.Published) layer.Finish(deviceContext, frameId);
             else layer.Abandon();
         }
 
         if (end == MirrorFrameEnd.Published) _fence?.Signal(deviceContext, frameId);
+        Reset();
         return end;
     }
 
     // Bot: A Present before the capture has a device context; nothing is published.
     public static void Abandon()
     {
-        _open = false;
         foreach (IMirrorFrameLayer layer in _layers) layer.Abandon();
+        Reset();
     }
 
-    private static int SlotOf(uint frameId) => (int)(frameId % SlotCount);
+    private static void Reset()
+    {
+        _open       = false;
+        _incomplete = false;
+        SceneEntry  = MirrorTexturePool.NoEntry;
+    }
 }

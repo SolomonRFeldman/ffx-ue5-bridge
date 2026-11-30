@@ -11,18 +11,14 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "SceneCapture/FFXExposureMask.h"
-#include "SceneCapture/FFXMirrorRing.h"
 #include "SceneViewExtension.h"
 #include "StaticMeshSceneProxy.h"
-#include "SceneCapture/FFXSceneTextureLibrary.h"
 #include "SceneCapture/FFXWorldTransform.h"
 #include "SceneCapture/FFXStreamCamera.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-    const TCHAR* ColourSharedNameBase = TEXT("FFX_GPU_SceneMirrorColour");
-    const TCHAR* DepthSharedNameBase  = TEXT("FFX_GPU_SceneMirrorDepth");
     const TCHAR* MirrorMaterialPath   = TEXT("/Game/Materials/M_FFXSceneMirror.M_FFXSceneMirror");
     const TCHAR* QuadMeshPath         = TEXT("/Engine/BasicShapes/Plane.Plane");
 
@@ -113,36 +109,6 @@ bool UFFXSceneMirrorQuad::EnsureMaterial()
     return MirrorMaterial != nullptr;
 }
 
-bool UFFXSceneMirrorQuad::EnsureTextures()
-{
-    if (ColourTextures.Num() == FFXMirrorRing::SlotCount && DepthTextures.Num() == FFXMirrorRing::SlotCount)
-    {
-        return true;
-    }
-
-    TArray<TObjectPtr<UFFXMirrorTexture>> Colour;
-    TArray<TObjectPtr<UFFXMirrorTexture>> Depth;
-    for (int32 Slot = 0; Slot < FFXMirrorRing::SlotCount; ++Slot)
-    {
-        UFFXMirrorTexture* SlotColour = FFXSceneTextureLibrary::OpenSharedTextureByName(
-            FString::Printf(TEXT("%s%d"), ColourSharedNameBase, Slot), this);
-        UFFXMirrorTexture* SlotDepth = FFXSceneTextureLibrary::OpenSharedTextureByName(
-            FString::Printf(TEXT("%s%d"), DepthSharedNameBase, Slot), this);
-        if (!SlotColour || !SlotDepth)
-        {
-            return false;
-        }
-        Colour.Add(SlotColour);
-        Depth.Add(SlotDepth);
-    }
-
-    ColourTextures = MoveTemp(Colour);
-    DepthTextures  = MoveTemp(Depth);
-
-    UE_LOG(LogTemp, Log, TEXT("FFXBridge: [mirror-quad] %d shared ring slots bound"), FFXMirrorRing::SlotCount);
-    return true;
-}
-
 FFXExposureMask* UFFXSceneMirrorQuad::ResolveExposureMask() const
 {
     UFFXSceneMirrorSubsystem* Subsystem =
@@ -181,7 +147,8 @@ void UFFXSceneMirrorQuad::TickComponent(
     if (!EnsureMaterial()) return;
 
     UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
-    if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !EnsureTextures())
+    const FFXShownScene Scene = BridgeComponent ? BridgeComponent->GetShownScene() : FFXShownScene();
+    if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !Scene.IsValid())
     {
         if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();
         SetVisibility(false);
@@ -197,9 +164,8 @@ void UFFXSceneMirrorQuad::TickComponent(
         return;
     }
 
-    const int32 Slot = FFXMirrorRing::SlotOf(BridgeComponent->GetFrameId());
-    MirrorMaterial->SetTextureParameterValue(TEXT("MirrorColour"), ColourTextures[Slot]);
-    MirrorMaterial->SetTextureParameterValue(TEXT("MirrorDepth"), DepthTextures[Slot]);
+    MirrorMaterial->SetTextureParameterValue(TEXT("MirrorColour"), Scene.Colour);
+    MirrorMaterial->SetTextureParameterValue(TEXT("MirrorDepth"), Scene.Depth);
 
     constexpr float DistanceScale = FFXWorldTransform::PositionScale < 0.0f
                                   ? -FFXWorldTransform::PositionScale
@@ -212,7 +178,7 @@ void UFFXSceneMirrorQuad::TickComponent(
 
     if (FFXExposureMask* Mask = ResolveExposureMask())
     {
-        Mask->SetMirror(DepthTextures[Slot], DepthMapping, DistanceScale);
+        Mask->SetMirror(Scene.Depth, DepthMapping, DistanceScale);
     }
 
     SetVisibility(true);

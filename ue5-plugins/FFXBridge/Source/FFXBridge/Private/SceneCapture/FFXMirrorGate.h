@@ -11,7 +11,7 @@ struct ID3D12Fence;
 
 // Bot: Lets UE5's graphics queue wait for an FFX mirror frame while its game thread never does: the queue
 // waits on a fence of UE5's own, which a watcher thread signals as soon as FFX's mirror fence reaches the frame, or
-// when the cap runs out. A capped frame shows the mirror slot as FFX left it, so the GPU never stalls long on FFX.
+// when the cap runs out. A capped frame shows the frame's mirror textures as FFX left them, so the GPU never stalls long on FFX.
 class FFXMirrorGate : public FRunnable
 {
 public:

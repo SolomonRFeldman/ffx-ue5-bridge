@@ -52,7 +52,7 @@ namespace EFFXFadeBlend
     constexpr uint8 Second   = 2;
 }
 
-// Bot: One layer of an FFX frame: the mirror texture holding its pixels, the full-screen colour it paints (a fade, the
+// Bot: One layer of an FFX frame: the mirror pool entry holding its pixels, the full-screen colour it paints (a fade, the
 // battle swirl's veil, Blendframe's weight in alpha), and the frames it reads and writes.
 struct FFXFrameLayer
 {
@@ -70,13 +70,15 @@ struct FFXFrameLayer
     FFXHeldFrameSampling Sampling;
 };
 
-// Bot: An FFX frame's layers in draw order, stamped with the frameId the mirror stamps its pixels with.
+// Bot: An FFX frame's layers in draw order, stamped with the frameId the mirror stamps its pixels with, the session
+// naming its pool entries and the scene mirror's entry (NoTexture when the frame mirrored no scene draws).
 struct FFXFrameLayerList
 {
     static constexpr int32 Capacity = 32;
-    static constexpr int32 TextureCount = 4;
 
     uint32 FrameId = 0;
+    uint32 Session = 0;
+    int8 SceneEntry = FFXFrameLayer::NoTexture;
     int32 Count = 0;
     FFXFrameLayer Layers[Capacity];
 };

@@ -1,18 +1,10 @@
 #include "Compositor/FFXFrameLayerSource.h"
 
 #include "FFXMirrorTexture.h"
-#include "SceneCapture/FFXMirrorRing.h"
-#include "UiCapture/FFXMirrorTextureImporter.h"
 
 namespace
 {
-    const TCHAR* LayerSharedNameBase = TEXT("FFX_UE5_FrameLayer");
-
-    constexpr uint32 MirrorWidth  = 2560;
-    constexpr uint32 MirrorHeight = 1440;
-
     constexpr float FfxFramesPerSecond = 30.0f;
-    constexpr double AcquireRetrySeconds = 3.0;
 
     const FFXFrameLayer* NthOfKind(const FFXFrameLayerList& List, EFFXFrameLayerKind Kind, int32 Ordinal)
     {
@@ -63,7 +55,20 @@ void FFXFrameLayerSource::Close()
 {
     LayerChannel.Close();
     LayerTextures.Empty();
+    SceneColours.Empty();
+    SceneDepths.Empty();
     bHaveShown = false;
+}
+
+const FFXFrameLayerList* FFXFrameLayerSource::GetShown() const
+{
+    return bHaveShown ? &Shown : nullptr;
+}
+
+FFXShownScene FFXFrameLayerSource::GetShownScene()
+{
+    if (!bHaveShown) return FFXShownScene();
+    return { SceneColours.Find(Shown.Session, Shown.SceneEntry), SceneDepths.Find(Shown.Session, Shown.SceneEntry) };
 }
 
 EFFXFrameTake FFXFrameLayerSource::TryTake(uint32 FrameId)
@@ -92,14 +97,13 @@ void FFXFrameLayerSource::ShowTaken()
 
 FFXFrameComposition FFXFrameLayerSource::Compose(float DeltaSeconds, double NowSeconds)
 {
-    RetryAcquire(NowSeconds);
+    RetryOpen(NowSeconds);
     SecondsSinceShown = bShownFresh ? 0.0f : SecondsSinceShown + DeltaSeconds;
     bShownFresh = false;
 
     FFXFrameComposition Composition;
     if (!bHaveShown) return Composition;
 
-    const int32 Slot = FFXMirrorRing::SlotOf(Shown.FrameId);
     TMap<EFFXFrameLayerKind, int32> OrdinalOfKind;
 
     Composition.FrameId = Shown.FrameId;
@@ -119,7 +123,7 @@ FFXFrameComposition FFXFrameLayerSource::Compose(float DeltaSeconds, double NowS
 
         if (Layer.Texture != FFXFrameLayer::NoTexture)
         {
-            Composed.Texture = LayerTexture(Layer.Texture, Slot);
+            Composed.Texture = LayerTexture(Layer.Texture);
         }
         else if (PaintsColour(Layer.Kind))
         {
@@ -163,49 +167,16 @@ bool FFXFrameLayerSource::ShowsWorld(const FFXFrameLayerList& List)
     return false;
 }
 
-FTextureRHIRef FFXFrameLayerSource::LayerTexture(int32 Texture, int32 Slot) const
+FTextureRHIRef FFXFrameLayerSource::LayerTexture(int32 Entry)
 {
-    const int32 Index = Texture * FFXMirrorRing::SlotCount + Slot;
-    if (!LayerTextures.IsValidIndex(Index) || !LayerTextures[Index].IsValid()) return nullptr;
-    return LayerTextures[Index]->GetExternalTextureRHI();
+    UFFXMirrorTexture* Texture = LayerTextures.Find(Shown.Session, Entry);
+    return Texture ? Texture->GetExternalTextureRHI() : nullptr;
 }
 
-void FFXFrameLayerSource::RetryAcquire(double NowSeconds)
+void FFXFrameLayerSource::RetryOpen(double NowSeconds)
 {
-    const int32 Expected = FFXFrameLayerList::TextureCount * FFXMirrorRing::SlotCount;
-    const bool bAllAcquired = LayerChannel.IsOpen() && LayerTextures.Num() == Expected
-        && !LayerTextures.ContainsByPredicate([](const TStrongObjectPtr<UFFXMirrorTexture>& T) { return !T.IsValid(); });
-    if (bAllAcquired) return;
+    if (LayerChannel.IsOpen() || NowSeconds - LastOpenAttemptSeconds < OpenRetrySeconds) return;
 
-    if (NowSeconds - LastAcquireAttemptSeconds < AcquireRetrySeconds) return;
-    LastAcquireAttemptSeconds = NowSeconds;
-
-    if (!LayerChannel.IsOpen()) LayerChannel.Open();
-
-    LayerTextures.SetNum(Expected);
-    for (int32 Texture = 0; Texture < FFXFrameLayerList::TextureCount; ++Texture)
-    {
-        AcquireRing(Texture);
-    }
-}
-
-bool FFXFrameLayerSource::AcquireRing(int32 Texture)
-{
-    if (LayerTextures[Texture * FFXMirrorRing::SlotCount].IsValid()) return true;
-
-    TArray<UFFXMirrorTexture*> Acquired;
-    for (int32 Slot = 0; Slot < FFXMirrorRing::SlotCount; ++Slot)
-    {
-        const FFXMirrorTextureImporter Importer(
-            FString::Printf(TEXT("%s%d_%d"), LayerSharedNameBase, Texture, Slot), MirrorWidth, MirrorHeight);
-        UFFXMirrorTexture* Acquiring = Importer.TryAcquire(GetTransientPackage());
-        if (!Acquiring) return false;
-        Acquired.Add(Acquiring);
-    }
-
-    for (int32 Slot = 0; Slot < FFXMirrorRing::SlotCount; ++Slot)
-    {
-        LayerTextures[Texture * FFXMirrorRing::SlotCount + Slot].Reset(Acquired[Slot]);
-    }
-    return true;
+    LastOpenAttemptSeconds = NowSeconds;
+    LayerChannel.Open();
 }

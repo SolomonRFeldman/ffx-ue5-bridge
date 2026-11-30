@@ -25,6 +25,9 @@ public:
     bool TakeTickDue();
     void Release();
 
+    // Bot: Tells FFX which of its frames UE5 may still read mirror pixels of; FFX reuses every other frame's textures.
+    void HoldMirrorFrames(TConstArrayView<uint32> Frames);
+
     // Bot: True with Out filled once the newest released update's early record arrives: FFX then waits at the gate, so
     // its channels hold that update for the rest of UE5's frame. When the wait runs out nothing is selected, and later
     // frames check for it until the next release. A frame with nothing to select waits as long as the last one that had
@@ -43,6 +46,7 @@ private:
     uint32 LatestReleased = 0;
     uint32 SelectedStep = 0;
     uint32 GivenUpRelease = 0;
+    bool bWarnedHeldOverflow = false;
 
     void Heartbeat();
     void StopHeartbeat();

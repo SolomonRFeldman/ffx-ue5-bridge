@@ -95,7 +95,7 @@ uint32 FFXMirrorGate::Run()
         if (!WaitForMirror(Request) && ++CappedFrames % 30 == 1)
         {
             UE_LOG(LogTemp, Warning,
-                TEXT("FFXBridge: [mirror-gate] FFX hadn't finished frame %llu after %.0f ms; its mirror slot shows as FFX left it (%d so far)"),
+                TEXT("FFXBridge: [mirror-gate] FFX hadn't finished frame %llu after %.0f ms; its mirror textures show as FFX left them (%d so far)"),
                 Request.MirrorValue, CapSeconds * 1000.0, CappedFrames);
         }
         GateFence->Signal(Request.GateValue);

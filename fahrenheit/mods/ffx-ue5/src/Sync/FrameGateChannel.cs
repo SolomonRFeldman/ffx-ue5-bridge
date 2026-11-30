@@ -16,6 +16,11 @@ internal static unsafe class FrameGateChannel
     private const int OffCadence      = 12;
     private const int OffUeHeartbeat  = 16;
     private const int OffFfxHeartbeat = 20;
+    private const int OffHeldMirrorVersion = 24;
+    private const int OffHeldMirrorCount   = 28;
+    private const int OffHeldMirrorFrames  = 32;
+
+    public const int HeldMirrorFrameCapacity = 8;
 
     private const uint HeartbeatStaleMilliseconds = 250;
 
@@ -51,5 +56,16 @@ internal static unsafe class FrameGateChannel
     public static uint Cadence
     {
         set => Write(OffCadence, value);
+    }
+
+    // Bot: The FFX frames UE5 may still read mirror pixels of, under a seqlock version (odd while UE5 writes). False when
+    // UE5 wrote while they were read.
+    public static bool TryReadHeldMirrorFrames(Span<uint> frames, out int count)
+    {
+        uint version = Read(OffHeldMirrorVersion);
+        count = (int)Math.Min(Read(OffHeldMirrorCount), (uint)HeldMirrorFrameCapacity);
+        for (int index = 0; index < count; index++) frames[index] = Read(OffHeldMirrorFrames + index * sizeof(uint));
+
+        return (version & 1) == 0 && Read(OffHeldMirrorVersion) == version;
     }
 }

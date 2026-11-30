@@ -10,6 +10,7 @@
 #include "SceneCapture/FFXStreamCamera.h"
 #include "Sync/FFXFrameClock.h"
 #include "Sync/FFXEarlyFrameChannel.h"
+#include "Sync/FFXMirrorReadTracker.h"
 #include "FFXBridgeComponent.generated.h"
 
 struct FFXCameraPose;
@@ -38,11 +39,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX Bridge|Input")
     bool IsInputConnected() const { return InputForwarder.IsConnected(); }
 
-    // Bot: The FFX frame UE5 shows this frame: its frameId keys the mirror slot and actor placements, and its camera
-    // is the one the mirror's pixels were drawn with.
+    // Bot: The FFX frame UE5 shows this frame: its frameId keys actor placements, and its camera is the one the
+    // mirror's pixels were drawn with.
     bool HasFrameCamera() const { return bHasSelectedCamera; }
     const FFXStreamCamera& GetFrameCamera() const { return SelectedCamera; }
     uint32 GetFrameId() const { return SelectedFrameId; }
+
+    // Bot: The mirrored scene of the FFX frame whose layers UE5 shows, for components ticking after this one.
+    FFXShownScene GetShownScene() { return LayerSource.GetShownScene(); }
 
     // Bot: True on the UE5 frame that selected a new FFX update: FFX waits at the gate for the rest of it, so its
     // channels hold that update and are read in place. Readers keep what they read on every other frame.
@@ -74,6 +78,7 @@ private:
     void ComposeFrameLayers(float DeltaTime);
     FFXFrameLayerSource LayerSource;
     FFXFrameWait FrameWait;
+    FFXMirrorReadTracker MirrorReads;
 
     FFXEarlyFrameChannel EarlyFrames;
     FFXMirrorFence MirrorFence;

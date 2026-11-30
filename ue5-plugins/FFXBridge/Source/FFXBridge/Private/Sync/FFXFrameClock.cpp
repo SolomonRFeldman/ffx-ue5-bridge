@@ -13,6 +13,10 @@ namespace
     constexpr int32 OffCadence           = 12;
     constexpr int32 OffUeHeartbeat       = 16;
     constexpr int32 OffFfxHeartbeat      = 20;
+    constexpr int32 OffHeldMirrorVersion = 24;
+    constexpr int32 OffHeldMirrorCount   = 28;
+    constexpr int32 OffHeldMirrorFrames  = 32;
+    constexpr int32 HeldMirrorFrameCapacity = 8;
 
     constexpr uint32 HeartbeatStaleMilliseconds = 250;
     constexpr float  HeartbeatIntervalSeconds   = 0.05f;
@@ -24,6 +28,7 @@ bool FFXFrameClock::Open()
     BackgroundThrottle.Suspend();
     ReleaseEvent = CreateEventW(nullptr, false, false, TEXT("FFX_UE5_FrameGate_Release"));
     if (!Channel.Open(TEXT("FFX_UE5_FrameGate"), FrameGateSectionSize, true) || !ReleaseEvent) return false;
+    HoldMirrorFrames({});
 
     bHeartbeating = true;
     HeartbeatThread = MakeUnique<FThread>(TEXT("FFXFrameGateHeartbeat"), [this]()
@@ -103,6 +108,29 @@ void FFXFrameClock::Release()
     SetEvent(ReleaseEvent);
 
     LatestReleased = Released;
+}
+
+void FFXFrameClock::HoldMirrorFrames(TConstArrayView<uint32> Frames)
+{
+    if (Frames.Num() > HeldMirrorFrameCapacity && !bWarnedHeldOverflow)
+    {
+        bWarnedHeldOverflow = true;
+        UE_LOG(LogTemp, Error, TEXT("FFXBridge: UE5 holds %d FFX mirror frames, more than the %d FFX can be told of; FFX may draw over frames UE5 still reads"),
+            Frames.Num(), HeldMirrorFrameCapacity);
+    }
+    const int32 Count = FMath::Min(Frames.Num(), HeldMirrorFrameCapacity);
+
+    // Bot: A seqlock: odd while writing, so the mod rereads a list it caught mid-write.
+    const uint32 Writing = Channel.ReadUInt32(OffHeldMirrorVersion) | 1;
+    Channel.WriteUInt32(OffHeldMirrorVersion, Writing);
+    FPlatformMisc::MemoryBarrier();
+    Channel.WriteUInt32(OffHeldMirrorCount, Count);
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        Channel.WriteUInt32(OffHeldMirrorFrames + Index * sizeof(uint32), Frames[Index]);
+    }
+    FPlatformMisc::MemoryBarrier();
+    Channel.WriteUInt32(OffHeldMirrorVersion, Writing + 1);
 }
 
 bool FFXFrameClock::HasUnselectedRelease() const

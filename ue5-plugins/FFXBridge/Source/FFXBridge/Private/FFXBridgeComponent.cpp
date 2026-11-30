@@ -58,6 +58,7 @@ void UFFXBridgeComponent::ComposeFrameLayers(float DeltaTime)
     }
 
     Effects->SetFrameComposition(LayerSource.Compose(DeltaTime, FPlatformTime::Seconds()));
+    if (const FFXFrameLayerList* Shown = LayerSource.GetShown()) MirrorReads.Reads(Shown->Session, Shown->FrameId);
 }
 
 void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -66,6 +67,7 @@ void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     FrameClock.Close();
     InputForwarder.Close();
     LayerSource.Close();
+    MirrorReads.Reset();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -78,6 +80,8 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
         InputForwarder.Update(GetPlayerController());
     }
 
+    // Bot: Before the release, so FFX draws the released frame knowing which textures UE5 may still read.
+    FrameClock.HoldMirrorFrames(MirrorReads.BeginFrame(SelectedFrameId));
     if (FrameClock.TakeTickDue()) FrameClock.Release();
 
     // Bot: Waiting here, before anything ticks, means everything UE5 does this frame sees the FFX frame it shows.

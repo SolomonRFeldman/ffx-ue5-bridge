@@ -18,8 +18,9 @@ public sealed unsafe class UiMirrorModule : FhModule
     {
         _tagger   = new FrameLayerTagger(_logger);
         _rule     = new MirroredDrawRule();
-        _layers   = new FrameLayerTrack(_logger, _rule);
-        _uiMirror = new UiMirrorRenderer(_logger, _layers);
+        var targets = new UiMirrorRenderTarget(_logger);
+        _layers   = new FrameLayerTrack(_logger, _rule, targets);
+        _uiMirror = new UiMirrorRenderer(_logger, _layers, targets);
     }
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)

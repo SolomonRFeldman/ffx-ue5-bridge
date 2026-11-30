@@ -34,7 +34,6 @@ public:
 
 private:
     bool EnsureMaterial();
-    bool EnsureTextures();
 
     class FFXExposureMask* ResolveExposureMask() const;
 
@@ -42,12 +41,6 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> MirrorMaterial;
-
-    UPROPERTY(Transient)
-    TArray<TObjectPtr<UFFXMirrorTexture>> ColourTextures;
-
-    UPROPERTY(Transient)
-    TArray<TObjectPtr<UFFXMirrorTexture>> DepthTextures;
 
     FFXBridgeLink Bridge;
 

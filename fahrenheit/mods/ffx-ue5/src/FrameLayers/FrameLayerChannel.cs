@@ -6,7 +6,8 @@ using Fahrenheit;
 namespace FfxUe5;
 
 // Bot: Publishes each frame's layer list, stamped with the frameId the mirror stamps its pixels with, so UE5 composes
-// the frame it shows layer by layer. Layout must match FFXFrameLayerChannel in FFXBridge.
+// the frame it shows layer by layer, and the pool entries holding its pixels, under the session naming them. Layout must
+// match FFXFrameLayerChannel in FFXBridge.
 internal sealed class FrameLayerChannel
 {
     public const string MmfName = "FFX_UE5_FrameLayers";
@@ -14,13 +15,15 @@ internal sealed class FrameLayerChannel
 
     private const int  OffsetWriteCount = 0;
     private const int  OffsetRecords    = 16;
-    private const int  RecordStride     = 1544;
+    private const int  RecordStride     = 1552;
     private const uint RecordCapacity   = 16;
 
-    private const int OffsetFrameId = 0;
-    private const int OffsetCount   = 4;
-    private const int OffsetLayers  = 8;
-    private const int LayerStride   = 48;
+    private const int OffsetFrameId    = 0;
+    private const int OffsetCount      = 4;
+    private const int OffsetSceneEntry = 5;
+    private const int OffsetSession    = 8;
+    private const int OffsetLayers     = 16;
+    private const int LayerStride      = 48;
 
     private readonly SharedMemoryChannel _channel = new();
 
@@ -29,7 +32,7 @@ internal sealed class FrameLayerChannel
     public void Open(FhLogger logger) =>
         _channel.Open(MmfName, MmfSize, MemoryMappedFileAccess.ReadWrite, logger);
 
-    public void Publish(uint frameId, FrameLayerList layers)
+    public void Publish(uint frameId, int sceneEntry, FrameLayerList layers)
     {
         if (!_channel.IsOpen) return;
 
@@ -37,6 +40,8 @@ internal sealed class FrameLayerChannel
 
         _channel.WriteUInt32(at + OffsetFrameId, frameId);
         _channel.WriteByte(at + OffsetCount, (byte)layers.Count);
+        _channel.WriteByte(at + OffsetSceneEntry, (byte)(sbyte)sceneEntry);
+        _channel.WriteUInt32(at + OffsetSession, MirrorSession.Id);
 
         for (int index = 0; index < layers.Count; index++)
         {

@@ -5,8 +5,8 @@
 
 class FFXMirrorGate;
 
-// Bot: The mod's shared completion fence: its completed value is the newest frameId whose mirror ring
-// copies have finished on FFX's GPU.
+// Bot: The mod's shared completion fence: its completed value is the newest frameId whose mirror
+// textures have finished on FFX's GPU.
 class FFXBRIDGE_API FFXMirrorFence
 {
 public:
