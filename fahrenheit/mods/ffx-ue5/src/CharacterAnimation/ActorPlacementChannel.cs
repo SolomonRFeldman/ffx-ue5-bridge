@@ -9,17 +9,26 @@ internal sealed class ActorPlacementChannel
 {
     public const string AnchorName = "FFX_UE5_ActorPlacement";
 
-    private const uint LayoutVersion = 5;
+    private const uint LayoutVersion = 7;
 
     private const int OffFrameId    = 0;
     private const int OffActorCount = 4;
     private const int OffSlots      = 16;
 
     private readonly GenerationalSection _section = new(AnchorName, LayoutVersion);
+    private readonly ActorModelLooks _looks;
 
     private (nint Base, int Count)? _actorArray;
+    private nint[] _models = [];
+
+    public ActorPlacementChannel(FhLogger logger)
+    {
+        _looks = new ActorModelLooks(logger);
+    }
 
     public void Open(FhLogger logger) => _section.Open(logger);
+
+    public void Install(FhModule owner) => _looks.Install(owner);
 
     // Bot: Game thread at PostUpdate, under the frameId this step will present.
     public void Publish(uint frameId)
@@ -31,10 +40,20 @@ internal sealed class ActorPlacementChannel
         int actorCount = _actorArray!.Value.Count;
         for (int slot = 0; slot < actorCount; slot++)
         {
-            ActorPlacement placement = ActorPlacementReader.Read(slot);
+            ForgetReplacedModel(slot);
+            ActorPlacement placement = ActorPlacementReader.Read(slot, _looks);
             _section.WriteStruct(OffSlots + slot * ActorPlacement.Size, ref placement);
         }
         _section.WriteUInt32(OffFrameId, frameId);
+    }
+
+    private void ForgetReplacedModel(int slot)
+    {
+        nint model = ActorPlacementReader.GraphicInstance(slot);
+        if (model == _models[slot]) return;
+
+        _looks.Forget(_models[slot]);
+        _models[slot] = model;
     }
 
     private void FollowActorArray()
@@ -43,6 +62,8 @@ internal sealed class ActorPlacementChannel
         if (actorArray == _actorArray) return;
 
         _actorArray = actorArray;
+        foreach (nint model in _models) _looks.Forget(model);
+        _models = new nint[actorArray.Count];
 
         _section.Replace(OffSlots + actorArray.Count * ActorPlacement.Size);
         _section.WriteUInt32(OffActorCount, (uint)actorArray.Count);

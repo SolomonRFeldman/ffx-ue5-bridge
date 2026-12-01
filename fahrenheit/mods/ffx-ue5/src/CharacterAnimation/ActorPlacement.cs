@@ -16,11 +16,11 @@ internal enum ActorPlacementFlags : byte
 
 // Bot: One actor's placement as FFX hands it to Phyre, mirrored by the plugin's FFXActorPlacementChannel.h. An attached
 // actor (a weapon in a hand) also names the slot and model point it rides, and what FFX resolved that point to: a joint
-// of the holder's model and an offset in that joint's space, in model units.
+// of the holder's model and an offset in that joint's space, in model units. Look is the model's battle look.
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct ActorPlacement
 {
-    public const int Size = 84;
+    public const int Size = 84 + ActorModelLook.Size;
 
     public ushort              ModelId;
     public ActorPlacementFlags Flags;
@@ -29,6 +29,7 @@ internal struct ActorPlacement
     public Matrix4x4           RenderMatrix;
     public short               AttachedToJoint;
     public Vector3             AttachedOffset;
+    public ActorModelLook      Look;
 }
 
 // Bot: Reads placements as FFX's character pass (FUN_0082fe00) builds them: the matrix at +0x1D0 scaled
@@ -48,17 +49,20 @@ internal static unsafe class ActorPlacementReader
     private const byte  StateSkipsRender = 0x20;
     private const float ModelScale       = 1000.0f;
 
-    public static ActorPlacement Read(int slot)
+    public static nint GraphicInstance(int slot) => *(nint*)((byte*)ActorArray.Address(slot) + GraphicInstanceOffset);
+
+    public static ActorPlacement Read(int slot, ActorModelLooks looks)
     {
         byte*  actor = (byte*)ActorArray.Address(slot);
         Actor* typed = (Actor*)actor;
+        nint   model = GraphicInstance(slot);
 
         bool enabled = ActorArray.IsEnabled(slot);
         bool drawn   = enabled
                     && actor[HiddenOffset] == 0
                     && (actor[StateFlagsOffset] & StateSkipsRender) == 0
                     && typed->chr_transparency_vec.current != 0.0f
-                    && *(nint*)(actor + GraphicInstanceOffset) != 0;
+                    && model != 0;
 
         bool attached = ActorAttachments.TryGet(actor, out byte* owner, out int point);
 
@@ -72,6 +76,7 @@ internal static unsafe class ActorPlacementReader
             RenderMatrix    = ReadRenderMatrix(actor),
             AttachedToJoint = attached ? (short)*(int*)(actor + AttachJointOffset) : (short)-1,
             AttachedOffset  = attached ? *(Vector3*)(actor + AttachOffsetOffset) : Vector3.Zero,
+            Look            = model != 0 ? looks.For(model) : ActorModelLook.Neutral,
         };
     }
 

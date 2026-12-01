@@ -17,6 +17,17 @@
 namespace
 {
     const TCHAR* HubMissingFrameReason = TEXT("FFX's placements for the shown frame are missing; FFX actors stay put until they return");
+
+    // Bot: The sweep heights are along FFX render space's y, which lands on Unreal's Z axis as a scaled world Z.
+    FFFXActorLook ToUnrealLook(const FFFXActorLook& FfxLook)
+    {
+        static const double WorldZPerHeight = FFXWorldTransform::PointMatrix().TransformVector(FVector::UnitY()).Z;
+
+        FFFXActorLook Look = FfxLook;
+        Look.VertexColourHeightNow      = static_cast<float>(FfxLook.VertexColourHeightNow * WorldZPerHeight);
+        Look.VertexColourHeightGradient = static_cast<float>(FfxLook.VertexColourHeightGradient * WorldZPerHeight);
+        return Look;
+    }
 }
 
 bool UFFXActorHub::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -242,6 +253,7 @@ bool UFFXActorHub::TryGetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPla
     Placement.AttachedToPoint = static_cast<EFFXModelPoint>(Raw.AttachedToPoint);
     Placement.AttachedToJoint = Raw.AttachedToJoint;
     Placement.AttachedOffset  = FFXModelBasis::PointMatrix().TransformVector(Raw.AttachedOffset);
+    Placement.Look            = ToUnrealLook(Raw.Look);
     return true;
 }
 
@@ -362,6 +374,19 @@ TArray<AActor*> UFFXActorHub::GetReplacingActors(const FFFXActorHandle& FfxActor
     for (const TWeakObjectPtr<AActor>& Replacing : Slots[FfxActor.Slot].Replacing)
     {
         if (AActor* Actor = Replacing.Get()) Actors.Add(Actor);
+    }
+    return Actors;
+}
+
+TArray<AActor*> UFFXActorHub::GetStandIns() const
+{
+    TArray<AActor*> Actors;
+    for (const FSlotOccupant& Occupant : Slots)
+    {
+        for (const TWeakObjectPtr<AActor>& Spawned : Occupant.Spawned)
+        {
+            if (AActor* Actor = Spawned.Get()) Actors.Add(Actor);
+        }
     }
     return Actors;
 }

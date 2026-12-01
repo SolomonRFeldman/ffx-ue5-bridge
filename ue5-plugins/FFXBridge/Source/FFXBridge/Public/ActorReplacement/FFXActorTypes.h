@@ -14,6 +14,22 @@ struct FFXBRIDGE_API FFFXActorHandle
     bool IsSet() const { return Slot != INDEX_NONE; }
 };
 
+// Bot: The look FFX gives an actor's model, as FFXBattleLookPublisher.h hands it to stand-ins. Colour multiplies the
+// model, alpha its opacity (a death fades it to blue, then out; spells fade it). HsvScale offsets its saturation and value
+// (petrify). The vertex colour sweep (Threaten) multiplies in VertexColourOrigin at world height VertexColourHeightNow,
+// blending to VertexColourModify at VertexColourHeightNow + VertexColourHeightGradient, both Unreal world Z.
+struct FFXBRIDGE_API FFFXActorLook
+{
+    FLinearColor Colour = FLinearColor::White;
+    FVector4f    HsvScale = FVector4f(0.0f, 0.0f, 0.0f, -1.0f);
+    FLinearColor VertexColourOrigin = FLinearColor::White;
+    FLinearColor VertexColourModify = FLinearColor::White;
+    float        VertexColourHeightNow = 0.0f;
+    float        VertexColourHeightGradient = 1.0f;
+
+    bool operator==(const FFFXActorLook&) const = default;
+};
+
 // Bot: Where FFX draws an actor in the frame the bridge camera shows. Transform places a root whose
 // meshes sit unrotated under it, as a MetaHuman Blueprint lays out its body.
 struct FFXBRIDGE_API FFFXActorPlacementState
@@ -29,4 +45,6 @@ struct FFXBRIDGE_API FFFXActorPlacementState
     // joint's space, a translation in component centimetres (as FFXModelBasis maps the model).
     int32           AttachedToJoint = INDEX_NONE;
     FVector         AttachedOffset = FVector::ZeroVector;
+
+    FFFXActorLook   Look;
 };

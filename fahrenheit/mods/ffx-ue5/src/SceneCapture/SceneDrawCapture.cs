@@ -44,7 +44,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneMirrorRenderer _mirror;
     private readonly SceneFramePublisher _publisher;
     private readonly DrawnCameraBlock _drawnCamera;
-    private readonly ActorPlacementChannel _actorPlacement = new();
+    private readonly ActorPlacementChannel _actorPlacement;
     private readonly NativeDrawGate _nativeDraws;
     private readonly EffectReplacement _effectReplacement;
     private readonly RealizedModelMirror _realizedModels;
@@ -101,6 +101,7 @@ internal sealed unsafe class SceneDrawCapture
             _sharedBuffer, _buffers, _materialColourCapture, _camera);
         _drawnCamera = new DrawnCameraBlock(_shadow);
         _effectReplacement = new EffectReplacement(logger);
+        _actorPlacement = new ActorPlacementChannel(logger);
         _actorPlacement.Open(logger);
         _textureAnimation = new ChrTextureAnimationCapture(_pipeline, pixelConstants);
         _realizedModels = new RealizedModelMirror(
@@ -115,6 +116,7 @@ internal sealed unsafe class SceneDrawCapture
         _drawScope.Install(owner);
         _nativeDraws.InstallAtLoad(owner);
         _effectReplacement.Install(owner);
+        _actorPlacement.Install(owner);
     }
 
     public void OnVertexShaderCreated(VertexShaderCreatedEventArgs e)

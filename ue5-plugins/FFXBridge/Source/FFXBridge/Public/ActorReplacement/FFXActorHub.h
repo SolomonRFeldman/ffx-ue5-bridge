@@ -49,6 +49,9 @@ public:
     // Bot: The same, for the FFX actor in an actor array slot; none for an empty slot.
     TArray<AActor*> GetReplacingActorsInSlot(int32 Slot) const { return GetReplacingActors(OccupantHandle(Slot)); }
 
+    // Bot: Every actor the hub has spawned on an FFX actor, replacements and additions.
+    TArray<AActor*> GetStandIns() const;
+
     // Bot: FFX's game tick, once per 30 Hz update.
     int64 GetTick() const;
 

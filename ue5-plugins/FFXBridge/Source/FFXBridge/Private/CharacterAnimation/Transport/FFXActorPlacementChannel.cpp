@@ -5,14 +5,14 @@
 namespace
 {
     const TCHAR*     PlacementAnchorName    = TEXT("FFX_UE5_ActorPlacement");
-    constexpr uint32 PlacementLayoutVersion = 5;
+    constexpr uint32 PlacementLayoutVersion = 7;
 
     constexpr int32 OffPlacementFrameId    = 0;
     constexpr int32 OffPlacementActorCount = 4;
     constexpr int32 OffSlots               = 16;
 
-    // Bot: The mod's ActorPlacement struct.
-    constexpr int32 PlacementSize            = 84;
+    // Bot: The mod's ActorPlacement struct, its look the mod's ActorModelLook.
+    constexpr int32 PlacementSize            = 156;
     constexpr int32 PlacementModelId         = 0;
     constexpr int32 PlacementFlags           = 2;
     constexpr int32 PlacementAttachedToPoint = 3;
@@ -20,6 +20,12 @@ namespace
     constexpr int32 PlacementMatrix          = 6;
     constexpr int32 PlacementAttachedToJoint = 70;
     constexpr int32 PlacementAttachedOffset  = 72;
+    constexpr int32 PlacementColour          = 84;
+    constexpr int32 PlacementHsvScale        = 100;
+    constexpr int32 PlacementVertexOrigin    = 116;
+    constexpr int32 PlacementVertexModify    = 132;
+    constexpr int32 PlacementVertexHeight    = 148;
+    constexpr int32 PlacementVertexGradient  = 152;
 
     constexpr uint8 FlagEnabled  = 1 << 0;
     constexpr uint8 FlagDrawn    = 1 << 1;
@@ -64,6 +70,14 @@ bool FFXActorPlacementChannel::ReadFrame(uint32 FrameId, TArray<FFFXActorPlaceme
         Records.ReadBytes(At + PlacementAttachedOffset, reinterpret_cast<uint8*>(&AttachedOffset), sizeof(AttachedOffset));
         Placement.AttachedToJoint = static_cast<int16>(Records.ReadUInt16(At + PlacementAttachedToJoint));
         Placement.AttachedOffset  = FVector(AttachedOffset);
+
+        FFFXActorLook& Look = Placement.Look;
+        Records.ReadBytes(At + PlacementColour, reinterpret_cast<uint8*>(&Look.Colour), sizeof(Look.Colour));
+        Records.ReadBytes(At + PlacementHsvScale, reinterpret_cast<uint8*>(&Look.HsvScale), sizeof(Look.HsvScale));
+        Records.ReadBytes(At + PlacementVertexOrigin, reinterpret_cast<uint8*>(&Look.VertexColourOrigin), sizeof(Look.VertexColourOrigin));
+        Records.ReadBytes(At + PlacementVertexModify, reinterpret_cast<uint8*>(&Look.VertexColourModify), sizeof(Look.VertexColourModify));
+        Records.ReadBytes(At + PlacementVertexHeight, reinterpret_cast<uint8*>(&Look.VertexColourHeightNow), sizeof(Look.VertexColourHeightNow));
+        Records.ReadBytes(At + PlacementVertexGradient, reinterpret_cast<uint8*>(&Look.VertexColourHeightGradient), sizeof(Look.VertexColourHeightGradient));
     }
     return true;
 }
