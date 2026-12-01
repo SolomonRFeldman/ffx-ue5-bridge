@@ -5,36 +5,41 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Publishes the clip each FFX actor last started, one record per actor slot, plus the game tick, read by the
-// plugin's FFXActorAnimationChannel.h while FFX waits at the frame gate. Each actor array FFX allocates gets its own
-// generation, sized to it and with no clips; versions keep counting so none repeats.
+// Bot: Publishes what FFX shows on each actor, one record per actor slot: the clip and the frame of it FFX last decoded,
+// plus the game tick, read by the plugin's FFXActorAnimationChannel.h while FFX waits at the frame gate. A clip FFX
+// starts waits here until FFX first decodes it, so a clip started after the decode shows from the next update, as in
+// FFX. Each actor array FFX allocates gets its own generation, sized to it and with no clips; versions keep counting
+// so none repeats.
 internal sealed class ActorAnimationChannel
 {
     public const string AnchorName = "FFX_UE5_ActorAnimation";
 
-    private const uint LayoutVersion = 5;
+    private const uint LayoutVersion = 7;
 
     private const int OffTick       = 0;
     private const int OffActorCount = 4;
     private const int OffRecords    = 16;
-    private const int RecordStride  = 64;
+    private const int RecordStride  = 80;
 
-    private const int RecVersion     = 0;
-    private const int RecStartTick   = 4;
-    private const int RecModelId     = 8;
-    private const int RecClipIndex   = 10;
-    private const int RecStartFrame  = 12;
-    private const int RecEndFrame    = 16;
-    private const int RecLoopMode    = 20;
-    private const int RecBlendFrames = 22;
-    private const int RecMotionId    = 24;
-    private const int RecKeyLength   = 28;
-    private const int RecKey         = 32;
-    private const int RecKeyCapacity = RecordStride - RecKey;
+    private const int RecVersion      = 0;
+    private const int RecModelId      = 4;
+    private const int RecClipIndex    = 6;
+    private const int RecStartFrame   = 8;
+    private const int RecEndFrame     = 12;
+    private const int RecLoopMode     = 16;
+    private const int RecBlendFrames  = 18;
+    private const int RecMotionId     = 20;
+    private const int RecShownTick    = 24;
+    private const int RecShownFrame   = 28;
+    private const int RecShownStep    = 32;
+    private const int RecKeyLength    = 44;
+    private const int RecKey          = 48;
+    private const int RecKeyCapacity  = RecordStride - RecKey;
 
     private readonly GenerationalSection _section = new(AnchorName, LayoutVersion);
 
     private (nint Base, int Count)? _actorArray;
+    private ActorClipStart?[]       _pendingStarts = [];
     private uint                    _tick;
     private uint                    _version;
 
@@ -49,19 +54,33 @@ internal sealed class ActorAnimationChannel
         _section.WriteUInt32(OffTick, ++_tick);
     }
 
-    // Bot: Stamped with the current game update's tick, so elapsed frames read 0 on the first tick UE5 sees the new clip.
-    public void PublishClipStart(in ActorClipStart start)
+    public void QueueClipStart(in ActorClipStart start)
+    {
+        if (Encoding.ASCII.GetByteCount(start.BankKey) > RecKeyCapacity) throw new ArgumentException($"bank key {start.BankKey} exceeds {RecKeyCapacity} bytes");
+
+        RecordAt(start.Slot);
+        _pendingStarts[start.Slot] = start;
+    }
+
+    public void PublishClipFrame(in ActorClipFrame frame)
+    {
+        int at = RecordAt(frame.Slot);
+        if (_pendingStarts[frame.Slot] is ActorClipStart start)
+        {
+            WriteClipStart(at, start);
+            _pendingStarts[frame.Slot] = null;
+        }
+
+        _section.WriteUInt32(at + RecShownTick,  _tick);
+        _section.WriteUInt32(at + RecShownFrame, (uint)frame.Position);
+        _section.WriteUInt32(at + RecShownStep,  (uint)frame.Step);
+    }
+
+    private void WriteClipStart(int at, in ActorClipStart start)
     {
         byte[] key = Encoding.ASCII.GetBytes(start.BankKey);
-        if (key.Length > RecKeyCapacity) throw new ArgumentException($"bank key {start.BankKey} exceeds {RecKeyCapacity} bytes");
-
-        FollowActorArray();
-        if (start.Slot >= _actorArray!.Value.Count) throw new ArgumentOutOfRangeException(nameof(start), $"slot {start.Slot} is past FFX's {_actorArray.Value.Count} actors");
-
-        int at = OffRecords + start.Slot * RecordStride;
 
         _section.WriteUInt32(at + RecVersion,     ++_version);
-        _section.WriteUInt32(at + RecStartTick,   _tick);
         _section.WriteUInt16(at + RecModelId,     start.ModelId);
         _section.WriteInt16 (at + RecClipIndex,   (short)start.ClipIndex);
         _section.WriteUInt32(at + RecStartFrame,  (uint)start.StartFrame);
@@ -79,11 +98,19 @@ internal sealed class ActorAnimationChannel
         (nint Base, int Count) actorArray = ActorArray.Shape;
         if (actorArray == _actorArray) return;
 
-        _actorArray = actorArray;
+        _actorArray    = actorArray;
+        _pendingStarts = new ActorClipStart?[actorArray.Count];
 
         _section.Replace(OffRecords + actorArray.Count * RecordStride);
         _section.WriteUInt32(OffTick, _tick);
         _section.WriteUInt32(OffActorCount, (uint)actorArray.Count);
         _section.Publish();
+    }
+
+    private int RecordAt(int slot)
+    {
+        FollowActorArray();
+        if (slot >= _actorArray!.Value.Count) throw new ArgumentOutOfRangeException(nameof(slot), $"slot {slot} is past FFX's {_actorArray.Value.Count} actors");
+        return OffRecords + slot * RecordStride;
     }
 }

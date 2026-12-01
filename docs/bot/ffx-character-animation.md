@@ -292,10 +292,14 @@ resized. A fixed 16-byte anchor `{name}` (layout, session, generation) names the
 mapped for readers finishing with it. The session is random per game run, so the plugin sees a restart as
 `NewSession` and drops everything of the last run.
 
-**`FFX_UE5_ActorAnimation`** (layout 5), written from the clip-start hook: a generation per actor array FFX
-allocates (`ActorArray.Shape`: base and count, which change on each event jump), holding the tick, the actor
-count and one 64-byte record per actor slot (start tick, model, clip index, start/end frame, loop
-mode, blend frames, motion id, bank key). A new generation starts with no clips; versions count on across
+**`FFX_UE5_ActorAnimation`** (layout 7), written from `ClipClockHooks`: a generation per actor array FFX allocates
+(`ActorArray.Shape`: base and count, which change on each event jump), holding the tick, the actor count and one
+80-byte record per actor slot of what FFX shows on it: the clip (version, model, clip index, start/end frame, loop
+mode, blend frames, motion id, bank key) and the frame of it FFX last decoded (its tick, frame and step, frames << 8).
+The clip-start hook only queues a clip; it reaches the record in the update FFX first decodes it. `ClipClockHooks` hooks FFX's per-actor animation update
+`FUN_00838c90` and the clip decode inside it, `FUN_008393c0`: the decode reads the clock at `actor+0x740`, and the
+step is how far the update moved the clock after it. The step carries the actor's speed `actor+0x750` (battle sets
+it in `FUN_0078ac20`: haste ×2, slow ×½, petrify and threaten 0) times the clip's `actor+0x754`. A new generation starts with no clips; versions count on across
 generations so none repeats. The tick increments at each game update's PreUpdate. State, not events, so UE5 can
 join at any update.
 
@@ -320,9 +324,11 @@ area[+4] + 8)` from the event's script chunk (`FUN_00875510` → `FUN_0083b460` 
 397 extracted events, 341 sit at 36 and the most is 80 (`nagi0000`); `znkd0801`, `nagi0500` and `sins0300`
 also exceed 64.
 
-**Playback**: frames into a clip = `tick − start tick`, plus the time since the last tick × 30, clamped to
-one tick. Cyclic clips wrap; play-once clips hold their last frame. On a switch the clip pose crossfades from the
-pose shown, per FFX joint, over the record's blend frames (≤ 1 cuts), reaching 1/n on the start tick as FFX does.
+**Playback**: the frame FFX showed this tick, plus its step × the time since the tick × 30, clamped to one tick;
+an actor FFX did not update this tick holds its frame. Play-once clips (loop mode 1) hold their last frame; the rest
+wrap. A clip starts on the first tick FFX shows it, so one started after the decode waits a tick, as in FFX. On a
+switch the clip pose crossfades from the pose shown, per FFX joint, over the record's blend frames (≤ 1 cuts),
+stepping once per tick whatever the speed and reaching 1/n on the first shown tick as FFX does.
 FFX blends Euler channels, UE5 quaternions: over a Tidus attack the weapon joint stayed within 6.4° and 6.9 cm of
 FFX's placement while blending, and exact once blended. After a skipped FFX tick pose and placement can disagree for a tick.
 
@@ -352,7 +358,7 @@ slot's occupant changes it retires what it spawned (`FFXStandInRetirement`: dest
 the actor is bound before BeginPlay. A ReplacementMap edit that changes a model's Replaced By classes ends
 its slots, so the next frame spawns the new ones. A self-destroyed instance isn't respawned until the occupant changes. Queries take an
 `FFFXActorHandle` (slot + generation + model): `GetBoundActor`, `GetActorsWithModel`, `GetPlacement`,
-`TryGetClipStart`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
+`TryGetClip`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
 character source (profile skeleton, source mesh, pose mapper) per profile.
 
 Built on that API:

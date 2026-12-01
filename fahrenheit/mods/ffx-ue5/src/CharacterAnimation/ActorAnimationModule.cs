@@ -6,8 +6,8 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Bot: Publishes every actor's clip the moment FFX starts it, plus a tick per game update, and mirrors
-// the motion banks and skeletons those clips name for as long as FFX holds them.
+// Bot: Publishes the clip and frame FFX shows on every actor each update, plus a tick per game update, and mirrors the
+// motion banks and skeletons those clips name for as long as FFX holds them.
 [FhLoad(FhGameId.FFX)]
 public sealed class ActorAnimationModule : FhModule
 {
@@ -32,7 +32,8 @@ public sealed class ActorAnimationModule : FhModule
         FhApi.Events.Common.GameLoop.PreUpdate.subscribe(on_pre_update);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return new MotionBankRegistrationHook(_logger).Install(this)
-            && new ClipStartHook(_logger, on_clip_start).Install(this);
+            && new ClipStartHook(_logger, on_clip_start).Install(this)
+            && new ClipClockHooks(_logger, on_clip_frame).Install(this);
     }
 
     private void on_pre_update(UpdateLoopEventArgs e) => _channel.AdvanceTick();
@@ -67,11 +68,26 @@ public sealed class ActorAnimationModule : FhModule
 
         try
         {
-            _channel.PublishClipStart(start);
+            _channel.QueueClipStart(start);
         }
         catch (Exception ex)
         {
             _logger.Error($"[actor-animation] publish failed; channel stopped: {ex.Message}");
+            _failed = true;
+        }
+    }
+
+    private void on_clip_frame(ActorClipFrame frame)
+    {
+        if (_failed) return;
+
+        try
+        {
+            _channel.PublishClipFrame(frame);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"[actor-animation] clip frame publish failed; channel stopped: {ex.Message}");
             _failed = true;
         }
     }

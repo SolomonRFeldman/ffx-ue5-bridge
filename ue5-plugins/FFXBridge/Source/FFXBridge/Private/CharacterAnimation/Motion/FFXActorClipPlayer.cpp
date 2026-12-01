@@ -17,7 +17,7 @@ FFFXActorClipPlayer::FFFXActorClipPlayer(TSharedRef<FFFXMotionClipLibrary> InLib
     Pose.Held    = Held;
 }
 
-void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActorClipStart* Start)
+void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActorClipRecord* Clip)
 {
     if (Tick != LastTick)
     {
@@ -29,22 +29,24 @@ void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActo
         SecondsSinceTick += DeltaSeconds;
     }
 
-    if (!Start) return;
+    if (!Clip) return;
 
-    if (Start->Version != Current.Version) StartClip(*Start);
-    if (!Pose.Sampler.IsValid()) return;
+    if (Clip->Start.Version != Current.Version) StartClip(Clip->Start, Clip->Shown.Tick);
+    if (Current.Version == 0 || !Pose.Sampler.IsValid()) return;
 
-    // Bot: Signed, because the record is stamped with the tick its own update is about to publish.
-    const int64 TicksIntoClip = FMath::Max<int64>(0, int64(Tick) - int64(Current.StartTick));
+    CurrentShown = Clip->Shown;
+
     const float SubTick       = FMath::Clamp(SecondsSinceTick * FFFXMotionClip::FramesPerSecond, 0.0f, 1.0f);
-    const float FramesIntoClip = float(TicksIntoClip) + SubTick;
-    PlaceFrame(FramesIntoClip);
+    const float StepSinceTick = CurrentShown.Tick == Tick ? CurrentShown.Step * SubTick : 0.0f;
+    PlaceFrame(CurrentShown.Frame + StepSinceTick);
 
-    // Bot: FFX steps its blend (FUN_008395b0) in the update that starts the clip, so that update already shows 1/n.
-    Pose.BlendWeight = Current.BlendFrames <= 1 ? 1.0f : FMath::Min((FramesIntoClip + 1.0f) / Current.BlendFrames, 1.0f);
+    // Bot: FFX steps its blend (FUN_008395b0) once per update whatever the actor's speed, starting in the update that
+    // first shows the clip, so that update already shows 1/n.
+    const float TicksShown = float(FMath::Max<int64>(0, int64(Tick) - int64(CurrentFirstShownTick))) + SubTick;
+    Pose.BlendWeight = Current.BlendFrames <= 1 ? 1.0f : FMath::Min((TicksShown + 1.0f) / Current.BlendFrames, 1.0f);
 }
 
-void FFFXActorClipPlayer::StartClip(const FFFXActorClipStart& Start)
+void FFFXActorClipPlayer::StartClip(const FFFXActorClipStart& Start, uint32 FirstShownTick)
 {
     // Bot: The rest pose held before the first clip was never FFX's, so nothing blends from it.
     TSharedPtr<const TArray<FTransform>> BlendFrom;
@@ -59,6 +61,7 @@ void FFFXActorClipPlayer::StartClip(const FFFXActorClipStart& Start)
     }
 
     Current = Start;
+    CurrentFirstShownTick = FirstShownTick;
     Pose.Sampler.Reset();
     Pose.Held = Held;
 
@@ -86,35 +89,28 @@ TSharedRef<const TArray<FTransform>> FFFXActorClipPlayer::ShownLocalPose() const
     return Local;
 }
 
-void FFFXActorClipPlayer::PlaceFrame(float FramesIntoClip)
+// Bot: The frame and the next, which wraps to the start unless the clip holds its last frame.
+void FFFXActorClipPlayer::PlaceFrame(float Frame)
 {
-    const int32 Length = Current.EndFrame - Current.StartFrame;
+    const int32 Length    = Current.EndFrame - Current.StartFrame;
+    const bool  bHoldsEnd = Current.HoldsLastFrame();
 
-    if (Current.IsCyclic())
+    float Offset = Frame - Current.StartFrame;
+    if (bHoldsEnd)
     {
-        const float Position = FMath::Fmod(FramesIntoClip, float(Length));
-        const int32 Offset   = FMath::Min(FMath::FloorToInt32(Position), Length - 1);
-
-        Pose.FrameA     = Current.StartFrame + Offset;
-        Pose.FrameB     = Offset + 1 < Length ? Pose.FrameA + 1 : Current.StartFrame;
-        Pose.FrameAlpha = Position - Offset;
-        return;
-    }
-
-    const int32 LastFrame = Current.EndFrame - 1;
-    const int32 Offset    = FMath::FloorToInt32(FramesIntoClip);
-
-    if (Current.StartFrame + Offset >= LastFrame)
-    {
-        Pose.FrameA = Pose.FrameB = LastFrame;
-        Pose.FrameAlpha = 0.0f;
+        Offset = FMath::Clamp(Offset, 0.0f, float(Length - 1));
     }
     else
     {
-        Pose.FrameA     = Current.StartFrame + Offset;
-        Pose.FrameB     = Pose.FrameA + 1;
-        Pose.FrameAlpha = FramesIntoClip - Offset;
+        Offset = FMath::Fmod(Offset, float(Length));
+        if (Offset < 0.0f) Offset += Length;
     }
+
+    const int32 Whole = FMath::Min(FMath::FloorToInt32(Offset), Length - 1);
+
+    Pose.FrameA     = Current.StartFrame + Whole;
+    Pose.FrameB     = Whole + 1 < Length ? Pose.FrameA + 1 : (bHoldsEnd ? Pose.FrameA : Current.StartFrame);
+    Pose.FrameAlpha = Offset - Whole;
 }
 
 void FFFXActorClipPlayer::Fail(const FString& Reason)

@@ -24,28 +24,30 @@ struct FFFXActorClipPose
     void SampleJointPose(TArray<FTransform>& OutComponentPose) const;
 };
 
-// Bot: Plays the clip FFX last started on one actor slot: FFX's tick difference plus the time since the
-// last tick, so it keeps step with FFX and runs smooth between updates. A switch crossfades from the pose shown
-// as it came. Like FFX's channels, a joint keeps the last value a clip gave it until another clip drives it. Game
+// Bot: Plays the clip FFX shows on one actor slot: the frame FFX showed this tick, carried on by its step times the
+// time since the tick, so it keeps FFX's speed (haste, petrify) and runs smooth between updates. A clip starts once
+// FFX first shows it and crossfades from the pose shown as it came. Like FFX's channels, a joint keeps the last value a clip gave it until another clip drives it. Game
 // thread only.
 class FFXBRIDGE_API FFFXActorClipPlayer
 {
 public:
     explicit FFFXActorClipPlayer(TSharedRef<FFFXMotionClipLibrary> InLibrary);
 
-    // Bot: Start is the slot's clip record, or null while the slot has none: the actor then holds its rest.
-    void Update(float DeltaSeconds, uint32 Tick, const FFFXActorClipStart* Start);
+    // Bot: Clip is the slot's clip record, or null while the slot has none: the actor then holds its rest.
+    void Update(float DeltaSeconds, uint32 Tick, const FFFXActorClipRecord* Clip);
     const FFFXActorClipPose& GetPose() const { return Pose; }
 
 private:
-    void StartClip(const FFFXActorClipStart& Start);
+    void StartClip(const FFFXActorClipStart& Start, uint32 FirstShownTick);
     TSharedRef<const TArray<FTransform>> ShownLocalPose() const;
-    void PlaceFrame(float FramesIntoClip);
+    void PlaceFrame(float Frame);
     void Fail(const FString& Reason);
 
     TSharedRef<FFFXMotionClipLibrary> Library;
 
     FFFXActorClipStart Current;
+    FFFXActorClipShown CurrentShown;
+    uint32             CurrentFirstShownTick = 0;
     FFFXActorClipPose  Pose;
     TSharedRef<const TArray<FMatrix>> Held;
 

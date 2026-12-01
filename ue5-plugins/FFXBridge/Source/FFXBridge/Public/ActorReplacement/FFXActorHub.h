@@ -61,10 +61,11 @@ public:
     // Bot: The FFX actors FFX attaches to one of Holder's model points (a weapon in its hand) in that frame.
     TArray<FFFXActorHandle> GetAttachedActors(const FFFXActorHandle& Holder) const;
 
-    bool TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const;
+    // Bot: The clip FFX shows on the actor and the frame of it, in the update the bridge camera shows.
+    bool TryGetClip(const FFFXActorHandle& FfxActor, FFFXActorClipRecord& Clip) const;
 
     // Bot: The model's FFX motion, no skeleton profile involved: its joints and every clip it plays,
-    // for an FFFXActorClipPlayer fed TryGetClipStart and GetTick each tick. Built once per model and
+    // for an FFFXActorClipPlayer fed TryGetClip and GetTick each tick. Built once per model and
     // shared until FFX releases it; null, logged once, for a model with no mirrored skeleton.
     TSharedPtr<FFFXMotionClipLibrary> GetMotionLibrary(uint16 ModelId);
 
@@ -141,7 +142,7 @@ private:
     TArray<FSlotOccupant> Slots;
     // Bot: FFX's actors as of the last update the bridge selected.
     TArray<FFFXActorPlacement> FramePlacements;
-    TArray<FFFXActorClipStart> FrameClipStarts;
+    TArray<FFFXActorClipRecord> FrameClips;
     uint32 PlacementFrameId = 0;
     int64 FrameTick = 0;
     uint32 LastGeneration = 0;

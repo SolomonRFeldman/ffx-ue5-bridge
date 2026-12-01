@@ -71,7 +71,7 @@ bool UFFXActorHub::ReadFrame()
     }
     PlacementFrameId = FrameId;
     FrameTick = AnimationChannel.ReadTick();
-    AnimationChannel.ReadSlots(FrameClipStarts);
+    AnimationChannel.ReadSlots(FrameClips);
 
     for (int32 Slot = FramePlacements.Num(); Slot < Slots.Num(); ++Slot) EndOccupancy(Slot);
     Slots.SetNum(FramePlacements.Num());
@@ -270,14 +270,14 @@ TArray<FFFXActorHandle> UFFXActorHub::GetAttachedActors(const FFFXActorHandle& H
     return Attached;
 }
 
-bool UFFXActorHub::TryGetClipStart(const FFFXActorHandle& FfxActor, FFFXActorClipStart& Start) const
+bool UFFXActorHub::TryGetClip(const FFFXActorHandle& FfxActor, FFFXActorClipRecord& Clip) const
 {
-    if (!IsActorValid(FfxActor) || !FrameClipStarts.IsValidIndex(FfxActor.Slot)) return false;
+    if (!IsActorValid(FfxActor) || !FrameClips.IsValidIndex(FfxActor.Slot)) return false;
 
-    const FFFXActorClipStart& Read = FrameClipStarts[FfxActor.Slot];
-    if (Read.Version == 0 || Read.ModelId != FfxActor.ModelId) return false;
+    const FFFXActorClipRecord& Read = FrameClips[FfxActor.Slot];
+    if (Read.Start.Version == 0 || Read.Start.ModelId != FfxActor.ModelId) return false;
 
-    Start = Read;
+    Clip = Read;
     return true;
 }
 

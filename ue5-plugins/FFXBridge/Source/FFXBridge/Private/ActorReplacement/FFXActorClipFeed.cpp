@@ -17,9 +17,9 @@ const FFFXActorClipPose& FFFXActorClipFeed::CurrentPose()
     {
         UpdatedFrame = GFrameCounter;
 
-        FFFXActorClipStart Start;
-        const bool bHasStart = LiveHub->TryGetClipStart(FfxActor, Start);
-        Player.Update(LiveHub->GetWorld()->GetDeltaSeconds(), static_cast<uint32>(LiveHub->GetTick()), bHasStart ? &Start : nullptr);
+        FFFXActorClipRecord Clip;
+        const bool bHasClip = LiveHub->TryGetClip(FfxActor, Clip);
+        Player.Update(LiveHub->GetWorld()->GetDeltaSeconds(), static_cast<uint32>(LiveHub->GetTick()), bHasClip ? &Clip : nullptr);
     }
     return Player.GetPose();
 }

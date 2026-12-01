@@ -3,13 +3,12 @@
 #include "CoreMinimal.h"
 #include "FFXGenerationalSection.h"
 
-// Bot: The clip an FFX actor is playing, as the mod's ActorAnimationChannel.cs published it when the
-// clip started (its ActorClipStart). Frames are clip frames; FFX plays one per tick.
+// Bot: The clip FFX shows on an actor, published by the mod's ActorAnimationChannel.cs from the update FFX first
+// decoded it (its ActorClipStart). Frames are clip frames.
 struct FFFXActorClipStart
 {
-    // Bot: Changes each time FFX starts a clip on the actor; compare it to spot a new one. 0 is no clip.
+    // Bot: Changes each time FFX shows a new clip on the actor; compare it to spot one. 0 is no clip yet.
     uint32  Version = 0;
-    uint32  StartTick = 0;
     uint16  ModelId = 0;
     int16   ClipIndex = INDEX_NONE;
     int32   StartFrame = 0;
@@ -19,10 +18,26 @@ struct FFFXActorClipStart
     int32   MotionId = 0;
     FString BankKey;
 
-    bool IsCyclic() const { return LoopMode == 0; }
+    // Bot: Loop mode 1 plays once and holds its last frame; 0 loops forever, and N > 1 loops N times.
+    bool HoldsLastFrame() const { return LoopMode == 1; }
 
     // Bot: {bank key}/c{index}: names the clip in logs, and is its dump path under the extract's motion folder.
     FString ClipKey() const { return FString::Printf(TEXT("%s/c%d"), *BankKey, ClipIndex); }
+};
+
+// Bot: The frame of the clip FFX last showed on an actor, from the game update that decoded it, and how far its clock
+// moved after: the actor's speed (haste, slow, petrify, stop) times the clip's.
+struct FFFXActorClipShown
+{
+    uint32 Tick = 0;
+    float  Frame = 0.0f;
+    float  Step = 0.0f;
+};
+
+struct FFFXActorClipRecord
+{
+    FFFXActorClipStart Start;
+    FFFXActorClipShown Shown;
 };
 
 // Bot: Reads FFX_UE5_ActorAnimation: the current tick, and one record per slot of FFX's actor array, in a generation
@@ -37,8 +52,8 @@ public:
 
     uint32 ReadTick() const;
 
-    // Bot: One per slot; a slot with no clip from FFX's current actor array has Version 0.
-    void ReadSlots(TArray<FFFXActorClipStart>& Out) const;
+    // Bot: One per slot; a slot with no clip from FFX's current actor array has Start.Version 0.
+    void ReadSlots(TArray<FFFXActorClipRecord>& Out) const;
 
 private:
     FFXGenerationalSection Section;
