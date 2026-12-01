@@ -2,33 +2,18 @@ using System;
 using System.IO.MemoryMappedFiles;
 using System.Threading;
 
+using static FfxUe5.FrameGateLayout;
+
 namespace FfxUe5;
 
-// Bot: The shared section between FrameGateModule and the plugin's FFXFrameClock: UE5 releases ticks, FFX consumes
-// them, and each side keeps a heartbeat so the other stops waiting on it once it's gone.
+// Bot: Mod side of FFX_UE5_FrameGate, shared with the plugin's FFXFrameClock and ffx-game-harness.
 internal static unsafe class FrameGateChannel
 {
-    private const string MmfName = "FFX_UE5_FrameGate";
-    private const int    Size    = 64;
-
-    private const int OffReleased     = 4;
-    private const int OffConsumed     = 8;
-    private const int OffCadence      = 12;
-    private const int OffUeHeartbeat  = 16;
-    private const int OffFfxHeartbeat = 20;
-    private const int OffHeldMirrorVersion = 24;
-    private const int OffHeldMirrorCount   = 28;
-    private const int OffHeldMirrorFrames  = 32;
-
-    public const int HeldMirrorFrameCapacity = 8;
-
-    private const uint HeartbeatStaleMilliseconds = 250;
-
     private static readonly MemoryMappedFile         _mmf  = MemoryMappedFile.CreateOrOpen(MmfName, Size);
     private static readonly MemoryMappedViewAccessor _view = _mmf.CreateViewAccessor();
     private static readonly byte*                    _base = AcquireBase();
 
-    public static readonly EventWaitHandle ReleaseEvent = new(false, EventResetMode.AutoReset, "FFX_UE5_FrameGate_Release");
+    public static readonly EventWaitHandle ReleaseEvent = new(false, EventResetMode.AutoReset, ReleaseEventName);
 
     private static byte* AcquireBase()
     {
@@ -68,4 +53,11 @@ internal static unsafe class FrameGateChannel
 
         return (version & 1) == 0 && Read(OffHeldMirrorVersion) == version;
     }
+
+    public static uint BootHold
+    {
+        set => Write(OffBootHold, value);
+    }
+
+    public static uint BootHoldRelease => Read(OffBootHoldRelease);
 }

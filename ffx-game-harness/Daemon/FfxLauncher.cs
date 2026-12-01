@@ -10,15 +10,16 @@ using FfxUe5;
 
 namespace FfxGameHarness;
 
-public sealed record FfxStart(int Pid, bool AlreadyRunning, double BootSeconds, RunnerBuild Build);
+public sealed record FfxStart(int Pid, bool AlreadyRunning, double BootSeconds, bool HeldAtBoot, RunnerBuild Build);
 
 // Bot: Starts and stops the FFX the harness owns, through Fahrenheit's stage0 as launch_fh.bat does, running the caller's
 // checkout's mod build; starting leaves the harness's FFX running when it already runs that build, else restarts it. It
 // never stops a game it didn't start; stopping restores the auto
-// saves state edits set aside (AutoSaveGuard also does once its FFX exits any other way). Ready means the mod's game harness is ticking in a new session. Stage0's debugger stalls scene loads, so it is attached only when asked for,
-// to catch a crash in a core dump. FFX's own display stays off, as it ships, unless asked for.
+// saves state edits set aside (AutoSaveGuard also does once its FFX exits any other way). Ready means a new session of
+// the mod's game harness either holds at its first frame (the display hidden) or ticks. Stage0's debugger stalls scene
+// loads, so it is attached only when asked for, to catch a crash in a core dump. FFX's own display stays off, as it ships, unless asked for.
 internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, ModDeployer mod,
-                                  AutoSaveGuard autoSave, GameHarnessClient driver, DaemonLog log)
+                                  AutoSaveGuard autoSave, GameHarnessClient driver, FrameGateClient frameGate, DaemonLog log)
 {
     private static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan ReadyTimeout   = TimeSpan.FromSeconds(180);
@@ -30,7 +31,7 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
     public async Task<FfxStart> StartAsync(Checkout checkout, bool debugger, bool nativeDisplay, CancellationToken ct)
     {
         var build = new RunnerBuild(checkout.Root, mod.BuildHash(checkout), debugger, nativeDisplay);
-        if (ownership.Owned("FFX") is { } running && running.Build == build) return new FfxStart(running.Pid, true, 0, build);
+        if (ownership.Owned("FFX") is { } running && running.Build == build) return new FfxStart(running.Pid, true, 0, frameGate.HeldAtBoot, build);
 
         Stop();
 
@@ -59,14 +60,25 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
         ownership.Adopt(game, build);
         log.Info($"FFX pid {game.Id} is the harness's");
 
-        while (driver.Session == previousSession || !await driver.IsTickingAsync(TimeSpan.FromSeconds(1), ct))
+        while (driver.Session == previousSession || !(frameGate.HeldAtBoot || await driver.IsTickingAsync(TimeSpan.FromSeconds(1), ct)))
         {
             if (game.HasExited) throw new HarnessException("FFX exited during boot; see the newest fahrenheit/logs folder");
-            if (clock.Elapsed > ReadyTimeout) throw new HarnessException($"FFX started but its game harness didn't tick within {ReadyTimeout.TotalSeconds:0}s; is the current mod deployed?");
+            if (clock.Elapsed > ReadyTimeout) throw new HarnessException($"FFX started but its game harness neither held at its first frame nor ticked within {ReadyTimeout.TotalSeconds:0}s; is the current mod deployed?");
             await Task.Delay(BootPoll, ct);
         }
 
-        return new FfxStart(game.Id, false, Math.Round(clock.Elapsed.TotalSeconds, 1), build);
+        return new FfxStart(game.Id, false, Math.Round(clock.Elapsed.TotalSeconds, 1), frameGate.HeldAtBoot, build);
+    }
+
+    // Bot: For the standalone game, which launches FFX itself: the harness's FFX stops and the checkout's mod build is deployed for
+    // the FFX the game starts.
+    public GameLaunchedFfx PrepareForGameLaunch(Checkout checkout)
+    {
+        var build = new RunnerBuild(checkout.Root, mod.BuildHash(checkout), false, false);
+        Stop();
+        mod.Deploy(checkout);
+        Environment.SetEnvironmentVariable(NativeDisplayFlag, null);
+        return new GameLaunchedFfx(ownership, build, log);
     }
 
     public IReadOnlyList<int> Stop()

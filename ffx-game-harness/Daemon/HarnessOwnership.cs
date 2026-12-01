@@ -7,11 +7,12 @@ using System.Text.Json.Serialization;
 namespace FfxGameHarness;
 
 // Bot: The checkout and content hash of the build a harness process runs; Debugger and NativeDisplay are FFX's only,
-// Mods (the UE5 mods it enables) the editor's only.
+// Mods (the UE5 mods it enables) and Standalone (null when not) the editor's only.
 public sealed record RunnerBuild(string Checkout, string Hash,
                                  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Debugger,
                                  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? NativeDisplay,
-                                 [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mods = null);
+                                 [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mods = null,
+                                 [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Standalone = null);
 
 public sealed record HarnessProcess(string Name, int Pid, string Owner, RunnerBuild? Build);
 

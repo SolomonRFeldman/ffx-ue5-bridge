@@ -41,7 +41,8 @@ internal static class HarnessDaemon
         var processes = new HarnessProcesses(paths);
         var ownership = new HarnessOwnership(new HarnessStateStore(paths), processes);
         var stopper = new OwnedProcessStopper(ownership);
-        using var driver = new GameHarnessClient();
+        using var frameGate = new FrameGateClient();
+        using var driver = new GameHarnessClient(frameGate);
         using var trace = new GameHarnessTraceClient();
         using var walkmesh = new WalkmeshReader();
         var ffx = new FfxCommands(driver);
@@ -50,8 +51,8 @@ internal static class HarnessDaemon
         var autoSave = new AutoSaveGuard(paths, ownership, log);
         autoSave.Resume();
         var state = new StateSetup(ffx, autoSave);
-        var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModDeployer(paths, log), autoSave, driver, log);
-        var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, log), trace, log);
+        var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModDeployer(paths, log), autoSave, driver, frameGate, log);
+        var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, log), trace, ffxLauncher, log);
         var ffmpeg   = new Ffmpeg();
         var recorder = new RecordingService(paths, processes, ffx, ffmpeg, new ShareEncoder(ffmpeg), new FrameStrip(ffmpeg));
         var lease = new HarnessLease(() =>
@@ -64,7 +65,7 @@ internal static class HarnessDaemon
         });
         var queue       = new HarnessQueue();
         var connections = new ClientConnections();
-        var status      = new HarnessStatus(ownership, lease, queue, ffx, new Ue5FrameRateReader());
+        var status      = new HarnessStatus(ownership, lease, queue, ffx, frameGate, new Ue5FrameRateReader());
         var feed        = new ViewerFeed(driver, walkmesh, exits);
         var restart     = new DaemonRestart();
         var handoff     = new LeaseHandoff(paths, lease, connections, log);

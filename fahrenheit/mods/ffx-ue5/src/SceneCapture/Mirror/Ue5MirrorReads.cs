@@ -9,7 +9,7 @@ internal sealed class Ue5MirrorReads
 {
     private const int ReadAttempts = 8;
 
-    private readonly uint[] _frames = new uint[FrameGateChannel.HeldMirrorFrameCapacity];
+    private readonly uint[] _frames = new uint[FrameGateLayout.HeldMirrorFrameCapacity];
     private int  _count;
     private bool _readsAll;
 

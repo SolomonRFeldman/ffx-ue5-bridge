@@ -42,9 +42,10 @@ booster. F3 encounter rate: none, normal or tenfold. F4 auto-battle. F5 hide HUD
 
 Moving around: use walk_to and take_exit, not hold, with points and exits read from walkmesh.
 
-Menus: never assume where a cursor starts. Use pick_menu with the option's label, from snapshot's menu_choice. From
-boot FFX plays the intro credits (map/znkd/znkd06), then rests on map/titl/titl02; Start from either opens the title
-menu (map/titl/titl00). The save list's top row is the auto save. Menus with no reader, such as pause submenus, shops
+Menus: never assume where a cursor starts. Use pick_menu with the option's label, from snapshot's menu_choice. A
+fresh FFX holds at its first frame until UE5 plays or a call needs it running (start_ffx's held_at_boot), so start it
+while the editor compiles. Released, it plays the intro credits (map/znkd/znkd06), then rests on map/titl/titl02;
+Start from either opens the title menu (map/titl/titl00). The save list's top row is the auto save. Menus with no reader, such as pause submenus, shops
 and battle's equipment screen, have no menu_choice though they wait on the player.
 
 Battles: choose a command with pick_menu and its target with pick_target, never with the D-pad, whose directions change

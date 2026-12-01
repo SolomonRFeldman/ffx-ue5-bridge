@@ -11,9 +11,12 @@ using static FfxUe5.GameHarnessLayout;
 namespace FfxGameHarness;
 
 // Bot: Harness side of FFX_UE5_GameHarness: reads the tick and snapshot, sends one command at a time, and waits in
-// game ticks. A tick that stops advancing for StallTimeout means FFX is gone or hung, never a slow wait.
+// game ticks. A tick that stops advancing for StallTimeout means FFX is gone or hung, never a slow wait. Anything that
+// needs FFX running first releases a fresh FFX's boot hold.
 internal sealed class GameHarnessClient : IDisposable
 {
+    private readonly FrameGateClient _frameGate;
+
     private static readonly TimeSpan PollInterval    = TimeSpan.FromMilliseconds(4);
     private static readonly TimeSpan StallTimeout    = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(5);
@@ -29,8 +32,9 @@ internal sealed class GameHarnessClient : IDisposable
     private readonly SemaphoreSlim            _send = new(1, 1);
     private readonly SnapshotTextReader       _text = new();
 
-    public GameHarnessClient()
+    public GameHarnessClient(FrameGateClient frameGate)
     {
+        _frameGate = frameGate;
         _mmf  = MemoryMappedFile.CreateOrOpen(MmfName, MmfSize);
         _view = _mmf.CreateViewAccessor(0, MmfSize);
     }
@@ -138,6 +142,8 @@ internal sealed class GameHarnessClient : IDisposable
 
     public async Task RequireTickingAsync(CancellationToken ct)
     {
+        _frameGate.ReleaseBootHold();
+
         // Bot: Long enough to ride out a map load, which stalls the game loop for several seconds.
         if (!await IsTickingAsync(TimeSpan.FromSeconds(10), ct))
             throw new HarnessException($"FFX isn't ticking: it isn't running, is paused in a hang, or wasn't launched with {LaunchFlag} set (start_ffx sets it)");

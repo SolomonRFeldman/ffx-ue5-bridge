@@ -19,7 +19,7 @@ internal sealed class LeaseMethods(HarnessLease lease, HarnessQueue queue, Harne
     public IEnumerable<HarnessMethod> Methods() =>
     [
         new("harness_status", MethodAccess.Open,
-            "Who holds the harness (the user, an agent's lease, or nobody), the agents waiting for it in turn order, which FFX/fhstage0/UnrealEditor processes run, whose they are and, for the harness's, the checkout and content hash of the build they run, FFX's state if it is ticking, and ue5_frames: the UE5 play session's frames, shaped as snapshot's frames (null with no play session, {error} when the plugin and harness builds disagree).",
+            "Who holds the harness (the user, an agent's lease, or nobody), the agents waiting for it in turn order, which FFX/fhstage0/UnrealEditor processes run, whose they are and, for the harness's, the checkout and content hash of the build they run, FFX's state if it is ticking, ffx_held_at_boot (a fresh FFX waiting at its first frame for UE5 to play or a call that needs it running), and ue5_frames: the UE5 play session's frames, shaped as snapshot's frames (null with no play session, {error} when the plugin and harness builds disagree).",
             [], async c => await status.ReportAsync(c.Ct)) { ReadOnly = true },
 
         new("acquire_harness", MethodAccess.Open,

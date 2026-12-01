@@ -35,6 +35,8 @@ public class FFXBridge : ModuleRules
             "glTFRuntime",
             "Chaos",
             "AnimationCore",
+            "Slate",
+            "SlateCore",
         });
 
         // Bot: level creation (duplicating the SceneTemplate level), proxy import and the FFX source
@@ -46,8 +48,6 @@ public class FFXBridge : ModuleRules
                 "AssetTools",
                 "UnrealEd",
                 "ToolMenus",
-                "Slate",
-                "SlateCore",
                 "ContentBrowser",
                 "DirectoryWatcher",
                 "IKRigEditor",

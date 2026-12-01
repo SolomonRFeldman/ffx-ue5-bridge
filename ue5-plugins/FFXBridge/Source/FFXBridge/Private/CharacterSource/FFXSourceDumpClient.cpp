@@ -1,5 +1,7 @@
 #include "CharacterSource/FFXSourceDumpClient.h"
 
+#include "Sync/FFXBootHold.h"
+
 #if WITH_EDITOR
 
 namespace
@@ -43,6 +45,8 @@ void FFXSourceDumpClient::Request(FOnProgress OnProgress, FOnComplete OnComplete
 
 bool FFXSourceDumpClient::Poll()
 {
+    // Bot: FFX may still be booting towards its hold, so the release repeats until it answers.
+    FFXBootHold::Release();
     if (Channel.ReadUInt32(OffResponseSeq) == PendingSeq)
     {
         switch (static_cast<EResponseCode>(Channel.ReadUInt32(OffResponseCode)))

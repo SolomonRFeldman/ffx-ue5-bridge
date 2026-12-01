@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -9,7 +10,7 @@ namespace FfxUe5;
 
 // Bot: While UE5 is running, FFX runs a frame only when UE5 releases one, and FFX's own limiter is held open. UE5
 // releases one at a time, so FFX runs in lockstep with it below FFX's own rate. When UE5 stops answering, FFX goes back
-// to its limiter.
+// to its limiter. A fresh FFX first waits in its BootHold.
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
 public sealed unsafe class FrameGateModule : FhModule
 {
@@ -27,14 +28,18 @@ public sealed unsafe class FrameGateModule : FhModule
     private static FhCallHandle<d_FrameStep> Handle
         => new(new FhCallLocation("FFX.exe", OffsetFrameStep));
 
-    private uint* _flipDivider;
-    private uint  _cadence;
+    private uint*     _flipDivider;
+    private uint      _cadence;
+    private BootHold? _bootHold;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
         if (FhGlobal.game_id != FhGameId.FFX) return true;
 
         _flipDivider = (uint*)((byte*)Process.GetCurrentProcess().MainModule!.BaseAddress + OffsetFlipDivider);
+        _bootHold    = new BootHold(Environment.GetEnvironmentVariable(NativeDrawGate.LaunchFlag) != "1");
+        // Bot: An FFX killed while held leaves its generation behind.
+        FrameGateChannel.BootHold = 0;
 
         if (!Handle.hook(this, h_frame_step))
             _logger.Warning("Failed to hook FFX's frame step; UE5 can't pace FFX.");
@@ -43,6 +48,7 @@ public sealed unsafe class FrameGateModule : FhModule
 
     private int h_frame_step()
     {
+        _bootHold!.AwaitRelease(_logger);
         FrameGateChannel.Heartbeat();
 
         uint divider = *_flipDivider;

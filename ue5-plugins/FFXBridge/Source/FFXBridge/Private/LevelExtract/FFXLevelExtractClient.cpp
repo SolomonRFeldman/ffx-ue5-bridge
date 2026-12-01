@@ -1,5 +1,7 @@
 #include "LevelExtract/FFXLevelExtractClient.h"
 
+#include "Sync/FFXBootHold.h"
+
 namespace
 {
     constexpr double RequestTimeoutSeconds           = 60.0;
@@ -44,6 +46,8 @@ void FFXLevelExtractClient::Request(const FString& ClusterPath, const FString& O
     PollHandle = FTSTicker::GetCoreTicker().AddTicker(
         FTickerDelegate::CreateLambda([this](float)
         {
+            // Bot: FFX may still be booting towards its hold, so the release repeats until it answers.
+            FFXBootHold::Release();
             if (Channel.ReadUInt32(OffResponseSeq) == PendingSeq)
             {
                 const uint32 Code = Channel.ReadUInt32(OffResponseCode);

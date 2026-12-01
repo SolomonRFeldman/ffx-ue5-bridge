@@ -13,6 +13,7 @@
     <ItemGroup>
         <Compile Include="..\fahrenheit\mods\ffx-ue5\src\GameHarness\GameHarnessLayout.cs" Link="Ffx\GameHarnessLayout.cs" />
         <Compile Include="..\fahrenheit\mods\ffx-ue5\src\GameHarness\SnapshotPayload.cs" Link="Ffx\SnapshotPayload.cs" />
+        <Compile Include="..\fahrenheit\mods\ffx-ue5\src\Sync\FrameGateLayout.cs" Link="Ffx\FrameGateLayout.cs" />
     </ItemGroup>
 
     <!-- Bot: Fahrenheit's encounter and battle debug names, so tools take them by name. -->

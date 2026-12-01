@@ -33,6 +33,10 @@ public:
     UPROPERTY(config, EditAnywhere, Category = "FFX")
     FDirectoryPath GameDirectory;
 
+    // Bot: Start FFX in the background as the editor starts, unless one already runs, as the packaged game always does. Restart the editor after changing it.
+    UPROPERTY(config, EditAnywhere, Category = "FFX", meta = (DisplayName = "Launch FFX"))
+    bool bLaunchFFXInEditor = true;
+
     UPROPERTY(config, EditAnywhere, Category = "Mounted FFX Actors")
     TArray<FFFXLibraryMount> LibraryMounts;
 
