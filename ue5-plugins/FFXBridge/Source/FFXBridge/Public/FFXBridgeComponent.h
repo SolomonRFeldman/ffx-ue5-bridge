@@ -6,6 +6,7 @@
 #include "Compositor/FFXFrameLayerSource.h"
 #include "Compositor/FFXFrameWait.h"
 #include "Input/FFXInputForwarder.h"
+#include "Pause/FFXPauseKey.h"
 #include "SceneCapture/FFXMirrorFence.h"
 #include "SceneCapture/FFXStreamCamera.h"
 #include "Sync/FFXFrameClock.h"
@@ -54,6 +55,7 @@ public:
 
 private:
     FFXInputForwarder InputForwarder;
+    FFXPauseKey PauseKey;
     FFXFrameClock FrameClock;
     FDelegateHandle WorldTickStartHandle;
 

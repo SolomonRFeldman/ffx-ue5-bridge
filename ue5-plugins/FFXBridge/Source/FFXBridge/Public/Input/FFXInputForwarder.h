@@ -17,8 +17,8 @@ public:
     void Close();
 
     // Reads PC's current input and writes it to FFX. No-op if PC is null or the writer isn't
-    // connected.
-    void Update(APlayerController* PC);
+    // connected. Bot: bSendStart is false while Start is UE5's pause key (FFXPauseKey).
+    void Update(APlayerController* PC, bool bSendStart);
 
     bool IsConnected() const { return bIsConnected; }
 

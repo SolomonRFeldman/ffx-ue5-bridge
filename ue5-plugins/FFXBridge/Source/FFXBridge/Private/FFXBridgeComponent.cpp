@@ -2,6 +2,7 @@
 
 #include "FFXBridgeCameraComponent.h"
 #include "Effects/FFXEffectStreamSubsystem.h"
+#include "Pause/FFXPauseSubsystem.h"
 #include "SceneCapture/FFXCameraPose.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -13,6 +14,8 @@ UFFXBridgeComponent::UFFXBridgeComponent()
     PrimaryComponentTick.bStartWithTickEnabled = true;
     // Bot: Late in the frame, giving the selected frame's filters, which FFX sends with its Present, the most time to arrive.
     PrimaryComponentTick.TickGroup = TG_PostPhysics;
+    // Bot: FFX keeps presenting through a pause, so the mirror keeps composing and freeing its textures.
+    PrimaryComponentTick.bTickEvenWhenPaused = true;
 }
 
 void UFFXBridgeComponent::BeginPlay()
@@ -75,9 +78,14 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
 {
     if (World != GetWorld()) return;
 
+    APlayerController* PlayerController = GetPlayerController();
+    UFFXPauseSubsystem* Pause = World->GetSubsystem<UFFXPauseSubsystem>();
+    const bool bStartPauses = Pause && FFXPauseKey::OwnsStart(*Pause);
+    if (PlayerController && Pause) PauseKey.Update(*PlayerController, *Pause);
+
     if (bForwardInput && InputForwarder.IsConnected())
     {
-        InputForwarder.Update(GetPlayerController());
+        InputForwarder.Update(PlayerController, !bStartPauses);
     }
 
     // Bot: Before the release, so FFX draws the released frame knowing which textures UE5 may still read.
