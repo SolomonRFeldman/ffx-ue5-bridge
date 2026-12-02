@@ -44,6 +44,7 @@ internal static unsafe class MirrorFrame
     // Bot: The swap chain's size for the frame, which every layer's textures take.
     public static uint ScreenWidth  => _screen?.Width ?? 0;
     public static uint ScreenHeight => _screen?.Height ?? 0;
+    public static ushort ScreenGeneration => _screen?.Generation ?? 0;
 
     // Bot: Only draws into a target of the screen's size are part of the picture: the scene also renders into offscreen
     // targets (character shadow maps at 4096x4096) with mirrored shaders.

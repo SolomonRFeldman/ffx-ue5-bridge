@@ -21,6 +21,7 @@ internal sealed class FrameLayerChannel
     private const int OffsetFrameId    = 0;
     private const int OffsetCount      = 4;
     private const int OffsetSceneEntry = 5;
+    private const int OffsetScreenGen  = 6;
     private const int OffsetSession    = 8;
     private const int OffsetWidth      = 12;
     private const int OffsetHeight     = 14;
@@ -34,8 +35,9 @@ internal sealed class FrameLayerChannel
     public void Open(FhLogger logger) =>
         _channel.Open(MmfName, MmfSize, MemoryMappedFileAccess.ReadWrite, logger);
 
-    // Bot: width x height is the size every mirror texture of the frame was drawn at.
-    public void Publish(uint frameId, int sceneEntry, uint width, uint height, FrameLayerList layers)
+    // Bot: width x height is the size every mirror texture of the frame was drawn at, screenGeneration the count of
+    // size changes that size is from.
+    public void Publish(uint frameId, int sceneEntry, uint width, uint height, ushort screenGeneration, FrameLayerList layers)
     {
         if (!_channel.IsOpen) return;
 
@@ -47,6 +49,7 @@ internal sealed class FrameLayerChannel
         _channel.WriteUInt32(at + OffsetSession, FfxSession.Id);
         _channel.WriteUInt16(at + OffsetWidth, (ushort)width);
         _channel.WriteUInt16(at + OffsetHeight, (ushort)height);
+        _channel.WriteUInt16(at + OffsetScreenGen, screenGeneration);
 
         for (int index = 0; index < layers.Count; index++)
         {

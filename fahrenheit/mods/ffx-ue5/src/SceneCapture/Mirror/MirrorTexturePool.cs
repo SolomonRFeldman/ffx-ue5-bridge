@@ -14,8 +14,8 @@ internal readonly record struct MirrorPoolTexture(string NameBase, DXGI_FORMAT F
 
 // Bot: Render thread. Shared render targets a frame's mirror layer draws into, taken per frame. An entry is reused once
 // UE5 can no longer read the frame it last held, and a new one is made while none is free, so the pool holds as many
-// frames as are really in flight. An entry reused at another size is made again under its own name; UE5 reopens it on
-// seeing the frame's size.
+// frames as are really in flight. An entry reused at another size is made again under its own name; UE5 reopens its
+// entries once the frame's screen generation changes.
 internal sealed unsafe class MirrorTexturePool
 {
     public const int NoEntry = -1;

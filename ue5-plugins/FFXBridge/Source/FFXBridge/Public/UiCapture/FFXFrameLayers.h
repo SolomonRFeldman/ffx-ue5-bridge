@@ -71,8 +71,8 @@ struct FFXFrameLayer
 };
 
 // Bot: An FFX frame's layers in draw order, stamped with the frameId the mirror stamps its pixels with, the session
-// naming its pool entries, the size its entries were drawn at and the scene mirror's entry (NoTexture when the frame
-// mirrored no scene draws).
+// naming its pool entries, the size its entries were drawn at with the count of FFX's size changes it is from, and the
+// scene mirror's entry (NoTexture when the frame mirrored no scene draws).
 struct FFXFrameLayerList
 {
     static constexpr int32 Capacity = 32;
@@ -80,6 +80,7 @@ struct FFXFrameLayerList
     uint32 FrameId = 0;
     uint32 Session = 0;
     FIntPoint Size = FIntPoint::ZeroValue;
+    uint16 ScreenGeneration = 0;
     int8 SceneEntry = FFXFrameLayer::NoTexture;
     int32 Count = 0;
     FFXFrameLayer Layers[Capacity];

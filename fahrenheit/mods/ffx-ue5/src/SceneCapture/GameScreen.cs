@@ -19,6 +19,9 @@ internal sealed unsafe class GameScreen
     public uint Width  { get; private set; }
     public uint Height { get; private set; }
 
+    // Bot: Counts size changes, so UE5 reopens a mirror texture remade at a size it went back to.
+    public ushort Generation { get; private set; }
+
     public void Bind(nint swapChain) => _swapChain = swapChain;
 
     public void Read()
@@ -33,7 +36,12 @@ internal sealed unsafe class GameScreen
             return;
         }
 
-        Width  = ((uint*)desc)[0];
-        Height = ((uint*)desc)[1];
+        uint width  = ((uint*)desc)[0];
+        uint height = ((uint*)desc)[1];
+        if (width == Width && height == Height) return;
+
+        Width  = width;
+        Height = height;
+        Generation++;
     }
 }
