@@ -1,0 +1,93 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Settings/FFXSettingDefinition.h"
+#include "Settings/FFXSettingsFiles.h"
+#include "FFXSettingsSubsystem.generated.h"
+
+class UFFXCoreSettings;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXSettingChanged, FName, Key);
+
+// Bot: Every setting a player can change, registered by its owner: Core first, through the same calls as any mod. A
+// setting says what its value is; whichever menu holds the menu slot decides how to draw it. Values save per owner.
+UCLASS()
+class FFXBRIDGE_API UFFXSettingsSubsystem : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    static const FName CoreOwner;
+
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings", meta = (WorldContext = "WorldContextObject"))
+    static UFFXSettingsSubsystem* Get(const UObject* WorldContextObject);
+
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
+    // Bot: Starts the setting at its saved value, or its default when none is saved.
+    UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
+    bool RegisterSetting(FName Owner, const FFFXSettingDefinition& Definition);
+
+    // Bot: Core first, then mods by load order, then any other owner by name.
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings")
+    TArray<FName> GetOwners() const;
+
+    // Bot: By Order, then as registered.
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings")
+    TArray<FFFXSettingDefinition> GetSettingsOf(FName Owner) const;
+
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings")
+    bool FindSetting(FName Key, FFFXSettingDefinition& Definition) const;
+
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings")
+    FFFXSettingValue GetValue(FName Key) const;
+
+    // Bot: Whether its AvailableWhen holds now.
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings")
+    bool IsAvailable(FName Key) const;
+
+    // Bot: Refuses a value the setting doesn't accept. Saves the owner's file and broadcasts OnSettingChanged.
+    UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
+    bool SetValue(FName Key, const FFFXSettingValue& Value);
+
+    UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
+    bool ResetToDefault(FName Key);
+
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings")
+    bool GetBool(FName Key) const { return GetValue(Key).Bool; }
+
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings")
+    double GetNumber(FName Key) const { return GetValue(Key).Number; }
+
+    UFUNCTION(BlueprintPure, Category = "FFX|Settings")
+    FName GetChoice(FName Key) const { return GetValue(Key).Choice; }
+
+    UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
+    bool SetBool(FName Key, bool Value) { return SetValue(Key, FFFXSettingValue::OfBool(Value)); }
+
+    UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
+    bool SetNumber(FName Key, double Value) { return SetValue(Key, FFFXSettingValue::OfNumber(Value)); }
+
+    UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
+    bool SetChoice(FName Key, FName Value) { return SetValue(Key, FFFXSettingValue::OfChoice(Value)); }
+
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Settings")
+    FFFXSettingChanged OnSettingChanged;
+
+private:
+    struct FEntry
+    {
+        FFFXSettingDefinition Definition;
+        FFFXSettingValue Value;
+    };
+
+    TMap<FName, FEntry> Entries;
+    TArray<FName> RegistrationOrder;
+    FFXSettingsFiles Files;
+
+    UPROPERTY()
+    TObjectPtr<UFFXCoreSettings> Core;
+
+    bool IsValidDefinition(const FFFXSettingDefinition& Definition) const;
+};
