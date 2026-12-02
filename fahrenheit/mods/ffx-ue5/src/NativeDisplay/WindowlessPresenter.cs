@@ -10,8 +10,8 @@ namespace FfxUe5;
 
 // Bot: Replaces FFX's Present with one of an 8x8 swap chain bound to no window. The driver needs a real Present as its
 // frame boundary: without one it stops recycling the memory FFX's constant-buffer rewrites use (375 rewrites of one
-// buffer per frame in the pause menu) and every upload blocks. Nothing is displayed or copied, and its vsync wait paces
-// FFX's render loop as FFX's own Present did.
+// buffer per frame in the pause menu) and every upload blocks. Nothing is displayed or copied, and it never waits for
+// vsync: UE5's frame clock paces FFX, or FFX's own limiter without UE5.
 internal sealed unsafe class WindowlessPresenter
 {
     private static readonly Guid IID_IDXGIFactory2 = new("50c83a1c-e072-4c48-87b0-3630fa36a6d0");
@@ -37,7 +37,7 @@ internal sealed unsafe class WindowlessPresenter
     }
 
     private const int FailedPresentWarningInterval = 300;
-    private const uint VsyncInterval = 1;
+    private const uint NoVsync = 0;
 
     private readonly FhLogger _logger;
 
@@ -106,8 +106,8 @@ internal sealed unsafe class WindowlessPresenter
     private HRESULT h_present(nint swapChain, uint syncInterval, uint flags)
     {
         HRESULT result = _sharesFfxPresent
-            ? _present!.Next(_frameBoundary, VsyncInterval, 0)
-            : (HRESULT)((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)(*(nint**)_frameBoundary)[PresentSlot])(_frameBoundary, VsyncInterval, 0);
+            ? _present!.Next(_frameBoundary, NoVsync, 0)
+            : (HRESULT)((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)(*(nint**)_frameBoundary)[PresentSlot])(_frameBoundary, NoVsync, 0);
 
         if (!result.Failed) return HRESULT.S_OK;
 
