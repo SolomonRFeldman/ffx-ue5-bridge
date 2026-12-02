@@ -5,6 +5,7 @@
 #include "Components/ActorComponent.h"
 #include "Compositor/FFXFrameLayerSource.h"
 #include "Compositor/FFXFrameWait.h"
+#include "Display/FFXWindowSizeFollower.h"
 #include "Input/FFXInputForwarder.h"
 #include "Pause/FFXPauseKey.h"
 #include "SceneCapture/FFXMirrorFence.h"
@@ -56,6 +57,7 @@ public:
 private:
     FFXInputForwarder InputForwarder;
     FFXPauseKey PauseKey;
+    FFXWindowSizeFollower WindowSizeFollower;
     FFXFrameClock FrameClock;
     FDelegateHandle WorldTickStartHandle;
 
@@ -78,6 +80,7 @@ private:
     void ApplyCameraSample(const FFXCameraPose& Sample);
 
     void ComposeFrameLayers(float DeltaTime);
+    void FollowViewportSize();
     FFXFrameLayerSource LayerSource;
     FFXFrameWait FrameWait;
     FFXMirrorReadTracker MirrorReads;

@@ -28,6 +28,7 @@ internal static unsafe class MirrorFrame
     private static readonly List<IMirrorFrameLayer> _layers = [];
 
     private static MirrorFrameFence? _fence;
+    private static GameScreen? _screen;
     private static bool _open;
     private static bool _stepped;
     private static bool _incomplete;
@@ -37,6 +38,16 @@ internal static unsafe class MirrorFrame
     public static int SceneEntry { get; private set; } = MirrorTexturePool.NoEntry;
 
     public static void AddLayer(IMirrorFrameLayer layer) => _layers.Add(layer);
+
+    public static void UseScreen(GameScreen screen) => _screen = screen;
+
+    // Bot: The swap chain's size for the frame, which every layer's textures take.
+    public static uint ScreenWidth  => _screen?.Width ?? 0;
+    public static uint ScreenHeight => _screen?.Height ?? 0;
+
+    // Bot: Only draws into a target of the screen's size are part of the picture: the scene also renders into offscreen
+    // targets (character shadow maps at 4096x4096) with mirrored shaders.
+    public static bool IsScreenSized(uint width, uint height) => width == ScreenWidth && height == ScreenHeight;
 
     // Bot: Every layer requires it, so it exists from FFX's first mirror draw, whichever layer that is.
     public static bool EnsureFenceCreated(FhLogger logger, ID3D11Device* device)
@@ -52,6 +63,7 @@ internal static unsafe class MirrorFrame
         {
             _open    = true;
             _stepped = FrameSequence.TryPeekUnpresented(out _frameId);
+            _screen?.Read();
         }
 
         frameId = _frameId;

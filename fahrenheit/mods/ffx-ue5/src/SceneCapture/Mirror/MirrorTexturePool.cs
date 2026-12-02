@@ -14,7 +14,8 @@ internal readonly record struct MirrorPoolTexture(string NameBase, DXGI_FORMAT F
 
 // Bot: Render thread. Shared render targets a frame's mirror layer draws into, taken per frame. An entry is reused once
 // UE5 can no longer read the frame it last held, and a new one is made while none is free, so the pool holds as many
-// frames as are really in flight.
+// frames as are really in flight. An entry reused at another size is made again under its own name; UE5 reopens it on
+// seeing the frame's size.
 internal sealed unsafe class MirrorTexturePool
 {
     public const int NoEntry = -1;
@@ -25,6 +26,8 @@ internal sealed unsafe class MirrorTexturePool
         public readonly nint[] SharedHandles;
         public readonly nint[] Views;
         public uint FrameId;
+        public uint Width;
+        public uint Height;
 
         public Entry(int textureCount)
         {
@@ -41,9 +44,7 @@ internal sealed unsafe class MirrorTexturePool
     private readonly List<Entry> _entries = [];
     private readonly Ue5MirrorReads _ue5Reads = new();
 
-    private uint _width;
-    private uint _height;
-    private int  _exhaustedFrames;
+    private int _exhaustedFrames;
 
     public MirrorTexturePool(FhLogger logger, string name, int capacity, params MirrorPoolTexture[] textures)
     {
@@ -57,19 +58,14 @@ internal sealed unsafe class MirrorTexturePool
 
     public ID3D11RenderTargetView* View(int entry, int texture) => (ID3D11RenderTargetView*)_entries[entry].Views[texture];
 
-    // Bot: The entry frame frameId draws into, or NoEntry when every entry is still read by UE5 and the pool is full.
-    // Every entry has the size of the first one taken.
+    // Bot: The entry frame frameId draws into, at width x height, or NoEntry when every entry is still read by UE5 and
+    // the pool is full.
     public int Take(ID3D11Device* device, uint frameId, uint width, uint height)
     {
-        if (_entries.Count == 0)
-        {
-            _width  = width;
-            _height = height;
-        }
-
         _ue5Reads.Refresh();
         int entry = FindFree(frameId);
-        if (entry == NoEntry) entry = TryAdd(device);
+        if (entry == NoEntry) entry = TryAdd(device, width, height);
+        else if (!IsSized(_entries[entry], width, height) && !TryRemake(device, entry, width, height)) entry = NoEntry;
         if (entry == NoEntry) return NoEntry;
 
         _entries[entry].FrameId = frameId;
@@ -91,7 +87,9 @@ internal sealed unsafe class MirrorTexturePool
         return NoEntry;
     }
 
-    private int TryAdd(ID3D11Device* device)
+    private static bool IsSized(Entry entry, uint width, uint height) => entry.Width == width && entry.Height == height;
+
+    private int TryAdd(ID3D11Device* device, uint width, uint height)
     {
         if (_entries.Count == _capacity)
         {
@@ -103,28 +101,45 @@ internal sealed unsafe class MirrorTexturePool
         }
 
         int index = _entries.Count;
-        var entry = new Entry(_textures.Length);
-        for (int texture = 0; texture < _textures.Length; texture++)
-        {
-            if (!TryCreate(device, entry, index, texture))
-            {
-                Release(entry);
-                return NoEntry;
-            }
-        }
+        Entry? entry = TryCreate(device, index, width, height);
+        if (entry == null) return NoEntry;
 
         _entries.Add(entry);
-        _logger.Info($"[mirror-pool] {_name}: entry {index} created at {_width}x{_height}");
         return index;
     }
 
-    private bool TryCreate(ID3D11Device* device, Entry entry, int index, int texture)
+    // Bot: The old textures go first, freeing their names; UE5 keeps any it still holds open.
+    private bool TryRemake(ID3D11Device* device, int index, uint width, uint height)
+    {
+        Release(_entries[index]);
+        Entry? entry = TryCreate(device, index, width, height);
+        _entries[index] = entry ?? new Entry(_textures.Length);
+        return entry != null;
+    }
+
+    private Entry? TryCreate(ID3D11Device* device, int index, uint width, uint height)
+    {
+        var entry = new Entry(_textures.Length) { Width = width, Height = height };
+        for (int texture = 0; texture < _textures.Length; texture++)
+        {
+            if (!TryCreateTexture(device, entry, index, texture))
+            {
+                Release(entry);
+                return null;
+            }
+        }
+
+        _logger.Info($"[mirror-pool] {_name}: entry {index} created at {width}x{height}");
+        return entry;
+    }
+
+    private bool TryCreateTexture(ID3D11Device* device, Entry entry, int index, int texture)
     {
         MirrorPoolTexture kind = _textures[texture];
         string sharedName = $"{kind.NameBase}{FfxSession.Id}_{index}";
 
         ID3D11Texture2D* created = GpuTexture.Create(
-            _logger, device, sharedName, _width, _height, kind.Format,
+            _logger, device, sharedName, entry.Width, entry.Height, kind.Format,
             D3D11_BIND_FLAG.D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE, shared: true);
         if (created == null) return false;
         entry.Textures[texture] = (nint)created;

@@ -13,18 +13,16 @@ internal sealed unsafe class SceneMirrorRenderer
     private readonly SceneMirrorTarget _target;
     private readonly SceneMirrorDepthWrites _depthWrites;
     private readonly GameClearColours _clearColours;
-    private readonly GameScreen _screen;
 
     private bool _isReplaying;
     private int _framesDrawnForAnother;
 
-    public SceneMirrorRenderer(FhLogger logger, GameClearColours clearColours, GameScreen screen)
+    public SceneMirrorRenderer(FhLogger logger, GameClearColours clearColours)
     {
         _logger = logger;
         _target = new SceneMirrorTarget(logger);
         _depthWrites = new SceneMirrorDepthWrites(logger);
         _clearColours = clearColours;
-        _screen       = screen;
     }
 
     public bool IsReplaying => _isReplaying;
@@ -48,7 +46,7 @@ internal sealed unsafe class SceneMirrorRenderer
     {
         if (!MirrorFrame.TryGetFrame(out uint frameId)) return;
         if (!TryGetTargetSize(gameRenderTargetView, out uint width, out uint height)) return;
-        if (!_screen.Shows(frameId, width, height)) return;
+        if (!MirrorFrame.IsScreenSized(width, height)) return;
         if (!_target.EnsureCreated(deviceContext, width, height)) return;
         if (!_target.BeginReplay(deviceContext, frameId, _clearColours.Of(gameRenderTargetView))) return;
 

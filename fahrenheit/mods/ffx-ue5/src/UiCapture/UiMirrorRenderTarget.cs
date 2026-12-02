@@ -6,13 +6,11 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: The D3D11 render targets mirrored frame layers are drawn into: each layer of a frame takes an entry of a shared
-// texture pool UE5 opens by name. The layers share one depth-stencil, cleared as each layer starts, since a layer's
-// draws all come before the next layer's.
+// Bot: The D3D11 render targets mirrored frame layers are drawn into, at the frame's screen size: each layer of a frame
+// takes an entry of a shared texture pool UE5 opens by name. The layers share one depth-stencil, cleared as each layer
+// starts, since a layer's draws all come before the next layer's.
 internal sealed unsafe class UiMirrorRenderTarget
 {
-    private const uint Width  = 2560;
-    private const uint Height = 1440;
     private const uint ClearDepthAndStencil = 3;
     private const int  Colour = 0;
 
@@ -21,6 +19,8 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     private ID3D11Device*           _device;
     private ID3D11DepthStencilView* _depthStencilView;
+    private uint _depthWidth;
+    private uint _depthHeight;
 
     public UiMirrorRenderTarget(FhLogger logger)
     {
@@ -40,9 +40,12 @@ internal sealed unsafe class UiMirrorRenderTarget
     // Bot: A cleared entry for a layer of frame frameId, or MirrorTexturePool.NoEntry when none is free.
     public int Take(ID3D11DeviceContext* deviceContext, uint frameId)
     {
-        if (!EnsureCreated(deviceContext)) return MirrorTexturePool.NoEntry;
+        uint width  = MirrorFrame.ScreenWidth;
+        uint height = MirrorFrame.ScreenHeight;
+        if (width == 0 || height == 0 || !EnsureCreated(deviceContext)) return MirrorTexturePool.NoEntry;
+        EnsureDepthSized(width, height);
 
-        int entry = _pool.Take(_device, frameId, Width, Height);
+        int entry = _pool.Take(_device, frameId, width, height);
         if (entry == MirrorTexturePool.NoEntry) return entry;
 
         float* transparent = stackalloc float[4];
@@ -67,15 +70,25 @@ internal sealed unsafe class UiMirrorRenderTarget
             return false;
         }
 
-        _device           = device;
-        _depthStencilView = CreateDepthStencilView(device);
+        _device = device;
         return true;
     }
 
-    private ID3D11DepthStencilView* CreateDepthStencilView(ID3D11Device* device)
+    // Bot: Made once per size: a failed one leaves the layers without depth until the size changes.
+    private void EnsureDepthSized(uint width, uint height)
+    {
+        if (width == _depthWidth && height == _depthHeight) return;
+
+        GpuTexture.Release((nint)_depthStencilView);
+        _depthStencilView = CreateDepthStencilView(_device, width, height);
+        _depthWidth  = width;
+        _depthHeight = height;
+    }
+
+    private ID3D11DepthStencilView* CreateDepthStencilView(ID3D11Device* device, uint width, uint height)
     {
         ID3D11Texture2D* texture = GpuTexture.Create(
-            _logger, device, "ui-mirror depth", Width, Height, DXGI_FORMAT.DXGI_FORMAT_D24_UNORM_S8_UINT,
+            _logger, device, "ui-mirror depth", width, height, DXGI_FORMAT.DXGI_FORMAT_D24_UNORM_S8_UINT,
             D3D11_BIND_FLAG.D3D11_BIND_DEPTH_STENCIL, shared: false);
         if (texture == null) return null;
 

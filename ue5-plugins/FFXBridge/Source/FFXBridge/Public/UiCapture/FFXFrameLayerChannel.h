@@ -39,6 +39,8 @@ namespace FFXFrameLayerOffsets
     constexpr int32 Count        = 4;
     constexpr int32 SceneEntry   = 5;
     constexpr int32 Session      = 8;
+    constexpr int32 Width        = 12;
+    constexpr int32 Height       = 14;
     constexpr int32 Layers       = 16;
     constexpr int32 LayerStride  = 48;
 }

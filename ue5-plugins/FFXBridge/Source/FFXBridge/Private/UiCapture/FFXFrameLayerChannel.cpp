@@ -18,6 +18,7 @@ void FFXFrameLayerChannel::ReadRecord(uint32 Index, FFXFrameLayerList& Out) cons
     Out.Count   = FMath::Min<int32>(Channel.ReadByte(At + FFXFrameLayerOffsets::Count), FFXFrameLayerList::Capacity);
     Out.SceneEntry = static_cast<int8>(Channel.ReadByte(At + FFXFrameLayerOffsets::SceneEntry));
     Out.Session    = Channel.ReadUInt32(At + FFXFrameLayerOffsets::Session);
+    Out.Size = FIntPoint(Channel.ReadUInt16(At + FFXFrameLayerOffsets::Width), Channel.ReadUInt16(At + FFXFrameLayerOffsets::Height));
 
     for (int32 LayerIndex = 0; LayerIndex < Out.Count; ++LayerIndex)
     {

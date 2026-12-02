@@ -1,11 +1,14 @@
 #include "FFXBridgeComponent.h"
 
 #include "FFXBridgeCameraComponent.h"
+#include "Display/FFXScreenAspect.h"
 #include "Effects/FFXEffectStreamSubsystem.h"
 #include "Pause/FFXPauseSubsystem.h"
 #include "SceneCapture/FFXCameraPose.h"
 #include "Camera/CameraComponent.h"
+#include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
+#include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
 
 UFFXBridgeComponent::UFFXBridgeComponent()
@@ -37,6 +40,15 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
     if (bDriveCamera) EnsureCamera();
 
     ComposeFrameLayers(DeltaTime);
+    FollowViewportSize();
+}
+
+void UFFXBridgeComponent::FollowViewportSize()
+{
+    const UGameViewportClient* GameViewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+    if (!GameViewport || !GameViewport->Viewport) return;
+
+    WindowSizeFollower.Follow(LayerSource.GetSession(), FFXScreenAspect::FitInside(GameViewport->Viewport->GetSizeXY()));
 }
 
 void UFFXBridgeComponent::ComposeFrameLayers(float DeltaTime)

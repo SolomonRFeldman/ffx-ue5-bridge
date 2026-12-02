@@ -41,25 +41,43 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     public ID3D11RenderTargetView* RenderTargetView => _pool.View(_entry, Colour);
     public ID3D11DepthStencilView* DepthStencilView => _depthStencilView;
 
+    // Bot: Sized to the frame's screen, so the depth buffer follows FFX's swap chain when it resizes.
     public bool EnsureCreated(ID3D11DeviceContext* deviceContext, uint width, uint height)
     {
-        if (_depthStencilView != null) return true;
+        if (_depthStencilView != null && width == _width && height == _height) return true;
         if (width == 0 || height == 0) return false;
+        if (_device == null && !TryTakeDevice(deviceContext)) return false;
 
+        ReleaseDepth();
+        if (!EnsureDepthCreated(_device, width, height)) return false;
+
+        _width  = width;
+        _height = height;
+        return true;
+    }
+
+    private bool TryTakeDevice(ID3D11DeviceContext* deviceContext)
+    {
         ID3D11Device* device = null;
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
         if (device == null) return false;
 
-        if (!MirrorFrame.EnsureFenceCreated(_logger, device) || !EnsureDepthCreated(device, width, height))
+        if (!MirrorFrame.EnsureFenceCreated(_logger, device))
         {
             FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
             return false;
         }
 
         _device = device;
-        _width  = width;
-        _height = height;
         return true;
+    }
+
+    private void ReleaseDepth()
+    {
+        GpuTexture.Release((nint)_depthStencilView);
+        GpuTexture.Release((nint)_depthTexture);
+        _depthStencilView = null;
+        _depthTexture     = null;
     }
 
     // Bot: False when no entry is free. The first replay of a frame takes its entry and clears it to the game's own

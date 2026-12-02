@@ -69,7 +69,8 @@ const FFXFrameLayerList* FFXFrameLayerSource::GetShown() const
 FFXShownScene FFXFrameLayerSource::GetShownScene()
 {
     if (!bHaveShown) return FFXShownScene();
-    return { SceneColours.Find(Shown.Session, Shown.SceneEntry), SceneDepths.Find(Shown.Session, Shown.SceneEntry) };
+    return { SceneColours.Find(Shown.Session, Shown.SceneEntry, Shown.Size),
+             SceneDepths.Find(Shown.Session, Shown.SceneEntry, Shown.Size) };
 }
 
 EFFXFrameTake FFXFrameLayerSource::TryTake(uint32 FrameId)
@@ -172,7 +173,7 @@ bool FFXFrameLayerSource::ShowsWorld(const FFXFrameLayerList& List)
 
 FTextureRHIRef FFXFrameLayerSource::LayerTexture(int32 Entry)
 {
-    UFFXMirrorTexture* Texture = LayerTextures.Find(Shown.Session, Entry);
+    UFFXMirrorTexture* Texture = LayerTextures.Find(Shown.Session, Entry, Shown.Size);
     return Texture ? Texture->GetExternalTextureRHI() : nullptr;
 }
 

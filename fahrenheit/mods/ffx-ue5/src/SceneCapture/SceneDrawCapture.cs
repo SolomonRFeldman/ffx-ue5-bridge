@@ -77,6 +77,7 @@ internal sealed unsafe class SceneDrawCapture
         _pipeline = new PipelineStateShadow(logger);
         _clearColours = new GameClearColours(logger);
         _screen = new GameScreen(logger);
+        MirrorFrame.UseScreen(_screen);
         _nativeDraws = new NativeDrawGate(logger, _pipeline, _shaderCache);
         _textureShare  = new SceneTextureShare(logger, _nativeDraws);
         _effectClassifier = new SceneEffectClassifier();
@@ -96,7 +97,7 @@ internal sealed unsafe class SceneDrawCapture
             logger, _pipeline, _mainResolver, _materialParameters, _materialSlots, _materialProbe, _textureShare);
         _backdropDepth = new BackdropDepthCapture(_shadow);
         _backdropCamera = new BackdropCamera();
-        _mirror = new SceneMirrorRenderer(logger, _clearColours, _screen);
+        _mirror = new SceneMirrorRenderer(logger, _clearColours);
         _publisher = new SceneFramePublisher(
             _sharedBuffer, _buffers, _materialColourCapture, _camera);
         _drawnCamera = new DrawnCameraBlock(_shadow);
