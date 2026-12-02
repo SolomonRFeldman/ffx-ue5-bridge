@@ -25,18 +25,21 @@ namespace
     bool RetargetPosePalm(const FIKRetargetProcessor& Processor, const ERetargetSourceOrTarget Side, const FFFXFfxHand::FPalmBones& Bones,
                           FFFXPalm& Out, FString& OutError)
     {
-        for (const FName Bone : { Bones.Wrist, Bones.Index, Bones.Outer })
+        const FRetargetSkeleton& Skeleton = Processor.GetSkeleton(Side);
+        const TArray<FTransform>& RetargetPose = Skeleton.RetargetPoses.GetGlobalRetargetPose();
+        const auto At = [&](const FName Bone, FVector& OutLocation)
         {
-            if (Processor.GetBoneIndexFromName(Bone, Side) != INDEX_NONE) continue;
+            const int32 Found = Skeleton.FindBoneIndexByName(Bone);
+            if (RetargetPose.IsValidIndex(Found))
+            {
+                OutLocation = RetargetPose[Found].GetLocation();
+                return true;
+            }
             OutError = FString::Printf(TEXT("the retargeter's %s skeleton has no %s bone"), Side == ERetargetSourceOrTarget::Source ? TEXT("source") : TEXT("target"),
                                        *Bone.ToString());
             return false;
-        }
-        const auto At = [&](const FName Bone) { return Processor.GetRetargetPoseBoneTransform(Bone, Side, ERetargetBoneSpace::Global).GetLocation(); };
-        Out.Wrist = At(Bones.Wrist);
-        Out.Index = At(Bones.Index);
-        Out.Outer = At(Bones.Outer);
-        return true;
+        };
+        return At(Bones.Wrist, Out.Wrist) && At(Bones.Index, Out.Index) && At(Bones.Outer, Out.Outer);
     }
 
     // Bot: The turn from FFX's palm onto the mesh's between the retargeter's source and target retarget poses.
