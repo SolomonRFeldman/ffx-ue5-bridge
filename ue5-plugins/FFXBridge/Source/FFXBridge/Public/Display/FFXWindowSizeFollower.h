@@ -17,6 +17,9 @@ private:
     static constexpr double SettleSeconds = 0.25;
     static constexpr double RetrySeconds = 1.0;
 
+    // Bot: Once a size lands or another window is followed, the last request says nothing about the next.
+    void ForgetRequest();
+
     void* Window = nullptr;
     uint32 WindowSession = 0;
     FIntPoint SettlingSize = FIntPoint::ZeroValue;
