@@ -15,7 +15,6 @@ enum class EFFXFrameLayerKind : uint8
     Snapshot   = 7,
     Blend      = 8,
     Hold       = 9,
-    Brightness = 10,
     Distortion = 11,
     Transparent = 12,
 };

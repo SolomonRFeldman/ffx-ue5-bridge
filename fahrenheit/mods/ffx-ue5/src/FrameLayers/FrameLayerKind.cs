@@ -19,8 +19,6 @@ internal enum FrameLayerKind : byte
     Blend      = 8,
     // Bot: FFX copying the frame, or one held frame, into a held frame (FUN_00692c40 into any HeldFrame).
     Hold       = 9,
-    // Bot: Brightness (FUN_00695440): FFX's brightness setting added to the frame's colour.
-    Brightness = 10,
     // Bot: Distortion (FUN_006531b0): DttSpecial effects sampling the frame FFX held for them in rt+0xa8.
     Distortion = 11,
     // Bot: The transparent pass (FUN_00650670): the scene's effects and transparent meshes, after its opaque draws.

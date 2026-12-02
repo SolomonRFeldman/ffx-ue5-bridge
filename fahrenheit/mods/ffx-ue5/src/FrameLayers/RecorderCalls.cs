@@ -19,7 +19,7 @@ internal static class RecorderCalls
         [0x252A10] = FrameLayerKind.Interface,  // FUN_00652a10: sphere grid, its meshes and text
         [0x2D5680] = FrameLayerKind.Transition, // FUN_006d5680: battle swirl glass (Brokenscreen)
         [0x2D4E20] = FrameLayerKind.Snapshot,   // FUN_006d4e20: battle swirl's capture of the frame it breaks
-        [0x295440] = FrameLayerKind.Brightness, // FUN_00695440: the brightness setting, added to the frame
+        [0x295440] = FrameLayerKind.None,       // FUN_00695440: the brightness setting, forced neutral; UE5 owns brightness
         [0x2531B0] = FrameLayerKind.Distortion, // FUN_006531b0: DttSpecial effects over the frame held in rt+0xa8
         [0x250670] = FrameLayerKind.Transparent, // FUN_00650670: the transparent pass
     };

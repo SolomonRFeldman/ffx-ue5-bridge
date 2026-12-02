@@ -26,17 +26,6 @@ namespace
         return TStaticBlendState<CW_RGB, BO_Add, BF_SourceAlpha, BF_One, BO_Add, BF_Zero, BF_One>::GetRHI();
     }
 
-    // Bot: FFX's Brightness adds a signed lift to the colour; a negative one is subtracted.
-    FRHIBlendState* AddBlend()
-    {
-        return TStaticBlendState<CW_RGB, BO_Add, BF_One, BF_One, BO_Add, BF_Zero, BF_One>::GetRHI();
-    }
-
-    FRHIBlendState* SubtractBlend()
-    {
-        return TStaticBlendState<CW_RGB, BO_ReverseSubtract, BF_One, BF_One, BO_Add, BF_Zero, BF_One>::GetRHI();
-    }
-
     FRHIBlendState* PremultipliedBlend()
     {
         return TStaticBlendState<CW_RGB, BO_Add, BF_One, BF_InverseSourceAlpha, BO_Add, BF_Zero, BF_One>::GetRHI();
@@ -184,12 +173,6 @@ void FFXLayerCompositor::Compose(FRDGBuilder& GraphBuilder, const FFXEffectRende
         case EFFXFrameLayerKind::Blend:
             DrawBlend(GraphBuilder, View, Frame, Layer, FeedsBack(Index) ? Composition.FfxFramesPerStep : 1.0f);
             break;
-        case EFFXFrameLayerKind::Brightness:
-        {
-            const float Lift = FMath::Abs(Layer.Colour.R);
-            DrawColour(GraphBuilder, View, Frame, FLinearColor(Lift, Lift, Lift, 1.0f), Layer.Colour.R < 0.0f ? SubtractBlend() : AddBlend());
-            break;
-        }
         case EFFXFrameLayerKind::Transition:
             // Bot: The swirl veils the frame in black before its glass goes on.
             if (Layer.Colour.A > 0.0f) DrawColour(GraphBuilder, View, Frame, Layer.Colour, AlphaBlend());

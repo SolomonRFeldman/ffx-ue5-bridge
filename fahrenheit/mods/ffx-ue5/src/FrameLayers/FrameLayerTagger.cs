@@ -44,9 +44,6 @@ internal sealed unsafe class FrameLayerTagger
     private const float BlurAlphaFloor      = 0.85f;
     private const uint AdditiveBlend        = 0x10;
 
-    // Bot: Brightness (FUN_00695440, on the targets) adds (setting - 50) / 100 to the frame's colour.
-    private const float NeutralBrightness = 50.0f;
-
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
     private delegate int d_RecordFrame(nint renderer);
 
@@ -343,31 +340,17 @@ internal sealed unsafe class FrameLayerTagger
             return;
         }
 
-        if (kind == FrameLayerKind.Brightness && BrightnessLift() == 0.0f) kind = FrameLayerKind.None;
-
         if (!FrameLayerMarkers.CarriesPayload(kind))
         {
             MarkLayer(ring, FrameLayerMarkers.Encode(kind), followingSize);
             return;
         }
 
+        // Bot: Of the recorder calls, only the battle swirl's glass (Transition) carries a payload: its black veil.
         if (_lastMarker != FrameLayerMarkers.NoMarker && FrameLayerMarkers.KindOf(_lastMarker) == kind) return;
-        MarkLayer(ring, FrameLayerMarkers.EncodeWithPayload(kind, PayloadOf(kind)), followingSize);
+        MarkLayer(ring, FrameLayerMarkers.EncodeWithPayload(kind, new LayerPayload(SwirlVeil())), followingSize);
     }
 
-    private LayerPayload PayloadOf(FrameLayerKind kind)
-    {
-        if (kind == FrameLayerKind.Transition) return new LayerPayload(SwirlVeil());
-
-        float lift = BrightnessLift();
-        return new LayerPayload(new LayerColour(lift, lift, lift, 1.0f, 0));
-    }
-
-    private float BrightnessLift()
-    {
-        nint targets = FfxRenderTargets.Targets();
-        return targets == 0 ? 0.0f : (FfxRenderTargets.Brightness(targets) - NeutralBrightness) / 100.0f;
-    }
 
     private LayerColour SwirlVeil()
     {

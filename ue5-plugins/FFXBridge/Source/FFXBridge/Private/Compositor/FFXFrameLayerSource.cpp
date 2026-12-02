@@ -37,8 +37,7 @@ namespace
 
     bool PaintsColour(EFFXFrameLayerKind Kind)
     {
-        return Kind == EFFXFrameLayerKind::Fade || Kind == EFFXFrameLayerKind::Transition || Kind == EFFXFrameLayerKind::Blend
-            || Kind == EFFXFrameLayerKind::Brightness;
+        return Kind == EFFXFrameLayerKind::Fade || Kind == EFFXFrameLayerKind::Transition || Kind == EFFXFrameLayerKind::Blend;
     }
 
     void WarnUnmappedBlend(uint8 ColourBlend)

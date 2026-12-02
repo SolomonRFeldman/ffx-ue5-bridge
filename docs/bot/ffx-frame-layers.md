@@ -129,7 +129,7 @@ Recorder calls by what they draw (Besaid field, battle, results; Overpass movie;
 | `FUN_006d5680` | battle swirl veil and glass (`Brokenscreen` shards), after the fade that paints the arena out | Transition |
 | `FUN_006c5410` | `Blendframe`, at two call sites (see Screen filters) | Blend |
 | `FUN_006c4cf0` | `Blur`'s zoom trail (see Screen filters) | Blend and Hold, from its own calls |
-| `FUN_00695440` | `Brightness` | Brightness (unmarked at the default setting) |
+| `FUN_00695440` | `Brightness` | None: the setting is forced neutral, so it adds nothing; UE5 owns brightness |
 | `FUN_006531b0` | `Vfxdttspecial` distortions over the frame held in `rt+0xa8` | Distortion |
 | `FUN_00697490` (direct), `FUN_006ae450` (0x1000 runner) | `Screenfade` | Fade; called at seven points, before and after the UI |
 | `FUN_00650cb0` | menus, battle HUD, dialogue, subtitles, results (`Menudefault`, `Optimizedfont`) | 2D interface |
@@ -183,7 +183,7 @@ sampling; the copies are Hold and Blend like the renderer's own.
 Not covered: `BlurEffect` (`FUN_006c3970`, called at `0x66a463` just before Blur), a ping-pong blur over its own
 buffers.
 
-Brightness (`FUN_00695440`) adds `(rt+0x12328 - 50) / 100` to the frame; 50 is the default and adds nothing.
+Brightness (`FUN_00695440`) adds `(rt+0x12328 - 50) / 100` to the frame; the mod forces the setting to 50, so it adds nothing and is not mirrored.
 
 Distortion: when the frame has DttSpecial meshes (`+0x3854`), the recorder copies the frame into `rt+0xa8` (on the
 stage's first frame, and every frame unless `+1` or `0x12e9628` is set; also in room 0x2c2 with `0x12e9640`), then
@@ -208,7 +208,6 @@ intro logo's gold-lit "F F X" samples `rt+0xa8`, the ring's held copy.
 | Transition | recorder call `FUN_006d5680`; carries the veil's alpha (`[+8]`) | UE5 black veil, then the effect renderer's transition batches sampling the snapshot |
 | Blend | `FUN_006c5410` itself; carries its weight (`+0x5c`) and base held frame | UE5 lays its held frame over the frame at that weight |
 | Hold | `FUN_00692c40` writing a held frame; carries source and destination | UE5 copies its frame, or a held frame, into its own held frame |
-| Brightness | recorder call `FUN_00695440`; carries the lift | UE5 adds (or subtracts) the lift |
 | Transparent | recorder call `FUN_00650670` | UE5's effect renderer draws the pass's effects there, after the holds before it; frame copies sample UE5's copy of the held frame each draw names |
 | Distortion | recorder call `FUN_006531b0` | UE5's effect renderer draws those effects there, frame copies as in Transparent |
 | 2D interface | `FUN_00650cb0`, `FUN_006e7f00`, `FUN_00a267f0`, `FUN_00650340`, `FUN_00652a10` | mirrored |

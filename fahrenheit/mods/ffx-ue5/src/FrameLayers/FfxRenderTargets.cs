@@ -14,9 +14,6 @@ internal static unsafe class FfxRenderTargets
     private const int  HeldTargetC        = 0xAC;
     private const int  TextureView        = 0x30;
 
-    // Bot: Brightness (FUN_00695440) reads the float at rt+0x12328.
-    private const int BrightnessSetting = 0x12328;
-
     // Bot: Blur (FUN_006c4cf0, singleton at 0xcdebfc) keeps its trail in the target at +0x18.
     private const nint BlurPointerRva       = 0x8DEBFC;
     private const int  BlurAccumulateTarget = 0x18;
@@ -28,8 +25,6 @@ internal static unsafe class FfxRenderTargets
         nint renderer = *(nint*)(ImageBase + RendererPointerRva);
         return renderer == 0 ? 0 : *(nint*)(renderer + RendererTargets);
     }
-
-    public static float Brightness(nint targets) => *(float*)(targets + BrightnessSetting);
 
     public static HeldFrame OfTarget(nint targets, nint target)
     {

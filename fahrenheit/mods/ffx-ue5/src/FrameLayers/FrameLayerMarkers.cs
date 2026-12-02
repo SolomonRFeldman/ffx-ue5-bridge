@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace FfxUe5;
 
 // Bot: A full-screen colour as FFX set it up: a fade's quad (FUN_00697490), the black veil the battle swirl draws
-// under its glass, Blendframe's weight in A, or the lift Brightness adds.
+// under its glass, or Blendframe's weight in A.
 internal readonly record struct LayerColour(float R, float G, float B, float A, uint Blend);
 
 // Bot: The frames FFX's screen filters and frame-copy effects read and write: the frame being drawn (rt+0x8c), the ones
@@ -79,8 +79,7 @@ internal static unsafe class FrameLayerMarkers
     public static FrameLayerKind KindOf(int marker) => (FrameLayerKind)(marker & 0xFF);
 
     public static bool CarriesPayload(FrameLayerKind kind) =>
-        kind is FrameLayerKind.Fade or FrameLayerKind.Transition or FrameLayerKind.Blend or FrameLayerKind.Hold
-            or FrameLayerKind.Brightness;
+        kind is FrameLayerKind.Fade or FrameLayerKind.Transition or FrameLayerKind.Blend or FrameLayerKind.Hold;
 
     // Bot: Game thread.
     public static int EncodeWithPayload(FrameLayerKind kind, in LayerPayload payload)
