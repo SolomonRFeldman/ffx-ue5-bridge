@@ -66,8 +66,22 @@ void FFXWindowSizeFollower::Follow(uint32 FfxSession, FIntPoint ScreenSize)
     if (!GetClientRect(FfxWindow, &Client) || !GetWindowRect(FfxWindow, &Outer)) return;
     if (Client.right == ScreenSize.X && Client.bottom == ScreenSize.Y) return;
 
-    // Bot: The resize is posted to FFX's window thread, so its size reads stale for a frame or two after a request.
-    if (ScreenSize == RequestedSize && Now - RequestedAt < RetrySeconds) return;
+    // Bot: The resize is posted to FFX's window thread, so its size reads stale for a frame or two after a request, and
+    // a resize FFX refuses shows only as its size still differing once the request had time to land.
+    if (ScreenSize == RequestedSize)
+    {
+        if (Now - RequestedAt < RetrySeconds) return;
+        if (!bWarnedUnfollowed)
+        {
+            bWarnedUnfollowed = true;
+            UE_LOG(LogTemp, Warning, TEXT("FFXBridge: FFX's window stayed at %ldx%ld after a resize to %dx%d; retrying every %.0f s."),
+                Client.right, Client.bottom, ScreenSize.X, ScreenSize.Y, RetrySeconds);
+        }
+    }
+    else
+    {
+        bWarnedUnfollowed = false;
+    }
     RequestedSize = ScreenSize;
     RequestedAt = Now;
 

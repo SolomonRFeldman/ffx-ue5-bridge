@@ -23,4 +23,5 @@ private:
     double SettlingSince = 0.0;
     FIntPoint RequestedSize = FIntPoint::ZeroValue;
     double RequestedAt = 0.0;
+    bool bWarnedUnfollowed = false;
 };
