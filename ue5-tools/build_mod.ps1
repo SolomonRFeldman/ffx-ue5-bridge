@@ -1,4 +1,5 @@
-# Cooks a mod (a content-only plugin in <project>/Mods/<Mod>) as DLC against a framework release, and optionally
+# Builds a mod (a plugin in <project>/Mods/<Mod>) for a framework release: its C++, if it has any, linked against the release's
+# code-mod SDK, and its content cooked as DLC; and optionally
 # installs it into a packaged game's Mods folder. -Generate first runs the mod's Tools/generate_content.py, then its
 # Tools/generate_render_data.py if it has one, then builds the Mesh Partition sections of its World Partition room levels.
 param(
@@ -45,8 +46,36 @@ $modsWithCode = @(@($Mod) + @($dependencies) | Where-Object { Test-Path (Join-Pa
 if ($modsWithCode) {
     $buildLog = Join-Path $logs "build.log"
     & "$Engine\Engine\Build\BatchFiles\Build.bat" "${projectName}Editor" Win64 Development "-Project=$Project" "-EnablePlugin=$Mod" `
-        -WaitMutex *> $buildLog
+        -WaitMutex -NoHotReloadFromIDE *> $buildLog
     if ($LASTEXITCODE -ne 0) { throw "building $($modsWithCode -join ', ') failed ($LASTEXITCODE); see $buildLog" }
+}
+
+# Bot: The game DLLs: the game target linked modularly, against the release's SDK (ue5-tools/code-mods/README.md).
+$editorOnlyModuleTypes = "Editor", "EditorNoCommandlet", "EditorAndProgram", "UncookedOnly", "Program"
+$gameModules = @((Get-Content $descriptor -Raw | ConvertFrom-Json).Modules | Where-Object { $_ -and $_.Type -notin $editorOnlyModuleTypes })
+if ($gameModules) {
+    $sdkDir = Join-Path $projectDir "Releases\$Release\CodeModSdk"
+    if (-not (Test-Path (Join-Path $sdkDir "Configuration"))) { throw "release $Release has no code-mod SDK at $sdkDir; package it with package.ps1" }
+    $gameConfiguration = (Get-Content (Join-Path $sdkDir "Configuration") -Raw).Trim()
+    # Bot: A Shipping game builds no developer tools.
+    if ($gameConfiguration -eq "Shipping") { $gameModules = @($gameModules | Where-Object { $_.Type -notin "Developer", "DeveloperTool" }) }
+}
+$hasGameCode = $gameModules.Count -gt 0
+if ($hasGameCode) {
+    $gameBuildLog = Join-Path $logs "build-game-$Release.log"
+    . (Join-Path $PSScriptRoot "code-mods\sdk-drive.ps1")
+    Invoke-WithSdkDrive $sdkDir {
+        param($sdkDrive)
+        # Bot: The linker looks for UBT's engine import libraries, which the Launcher engine lacks, under each LIB folder too.
+        $callersLib = $env:LIB
+        $env:LIB = Join-Path $sdkDrive "Source"
+        try {
+            & "$Engine\Engine\Build\BatchFiles\Build.bat" "${projectName}Mods" Win64 $gameConfiguration "-Project=$Project" `
+                @($modsWithCode | ForEach-Object { "-BuildPlugin=$_" }) -WaitMutex -NoHotReloadFromIDE *> $gameBuildLog
+            if ($LASTEXITCODE -ne 0) { throw "building $Mod for release $Release failed ($LASTEXITCODE); see $gameBuildLog" }
+        }
+        finally { $env:LIB = $callersLib }
+    }
 }
 
 function Invoke-EditorPython([string] $script, [string] $log, [string] $rendering) {
@@ -109,13 +138,23 @@ if ($LASTEXITCODE -ne 0) { throw "mod cook failed ($LASTEXITCODE); see $log" }
 $staged = Join-Path $modDir "Saved\StagedBuilds\Windows\$projectName\Mods\$Mod"
 if (-not (Test-Path $staged)) { throw "no staged mod at $staged; see $log" }
 
-# Bot: Off by default is for the project's Mods folder; in the packaged game an installed mod mounts, and the player's
-# loadorder decides whether it applies.
+# Bot: Off by default is for the project's Mods folder; in the packaged game an installed mod is on, so its C++ loads,
+# and the player's loadorder decides whether its content applies.
 $stagedDescriptor = Join-Path $staged "$Mod.uplugin"
 $stagedText = Get-Content $stagedDescriptor -Raw
 $enabledText = $stagedText -replace '("EnabledByDefault"\s*:\s*)false', '${1}true'
 if ($enabledText -eq $stagedText) { throw "$stagedDescriptor has no `"EnabledByDefault`": false to turn on" }
 Set-Content $stagedDescriptor $enabledText -NoNewline
+
+if ($hasGameCode) {
+    # Bot: UBT's module manifest beside the DLLs lists the ones the game build made, which are the ones the game loads.
+    $modBinaries = Join-Path $modDir "Binaries\Win64"
+    $manifestName = if ($gameConfiguration -eq "Development") { "UnrealGame.modules" } else { "UnrealGame-Win64-$gameConfiguration.modules" }
+    $builtDlls = @((Get-Content (Join-Path $modBinaries $manifestName) -Raw | ConvertFrom-Json).Modules.PSObject.Properties.Value)
+    $stagedBinaries = Join-Path $staged "Binaries\Win64"
+    New-Item -ItemType Directory -Force $stagedBinaries | Out-Null
+    foreach ($dll in $builtDlls) { Copy-Item (Join-Path $modBinaries $dll) $stagedBinaries }
+}
 Write-Host "Staged $Mod for release $Release at $staged"
 
 if ($InstallTo) {
@@ -123,5 +162,5 @@ if ($InstallTo) {
     if (Test-Path $target) { Remove-Item -Recurse -Force $target }
     New-Item -ItemType Directory -Force $target | Out-Null
     Copy-Item -Recurse (Join-Path $staged "*") $target
-    Write-Host "Installed $Mod to $target; list it in $InstallTo\$projectName\Mods\loadorder to enable it"
+    Write-Host "Installed $Mod to $target; list it in $InstallTo\$projectName\Mods\loadorder to apply its content (its C++, if any, runs whenever it is installed)"
 }
