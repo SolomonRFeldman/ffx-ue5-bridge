@@ -24,6 +24,7 @@ public class FFXBridge : ModuleRules
             "Niagara",
             "AnimGraphRuntime",
             "CommonUI",
+            "AudioMixer",
         });
 
         // Bot: The effect pass builds its own PSOs and reads scene textures.

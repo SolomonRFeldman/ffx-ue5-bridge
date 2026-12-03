@@ -1,8 +1,9 @@
 namespace FfxUe5;
 
-// Bot: The graphics options FFX's config holds under UE5. Options that only shape FFX's own final picture are off;
-// options that feed the draws UE5 mirrors are at FFX's High preset. The player's own values are kept aside, so they
-// are what FFX writes back to GameSetting.ini.
+// Bot: The graphics and sound options FFX's config holds under UE5. Options that only shape FFX's own final picture
+// are off; options that feed the draws UE5 mirrors are at FFX's High preset. UE5 owns the sound levels, so FFX's own
+// Master is full and never muted. The player's own values are kept aside, so they are what FFX writes back to
+// GameSetting.ini.
 internal sealed unsafe class ForcedGameSettings
 {
     // Bot: Config ids are the keys' order in GameSetting.ini (FUN_00401e00's key table at 0xC8A248); the config is an
@@ -11,6 +12,8 @@ internal sealed unsafe class ForcedGameSettings
     {
         ScreenMode      = 2,
         Quality         = 3,
+        Mute            = 4,
+        MasterVolume    = 5,
         Brightness      = 9,
         Anisotropic     = 11,
         Shadow          = 12,
@@ -22,11 +25,13 @@ internal sealed unsafe class ForcedGameSettings
         Hdao            = 18,
     }
 
+    // Bot: For Mute, any other value silences every level (FUN_0067a600).
     private const int Off                = 0;
     private const int Borderless         = 2; // Bot: SM_BORDERLESS
     // Bot: VQ_CUSTOM; any other quality replaces Anisotropic..HDAO with its preset (table at 0xB7CBA8) on load.
     private const int CustomQuality      = 3;
     private const int NeutralBrightness  = 50;
+    private const int FullVolume         = 100;
     private const int Anisotropic16x     = 4;
     private const int HighPresetShadow   = 1;
     private const int HighTextureQuality = 0; // Bot: TQ_HIGH
@@ -35,6 +40,8 @@ internal sealed unsafe class ForcedGameSettings
     [
         (ConfigId.ScreenMode,      Borderless),
         (ConfigId.Quality,         CustomQuality),
+        (ConfigId.Mute,            Off),
+        (ConfigId.MasterVolume,    FullVolume),
         (ConfigId.Brightness,      NeutralBrightness),
         (ConfigId.Anisotropic,     Anisotropic16x),
         (ConfigId.Shadow,          HighPresetShadow),
