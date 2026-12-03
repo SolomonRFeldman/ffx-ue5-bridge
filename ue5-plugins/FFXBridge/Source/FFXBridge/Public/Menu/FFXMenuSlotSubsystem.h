@@ -4,10 +4,9 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXMenuSlotSubsystem.generated.h"
 
-class UCommonActivatableWidget;
+class UFFXMenu;
 
-// Bot: The one menu shown while the game is paused, for now always the framework's plain menu. A CommonUI activatable
-// widget, which takes UI input from the game while it's open.
+// Bot: The one menu shown while the game is paused: the menu a mod claims the slot with, or the framework's plain menu.
 UCLASS()
 class FFXBRIDGE_API UFFXMenuSlotSubsystem : public UWorldSubsystem
 {
@@ -27,8 +26,5 @@ private:
     void Close();
 
     UPROPERTY()
-    TSubclassOf<UCommonActivatableWidget> MenuClass;
-
-    UPROPERTY()
-    TObjectPtr<UCommonActivatableWidget> Menu;
+    TObjectPtr<UFFXMenu> Menu;
 };

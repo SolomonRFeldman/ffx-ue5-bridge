@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "CommonActivatableWidget.h"
+#include "Menu/FFXMenu.h"
 #include "Settings/FFXSettingDefinition.h"
 #include "FFXDefaultMenu.generated.h"
 
@@ -10,17 +10,16 @@ class UFFXSettingRow;
 class UFFXSettingsSubsystem;
 class UScrollBox;
 
-// Bot: The framework's plain menu: every owner's settings from the registry in generic rows, Core first. No FFX art.
+// Bot: The framework's plain menu, shown when no mod claims the slot: every owner's settings from the registry in generic rows, Core first. No FFX art.
 // Every change waits in the menu until Apply (Triangle); Cross steps a choice forward; Start resumes, leaving any not applied.
 UCLASS()
-class FFXBRIDGE_API UFFXDefaultMenu : public UCommonActivatableWidget
+class FFXBRIDGE_API UFFXDefaultMenu : public UFFXMenu
 {
     GENERATED_BODY()
 
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeOnActivated() override;
-    virtual TOptional<FUIInputConfig> GetDesiredInputConfig() const override;
     virtual UWidget* NativeGetDesiredFocusTarget() const override;
     virtual FReply NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent) override;
 
@@ -35,7 +34,6 @@ private:
     FText ShownText(const FFFXSettingDefinition& Definition) const;
     bool IsShownAvailable(const FFFXSettingDefinition& Definition) const;
     void Step(const FFFXSettingDefinition& Definition, int32 Direction);
-    void HandlePauseAction();
     void HandleSelectAction();
 
     UFUNCTION()

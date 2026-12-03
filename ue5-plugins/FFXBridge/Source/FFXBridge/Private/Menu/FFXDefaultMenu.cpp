@@ -13,7 +13,6 @@
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXSettingRow.h"
 #include "Menu/FFXUIActionTags.h"
-#include "Pause/FFXPauseSubsystem.h"
 #include "Settings/FFXSettingsSubsystem.h"
 #include "Styling/CoreStyle.h"
 
@@ -45,7 +44,6 @@ void UFFXDefaultMenu::NativeOnInitialized()
     Super::NativeOnInitialized();
 
     Registry = UFFXSettingsSubsystem::Get(this);
-    RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_PAUSE), false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::HandlePauseAction)));
     RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_APPLY), false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::ApplyPending)));
     RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_SELECT), false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::HandleSelectAction)));
     const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 18);
@@ -97,23 +95,18 @@ void UFFXDefaultMenu::NativeOnActivated()
     BuildRows();
 }
 
-void UFFXDefaultMenu::HandlePauseAction()
-{
-    if (UFFXPauseSubsystem* Pause = GetWorld()->GetSubsystem<UFFXPauseSubsystem>()) Pause->SetPaused(false);
-}
-
 void UFFXDefaultMenu::HandleSelectAction()
 {
+    if (ApplyButton->HasAnyUserFocus())
+    {
+        ApplyPending();
+        return;
+    }
     const int32 FocusedRow = RowWidgets.IndexOfByPredicate([](const UFFXSettingRow* Row) { return Row->HasAnyUserFocus(); });
     if (RowDefinitions.IsValidIndex(FocusedRow) && RowDefinitions[FocusedRow].Kind != EFFXSettingKind::Number)
     {
         Step(RowDefinitions[FocusedRow], 1);
     }
-}
-
-TOptional<FUIInputConfig> UFFXDefaultMenu::GetDesiredInputConfig() const
-{
-    return FUIInputConfig(ECommonInputMode::Menu, EMouseCaptureMode::NoCapture);
 }
 
 UWidget* UFFXDefaultMenu::NativeGetDesiredFocusTarget() const

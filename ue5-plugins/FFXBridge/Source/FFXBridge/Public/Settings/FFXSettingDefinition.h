@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "FFXSettingDefinition.generated.h"
 
-// Bot: What a setting holds; a menu picks its widget from this.
+// Bot: What a setting holds; a menu picks its widget from this. Blueprint API: append only, never rename.
 UENUM(BlueprintType)
 enum class EFFXSettingKind : uint8
 {
@@ -29,7 +29,7 @@ struct FFXBRIDGE_API FFFXSettingOption
     bool bChoosable = true;
 };
 
-// Bot: A setting is available only while the Choice setting Key holds one of Choices; with no Key, always.
+// Bot: A setting is available only while the Choice setting Key holds one of Choices; with no Key, always. Blueprint API: append only, never rename.
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXSettingCondition
 {
@@ -42,7 +42,7 @@ struct FFXBRIDGE_API FFFXSettingCondition
     TArray<FName> Choices;
 };
 
-// Bot: One value of any kind; only the field the setting's kind names is meaningful.
+// Bot: One value of any kind; only the field the setting's kind names is meaningful. Blueprint API: append only, never rename.
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXSettingValue
 {
@@ -62,7 +62,7 @@ struct FFXBRIDGE_API FFFXSettingValue
     static FFFXSettingValue OfChoice(FName Value);
 };
 
-// Bot: A setting as its owner registers it. It describes what the value is, never how it is drawn.
+// Bot: A setting as its owner registers it. It describes what the value is, never how it is drawn. Blueprint API: append only, never rename.
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXSettingDefinition
 {

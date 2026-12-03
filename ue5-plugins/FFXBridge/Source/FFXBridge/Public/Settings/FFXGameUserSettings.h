@@ -33,7 +33,7 @@ enum class EFFXVolume : uint8
 };
 
 // Bot: UE5's game user settings plus the upscaler: the one store of Core's settings, saved in GameUserSettings.ini. The
-// project names it in DefaultEngine.ini (GameUserSettingsClassName).
+// project names it in DefaultEngine.ini (GameUserSettingsClassName). Blueprint API: append only, never rename.
 UCLASS(config = GameUserSettings, configdonotcheckdefaults)
 class FFXBRIDGE_API UFFXGameUserSettings : public UGameUserSettings
 {

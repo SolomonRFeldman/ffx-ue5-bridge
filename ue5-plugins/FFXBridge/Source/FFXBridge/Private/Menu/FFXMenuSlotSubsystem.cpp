@@ -1,17 +1,16 @@
 #include "Menu/FFXMenuSlotSubsystem.h"
 
-#include "CommonActivatableWidget.h"
 #include "CommonGameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Menu/FFXDefaultMenu.h"
+#include "Menu/FFXMenu.h"
+#include "Menu/FFXMenuClaims.h"
 #include "Pause/FFXPauseSubsystem.h"
 
 void UFFXMenuSlotSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-    MenuClass = UFFXDefaultMenu::StaticClass();
     Collection.InitializeDependency<UFFXPauseSubsystem>()->OnPausedChanged.AddDynamic(this, &UFFXMenuSlotSubsystem::OnPausedChanged);
 }
 
@@ -44,7 +43,13 @@ void UFFXMenuSlotSubsystem::Open()
         return;
     }
 
-    Menu = CreateWidget<UCommonActivatableWidget>(PlayerController, MenuClass);
+    Menu = CreateWidget<UFFXMenu>(PlayerController, FFXMenuClaims::Winner());
+    if (!Menu)
+    {
+        UE_LOG(LogTemp, Error, TEXT("FFXBridge: the menu couldn't be created, so the game resumes."));
+        GetWorld()->GetSubsystem<UFFXPauseSubsystem>()->SetPaused(false);
+        return;
+    }
     Menu->AddToViewport(100);
     Menu->ActivateWidget();
 }
