@@ -45,7 +45,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
     FText TextOf(const FFFXSettingValue& Value) const;
 
-    // Bot: The value one step on from From: a bool flips, a number moves by its Step, a choice moves to the next choosable option.
+    // Bot: The value one step on from From: a bool flips, a number moves by its Step, a choice moves to the next choosable
+    // option; a key doesn't step.
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
     FFFXSettingValue GetStepped(const FFFXSettingValue& From, int32 Direction) const;
 

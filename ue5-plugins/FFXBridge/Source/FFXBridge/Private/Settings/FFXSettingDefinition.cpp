@@ -21,6 +21,13 @@ FFFXSettingValue FFFXSettingValue::OfChoice(FName Value)
     return Result;
 }
 
+FFFXSettingValue FFFXSettingValue::OfKey(const FKey& Value)
+{
+    FFFXSettingValue Result;
+    Result.Key = Value;
+    return Result;
+}
+
 bool FFFXSettingDefinition::Accepts(const FFFXSettingValue& Value) const
 {
     switch (Kind)
@@ -31,8 +38,15 @@ bool FFFXSettingDefinition::Accepts(const FFFXSettingValue& Value) const
         return FMath::IsFinite(Value.Number) && Value.Number >= Min && Value.Number <= Max;
     case EFFXSettingKind::Choice:
         return CanChoose(Value.Choice);
+    case EFFXSettingKind::Key:
+        return IsKeyboardKey(Value.Key);
     }
     return false;
+}
+
+bool FFFXSettingDefinition::IsKeyboardKey(const FKey& Key)
+{
+    return Key.IsValid() && !Key.IsMouseButton() && !Key.IsAnalog() && !Key.IsGamepadKey();
 }
 
 bool FFFXSettingDefinition::CanChoose(FName Id) const
@@ -50,6 +64,8 @@ FString FFFXSettingDefinition::Describe(const FFFXSettingValue& Value) const
         return FString::SanitizeFloat(Value.Number);
     case EFFXSettingKind::Choice:
         return Value.Choice.ToString();
+    case EFFXSettingKind::Key:
+        return Value.Key.ToString();
     }
     return FString();
 }

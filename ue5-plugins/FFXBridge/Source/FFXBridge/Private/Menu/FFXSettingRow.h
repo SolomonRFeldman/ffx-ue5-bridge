@@ -30,6 +30,9 @@ class UFFXSettingRow : public UUserWidget
 public:
     void SetName(const FText& Name);
 
+    // Bot: Without steps the arrows are hidden, keeping the value where it is.
+    void SetSteppable(bool bSteppable);
+
     // Bot: An unavailable row is greyed out and skipped by navigation.
     void Refresh(const FText& Value, bool bAvailable);
 
@@ -58,4 +61,7 @@ private:
 
     UPROPERTY()
     TObjectPtr<UTextBlock> ValueText;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UWidget>> Arrows;
 };

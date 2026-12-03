@@ -1,5 +1,6 @@
 #include "Menu/FFXDefaultMenu.h"
 
+#include "Async/Async.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -10,9 +11,13 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "CommonInputSettings.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EnhancedInputSubsystems.h"
+#include "Framework/Application/SlateApplication.h"
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
+#include "Menu/FFXKeyCapture.h"
 #include "Menu/FFXSettingRow.h"
 #include "Menu/FFXMenuInputSettings.h"
 #include "Settings/FFXSettingEntry.h"
@@ -97,6 +102,18 @@ void UFFXDefaultMenu::NativeOnActivated()
     BuildRows();
 }
 
+void UFFXDefaultMenu::NativeOnDeactivated()
+{
+    StopListening();
+    Super::NativeOnDeactivated();
+}
+
+void UFFXDefaultMenu::NativeDestruct()
+{
+    StopListening();
+    Super::NativeDestruct();
+}
+
 void UFFXDefaultMenu::HandleSelectAction()
 {
     if (ApplyButton->HasAnyUserFocus())
@@ -105,10 +122,62 @@ void UFFXDefaultMenu::HandleSelectAction()
         return;
     }
     const int32 FocusedRow = RowWidgets.IndexOfByPredicate([](const UFFXSettingRow* Row) { return Row->HasAnyUserFocus(); });
-    if (RowDefinitions.IsValidIndex(FocusedRow) && RowDefinitions[FocusedRow].Kind != EFFXSettingKind::Number)
+    if (!RowDefinitions.IsValidIndex(FocusedRow) || !IsShownAvailable(RowDefinitions[FocusedRow])) return;
+
+    switch (RowDefinitions[FocusedRow].Kind)
     {
+    case EFFXSettingKind::Number:
+        break;
+    case EFFXSettingKind::Key:
+        StartListening(RowDefinitions[FocusedRow].Key);
+        break;
+    default:
         Step(RowDefinitions[FocusedRow], 1);
     }
+}
+
+void UFFXDefaultMenu::StartListening(FName Key)
+{
+    StopListening();
+    ListeningKey = Key;
+    KeyCapture = MakeShared<FFXKeyCapture>([WeakThis = TWeakObjectPtr<UFFXDefaultMenu>(this)](const FKey& Pressed)
+    {
+        if (WeakThis.IsValid()) WeakThis->HandleCapturedKey(Pressed);
+    });
+    FSlateApplication::Get().RegisterInputPreProcessor(KeyCapture, 0);
+    RefreshRows();
+}
+
+void UFFXDefaultMenu::HandleCapturedKey(const FKey& Pressed)
+{
+    if (ListeningKey.IsNone()) return;
+    const FFFXSettingDefinition* Definition = RowDefinitions.FindByPredicate([this](const FFFXSettingDefinition& Each) { return Each.Key == ListeningKey; });
+    const FFFXSettingValue Value = FFFXSettingValue::OfKey(Pressed);
+    if (Definition && !IsPauseKey(Pressed) && !Pressed.IsGamepadKey())
+    {
+        if (!Definition->Accepts(Value)) return;
+        SetPending(*Definition, Value);
+    }
+    StopListening();
+    RefreshRows();
+}
+
+void UFFXDefaultMenu::StopListening()
+{
+    ListeningKey = NAME_None;
+    if (!KeyCapture.IsValid()) return;
+    // Bot: Later, as the capture may be calling in; Slate's preprocessor list can't change while it calls them.
+    AsyncTask(ENamedThreads::GameThread, [Capture = MoveTemp(KeyCapture)]
+    {
+        if (FSlateApplication::IsInitialized()) FSlateApplication::Get().UnregisterInputPreProcessor(Capture);
+    });
+}
+
+bool UFFXDefaultMenu::IsPauseKey(const FKey& Key) const
+{
+    const UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetOwningLocalPlayer());
+    const UInputAction* Pause = UFFXMenuInputSettings::Pause();
+    return Input && Pause && Input->QueryKeysMappedToAction(Pause).Contains(Key);
 }
 
 UWidget* UFFXDefaultMenu::NativeGetDesiredFocusTarget() const
@@ -181,6 +250,7 @@ void UFFXDefaultMenu::AddRow(const FFFXSettingDefinition& Definition)
 {
     UFFXSettingRow* Row = CreateWidget<UFFXSettingRow>(this, UFFXSettingRow::StaticClass());
     Row->SetName(Definition.DisplayName);
+    Row->SetSteppable(Definition.Kind != EFFXSettingKind::Key);
     Row->OnStep.BindWeakLambda(this, [this, Definition](int32 Direction) { Step(Definition, Direction); });
 
     Cast<UScrollBoxSlot>(List->AddChild(Row))->SetPadding(FMargin(0.0f, 2.0f));
@@ -205,6 +275,7 @@ FFFXSettingValue UFFXDefaultMenu::ShownValue(FName Key) const
 
 FText UFFXDefaultMenu::ShownText(const FFFXSettingDefinition& Definition) const
 {
+    if (Definition.Key == ListeningKey) return LOCTEXT("PressAKey", "Press a key");
     return UFFXSettingEntry::ValueText(Definition, ShownValue(Definition.Key));
 }
 
@@ -219,7 +290,12 @@ void UFFXDefaultMenu::Step(const FFFXSettingDefinition& Definition, int32 Direct
     if (!Registry.IsValid() || !IsShownAvailable(Definition)) return;
 
     const FFFXSettingValue Current = Registry->GetValue(Definition.Key);
-    const FFFXSettingValue Next = UFFXSettingEntry::Stepped(Definition, ShownValue(Definition.Key), Current, Direction);
+    SetPending(Definition, UFFXSettingEntry::Stepped(Definition, ShownValue(Definition.Key), Current, Direction));
+}
+
+void UFFXDefaultMenu::SetPending(const FFFXSettingDefinition& Definition, const FFFXSettingValue& Next)
+{
+    const FFFXSettingValue Current = Registry->GetValue(Definition.Key);
     if (UFFXSettingEntry::SameValue(Definition, Next, Current))
     {
         Pending.Remove(Definition.Key);

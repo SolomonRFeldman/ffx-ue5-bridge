@@ -10,6 +10,7 @@ class FFXBRIDGE_API IFFXSettingSource
 public:
     virtual ~IFFXSettingSource() = default;
 
+    // Bot: None for a source spanning owners, whose settings each name their own Owner.
     virtual FName GetOwner() const = 0;
     virtual TArray<FFFXSettingDefinition> GetSettings() const = 0;
     virtual bool Has(FName Key) const = 0;

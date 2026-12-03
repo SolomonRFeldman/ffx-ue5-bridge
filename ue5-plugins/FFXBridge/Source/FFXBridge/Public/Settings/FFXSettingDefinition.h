@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 #include "FFXSettingDefinition.generated.h"
 
 // Bot: What a setting holds; a menu picks its widget from this. Blueprint API: append only, never rename.
@@ -10,6 +11,8 @@ enum class EFFXSettingKind : uint8
     Bool,
     Number,
     Choice,
+    // Bot: A keyboard key binding: an Enhanced Input player-mappable key, listed by the registry; owners can't register one.
+    Key,
 };
 
 USTRUCT(BlueprintType)
@@ -57,9 +60,13 @@ struct FFXBRIDGE_API FFFXSettingValue
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
     FName Choice;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
+    FKey Key;
+
     static FFFXSettingValue OfBool(bool Value);
     static FFFXSettingValue OfNumber(double Value);
     static FFFXSettingValue OfChoice(FName Value);
+    static FFFXSettingValue OfKey(const FKey& Value);
 };
 
 // Bot: A setting as its owner registers it. It describes what the value is, never how it is drawn. Blueprint API: append only, never rename.
@@ -119,5 +126,6 @@ struct FFXBRIDGE_API FFFXSettingDefinition
 
     bool Accepts(const FFFXSettingValue& Value) const;
     bool CanChoose(FName Id) const;
+    static bool IsKeyboardKey(const FKey& Key);
     FString Describe(const FFFXSettingValue& Value) const;
 };

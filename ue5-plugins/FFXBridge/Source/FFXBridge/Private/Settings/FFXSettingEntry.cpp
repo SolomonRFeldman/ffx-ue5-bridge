@@ -37,6 +37,8 @@ FFFXSettingValue UFFXSettingEntry::Stepped(const FFFXSettingDefinition& Definiti
         }
         break;
     }
+    case EFFXSettingKind::Key:
+        break;
     }
     return Next;
 }
@@ -48,6 +50,7 @@ bool UFFXSettingEntry::SameValue(const FFFXSettingDefinition& Definition, const 
     case EFFXSettingKind::Bool: return A.Bool == B.Bool;
     case EFFXSettingKind::Number: return FMath::IsNearlyEqual(A.Number, B.Number);
     case EFFXSettingKind::Choice: return A.Choice == B.Choice;
+    case EFFXSettingKind::Key: return A.Key == B.Key;
     }
     return false;
 }
@@ -67,6 +70,8 @@ FText UFFXSettingEntry::ValueText(const FFFXSettingDefinition& Definition, const
         const FFFXSettingOption* Option = Definition.Options.FindByPredicate([&Value](const FFFXSettingOption& Each) { return Each.Id == Value.Choice; });
         return Option ? Option->Label : FText::FromName(Value.Choice);
     }
+    case EFFXSettingKind::Key:
+        return Value.Key.GetDisplayName();
     }
     return FText::GetEmpty();
 }

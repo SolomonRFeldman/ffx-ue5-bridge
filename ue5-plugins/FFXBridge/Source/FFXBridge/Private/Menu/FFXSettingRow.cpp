@@ -57,12 +57,18 @@ UWidget* UFFXSettingRow::Arrow(const FText& Glyph, bool bForward)
     Button->SetContent(Label);
     if (bForward) Button->OnClicked.AddDynamic(this, &UFFXSettingRow::StepForward);
     else Button->OnClicked.AddDynamic(this, &UFFXSettingRow::StepBack);
+    Arrows.Add(Button);
     return Button;
 }
 
 void UFFXSettingRow::SetName(const FText& Name)
 {
     NameText->SetText(Name);
+}
+
+void UFFXSettingRow::SetSteppable(bool bSteppable)
+{
+    for (UWidget* Each : Arrows) Each->SetVisibility(bSteppable ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
 }
 
 void UFFXSettingRow::Refresh(const FText& Value, bool bAvailable)

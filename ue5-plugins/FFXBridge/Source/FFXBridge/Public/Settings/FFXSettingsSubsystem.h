@@ -13,7 +13,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXSettingChanged, FName, Key);
 
 // Bot: Every setting a player can change, from every owner, Core first. A setting says what its value is; whichever menu
 // holds the menu slot decides how to draw it. Core's settings live in UE5's game user settings; a mod's either in a
-// source of its own or, registered one at a time, in GameUserSettings.ini. Blueprint API: append only, never rename.
+// source of its own or, registered one at a time, in GameUserSettings.ini. Key bindings are every owner's Enhanced Input
+// player-mappable keys, saved by Enhanced Input. Blueprint API: append only, never rename.
 UCLASS()
 class FFXBRIDGE_API UFFXSettingsSubsystem : public UGameInstanceSubsystem
 {
@@ -88,6 +89,7 @@ public:
     FFFXSettingChanged OnSettingChanged;
 
 private:
+    static FName OwnerOf(const IFFXSettingSource& Source, const FFFXSettingDefinition& Definition);
     TSharedPtr<IFFXSettingSource> SourceOf(FName Key) const;
     bool IsValidDefinition(const FFFXSettingDefinition& Definition) const;
 

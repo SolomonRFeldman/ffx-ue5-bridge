@@ -8,6 +8,7 @@
 #include "Settings/FFXCoreSettings.h"
 #include "Settings/FFXSettingEntry.h"
 #include "Settings/FFXGameUserSettings.h"
+#include "Settings/FFXKeyBindingSettings.h"
 #include "Settings/FFXRegisteredSettings.h"
 #include "Settings/FFXUpscalerSettings.h"
 
@@ -30,6 +31,7 @@ void UFFXSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     AddSource(MakeShared<FFXCoreSettings>(*UserSettings));
     AddSource(MakeShared<FFXUpscalerSettings>(*UserSettings));
     AddSource(MakeShared<FFXAudioSettings>(*UserSettings));
+    AddSource(MakeShared<FFXKeyBindingSettings>(*GetGameInstance()));
 
     // Bot: A standalone game applies these as its engine starts; the editor doesn't for a play session.
     if (GIsEditor) UserSettings->ApplyNonResolutionSettings();
@@ -65,7 +67,15 @@ bool UFFXSettingsSubsystem::RegisterSetting(FName Owner, const FFFXSettingDefini
 TArray<FName> UFFXSettingsSubsystem::GetOwners() const
 {
     TArray<FName> Owners;
-    for (const TSharedRef<IFFXSettingSource>& Source : Sources) Owners.AddUnique(Source->GetOwner());
+    for (const TSharedRef<IFFXSettingSource>& Source : Sources)
+    {
+        if (!Source->GetOwner().IsNone())
+        {
+            Owners.AddUnique(Source->GetOwner());
+            continue;
+        }
+        for (const FFFXSettingDefinition& Definition : Source->GetSettings()) Owners.AddUnique(Definition.Owner);
+    }
 
     const FFXModLoadOrder LoadOrder = FFXModLoadOrder::Read();
     auto RankOf = [&Mods = LoadOrder.GetMods()](FName Owner)
@@ -88,11 +98,11 @@ TArray<FFFXSettingDefinition> UFFXSettingsSubsystem::GetSettingsOf(FName Owner) 
     TArray<FFFXSettingDefinition> Settings;
     for (const TSharedRef<IFFXSettingSource>& Source : Sources)
     {
-        if (Source->GetOwner() != Owner) continue;
+        if (!Source->GetOwner().IsNone() && Source->GetOwner() != Owner) continue;
         for (FFFXSettingDefinition& Definition : Source->GetSettings())
         {
-            Definition.Owner = Owner;
-            Settings.Add(MoveTemp(Definition));
+            Definition.Owner = OwnerOf(*Source, Definition);
+            if (Definition.Owner == Owner) Settings.Add(MoveTemp(Definition));
         }
     }
     Settings.StableSort([](const FFFXSettingDefinition& A, const FFFXSettingDefinition& B) { return A.Order < B.Order; });
@@ -115,7 +125,7 @@ bool UFFXSettingsSubsystem::FindSetting(FName Key, FFFXSettingDefinition& Defini
     {
         if (Each.Key != Key) continue;
         Definition = Each;
-        Definition.Owner = Source->GetOwner();
+        Definition.Owner = OwnerOf(*Source, Each);
         return true;
     }
     return false;
@@ -177,6 +187,11 @@ bool UFFXSettingsSubsystem::ResetToDefault(FName Key)
     return SetValue(Key, FindSetting(Key, Definition) ? Definition.Default : FFFXSettingValue());
 }
 
+FName UFFXSettingsSubsystem::OwnerOf(const IFFXSettingSource& Source, const FFFXSettingDefinition& Definition)
+{
+    return Source.GetOwner().IsNone() ? Definition.Owner : Source.GetOwner();
+}
+
 TSharedPtr<IFFXSettingSource> UFFXSettingsSubsystem::SourceOf(FName Key) const
 {
     const TSharedRef<IFFXSettingSource>* Source = Sources.FindByPredicate([Key](const TSharedRef<IFFXSettingSource>& Each) { return Each->Has(Key); });
@@ -196,6 +211,7 @@ bool UFFXSettingsSubsystem::IsValidDefinition(const FFFXSettingDefinition& Defin
     if (SourceOf(Definition.Key)) return Refuse(TEXT("another setting already has its key"));
     if (Definition.Kind == EFFXSettingKind::Number && Definition.Min > Definition.Max) return Refuse(TEXT("its Min is above its Max"));
     if (Definition.Kind == EFFXSettingKind::Choice && Definition.Options.IsEmpty()) return Refuse(TEXT("it has no options"));
+    if (Definition.Kind == EFFXSettingKind::Key) return Refuse(TEXT("key bindings are Enhanced Input player-mappable keys, listed by the registry itself"));
     if (!Definition.Accepts(Definition.Default)) return Refuse(TEXT("its default isn't one of its values"));
     return true;
 }
