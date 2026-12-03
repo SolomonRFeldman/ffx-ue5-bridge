@@ -20,8 +20,8 @@ public:
 
 DECLARE_DELEGATE_OneParam(FFFXSettingStep, int32 /* Direction */);
 
-// Bot: One setting in the plain menu: its name and value, changed with Left/Right or the arrows beside the value, and
-// Accept steps a choice forward. Built from UMG's own widgets.
+// Bot: One setting in the plain menu: its name and value, changed with Left/Right or the arrows beside the value.
+// Built from UMG's own widgets.
 UCLASS()
 class UFFXSettingRow : public UUserWidget
 {
@@ -29,7 +29,6 @@ class UFFXSettingRow : public UUserWidget
 
 public:
     void SetName(const FText& Name);
-    void SetStepsOnAccept(bool bInStepsOnAccept) { bStepsOnAccept = bInStepsOnAccept; }
 
     // Bot: An unavailable row is greyed out and skipped by navigation.
     void Refresh(const FText& Value, bool bAvailable);
@@ -39,7 +38,6 @@ public:
 protected:
     virtual void NativeOnInitialized() override;
     virtual FNavigationReply NativeOnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent, const FNavigationReply& InDefaultReply) override;
-    virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
     virtual void NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent) override;
     virtual void NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent) override;
 
@@ -60,6 +58,4 @@ private:
 
     UPROPERTY()
     TObjectPtr<UTextBlock> ValueText;
-
-    bool bStepsOnAccept = false;
 };

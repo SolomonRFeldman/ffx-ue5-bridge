@@ -11,7 +11,7 @@ class UFFXSettingsSubsystem;
 class UScrollBox;
 
 // Bot: The framework's plain menu: every owner's settings from the registry in generic rows, Core first. No FFX art.
-// Every change waits in the menu until Apply (Triangle); Start resumes, leaving any not applied.
+// Every change waits in the menu until Apply (Triangle); Cross steps a choice forward; Start resumes, leaving any not applied.
 UCLASS()
 class FFXBRIDGE_API UFFXDefaultMenu : public UCommonActivatableWidget
 {
@@ -36,6 +36,7 @@ private:
     bool IsShownAvailable(const FFFXSettingDefinition& Definition) const;
     void Step(const FFFXSettingDefinition& Definition, int32 Direction);
     void HandlePauseAction();
+    void HandleSelectAction();
 
     UFUNCTION()
     void ApplyPending();

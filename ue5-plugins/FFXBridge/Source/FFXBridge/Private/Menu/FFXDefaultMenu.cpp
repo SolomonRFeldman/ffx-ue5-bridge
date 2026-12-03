@@ -47,6 +47,7 @@ void UFFXDefaultMenu::NativeOnInitialized()
     Registry = UFFXSettingsSubsystem::Get(this);
     RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_PAUSE), false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::HandlePauseAction)));
     RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_APPLY), false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::ApplyPending)));
+    RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_SELECT), false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::HandleSelectAction)));
     const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 18);
 
     UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
@@ -99,6 +100,15 @@ void UFFXDefaultMenu::NativeOnActivated()
 void UFFXDefaultMenu::HandlePauseAction()
 {
     if (UFFXPauseSubsystem* Pause = GetWorld()->GetSubsystem<UFFXPauseSubsystem>()) Pause->SetPaused(false);
+}
+
+void UFFXDefaultMenu::HandleSelectAction()
+{
+    const int32 FocusedRow = RowWidgets.IndexOfByPredicate([](const UFFXSettingRow* Row) { return Row->HasAnyUserFocus(); });
+    if (RowDefinitions.IsValidIndex(FocusedRow) && RowDefinitions[FocusedRow].Kind != EFFXSettingKind::Number)
+    {
+        Step(RowDefinitions[FocusedRow], 1);
+    }
 }
 
 TOptional<FUIInputConfig> UFFXDefaultMenu::GetDesiredInputConfig() const
@@ -176,7 +186,6 @@ void UFFXDefaultMenu::AddRow(const FFFXSettingDefinition& Definition)
 {
     UFFXSettingRow* Row = CreateWidget<UFFXSettingRow>(this, UFFXSettingRow::StaticClass());
     Row->SetName(Definition.DisplayName);
-    Row->SetStepsOnAccept(Definition.Kind != EFFXSettingKind::Number);
     Row->OnStep.BindWeakLambda(this, [this, Definition](int32 Direction) { Step(Definition, Direction); });
 
     Cast<UScrollBoxSlot>(List->AddChild(Row))->SetPadding(FMargin(0.0f, 2.0f));

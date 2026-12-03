@@ -6,7 +6,6 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
-#include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 
 namespace
@@ -83,16 +82,6 @@ FNavigationReply UFFXSettingRow::NativeOnNavigation(const FGeometry& MyGeometry,
 
     OnStep.ExecuteIfBound(Direction == EUINavigation::Right ? 1 : -1);
     return FNavigationReply::Stop();
-}
-
-FReply UFFXSettingRow::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
-{
-    if (bStepsOnAccept && FSlateApplication::Get().GetNavigationActionFromKey(InKeyEvent) == EUINavigationAction::Accept)
-    {
-        OnStep.ExecuteIfBound(1);
-        return FReply::Handled();
-    }
-    return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UFFXSettingRow::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent)
