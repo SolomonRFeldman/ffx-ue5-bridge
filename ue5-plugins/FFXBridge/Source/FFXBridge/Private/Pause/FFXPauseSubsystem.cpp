@@ -39,6 +39,7 @@ void UFFXPauseSubsystem::SetPaused(bool bShouldPause)
 
     bPaused = bShouldPause;
     Channel.WriteUInt32(RequestedOffset, bPaused ? 1u : 0u);
+    OnPausedChanged.Broadcast(bPaused);
 }
 
 bool UFFXPauseSubsystem::IsFfxInPlay() const

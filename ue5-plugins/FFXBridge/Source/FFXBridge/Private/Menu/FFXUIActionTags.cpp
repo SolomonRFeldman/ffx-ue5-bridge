@@ -1,0 +1,4 @@
+#include "Menu/FFXUIActionTags.h"
+
+UE_DEFINE_GAMEPLAY_TAG(TAG_UI_ACTION_PAUSE, "UI.Action.Pause");
+UE_DEFINE_GAMEPLAY_TAG(TAG_UI_ACTION_APPLY, "UI.Action.Apply");

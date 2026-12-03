@@ -1,21 +1,33 @@
 #include "Pause/FFXPauseKey.h"
 
-#include "Pause/FFXPauseSubsystem.h"
+#include "Blueprint/UserWidget.h"
+#include "CommonGameViewportClient.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/PlayerInput.h"
+#include "Pause/FFXPauseSubsystem.h"
 
 bool FFXPauseKey::OwnsStart(const UFFXPauseSubsystem& Pause)
 {
     return Pause.IsPaused() || Pause.IsFfxInPlay();
 }
 
-void FFXPauseKey::Update(const APlayerController& PlayerController, UFFXPauseSubsystem& Pause)
+void FFXPauseKey::Follow(APlayerController& PlayerController, const UFFXPauseSubsystem& Pause)
 {
-    const UPlayerInput* Input = PlayerController.PlayerInput;
-    if (!Input) return;
-
-    // Bot: Tracked while Start is FFX's too, so a Start held from the title into play doesn't pause on arrival.
-    const bool bDown = Input->GetRawKeyValue(EKeys::Gamepad_Special_Right) != 0.0f || Input->GetRawKeyValue(EKeys::Z) != 0.0f;
-    if (bDown && !bWasDown && OwnsStart(Pause)) Pause.TogglePaused();
-    bWasDown = bDown;
+    const bool bWanted = OwnsStart(Pause);
+    if (UFFXHudLayout* Shown = HudLayout.Get(); Shown && (!bWanted || Shown->GetOwningPlayer() != &PlayerController))
+    {
+        Shown->DeactivateWidget();
+        Shown->RemoveFromParent();
+        HudLayout = nullptr;
+    }
+    if (bWanted && !HudLayout.IsValid())
+    {
+        if (!Cast<UCommonGameViewportClient>(PlayerController.GetWorld()->GetGameViewport()))
+        {
+            UE_LOG(LogTemp, Error, TEXT("FFXBridge: Start can't pause: CommonUI can't route its input. The project's ")
+                TEXT("DefaultEngine.ini needs GameViewportClientClassName=/Script/CommonUI.CommonGameViewportClient under [/Script/Engine.Engine]."));
+        }
+        HudLayout = CreateWidget<UFFXHudLayout>(&PlayerController, UFFXHudLayout::StaticClass());
+        HudLayout->AddToViewport();
+    }
 }

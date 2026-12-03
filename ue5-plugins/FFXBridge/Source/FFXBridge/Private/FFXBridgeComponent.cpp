@@ -93,7 +93,7 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     APlayerController* PlayerController = GetPlayerController();
     UFFXPauseSubsystem* Pause = World->GetSubsystem<UFFXPauseSubsystem>();
     const bool bStartPauses = Pause && FFXPauseKey::OwnsStart(*Pause);
-    if (PlayerController && Pause) PauseKey.Update(*PlayerController, *Pause);
+    if (PlayerController && Pause) PauseKey.Follow(*PlayerController, *Pause);
 
     if (bForwardInput && InputForwarder.IsConnected())
     {
