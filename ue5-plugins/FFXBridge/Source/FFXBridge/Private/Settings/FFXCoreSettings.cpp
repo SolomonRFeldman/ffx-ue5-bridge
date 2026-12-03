@@ -1,38 +1,34 @@
 #include "Settings/FFXCoreSettings.h"
 
-#include "GameFramework/GameUserSettings.h"
-#include "Engine/Engine.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Settings/FFXGameUserSettings.h"
 #include "Settings/FFXSettingsSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "FFXCoreSettings"
 
-const FName UFFXCoreSettings::DisplayModeKey(TEXT("core.display.mode"));
-const FName UFFXCoreSettings::ResolutionKey(TEXT("core.display.resolution"));
-const FName UFFXCoreSettings::FrameCapKey(TEXT("core.display.frame_cap"));
-const FName UFFXCoreSettings::QualityKey(TEXT("core.graphics.quality"));
+const FName FFXCoreSettings::DisplayModeKey(TEXT("core.display.mode"));
+const FName FFXCoreSettings::ResolutionKey(TEXT("core.display.resolution"));
+const FName FFXCoreSettings::FrameCapKey(TEXT("core.display.frame_cap"));
+const FName FFXCoreSettings::QualityKey(TEXT("core.graphics.quality"));
 
 namespace
 {
     const FName DisplayPage(TEXT("display"));
     const FName GraphicsPage(TEXT("graphics"));
 
-    // Bot: Every cap is at least FFX's own 30 per second: the frame clock releases at most one FFX tick per UE5 frame.
-    const TArray<TPair<FName, float>> FrameCaps =
-    {
-        { TEXT("30"), 30.0f },
-        { TEXT("60"), 60.0f },
-        { TEXT("120"), 120.0f },
-        { TEXT("144"), 144.0f },
-        { TEXT("unlimited"), 0.0f },
-    };
-
-    // Bot: No exclusive fullscreen: it flickers on switching away and gains nothing over borderless under DX12.
+    // Bot: No exclusive fullscreen: it flickers on switching away and gains nothing over borderless under DX12. A save
+    // holding it shows as an option that can't be chosen again.
     const FName Borderless(TEXT("borderless"));
     const FName Windowed(TEXT("windowed"));
+    const FName ExclusiveFullscreen(TEXT("fullscreen"));
 
-    // Bot: UE5's overall scalability levels, 0 to 4.
+    // Bot: Every preset cap is at least FFX's own 30 per second: the frame clock releases at most one FFX tick per UE5 frame.
+    const TArray<float> FrameCaps = { 30.0f, 60.0f, 120.0f, 144.0f, 0.0f };
+
+    // Bot: UE5's overall scalability levels, 0 to 4. A mix of levels reads as custom.
     const TArray<FName> QualityLevels = { TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("epic"), TEXT("cinematic") };
+    const FName CustomQuality(TEXT("custom"));
+    constexpr int32 EpicQuality = 3;
 
     FName ResolutionId(FIntPoint Size)
     {
@@ -47,77 +43,89 @@ namespace
         return FIntPoint(FCString::Atoi(*Width), FCString::Atoi(*Height));
     }
 
-    // Bot: Display settings default to what UE5 starts with, since UE5 restores its last applied mode and size itself.
-    FFFXSettingDefinition DisplayModeSetting(EWindowMode::Type Current)
+    const FName UnlimitedFrameCap(TEXT("unlimited"));
+
+    FName FrameCapId(float Cap)
+    {
+        return Cap > 0.0f ? FName(FString::Printf(TEXT("%g"), Cap)) : UnlimitedFrameCap;
+    }
+
+    float FrameCapOf(FName Id)
+    {
+        return Id == UnlimitedFrameCap ? 0.0f : FCString::Atof(*Id.ToString());
+    }
+
+    FText FrameCapLabel(float Cap)
+    {
+        return Cap > 0.0f ? FText::AsNumber(Cap) : LOCTEXT("Unlimited", "Unlimited");
+    }
+
+    FFFXSettingDefinition DisplayModeSetting(bool bCurrentIsExclusive)
     {
         FFFXSettingDefinition Setting;
-        Setting.Key = UFFXCoreSettings::DisplayModeKey;
+        Setting.Key = FFXCoreSettings::DisplayModeKey;
         Setting.Page = DisplayPage;
         Setting.Order = 0;
         Setting.DisplayName = LOCTEXT("DisplayMode", "Display mode");
-        Setting.Description = LOCTEXT("DisplayModeDesc", "Borderless fills the screen at the desktop's resolution; windowed uses the resolution below.");
         Setting.Kind = EFFXSettingKind::Choice;
-        Setting.Applies = EFFXSettingApplies::OnApply;
         Setting.Options =
         {
             { Borderless, LOCTEXT("Borderless", "Borderless") },
             { Windowed, LOCTEXT("Windowed", "Windowed") },
         };
-        Setting.Default = FFFXSettingValue::OfChoice(Current == EWindowMode::Windowed ? Windowed : Borderless);
+        if (bCurrentIsExclusive) Setting.Options.Add({ ExclusiveFullscreen, LOCTEXT("ExclusiveFullscreen", "Fullscreen"), false });
+        Setting.Default = FFFXSettingValue::OfChoice(Borderless);
         return Setting;
     }
 
-    FFFXSettingDefinition ResolutionSetting(FIntPoint Current)
+    FFFXSettingDefinition ResolutionSetting(FIntPoint Current, FIntPoint Desktop)
     {
         FFFXSettingDefinition Setting;
-        Setting.Key = UFFXCoreSettings::ResolutionKey;
+        Setting.Key = FFXCoreSettings::ResolutionKey;
         Setting.Page = DisplayPage;
         Setting.Order = 1;
         Setting.DisplayName = LOCTEXT("Resolution", "Resolution");
-        Setting.Description = LOCTEXT("ResolutionDesc", "The window's size; FFX follows it.");
         Setting.Kind = EFFXSettingKind::Choice;
-        Setting.Applies = EFFXSettingApplies::OnApply;
-        Setting.AvailableWhen = { UFFXCoreSettings::DisplayModeKey, { Windowed } };
+        Setting.AvailableWhen = { FFXCoreSettings::DisplayModeKey, { Windowed } };
 
         TArray<FIntPoint> Sizes;
         UKismetSystemLibrary::GetSupportedFullscreenResolutions(Sizes);
         Sizes.AddUnique(Current);
+        Sizes.AddUnique(Desktop);
         Sizes.Sort([](const FIntPoint& A, const FIntPoint& B) { return A.X != B.X ? A.X < B.X : A.Y < B.Y; });
         for (const FIntPoint& Size : Sizes)
         {
             const FName Id = ResolutionId(Size);
             Setting.Options.Add({ Id, FText::FromName(Id) });
         }
-        Setting.Default = FFFXSettingValue::OfChoice(ResolutionId(Current));
+        Setting.Default = FFFXSettingValue::OfChoice(ResolutionId(Desktop));
         return Setting;
     }
 
-    FFFXSettingDefinition FrameCapSetting()
+    FFFXSettingDefinition FrameCapSetting(float Current)
     {
         FFFXSettingDefinition Setting;
-        Setting.Key = UFFXCoreSettings::FrameCapKey;
+        Setting.Key = FFXCoreSettings::FrameCapKey;
         Setting.Page = DisplayPage;
         Setting.Order = 2;
         Setting.DisplayName = LOCTEXT("FrameCap", "Frame rate limit");
-        Setting.Description = LOCTEXT("FrameCapDesc", "The most frames UE5 draws per second. FFX itself always runs at 30.");
         Setting.Kind = EFFXSettingKind::Choice;
-        for (const TPair<FName, float>& Cap : FrameCaps)
-        {
-            const FText Label = Cap.Value > 0.0f ? FText::AsNumber(Cap.Value) : LOCTEXT("Unlimited", "Unlimited");
-            Setting.Options.Add({ Cap.Key, Label });
-        }
-        Setting.Default = FFFXSettingValue::OfChoice(TEXT("60"));
+
+        TArray<float> Caps = FrameCaps;
+        if (!Caps.ContainsByPredicate([&Current](float Each) { return FrameCapId(Each) == FrameCapId(Current); })) Caps.Add(Current);
+        Caps.Sort([](float A, float B) { return B <= 0.0f || (A > 0.0f && A < B); });
+        for (const float Cap : Caps) Setting.Options.Add({ FrameCapId(Cap), FrameCapLabel(Cap) });
+        Setting.Default = FFFXSettingValue::OfChoice(FrameCapId(UFFXGameUserSettings::DefaultFrameRateLimit));
         return Setting;
     }
 
-    FFFXSettingDefinition QualitySetting()
+    FFFXSettingDefinition QualitySetting(bool bCurrentIsCustom)
     {
         FFFXSettingDefinition Setting;
-        Setting.Key = UFFXCoreSettings::QualityKey;
+        Setting.Key = FFXCoreSettings::QualityKey;
         Setting.Page = GraphicsPage;
         Setting.Order = 0;
         Setting.DisplayName = LOCTEXT("Quality", "Graphics quality");
-        Setting.Description = LOCTEXT("QualityDesc", "UE5's overall scalability: shadows, effects, view distance and the rest together.");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options =
         {
@@ -127,81 +135,74 @@ namespace
             { QualityLevels[3], LOCTEXT("Epic", "Epic") },
             { QualityLevels[4], LOCTEXT("Cinematic", "Cinematic") },
         };
-        Setting.Default = FFFXSettingValue::OfChoice(TEXT("epic"));
+        if (bCurrentIsCustom) Setting.Options.Add({ CustomQuality, LOCTEXT("Custom", "Custom"), false });
+        Setting.Default = FFFXSettingValue::OfChoice(QualityLevels[EpicQuality]);
         return Setting;
     }
+}
 
-    UGameUserSettings* GameUserSettings()
+FName FFXCoreSettings::GetOwner() const
+{
+    return UFFXSettingsSubsystem::CoreOwner;
+}
+
+TArray<FFFXSettingDefinition> FFXCoreSettings::GetSettings() const
+{
+    return
     {
-        UGameUserSettings* UserSettings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-        if (!UserSettings) UE_LOG(LogTemp, Error, TEXT("FFXBridge: UE5 has no game user settings; Core's settings can't apply."));
-        return UserSettings;
+        DisplayModeSetting(UserSettings.GetFullscreenMode() == EWindowMode::Fullscreen),
+        ResolutionSetting(UserSettings.GetScreenResolution(), UserSettings.GetDesktopResolution()),
+        FrameCapSetting(UserSettings.GetFrameRateLimit()),
+        QualitySetting(UserSettings.GetOverallScalabilityLevel() == INDEX_NONE),
+    };
+}
+
+bool FFXCoreSettings::Has(FName Key) const
+{
+    return Key == DisplayModeKey || Key == ResolutionKey || Key == FrameCapKey || Key == QualityKey;
+}
+
+FFFXSettingValue FFXCoreSettings::GetValue(FName Key) const
+{
+    if (Key == DisplayModeKey)
+    {
+        switch (UserSettings.GetFullscreenMode())
+        {
+        case EWindowMode::Windowed: return FFFXSettingValue::OfChoice(Windowed);
+        case EWindowMode::Fullscreen: return FFFXSettingValue::OfChoice(ExclusiveFullscreen);
+        default: return FFFXSettingValue::OfChoice(Borderless);
+        }
+    }
+    if (Key == ResolutionKey) return FFFXSettingValue::OfChoice(ResolutionId(UserSettings.GetScreenResolution()));
+    if (Key == FrameCapKey) return FFFXSettingValue::OfChoice(FrameCapId(UserSettings.GetFrameRateLimit()));
+
+    const int32 Level = UserSettings.GetOverallScalabilityLevel();
+    return FFFXSettingValue::OfChoice(QualityLevels.IsValidIndex(Level) ? QualityLevels[Level] : CustomQuality);
+}
+
+void FFXCoreSettings::SetValue(FName Key, const FFFXSettingValue& Value)
+{
+    if (Key == DisplayModeKey)
+    {
+        UserSettings.SetFullscreenMode(Value.Choice == Windowed ? EWindowMode::Windowed : EWindowMode::WindowedFullscreen);
+    }
+    else if (Key == ResolutionKey)
+    {
+        UserSettings.SetScreenResolution(ResolutionOf(Value.Choice).GetValue());
+    }
+    else if (Key == FrameCapKey)
+    {
+        UserSettings.SetFrameRateLimit(FrameCapOf(Value.Choice));
+    }
+    else
+    {
+        UserSettings.SetOverallScalabilityLevel(QualityLevels.IndexOfByKey(Value.Choice));
     }
 }
 
-void UFFXCoreSettings::Register(UFFXSettingsSubsystem& Registry)
+void FFXCoreSettings::Apply()
 {
-    const UGameUserSettings* UserSettings = GameUserSettings();
-    if (!UserSettings) return;
-
-    const bool bRegistered = Registry.RegisterSetting(UFFXSettingsSubsystem::CoreOwner, DisplayModeSetting(UserSettings->GetFullscreenMode()))
-        && Registry.RegisterSetting(UFFXSettingsSubsystem::CoreOwner, ResolutionSetting(UserSettings->GetScreenResolution()))
-        && Registry.RegisterSetting(UFFXSettingsSubsystem::CoreOwner, FrameCapSetting())
-        && Registry.RegisterSetting(UFFXSettingsSubsystem::CoreOwner, QualitySetting());
-    if (!bRegistered) return;
-
-    Registry.OnSettingChanged.AddDynamic(this, &UFFXCoreSettings::Apply);
-
-    Apply(FrameCapKey);
-    Apply(QualityKey);
-}
-
-void UFFXCoreSettings::Apply(FName Key)
-{
-    if (Key == DisplayModeKey || Key == ResolutionKey) ApplyDisplay();
-    else if (Key == FrameCapKey) ApplyFrameCap(Settings().GetChoice(Key));
-    else if (Key == QualityKey) ApplyQuality(Settings().GetChoice(Key));
-}
-
-void UFFXCoreSettings::ApplyDisplay() const
-{
-    // Bot: In the editor the play window is the editor's.
-    UGameUserSettings* UserSettings = GameUserSettings();
-    if (GIsEditor || !UserSettings) return;
-
-    const bool bWindowed = Settings().GetChoice(DisplayModeKey) == Windowed;
-    const TOptional<FIntPoint> Size = ResolutionOf(Settings().GetChoice(ResolutionKey));
-    UserSettings->SetFullscreenMode(bWindowed ? EWindowMode::Windowed : EWindowMode::WindowedFullscreen);
-    UserSettings->SetScreenResolution(bWindowed && Size ? *Size : UserSettings->GetDesktopResolution());
-    UserSettings->ApplyResolutionSettings(false);
-    UserSettings->SaveSettings();
-}
-
-void UFFXCoreSettings::ApplyFrameCap(FName Choice) const
-{
-    UGameUserSettings* UserSettings = GameUserSettings();
-    const TPair<FName, float>* Cap = FrameCaps.FindByPredicate([Choice](const TPair<FName, float>& Each) { return Each.Key == Choice; });
-    if (!UserSettings || !Cap) return;
-
-    UserSettings->SetFrameRateLimit(Cap->Value);
-    UserSettings->ApplyNonResolutionSettings();
-    UserSettings->SaveSettings();
-}
-
-void UFFXCoreSettings::ApplyQuality(FName Choice) const
-{
-    UGameUserSettings* UserSettings = GameUserSettings();
-    const int32 Level = QualityLevels.IndexOfByKey(Choice);
-    if (!UserSettings || Level == INDEX_NONE) return;
-
-    UserSettings->SetOverallScalabilityLevel(Level);
-    UserSettings->ApplyNonResolutionSettings();
-    UserSettings->SaveSettings();
-}
-
-UFFXSettingsSubsystem& UFFXCoreSettings::Settings() const
-{
-    return *CastChecked<UFFXSettingsSubsystem>(GetOuter());
+    UserSettings.ApplyAndSave();
 }
 
 #undef LOCTEXT_NAMESPACE

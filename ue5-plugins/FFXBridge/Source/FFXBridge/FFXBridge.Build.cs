@@ -33,6 +33,7 @@ public class FFXBridge : ModuleRules
             "Json",
             "JsonUtilities",
             "glTFRuntime",
+            "DLSSBlueprint",
             "Chaos",
             "AnimationCore",
             "Slate",

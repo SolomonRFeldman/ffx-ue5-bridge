@@ -30,14 +30,14 @@ bool FFFXSettingDefinition::Accepts(const FFFXSettingValue& Value) const
     case EFFXSettingKind::Number:
         return FMath::IsFinite(Value.Number) && Value.Number >= Min && Value.Number <= Max;
     case EFFXSettingKind::Choice:
-        return HasOption(Value.Choice);
+        return CanChoose(Value.Choice);
     }
     return false;
 }
 
-bool FFFXSettingDefinition::HasOption(FName Id) const
+bool FFFXSettingDefinition::CanChoose(FName Id) const
 {
-    return Options.ContainsByPredicate([Id](const FFFXSettingOption& Option) { return Option.Id == Id; });
+    return Options.ContainsByPredicate([Id](const FFFXSettingOption& Option) { return Option.Id == Id && Option.bChoosable; });
 }
 
 FString FFFXSettingDefinition::Describe(const FFFXSettingValue& Value) const

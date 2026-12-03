@@ -5,6 +5,9 @@
 #include "Engine/World.h"
 #include "Mods/FFXModLoadOrder.h"
 #include "Settings/FFXCoreSettings.h"
+#include "Settings/FFXGameUserSettings.h"
+#include "Settings/FFXRegisteredSettings.h"
+#include "Settings/FFXUpscalerSettings.h"
 
 const FName UFFXSettingsSubsystem::CoreOwner(TEXT("Core"));
 
@@ -19,8 +22,19 @@ void UFFXSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-    Core = NewObject<UFFXCoreSettings>(this);
-    Core->Register(*this);
+    UFFXGameUserSettings* UserSettings = UFFXGameUserSettings::GetFFXGameUserSettings();
+    if (!UserSettings) return;
+
+    AddSource(MakeShared<FFXCoreSettings>(*UserSettings));
+    AddSource(MakeShared<FFXUpscalerSettings>(*UserSettings));
+
+    // Bot: A standalone game applies these as its engine starts; the editor doesn't for a play session.
+    if (GIsEditor) UserSettings->ApplyNonResolutionSettings();
+}
+
+void UFFXSettingsSubsystem::AddSource(const TSharedRef<IFFXSettingSource>& Source)
+{
+    Sources.Add(Source);
 }
 
 bool UFFXSettingsSubsystem::RegisterSetting(FName Owner, const FFFXSettingDefinition& Definition)
@@ -31,39 +45,31 @@ bool UFFXSettingsSubsystem::RegisterSetting(FName Owner, const FFFXSettingDefini
         return false;
     }
 
-    FEntry Entry{ Definition, Definition.Default };
-    Entry.Definition.Owner = Owner;
-    if (!IsValidDefinition(Entry.Definition)) return false;
+    FFFXSettingDefinition Owned = Definition;
+    Owned.Owner = Owner;
+    if (!IsValidDefinition(Owned)) return false;
 
-    if (const TOptional<FFFXSettingValue> Saved = Files.Read(Entry.Definition))
+    TSharedRef<FFXRegisteredSettings>* OwnersSettings = Registered.Find(Owner);
+    if (!OwnersSettings)
     {
-        if (Entry.Definition.Accepts(*Saved))
-        {
-            Entry.Value = *Saved;
-        }
-        else
-        {
-            UE_LOG(LogTemp, Warning, TEXT("FFXBridge: saved %s (%s) is no longer allowed; it starts at its default."),
-                *Definition.Key.ToString(), *Entry.Definition.Describe(*Saved));
-        }
+        OwnersSettings = &Registered.Add(Owner, MakeShared<FFXRegisteredSettings>(Owner));
+        AddSource(*OwnersSettings);
     }
-
-    Entries.Add(Definition.Key, MoveTemp(Entry));
-    RegistrationOrder.Add(Definition.Key);
+    (*OwnersSettings)->Add(Owned);
     return true;
 }
 
 TArray<FName> UFFXSettingsSubsystem::GetOwners() const
 {
     TArray<FName> Owners;
-    for (const FName& Key : RegistrationOrder) Owners.AddUnique(Entries[Key].Definition.Owner);
+    for (const TSharedRef<IFFXSettingSource>& Source : Sources) Owners.AddUnique(Source->GetOwner());
 
-    const TArray<FString>& LoadOrder = FFXModLoadOrder::Read().GetMods();
-    auto RankOf = [&LoadOrder](FName Owner)
+    const FFXModLoadOrder LoadOrder = FFXModLoadOrder::Read();
+    auto RankOf = [&Mods = LoadOrder.GetMods()](FName Owner)
     {
         if (Owner == CoreOwner) return -1;
-        const int32 Index = LoadOrder.IndexOfByKey(Owner.ToString());
-        return Index == INDEX_NONE ? LoadOrder.Num() : Index;
+        const int32 Index = Mods.IndexOfByKey(Owner.ToString());
+        return Index == INDEX_NONE ? Mods.Num() : Index;
     };
     Owners.Sort([&RankOf](FName A, FName B)
     {
@@ -77,10 +83,14 @@ TArray<FName> UFFXSettingsSubsystem::GetOwners() const
 TArray<FFFXSettingDefinition> UFFXSettingsSubsystem::GetSettingsOf(FName Owner) const
 {
     TArray<FFFXSettingDefinition> Settings;
-    for (const FName& Key : RegistrationOrder)
+    for (const TSharedRef<IFFXSettingSource>& Source : Sources)
     {
-        const FFFXSettingDefinition& Definition = Entries[Key].Definition;
-        if (Definition.Owner == Owner) Settings.Add(Definition);
+        if (Source->GetOwner() != Owner) continue;
+        for (FFFXSettingDefinition& Definition : Source->GetSettings())
+        {
+            Definition.Owner = Owner;
+            Settings.Add(MoveTemp(Definition));
+        }
     }
     Settings.StableSort([](const FFFXSettingDefinition& A, const FFFXSettingDefinition& B) { return A.Order < B.Order; });
     return Settings;
@@ -88,15 +98,22 @@ TArray<FFFXSettingDefinition> UFFXSettingsSubsystem::GetSettingsOf(FName Owner) 
 
 bool UFFXSettingsSubsystem::FindSetting(FName Key, FFFXSettingDefinition& Definition) const
 {
-    const FEntry* Entry = Entries.Find(Key);
-    if (!Entry) return false;
-    Definition = Entry->Definition;
-    return true;
+    const TSharedPtr<IFFXSettingSource> Source = SourceOf(Key);
+    if (!Source) return false;
+
+    for (const FFFXSettingDefinition& Each : Source->GetSettings())
+    {
+        if (Each.Key != Key) continue;
+        Definition = Each;
+        Definition.Owner = Source->GetOwner();
+        return true;
+    }
+    return false;
 }
 
 FFFXSettingValue UFFXSettingsSubsystem::GetValue(FName Key) const
 {
-    if (const FEntry* Entry = Entries.Find(Key)) return Entry->Value;
+    if (const TSharedPtr<IFFXSettingSource> Source = SourceOf(Key)) return Source->GetValue(Key);
 
     UE_LOG(LogTemp, Error, TEXT("FFXBridge: no setting %s is registered."), *Key.ToString());
     return {};
@@ -104,41 +121,56 @@ FFFXSettingValue UFFXSettingsSubsystem::GetValue(FName Key) const
 
 bool UFFXSettingsSubsystem::IsAvailable(FName Key) const
 {
-    const FEntry* Entry = Entries.Find(Key);
-    if (!Entry)
+    FFFXSettingDefinition Definition;
+    if (!FindSetting(Key, Definition))
     {
         UE_LOG(LogTemp, Error, TEXT("FFXBridge: no setting %s is registered."), *Key.ToString());
         return false;
     }
 
-    const FFFXSettingCondition& Condition = Entry->Definition.AvailableWhen;
+    const FFFXSettingCondition& Condition = Definition.AvailableWhen;
     return Condition.Key.IsNone() || Condition.Choices.Contains(GetChoice(Condition.Key));
 }
 
-bool UFFXSettingsSubsystem::SetValue(FName Key, const FFFXSettingValue& Value)
+bool UFFXSettingsSubsystem::SetValues(const TMap<FName, FFFXSettingValue>& Values)
 {
-    FEntry* Entry = Entries.Find(Key);
-    if (!Entry)
+    for (const TPair<FName, FFFXSettingValue>& Each : Values)
     {
-        UE_LOG(LogTemp, Error, TEXT("FFXBridge: no setting %s is registered."), *Key.ToString());
-        return false;
-    }
-    if (!Entry->Definition.Accepts(Value))
-    {
-        UE_LOG(LogTemp, Error, TEXT("FFXBridge: %s doesn't accept %s."), *Key.ToString(), *Entry->Definition.Describe(Value));
-        return false;
+        FFFXSettingDefinition Definition;
+        if (!FindSetting(Each.Key, Definition))
+        {
+            UE_LOG(LogTemp, Error, TEXT("FFXBridge: no setting %s is registered."), *Each.Key.ToString());
+            return false;
+        }
+        if (!Definition.Accepts(Each.Value))
+        {
+            UE_LOG(LogTemp, Error, TEXT("FFXBridge: %s doesn't accept %s."), *Each.Key.ToString(), *Definition.Describe(Each.Value));
+            return false;
+        }
     }
 
-    Entry->Value = Value;
-    Files.Write(Entry->Definition, Value);
-    OnSettingChanged.Broadcast(Key);
+    TArray<TSharedPtr<IFFXSettingSource>> Changed;
+    for (const TPair<FName, FFFXSettingValue>& Each : Values)
+    {
+        const TSharedPtr<IFFXSettingSource> Source = SourceOf(Each.Key);
+        Source->SetValue(Each.Key, Each.Value);
+        Changed.AddUnique(Source);
+    }
+    for (const TSharedPtr<IFFXSettingSource>& Source : Changed) Source->Apply();
+    for (const TPair<FName, FFFXSettingValue>& Each : Values) OnSettingChanged.Broadcast(Each.Key);
     return true;
 }
 
 bool UFFXSettingsSubsystem::ResetToDefault(FName Key)
 {
-    const FEntry* Entry = Entries.Find(Key);
-    return SetValue(Key, Entry ? Entry->Definition.Default : FFFXSettingValue());
+    FFFXSettingDefinition Definition;
+    return SetValue(Key, FindSetting(Key, Definition) ? Definition.Default : FFFXSettingValue());
+}
+
+TSharedPtr<IFFXSettingSource> UFFXSettingsSubsystem::SourceOf(FName Key) const
+{
+    const TSharedRef<IFFXSettingSource>* Source = Sources.FindByPredicate([Key](const TSharedRef<IFFXSettingSource>& Each) { return Each->Has(Key); });
+    return Source ? TSharedPtr<IFFXSettingSource>(*Source) : nullptr;
 }
 
 bool UFFXSettingsSubsystem::IsValidDefinition(const FFFXSettingDefinition& Definition) const
@@ -151,7 +183,7 @@ bool UFFXSettingsSubsystem::IsValidDefinition(const FFFXSettingDefinition& Defin
     };
 
     if (Definition.Key.IsNone()) return Refuse(TEXT("it has no key"));
-    if (Entries.Contains(Definition.Key)) return Refuse(TEXT("another setting already has its key"));
+    if (SourceOf(Definition.Key)) return Refuse(TEXT("another setting already has its key"));
     if (Definition.Kind == EFFXSettingKind::Number && Definition.Min > Definition.Max) return Refuse(TEXT("its Min is above its Max"));
     if (Definition.Kind == EFFXSettingKind::Choice && Definition.Options.IsEmpty()) return Refuse(TEXT("it has no options"));
     if (!Definition.Accepts(Definition.Default)) return Refuse(TEXT("its default isn't one of its values"));

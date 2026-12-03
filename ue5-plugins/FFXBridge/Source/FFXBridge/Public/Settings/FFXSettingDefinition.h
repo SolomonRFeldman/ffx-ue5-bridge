@@ -12,15 +12,6 @@ enum class EFFXSettingKind : uint8
     Choice,
 };
 
-// Bot: When a changed value takes effect, for a menu to say so and to decide when to commit it.
-UENUM(BlueprintType)
-enum class EFFXSettingApplies : uint8
-{
-    Immediately,
-    OnApply,
-    AfterRestart,
-};
-
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXSettingOption
 {
@@ -32,6 +23,10 @@ struct FFXBRIDGE_API FFFXSettingOption
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
     FText Label;
+
+    // Bot: False for a state the setting can be found in but never set to, such as Custom graphics quality.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
+    bool bChoosable = true;
 };
 
 // Bot: A setting is available only while the Choice setting Key holds one of Choices; with no Key, always.
@@ -91,13 +86,7 @@ struct FFXBRIDGE_API FFFXSettingDefinition
     FText DisplayName;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
-    FText Description;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
     EFFXSettingKind Kind = EFFXSettingKind::Bool;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
-    EFFXSettingApplies Applies = EFFXSettingApplies::Immediately;
 
     // Bot: Number only.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
@@ -129,6 +118,6 @@ struct FFXBRIDGE_API FFFXSettingDefinition
     FName WidgetHint;
 
     bool Accepts(const FFFXSettingValue& Value) const;
-    bool HasOption(FName Id) const;
+    bool CanChoose(FName Id) const;
     FString Describe(const FFFXSettingValue& Value) const;
 };
