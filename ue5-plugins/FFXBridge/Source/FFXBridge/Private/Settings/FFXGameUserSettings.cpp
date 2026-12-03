@@ -44,6 +44,27 @@ EFFXUpscaler UFFXGameUserSettings::GetUpscaler() const
     return Upscaler == EFFXUpscaler::Dlss && !IsDlssSupported() ? EFFXUpscaler::Tsr : Upscaler;
 }
 
+int32 UFFXGameUserSettings::GetVolume(EFFXVolume Volume) const
+{
+    return const_cast<UFFXGameUserSettings*>(this)->VolumeOf(Volume);
+}
+
+void UFFXGameUserSettings::SetVolume(EFFXVolume Volume, int32 Percent)
+{
+    VolumeOf(Volume) = FMath::Clamp(Percent, 0, FullVolume);
+}
+
+int32& UFFXGameUserSettings::VolumeOf(EFFXVolume Volume)
+{
+    switch (Volume)
+    {
+    case EFFXVolume::Music: return MusicVolume;
+    case EFFXVolume::Voice: return VoiceVolume;
+    case EFFXVolume::Sfx: return SfxVolume;
+    default: return MasterVolume;
+    }
+}
+
 void UFFXGameUserSettings::ApplyAndSave()
 {
     if (!GIsEditor)
@@ -61,6 +82,7 @@ void UFFXGameUserSettings::SetToDefaults()
     FrameRateLimit = DefaultFrameRateLimit;
     Upscaler = EFFXUpscaler::Dlss;
     UpscalerQuality = DefaultUpscalerQuality;
+    MasterVolume = MusicVolume = VoiceVolume = SfxVolume = FullVolume;
 }
 
 int32 UFFXGameUserSettings::GetOverallScalabilityLevel() const
