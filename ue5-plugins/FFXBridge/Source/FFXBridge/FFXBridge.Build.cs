@@ -42,6 +42,7 @@ public class FFXBridge : ModuleRules
             "SlateCore",
             "UMG",
             "CommonInput",
+            "EnhancedInput",
             "GameplayTags",
         });
 

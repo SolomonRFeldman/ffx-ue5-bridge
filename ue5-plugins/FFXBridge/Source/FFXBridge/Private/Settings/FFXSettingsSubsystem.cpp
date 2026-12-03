@@ -6,6 +6,7 @@
 #include "Settings/FFXAudioSettings.h"
 #include "Mods/FFXModLoadOrder.h"
 #include "Settings/FFXCoreSettings.h"
+#include "Settings/FFXSettingEntry.h"
 #include "Settings/FFXGameUserSettings.h"
 #include "Settings/FFXRegisteredSettings.h"
 #include "Settings/FFXUpscalerSettings.h"
@@ -96,6 +97,13 @@ TArray<FFFXSettingDefinition> UFFXSettingsSubsystem::GetSettingsOf(FName Owner) 
     }
     Settings.StableSort([](const FFFXSettingDefinition& A, const FFFXSettingDefinition& B) { return A.Order < B.Order; });
     return Settings;
+}
+
+TArray<UFFXSettingEntry*> UFFXSettingsSubsystem::GetEntriesOf(FName Owner)
+{
+    TArray<UFFXSettingEntry*> Entries;
+    for (const FFFXSettingDefinition& Definition : GetSettingsOf(Owner)) Entries.Add(UFFXSettingEntry::Make(*this, Definition.Key));
+    return Entries;
 }
 
 bool UFFXSettingsSubsystem::FindSetting(FName Key, FFFXSettingDefinition& Definition) const

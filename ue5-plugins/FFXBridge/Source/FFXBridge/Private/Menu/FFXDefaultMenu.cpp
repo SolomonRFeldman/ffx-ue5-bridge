@@ -9,10 +9,13 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "CommonInputSettings.h"
 #include "Engine/World.h"
+#include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXSettingRow.h"
-#include "Menu/FFXUIActionTags.h"
+#include "Menu/FFXMenuInputSettings.h"
+#include "Settings/FFXSettingEntry.h"
 #include "Settings/FFXSettingsSubsystem.h"
 #include "Styling/CoreStyle.h"
 
@@ -20,17 +23,6 @@
 
 namespace
 {
-    bool SameValue(const FFFXSettingDefinition& Definition, const FFFXSettingValue& A, const FFFXSettingValue& B)
-    {
-        switch (Definition.Kind)
-        {
-        case EFFXSettingKind::Bool: return A.Bool == B.Bool;
-        case EFFXSettingKind::Number: return FMath::IsNearlyEqual(A.Number, B.Number);
-        case EFFXSettingKind::Choice: return A.Choice == B.Choice;
-        }
-        return false;
-    }
-
     FText PageTitle(FName Page)
     {
         FString Title = Page.ToString().Replace(TEXT("_"), TEXT(" "));
@@ -44,8 +36,18 @@ void UFFXDefaultMenu::NativeOnInitialized()
     Super::NativeOnInitialized();
 
     Registry = UFFXSettingsSubsystem::Get(this);
-    RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_APPLY), false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::ApplyPending)));
-    RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_SELECT), false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::HandleSelectAction)));
+    if (const UInputAction* Apply = UFFXMenuInputSettings::Apply())
+    {
+        RegisterUIActionBinding(FBindUIActionArgs(Apply, false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::ApplyPending)));
+    }
+    if (const UInputAction* Click = ICommonInputModule::GetSettings().GetEnhancedInputClickAction())
+    {
+        RegisterUIActionBinding(FBindUIActionArgs(Click, false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::HandleSelectAction)));
+    }
+    else
+    {
+        UE_LOG(LogTemp, Error, TEXT("FFXBridge: CommonUI has no click action: set Enhanced Input Click Action in its input data."));
+    }
     const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 18);
 
     UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
@@ -203,22 +205,7 @@ FFFXSettingValue UFFXDefaultMenu::ShownValue(FName Key) const
 
 FText UFFXDefaultMenu::ShownText(const FFFXSettingDefinition& Definition) const
 {
-    const FFFXSettingValue Value = ShownValue(Definition.Key);
-    switch (Definition.Kind)
-    {
-    case EFFXSettingKind::Bool:
-        return Value.Bool ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off");
-    case EFFXSettingKind::Number:
-        return Definition.Units.IsEmpty()
-            ? FText::AsNumber(Value.Number)
-            : FText::Format(LOCTEXT("NumberWithUnits", "{0} {1}"), FText::AsNumber(Value.Number), Definition.Units);
-    case EFFXSettingKind::Choice:
-    {
-        const FFFXSettingOption* Option = Definition.Options.FindByPredicate([&Value](const FFFXSettingOption& Each) { return Each.Id == Value.Choice; });
-        return Option ? Option->Label : FText::FromName(Value.Choice);
-    }
-    }
-    return FText::GetEmpty();
+    return UFFXSettingEntry::ValueText(Definition, ShownValue(Definition.Key));
 }
 
 bool UFFXDefaultMenu::IsShownAvailable(const FFFXSettingDefinition& Definition) const
@@ -232,34 +219,8 @@ void UFFXDefaultMenu::Step(const FFFXSettingDefinition& Definition, int32 Direct
     if (!Registry.IsValid() || !IsShownAvailable(Definition)) return;
 
     const FFFXSettingValue Current = Registry->GetValue(Definition.Key);
-    FFFXSettingValue Next = ShownValue(Definition.Key);
-    switch (Definition.Kind)
-    {
-    case EFFXSettingKind::Bool:
-        Next.Bool = !Next.Bool;
-        break;
-    case EFFXSettingKind::Number:
-    {
-        const double Increment = Definition.Step > 0.0 ? Definition.Step : (Definition.Max - Definition.Min) / 20.0;
-        Next.Number = FMath::Clamp(Next.Number + Direction * Increment, Definition.Min, Definition.Max);
-        break;
-    }
-    case EFFXSettingKind::Choice:
-    {
-        int32 Index = Definition.Options.IndexOfByPredicate([&Next](const FFFXSettingOption& Each) { return Each.Id == Next.Choice; });
-        for (Index += Direction; Definition.Options.IsValidIndex(Index); Index += Direction)
-        {
-            const FFFXSettingOption& Option = Definition.Options[Index];
-            // Bot: An unchoosable option can still be stepped back to while it is the value, which undoes the change.
-            if (!Option.bChoosable && Option.Id != Current.Choice) continue;
-            Next.Choice = Option.Id;
-            break;
-        }
-        break;
-    }
-    }
-
-    if (SameValue(Definition, Next, Current))
+    const FFFXSettingValue Next = UFFXSettingEntry::Stepped(Definition, ShownValue(Definition.Key), Current, Direction);
+    if (UFFXSettingEntry::SameValue(Definition, Next, Current))
     {
         Pending.Remove(Definition.Key);
     }

@@ -7,6 +7,7 @@
 #include "FFXSettingsSubsystem.generated.h"
 
 class FFXRegisteredSettings;
+class UFFXSettingEntry;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXSettingChanged, FName, Key);
 
@@ -39,6 +40,10 @@ public:
     // Bot: By Order, then as added. Worked out on each call, and options can follow a value, so a menu asks again after applying.
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
     TArray<FFFXSettingDefinition> GetSettingsOf(FName Owner) const;
+
+    // Bot: The same settings as objects, for a List View.
+    UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
+    TArray<UFFXSettingEntry*> GetEntriesOf(FName Owner);
 
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
     bool FindSetting(FName Key, FFFXSettingDefinition& Definition) const;

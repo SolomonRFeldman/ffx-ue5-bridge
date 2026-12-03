@@ -11,7 +11,8 @@ class UFFXSettingsSubsystem;
 class UScrollBox;
 
 // Bot: The framework's plain menu, shown when no mod claims the slot: every owner's settings from the registry in generic rows, Core first. No FFX art.
-// Every change waits in the menu until Apply (Triangle); Cross steps a choice forward; Start resumes, leaving any not applied.
+// Every change waits in the menu until Apply (Triangle); Cross steps a choice forward; Start and Circle resume, leaving any
+// not applied.
 UCLASS()
 class FFXBRIDGE_API UFFXDefaultMenu : public UFFXMenu
 {

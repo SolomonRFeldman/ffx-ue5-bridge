@@ -2,19 +2,35 @@
 
 #include "Engine/World.h"
 #include "Input/CommonUIInputTypes.h"
-#include "Menu/FFXUIActionTags.h"
+#include "Menu/FFXMenuInputSettings.h"
 #include "Pause/FFXPauseSubsystem.h"
+
+UFFXMenu::UFFXMenu(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+{
+    bIsBackHandler = true;
+}
 
 void UFFXMenu::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
-    RegisterUIActionBinding(FBindUIActionArgs(FUIActionTag::ConvertChecked(TAG_UI_ACTION_PAUSE), false, FSimpleDelegate::CreateUObject(this, &UFFXMenu::Resume)));
+    if (const UInputAction* Pause = UFFXMenuInputSettings::Pause())
+    {
+        RegisterUIActionBinding(FBindUIActionArgs(Pause, false, FSimpleDelegate::CreateUObject(this, &UFFXMenu::Resume)));
+    }
 }
 
 TOptional<FUIInputConfig> UFFXMenu::GetDesiredInputConfig() const
 {
     return FUIInputConfig(ECommonInputMode::Menu, EMouseCaptureMode::NoCapture);
+}
+
+bool UFFXMenu::NativeOnHandleBackAction()
+{
+    if (!bIsBackHandler) return false;
+    if (!BP_OnHandleBackAction()) Resume();
+    return true;
 }
 
 void UFFXMenu::Resume()

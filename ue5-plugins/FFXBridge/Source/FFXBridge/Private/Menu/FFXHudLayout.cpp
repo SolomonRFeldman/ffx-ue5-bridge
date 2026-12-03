@@ -3,7 +3,7 @@
 #include "Engine/World.h"
 #include "GameFramework/InputSettings.h"
 #include "Input/CommonUIInputTypes.h"
-#include "Menu/FFXUIActionTags.h"
+#include "Menu/FFXMenuInputSettings.h"
 #include "Pause/FFXPauseSubsystem.h"
 
 UFFXHudLayout::UFFXHudLayout(const FObjectInitializer& ObjectInitializer)
@@ -20,9 +20,13 @@ void UFFXHudLayout::NativeOnInitialized()
 
     SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
-    FBindUIActionArgs PauseAction(FUIActionTag::ConvertChecked(TAG_UI_ACTION_PAUSE), false, FSimpleDelegate::CreateUObject(this, &UFFXHudLayout::HandlePauseAction));
-    PauseAction.InputMode = ECommonInputMode::Game;
-    RegisterUIActionBinding(PauseAction);
+    UFFXMenuInputSettings::AddMappingContext(GetOwningLocalPlayer());
+    if (const UInputAction* Pause = UFFXMenuInputSettings::Pause())
+    {
+        FBindUIActionArgs PauseAction(Pause, false, FSimpleDelegate::CreateUObject(this, &UFFXHudLayout::HandlePauseAction));
+        PauseAction.InputMode = ECommonInputMode::Game;
+        RegisterUIActionBinding(PauseAction);
+    }
 }
 
 TOptional<FUIInputConfig> UFFXHudLayout::GetDesiredInputConfig() const
