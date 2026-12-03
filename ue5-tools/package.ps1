@@ -19,6 +19,9 @@ $sdkDir = Join-Path $projectDir "Releases\$Version\CodeModSdk"
 
 # Bot: build_mod.ps1 takes an SDK with a Configuration file as complete, so the old one goes before anything can fail.
 if (Test-Path $sdkDir) { Remove-Item -Recurse -Force $sdkDir }
+# Bot: Archiving copies over the last package and keeps whatever this one doesn't replace (e.g. another configuration's exe).
+$archivedPlatform = Join-Path $packaged "Windows"
+if (Test-Path $archivedPlatform) { Remove-Item -Recurse -Force $archivedPlatform }
 
 # Bot: UBT enables every plugin in <project>/Mods for the game target and the cooker cooks every enabled plugin's
 # content, so the release would ship the mods being made; they are moved out of the project while it packages.
@@ -30,7 +33,7 @@ try {
     # Bot: UBT refuses to build while any editor of this engine install has Live Coding up (its mutex names the
     # engine's UnrealEditor.exe, not the project), e.g. the harness's editor.
     & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -platform=Win64 "-clientconfig=$Configuration" `
-        "-ubtargs=-NoHotReloadFromIDE" -build -cook -stage -pak -archive "-archivedirectory=$packaged" "-createreleaseversion=$Version" -nop4 -utf8output -unattended *> $log
+        "-ubtargs=-NoHotReloadFromIDE" -build -cook -stage -nodebuginfo -pak -archive "-archivedirectory=$packaged" "-createreleaseversion=$Version" -nop4 -utf8output -unattended *> $log
     if ($LASTEXITCODE -ne 0) { throw "packaging failed ($LASTEXITCODE); see $log" }
 }
 finally {
