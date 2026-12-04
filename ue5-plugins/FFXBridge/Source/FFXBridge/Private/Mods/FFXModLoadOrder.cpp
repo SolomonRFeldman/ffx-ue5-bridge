@@ -30,14 +30,18 @@ TArray<FString> FFXModLoadOrder::Roots() const
     return Roots;
 }
 
+TOptional<int32> FFXModLoadOrder::PriorityOfMod(const FString& Mod) const
+{
+    const int32 Index = Mods.IndexOfByPredicate([&Mod](const FString& Listed) { return Listed.Equals(Mod, ESearchCase::IgnoreCase); });
+    if (Index == INDEX_NONE) return {};
+    return ProjectPriority + 1 + Index;
+}
+
 TOptional<int32> FFXModLoadOrder::PriorityOfPackage(const FString& PackageName) const
 {
     const FString Root = MountRootOf(PackageName);
     if (Root.Equals(ProjectRoot, ESearchCase::IgnoreCase)) return ProjectPriority;
-
-    const int32 Index = Mods.IndexOfByPredicate([&Root](const FString& Mod) { return Mod.Equals(Root, ESearchCase::IgnoreCase); });
-    if (Index == INDEX_NONE) return {};
-    return ProjectPriority + 1 + Index;
+    return PriorityOfMod(Root);
 }
 
 FString FFXModLoadOrder::MountRootOf(const FString& PackageName)

@@ -2,6 +2,7 @@
 #include "CodeModLog.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/Paths.h"
+#include "Mods/FFXModLoadOrder.h"
 #include "Modules/ModuleManager.h"
 
 /** Bot: Starts the loader as early as plugins can load, so mods' modules are known before any of their loading phases. */
@@ -13,7 +14,7 @@ public:
 #if IS_MONOLITHIC && PLATFORM_WINDOWS && !WITH_EDITOR
         const FCodeModLog Log;
         const FString CodeModsDirectory = FPaths::Combine(FPlatformProcess::BaseDir(), FString(FPlatformProcess::ExecutableName()) + TEXT(".CodeMods"));
-        FCodeModLoader(CodeModsDirectory, Log).LoadEnabledMods();
+        FCodeModLoader(CodeModsDirectory, FFXModLoadOrder::Read(), Log).LoadListedMods();
 #endif
     }
 };

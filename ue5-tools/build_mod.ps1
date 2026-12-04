@@ -138,8 +138,8 @@ if ($LASTEXITCODE -ne 0) { throw "mod cook failed ($LASTEXITCODE); see $log" }
 $staged = Join-Path $modDir "Saved\StagedBuilds\Windows\$projectName\Mods\$Mod"
 if (-not (Test-Path $staged)) { throw "no staged mod at $staged; see $log" }
 
-# Bot: Off by default is for the project's Mods folder; in the packaged game an installed mod is on, so its C++ loads,
-# and the player's loadorder decides whether its content applies.
+# Bot: Off by default is for the project's Mods folder; in the packaged game an installed mod's plugin is on, and the
+# player's loadorder decides whether its C++ runs and its content applies.
 $stagedDescriptor = Join-Path $staged "$Mod.uplugin"
 $stagedText = Get-Content $stagedDescriptor -Raw
 $enabledText = $stagedText -replace '("EnabledByDefault"\s*:\s*)false', '${1}true'
@@ -162,5 +162,5 @@ if ($InstallTo) {
     if (Test-Path $target) { Remove-Item -Recurse -Force $target }
     New-Item -ItemType Directory -Force $target | Out-Null
     Copy-Item -Recurse (Join-Path $staged "*") $target
-    Write-Host "Installed $Mod to $target; list it in $InstallTo\$projectName\Mods\loadorder to apply its content (its C++, if any, runs whenever it is installed)"
+    Write-Host "Installed $Mod to $target; list it in $InstallTo\$projectName\Mods\loadorder to turn on its C++ and content"
 }

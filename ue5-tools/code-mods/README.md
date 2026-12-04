@@ -25,12 +25,16 @@ still record where every function landed, though.
    `Source` folder on the linker's `LIB` path: a call to something the release lacks fails at link time, naming it.
    The build names the mod and the mods it builds on with `-BuildPlugin`, since a target sharing the engine's build
    environment can't enable plugins itself. Its game DLLs are staged with its cooked content.
-3. **Game start-up.** FFXBridge's `FFXCodeModLoader` module (loading phase `EarliestPossible`) checks each enabled mod's
-   imports against the table, refusing any mod that calls something missing, then loads the rest through Windows'
-   own loader against the stand-ins. A DLL load notification repoints each mod's imports at the game's real functions
-   before any mod code runs, and the loader registers each mod module with the module manager as if it were linked in,
-   so the plugin manager starts it at the mod's own loading phase. `Saved/Logs/CodeMods.log` records what loaded and
-   why anything didn't, in every configuration.
+3. **Game start-up.** FFXBridge's `FFXCodeModLoader` module (loading phase `EarliestPossible`) checks the imports of
+   each installed mod listed in `Mods/loadorder` against the table, refusing any mod that calls something missing or
+   builds on an unlisted mod's C++ (a listed mod with no C++ of its own that builds on one is named as an error), then
+   loads the rest through Windows' own loader against the stand-ins. A DLL load
+   notification repoints each mod's imports at the game's real functions before any mod code runs, and the loader
+   registers each mod module with the module manager as if it were linked in,
+   so the plugin manager starts it at the mod's own loading phase. An installed mod's plugin is enabled whether or not
+   it is listed, and a monolithic game won't start with an enabled plugin's module missing, so the loader takes an
+   unlisted mod's modules off its plugin's list: its code never loads, a lookup of its modules finds nothing, as for a
+   mod that isn't installed, and the framework ignores its content as it does any unlisted mod's. `Saved/Logs/CodeMods.log` records what loaded and why anything didn't, in every configuration.
 
 `lib.exe` and `link.exe` can't open paths of 260 characters or more, and UBT's library paths run long, so both
 commands reach the SDK through a drive letter mapped for the step (`sdk-drive.ps1`).
@@ -48,12 +52,10 @@ The project needs two target settings: `WindowsPlatform.bStripUnreferencedSymbol
   ones in the runtime's and engine plugins' public headers are `IPluginManager` and `IProjectManager`, each with a
   modular-only virtual (`CheckModuleCompatibility`): a mod's calls to their later virtuals land one slot off.
   Functions present in only one of the builds are caught at link time instead.
-- **`loadorder` doesn't switch C++ off.** An installed mod's plugin is enabled, so its C++ loads whether or not the
-  player lists it in `Mods/loadorder`, which orders and applies content only. Skipping it isn't enough: a monolithic
-  game won't start with an enabled plugin whose module is missing. Uninstalling a mod removes its C++.
 - **Project modules in Shipping.** A Shipping mod that links against FFXBridge or the game module imports
   `UnrealGame-<Module>-Win64-Shipping.dll`, which has no stand-in yet, so Windows refuses the load and
   `CodeMods.log` names the mod.
+
 
 ## Files
 

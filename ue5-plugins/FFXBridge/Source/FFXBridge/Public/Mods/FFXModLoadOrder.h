@@ -23,6 +23,7 @@ public:
     TArray<FString> Roots() const;
 
     // Unset for a mod the player has not listed.
+    TOptional<int32> PriorityOfMod(const FString& Mod) const;
     TOptional<int32> PriorityOfPackage(const FString& PackageName) const;
 
     static FString MountRootOf(const FString& PackageName);
