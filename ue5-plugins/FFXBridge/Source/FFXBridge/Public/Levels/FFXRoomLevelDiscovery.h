@@ -17,10 +17,16 @@ struct FFXRoomLevelAsset
 class FFXRoomLevelDiscovery
 {
 public:
+    // Bot: The level every room streams under its own: the default sun and sky light.
+    static constexpr const TCHAR* BaseLevelPackageName = TEXT("/Game/FFX/Levels/RoomBase");
+
     static TArray<FFXRoomLevelAsset> Find(const FString& LevelNameSuffix);
 
     // Bot: Every listed room level, whatever its room.
     static TArray<FFXRoomLevelAsset> FindAll();
+
+    // Bot: The base level, empty when it is missing. Every lookup ranks it below the project's room levels and every mod's.
+    static TArray<FFXRoomLevelAsset> FindBase();
 
     static bool IsRoomLevel(const FString& PackageName);
 

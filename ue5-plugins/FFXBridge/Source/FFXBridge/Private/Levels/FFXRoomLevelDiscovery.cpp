@@ -7,6 +7,9 @@
 
 namespace
 {
+    // Bot: The base ranks below the project's room levels and every mod's, so any of them can claim its actors.
+    constexpr int32 BasePriority = FFXModLoadOrder::ProjectPriority - 1;
+
     TArray<FFXRoomLevelAsset> FindMatching(TFunctionRef<bool(const FAssetData&)> Matches)
     {
         const FFXModLoadOrder LoadOrder = FFXModLoadOrder::Read();
@@ -23,7 +26,8 @@ namespace
             const TOptional<int32> Priority = LoadOrder.PriorityOfPackage(PackageName);
             if (!Priority) continue;
 
-            Levels.Add({ PackageName, *Priority, FFXRoomReplacementSummary::Read(World) });
+            const bool bBase = PackageName == FFXRoomLevelDiscovery::BaseLevelPackageName;
+            Levels.Add({ PackageName, bBase ? BasePriority : *Priority, FFXRoomReplacementSummary::Read(World) });
         }
         return Levels;
     }
@@ -37,6 +41,11 @@ TArray<FFXRoomLevelAsset> FFXRoomLevelDiscovery::Find(const FString& LevelNameSu
 TArray<FFXRoomLevelAsset> FFXRoomLevelDiscovery::FindAll()
 {
     return FindMatching([](const FAssetData&) { return true; });
+}
+
+TArray<FFXRoomLevelAsset> FFXRoomLevelDiscovery::FindBase()
+{
+    return FindMatching([](const FAssetData& World) { return World.PackageName.ToString() == BaseLevelPackageName; });
 }
 
 bool FFXRoomLevelDiscovery::IsRoomLevel(const FString& PackageName)

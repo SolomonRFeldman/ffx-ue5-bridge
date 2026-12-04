@@ -171,8 +171,8 @@ draw list keyed by texture path, not clickable proxies.
    the Besaid skydome (suppress + placed sky/weather actor). Proves every mechanism —
    identity, MMF snapshot, mod-side suppression, level persistence.
    *Partially built 2026-08-19: the `FFX_UE5_Scene` identity channel (level name + display name)
-   and `UFFXLevelDirectorSubsystem` (auto-create by duplicating the UDS-seeded
-   `/Game/FFX/Levels/SceneTemplate`, additive streaming, field-kept-through-battle) exist; the
+   and `UFFXLevelDirectorSubsystem` (streams `/Game/FFX/Levels/RoomBase` under the room's own
+   `<Place>_<folder>` levels, which are made in the editor and never at play time; field kept through battle) exist; the
    ReplacementMap itself and mod-side suppression are still open.*
 2. **The actor tier** (built 2026-10-19, once clip playback existed): `ActorReplacements` (model →
    class, or empty to delete), consumed by the actor hub. See "Actor hub" in `ffx-character-animation.md`.

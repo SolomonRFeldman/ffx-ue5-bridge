@@ -46,8 +46,7 @@ public class FFXBridge : ModuleRules
             "GameplayTags",
         });
 
-        // Bot: level creation (duplicating the SceneTemplate level), proxy import and the FFX source
-        // library are editor-only.
+        // Bot: proxy import and the FFX source library are editor-only.
         if (Target.bBuildEditor)
         {
             PrivateDependencyModuleNames.AddRange(new string[]

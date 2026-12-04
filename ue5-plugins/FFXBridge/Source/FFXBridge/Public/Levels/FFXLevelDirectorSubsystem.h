@@ -2,15 +2,16 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Levels/FFXHiddenLevelUnloader.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
 #include "Levels/FFXSceneIdentity.h"
 #include "FFXLevelDirectorSubsystem.generated.h"
 
 class ULevelStreamingDynamic;
 
-// Directs mapping of FFX levels to UE5 levels. Creates levels dynamically using a template.
-// Keys levels based on ffx level name suffix. Every level found for a room, the project's and listed mods', streams in;
-// as each loads, before its actors begin play, the actors standing in for replacements a higher mod kept leave (FFXRoomRoles).
+// Directs mapping of FFX levels to UE5 levels. Every room streams the base level, then every level found for it by its
+// FFX level name suffix, the project's and listed mods'; as each loads, before its actors begin play, the actors standing
+// in for replacements a higher mod kept leave (FFXRoomRoles). The base ranks below the project's levels and every mod's.
 UCLASS()
 class FFXBRIDGE_API UFFXLevelDirectorSubsystem : public UTickableWorldSubsystem
 {
@@ -26,7 +27,6 @@ private:
     {
         FString LevelName;
         FString DisplayName;
-        FString AreaCode;
         FString Folder;
 
         bool IsBattle() const { return LevelName.StartsWith(TEXT("btlmap/")); }
@@ -49,30 +49,22 @@ private:
 
         bool IsEmpty() const { return Levels.IsEmpty(); }
         void SetVisible(bool bVisible) const;
-        void Unload();
+        void Unload(FFXHiddenLevelUnloader& Unloader);
         void SettleLoadedLevels();
     };
 
     FFXSceneIdentityReader IdentityReader;
+    FFXHiddenLevelUnloader HiddenLevelUnloader;
 
     FString ActiveLevelName;
-
-    TSet<FString> CreationFailed;
 
     FResidentRoom ResidentField;
     FResidentRoom ResidentBattle;
 
     bool ApplyKey(const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels);
     bool StreamRoom(FResidentRoom& Room, const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels);
-    TArray<FFXRoomLevelAsset> ResolveLevels(const FSceneKey& Key);
-#if WITH_EDITOR
-    FString CreateLevelFromTemplate(const FSceneKey& Key);
-#endif
+    static TArray<FFXRoomLevelAsset> ResolveLevels(const FSceneKey& Key);
     ULevelStreamingDynamic* StreamLevel(const FString& PackageName);
     UFUNCTION()
     void SettleLoadedLevels();
-    static FString AreaDisplayName(const FString& AreaCode);
-    static FString LevelAssetName(const FSceneKey& Key);
-    static FString LevelNameSuffix(const FSceneKey& Key);
-    static FString SanitiseForAssetName(const FString& Text);
 };

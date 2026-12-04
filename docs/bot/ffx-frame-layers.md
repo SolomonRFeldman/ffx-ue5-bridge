@@ -235,7 +235,8 @@ order, asking the effect renderer for each layer's effects in its slot, so a mir
 Only the Scene layer is UE5's world: the scene capture skips draws of every other layer, so the minimap's route
 meshes don't turn into world geometry.
 
-The project's room levels carry only one sun as default lighting. Anything atmospheric acts on the mirrored pixels
+The base level, `/Game/FFX/Levels/RoomBase`, streams under every room and carries the default lighting, one sun and a
+sky light; a room level replaces them by claiming them in its FFX Replacement. Anything atmospheric acts on the mirrored pixels
 too: height fog covered the title's art, which the scene mirror places at the far plane, and the default bloom
 lifted the mirror's shadows (measured 2026-11-26). The base project's levels claim no FFX shapes, so FFX's own sky
 and sea come through the scene mirror until a mod replaces them.
