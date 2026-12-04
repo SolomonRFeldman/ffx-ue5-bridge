@@ -166,6 +166,11 @@ TArray<TSet<FName>> FFXRoomRoles::Resolve(const TArray<FFXRoomLevelAsset>& Level
     return MoveTemp(Settlement.Leaving);
 }
 
+TArray<TSet<FName>> FFXRoomRoles::Leaving(const TArray<FFXRoomLevelAsset>& Levels)
+{
+    return FRoomSettler(Levels).Settle().Leaving;
+}
+
 TArray<TPair<FString, FString>> FFXRoomRoles::KeptShapes(const TArray<FFXRoomLevelAsset>& RoomLevels)
 {
     TSet<FString> Rooms;

@@ -14,6 +14,9 @@ public:
     // Bot: Levels are one room's. Index-aligned with Levels: the actors that leave each level.
     static TArray<TSet<FName>> Resolve(const TArray<FFXRoomLevelAsset>& Levels);
 
+    // Bot: As Resolve, without logging who gives what to whom, for the editor's room preview, which settles on every edit.
+    static TArray<TSet<FName>> Leaving(const TArray<FFXRoomLevelAsset>& Levels);
+
     // Bot: Every room's (level, shape) pairs its kept claims hide: what UE5 stops drawing.
     static TArray<TPair<FString, FString>> KeptShapes(const TArray<FFXRoomLevelAsset>& RoomLevels);
 

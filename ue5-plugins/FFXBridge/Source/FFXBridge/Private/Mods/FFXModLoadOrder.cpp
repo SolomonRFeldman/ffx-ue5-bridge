@@ -18,6 +18,11 @@ FFXModLoadOrder FFXModLoadOrder::Read()
     return LoadOrder;
 }
 
+bool FFXModLoadOrder::Write(const TArray<FString>& Mods)
+{
+    return FFileHelper::SaveStringArrayToFile(Mods, *FilePath());
+}
+
 FString FFXModLoadOrder::FilePath()
 {
     return FPaths::Combine(FPaths::ProjectModsDir(), TEXT("loadorder"));

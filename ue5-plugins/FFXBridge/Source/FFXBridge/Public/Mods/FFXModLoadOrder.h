@@ -14,6 +14,9 @@ public:
 
     static FFXModLoadOrder Read();
 
+    // Bot: Rewrites Mods/loadorder with these mods, lowest priority first.
+    static bool Write(const TArray<FString>& Mods);
+
     static FString FilePath();
 
     // Bot: Lowest priority first.

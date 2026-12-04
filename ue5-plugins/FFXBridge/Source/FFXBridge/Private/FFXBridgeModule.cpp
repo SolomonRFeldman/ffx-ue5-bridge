@@ -10,7 +10,9 @@
 #include "EffectCatalog/FFXEffectCatalogTab.h"
 #include "LevelExtract/FFXLevelExtractClient.h"
 #include "LevelExtract/FFXLevelProxyToolbar.h"
+#include "Levels/FFXNewRoomLevelCommand.h"
 #include "Levels/FFXRoomReplacementSummary.h"
+#include "Levels/FFXRoomPreviewTab.h"
 #include "Levels/FFXRoomReplacementActions.h"
 #include "StandIns/FFXStandInSummary.h"
 #endif
@@ -33,6 +35,8 @@ void FFXBridgeModule::StartupModule()
     FFXSourceDumpButton::Register();
     FFXSourceCatalogTab::Register();
     FFXEffectCatalogTab::Register();
+    FFXRoomPreviewTab::Register();
+    FFXNewRoomLevelCommand::Register();
 #endif
 }
 
@@ -41,6 +45,8 @@ void FFXBridgeModule::ShutdownModule()
     UE_LOG(LogTemp, Log, TEXT("FFXBridge: Module unloaded"));
 
 #if WITH_EDITOR
+    FFXNewRoomLevelCommand::Unregister();
+    FFXRoomPreviewTab::Unregister();
     FFXEffectCatalogTab::Unregister();
     FFXSourceCatalogTab::Unregister();
     FFXSourceDumpButton::Unregister();

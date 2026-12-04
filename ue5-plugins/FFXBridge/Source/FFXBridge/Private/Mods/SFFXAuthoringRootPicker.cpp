@@ -29,8 +29,8 @@ void SFFXAuthoringRootPicker::Construct(const FArguments& InArgs)
     ChildSlot
     [
         SNew(SComboButton)
-            .ToolTipText(INVTEXT("Whose stand-ins the FFX Actors and FFX Effects tabs show and edit: the project's or a mod's from Mods/loadorder. "
-                                 "Edits save to its Blueprints; another mod's that plays instead shows as \"in game\"."))
+            .ToolTipText(INVTEXT("Whose stand-ins the FFX Actors and FFX Effects tabs show and edit, and the mod New FFX Room Level makes room levels in: "
+                                 "the project's or a mod's from Mods/loadorder. Edits save to its Blueprints; another mod's that plays instead shows as \"in game\"."))
             .ButtonContent()
             [
                 SNew(STextBlock).Text_Lambda([] { return FText::FromString(TEXT("Editing: ") + FFXModLoadOrder::LabelOf(UFFXReplacementSubsystem::Get().GetAuthoringRoot())); })
