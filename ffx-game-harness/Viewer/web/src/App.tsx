@@ -1,3 +1,4 @@
+import { AgentPicker } from "./components/AgentPicker";
 import { BattleMap } from "./components/BattleMap";
 import { CallLog } from "./components/CallLog";
 import { FrameRates } from "./components/FrameRates";
@@ -8,7 +9,9 @@ import { RoomMap } from "./components/RoomMap";
 import { useViewerState } from "./useViewerState";
 
 export function App() {
-  const viewer = useViewerState();
+  const { viewer, picked, pick } = useViewerState();
+  const shown = picked ?? viewer.agent?.holder ?? null;
+  const calls = viewer.callsFor === shown ? viewer.calls : null;
   const snapshot = viewer.snapshot && !("error" in viewer.snapshot) ? viewer.snapshot : null;
 
   return (
@@ -28,9 +31,9 @@ export function App() {
             </>
           )}
         </section>
-        <section className="min-h-0">
-          <CallLog agent={viewer.agent} calls={viewer.calls}
-                   daemonPid={"error" in viewer.harness ? null : viewer.harness.daemon_pid} />
+        <section className="flex min-h-0 flex-col">
+          <AgentPicker agent={viewer.agent} roster={viewer.roster} picked={picked} onPick={pick} keptCalls={calls?.length ?? null} />
+          <CallLog shown={shown} calls={calls} daemonPid={"error" in viewer.harness ? null : viewer.harness.daemon_pid} />
         </section>
       </main>
     </div>

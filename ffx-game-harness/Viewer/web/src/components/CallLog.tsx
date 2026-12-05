@@ -1,21 +1,27 @@
 import { useLayoutEffect, useRef } from "react";
-import type { AgentView, Call, CapturedImage, FrameStrip, RecordedVideo } from "../state";
+import type { Call, CapturedImage, FrameStrip, RecordedVideo } from "../state";
 
 const STUCK_TO_BOTTOM_PX = 40;
 const CAPTURES_DIR = /[\\/]captures[\\/](.+)$/;
 
-// Bot: The followed agent's harness calls with their raw replies, kept scrolled to the newest while the user is there.
-export function CallLog({ agent, calls, daemonPid }: { agent: AgentView | null; calls: Call[]; daemonPid: number | null }) {
+// Bot: The shown agent's harness calls with their raw replies, kept scrolled to the newest while the user is there; a
+// newly picked agent opens at its newest. calls are null while the picked agent's are on their way.
+export function CallLog({ shown, calls, daemonPid }: { shown: string | null; calls: Call[] | null; daemonPid: number | null }) {
   const log = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+
+  useLayoutEffect(() => {
+    atBottom.current = true;
+  }, [shown]);
 
   useLayoutEffect(() => {
     if (atBottom.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [calls]);
 
-  const notice = !agent?.holder ? "no agent has held the harness" : calls.length ? null : "no harness calls yet";
+  if (!calls) return null;
+  const notice = !shown ? "no agent has held the harness" : calls.length ? null : "no harness calls kept for this agent";
   return (
-    <div ref={log} className="h-full overflow-y-auto px-3.5 py-2.5"
+    <div ref={log} className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5"
          onScroll={e => {
            const el = e.currentTarget;
            atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STUCK_TO_BOTTOM_PX;

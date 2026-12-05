@@ -1,5 +1,6 @@
-# Bot: The harness calls of the agent driving FFX, or the last one to, read from the daemon's call journal
-# (ffx-game-harness/run/calls.jsonl, a JSON line as each call starts and one as it ends).
+# Bot: The recent harness calls of each agent, read from the daemon's call journal (ffx-game-harness/run/calls.jsonl,
+# a JSON line as each call starts and one as it ends), and which of them holds the lease.
+import itertools
 import json
 import os
 import threading
@@ -73,6 +74,21 @@ def is_denied_acquire(call):
     return call["method"] in GRANTING and call["done"] and call.get("ok") and not (call.get("result") or {}).get("granted")
 
 
+class ClientCalls:
+    """One client's recent calls, the checkout it last named, how many calls it made, and when it was first and last seen.
+    stamp changes whenever its calls do."""
+
+    def __init__(self, first_time):
+        self.calls = OrderedDict()
+        self.first_time = self.last_time = first_time
+        self.checkout = None
+        self.made = 0
+        self.stamp = 0
+
+    def newest(self):
+        return next(reversed(self.calls.values()), None)
+
+
 class JournalCalls:
     """Recent calls of each client in the journal, and the last lease the journal saw granted."""
 
@@ -80,73 +96,112 @@ class JournalCalls:
         self.tail = JournalTail(run_dir)
         self.by_client = OrderedDict()
         self.last_granted = None, None
+        # Bot: Starts from the clock so a page still open from before a viewer restart can't hold a matching stamp.
+        self.stamps = itertools.count(int(time.time() * 1000))
 
-    # Bot: The clients whose calls changed.
     def poll(self):
-        changed = set()
         for line in self.tail.new_lines():
             try:
                 entry = json.loads(line)
             except ValueError:
                 continue
-            if self.take(entry):
-                changed.add(entry["client"])
-        return changed
+            self.take(entry)
 
     def take(self, entry):
-        client = entry.get("client")
-        if not client:
-            return False
-        calls = self.by_client.setdefault(client, OrderedDict())
+        client, event = entry.get("client"), entry.get("event")
+        known = self.by_client.get(client)
+        if not client or event not in ("start", "end") or event == "end" and (known is None or entry.get("id") not in known.calls):
+            return
+        if known is None:
+            known = self.by_client[client] = ClientCalls(entry["time"])
         self.by_client.move_to_end(client)
-        if entry.get("event") == "start":
-            if entry["method"] in GRANTING and calls and is_denied_acquire(next(reversed(calls.values()))):
+        calls = known.calls
+        if event == "start":
+            newest = known.newest()
+            if entry["method"] in GRANTING and newest and is_denied_acquire(newest):
                 calls.popitem()
+            else:
+                known.made += 1
             calls[entry["id"]] = {"id": entry["id"], "method": entry["method"], "params": entry.get("params"),
                                   "time": entry["time"], "checkout": entry.get("checkout"), "done": False}
-        elif entry.get("event") == "end" and entry.get("id") in calls:
+            known.checkout = entry.get("checkout") or known.checkout
+        else:
             calls[entry["id"]].update(done=True, ok=entry.get("ok"), result=entry.get("result"),
                                       error=entry.get("error"), ms=entry.get("ms"))
             result = entry.get("result") or {}
             if entry.get("method") in GRANTING and result.get("granted") and result.get("holder") == client:
                 self.last_granted = client, result.get("checkout")
-        else:
-            return False
+        known.last_time = entry["time"]
+        known.stamp = next(self.stamps)
         while len(calls) > CALLS_PER_CLIENT:
             calls.popitem(last=False)
         while len(self.by_client) > CLIENTS_KEPT:
             self.by_client.popitem(last=False)
-        return True
 
     # Bot: Copies, so a page's reply is serialized while another poll fills in a call's reply.
     def calls_of(self, client):
-        return [dict(call) for call in self.by_client.get(client, {}).values()]
+        known = self.by_client.get(client)
+        return [dict(call) for call in known.calls.values()] if known else []
+
+    def stamp_of(self, client):
+        known = self.by_client.get(client)
+        return known.stamp if known else 0
+
+
+# Bot: "waiting" while its newest call waits for the lease, "running" while another runs, None when it's idle. A client
+# waits for each reply, so only its newest call, made to the daemon still running, can be in progress; any other without
+# a reply was cut off.
+def activity(known, daemon_pid):
+    newest = known.newest()
+    if daemon_pid is None or newest is None or newest["done"] or not newest["id"].startswith(f"{daemon_pid}-"):
+        return None
+    return "waiting" if newest["method"] in GRANTING else "running"
 
 
 class AgentLog:
-    """Follows the agent holding the harness lease, or the last one to hold it, and its calls."""
+    """Every agent the journal saw lately, which one holds the harness lease (or last held it), and the calls of the one a
+    page shows: the agent it picked, or else the holder."""
 
     def __init__(self, run_dir):
         self.journal = JournalCalls(run_dir)
         self.lock = threading.Lock()
-        self.holder, self.checkout, self.session, self.session_checked = None, None, None, 0.0
-        # Bot: Starts from the clock so a page still open from before a viewer restart can't hold a matching version.
-        self.version = int(time.time() * 1000)
+        self.holder, self.checkout = None, None
+        self.sessions, self.sessions_checked = {}, 0.0
+        self.roster, self.roster_version = None, int(time.time() * 1000)
 
-    def view(self, status, known_version):
+    def view(self, status, picked, known_calls, known_roster):
         with self.lock:
-            changed = self.journal.poll()
+            self.journal.poll()
             lease = status.get("lease")
             holder, checkout = (lease["client"], lease["checkout"]["root"]) if lease else self.journal.last_granted
-            moved = (holder, checkout) != (self.holder, self.checkout)
-            if moved or time.monotonic() - self.session_checked > SESSION_RECHECK_SECONDS:
-                self.session = claude_sessions.session_of(holder) if holder else None
-                self.session_checked = time.monotonic()
-            if moved or holder in changed:
-                self.version += 1
+            clients = list(self.journal.by_client)
+            if holder != self.holder or set(clients) - set(self.sessions) \
+                    or time.monotonic() - self.sessions_checked > SESSION_RECHECK_SECONDS:
+                self.sessions = claude_sessions.sessions_of(clients + ([holder] if holder else []))
+                self.sessions_checked = time.monotonic()
             self.holder, self.checkout = holder, checkout
-            view = {"version": self.version, "holder": self.holder, "checkout": self.checkout,
-                    "holds_lease": lease is not None, "session": self.session}
-            if self.version != known_version:
-                view["calls"] = self.journal.calls_of(self.holder) if self.holder else []
+            self.refresh_roster(status.get("daemon_pid"), clients)
+
+            shown = picked or holder
+            calls_key = f"{self.journal.stamp_of(shown)}|{shown or ''}"
+            view = {"holder": holder, "checkout": checkout, "holds_lease": lease is not None,
+                    "session": self.sessions.get(holder), "shown": shown, "calls_key": calls_key,
+                    "roster_version": self.roster_version}
+            if known_calls != calls_key:
+                view["calls"] = self.journal.calls_of(shown) if shown else []
+            if known_roster != self.roster_version:
+                view["roster"] = self.roster
             return view
+
+    # Bot: Newest first.
+    def refresh_roster(self, daemon_pid, clients):
+        roster = [self.roster_entry(client, daemon_pid) for client in reversed(clients)]
+        if roster != self.roster:
+            self.roster = roster
+            self.roster_version += 1
+
+    def roster_entry(self, client, daemon_pid):
+        known = self.journal.by_client[client]
+        return {"client": client, "first_time": known.first_time, "last_time": known.last_time,
+                "checkout": self.checkout if client == self.holder and self.checkout else known.checkout,
+                "calls": known.made, "activity": activity(known, daemon_pid), "session": self.sessions.get(client)}

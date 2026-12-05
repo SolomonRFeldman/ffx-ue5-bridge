@@ -169,13 +169,33 @@ export interface ClaudeSession {
   name: string | null;
 }
 
+// Bot: "waiting" while its newest call waits for the lease, "running" while another runs, null while idle.
+export type Activity = "running" | "waiting" | null;
+
+// Bot: An agent the journal saw lately. calls counts every call it made, not only those kept; session is null once it
+// has exited.
+export interface RosterEntry {
+  client: string;
+  first_time: string;
+  last_time: string;
+  checkout: string | null;
+  calls: number;
+  activity: Activity;
+  session: ClaudeSession | null;
+}
+
+// Bot: holder, checkout and session are the lease holder's (or the last one's); shown is whose calls these are. calls and
+// roster only come when they changed since the poll that named their calls_key / roster_version.
 export interface AgentView {
-  version: number;
   holder: string | null;
   checkout: string | null;
   holds_lease: boolean;
   session: ClaudeSession | null;
+  shown: string | null;
+  calls_key: string;
+  roster_version: number;
   calls?: Call[];
+  roster?: RosterEntry[];
 }
 
 export interface ViewerState {

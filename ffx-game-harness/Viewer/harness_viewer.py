@@ -1,5 +1,5 @@
 # Bot: Live view of the harness for the user: who holds it and what FFX and UE5 run, the room or battle FFX is in as the
-# daemon reports it, and the lease holder's harness calls from the daemon's call journal. Read-only. Serves on localhost, and with --tailscale on this machine's Tailscale address too:
+# daemon reports it, and any recent agent's harness calls from the daemon's call journal. Read-only. Serves on localhost, and with --tailscale on this machine's Tailscale address too:
 #   python ffx-game-harness/Viewer/harness_viewer.py [--tailscale] [--port N]
 # It builds the page in web/ with npm first. From the game folder it serves on the user's port, 8765; from a worktree on
 # a free port, so agents' viewers run beside the user's.
@@ -88,11 +88,11 @@ class ViewerState:
     def __init__(self, daemon, game, agent_log):
         self.daemon, self.game, self.agent_log = daemon, game, agent_log
 
-    def gather(self, known_mesh_key, known_calls_version):
+    def gather(self, known_mesh_key, picked_agent, known_calls_key, known_roster_version):
         status = self.daemon.current()
         return {**self.game.current(known_mesh_key),
                 "harness": status,
-                "agent": self.agent_log.view(status, known_calls_version)}
+                "agent": self.agent_log.view(status, picked_agent, known_calls_key, known_roster_version)}
 
 
 def handler_for(state, capture_dir):
@@ -111,9 +111,10 @@ def handler_for(state, capture_dir):
         def do_GET(self):
             url = urlparse(self.path)
             if url.path == "/state":
-                query = parse_qs(url.query)
+                query = {key: values[0] for key, values in parse_qs(url.query).items()}
                 try:
-                    gathered = state.gather(query.get("mesh", [""])[0], int(query.get("calls", ["-1"])[0]))
+                    gathered = state.gather(query.get("mesh", ""), query.get("agent") or None, query.get("calls", ""),
+                                            int(query.get("roster", "-1")))
                 except Exception as error:
                     return self.send(f"{type(error).__name__}: {error}".encode(), "text/plain", status=500)
                 return self.send(json.dumps(gathered).encode(), "application/json")
