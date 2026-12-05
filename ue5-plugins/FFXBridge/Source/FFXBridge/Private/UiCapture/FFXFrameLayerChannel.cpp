@@ -17,6 +17,7 @@ void FFXFrameLayerChannel::ReadRecord(uint32 Index, FFXFrameLayerList& Out) cons
     Out.FrameId = Channel.ReadUInt32(At + FFXFrameLayerOffsets::FrameId);
     Out.Count   = FMath::Min<int32>(Channel.ReadByte(At + FFXFrameLayerOffsets::Count), FFXFrameLayerList::Capacity);
     Out.SceneEntry = static_cast<int8>(Channel.ReadByte(At + FFXFrameLayerOffsets::SceneEntry));
+    Out.bSceneTransparentDrawn = Channel.ReadByte(At + FFXFrameLayerOffsets::SceneTransparent) != 0;
     Out.Session    = Channel.ReadUInt32(At + FFXFrameLayerOffsets::Session);
     Out.Size = FIntPoint(Channel.ReadUInt16(At + FFXFrameLayerOffsets::Width), Channel.ReadUInt16(At + FFXFrameLayerOffsets::Height));
     Out.ScreenGeneration = Channel.ReadUInt16(At + FFXFrameLayerOffsets::ScreenGeneration);

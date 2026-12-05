@@ -9,11 +9,21 @@ namespace FfxUe5;
 // Bot: Colour and depth for the mirrored vanilla layer, sized to whatever target FFX is drawing into: a frame's first
 // replay takes a pool entry, replays draw colour into it and depth into a private buffer, copied into the entry when the
 // frame ends. Depth is a plain R32_FLOAT copy, so UE5 never opens a depth-stencil texture. A frame with no replays takes
-// no entry.
+// no entry. Blended draws, which FFX makes after its opaque ones, and the transparent pass go into the colour as FFX
+// draws them, for where UE5 shows FFX's own surfaces, and into the entry's transparent textures, for where they lie over
+// UE5's: premultiplied colour with its coverage in alpha, and the nearest transparent surface's depth, which starts as
+// the opaque depth. Refraction water goes into the water textures instead of the transparent colour: its colour over
+// black and over white. The opaque depth goes to the entry as the first of them begins, as they go on testing against
+// and writing into it as FFX's own do. The layers' replays test and write a copy of it of their own, the same way, so
+// each draw's replay into the colour can hide its own far side from itself as FFX's does.
 internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 {
-    private const int Colour = 0;
-    private const int Depth  = 1;
+    private const int Colour            = 0;
+    private const int Depth             = 1;
+    private const int TransparentColour = 2;
+    private const int TransparentDepth  = 3;
+    private const int WaterOverBlack    = 4;
+    private const int WaterOverWhite    = 5;
 
     private const uint  ClearDepthOnly = 1;   // Bot: D3D11_CLEAR_DEPTH
     private const float FarDepth       = 1.0f;
@@ -24,6 +34,11 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     private ID3D11Device*           _device;
     private ID3D11Texture2D*        _depthTexture;
     private ID3D11DepthStencilView* _depthStencilView;
+    private ID3D11Texture2D*        _transparentDepthTexture;
+    private ID3D11DepthStencilView* _transparentDepthStencilView;
+    private ID3D11Texture2D*        _layerDepthTexture;
+    private ID3D11DepthStencilView* _layerDepthStencilView;
+    private bool _transparentBegun;
     private uint _width;
     private uint _height;
     private int  _entry = MirrorTexturePool.NoEntry;
@@ -34,12 +49,23 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         _logger = logger;
         _pool   = new MirrorTexturePool(logger, "scene mirror", MirrorFrame.MaxFramesInFlight,
             new MirrorPoolTexture("FFX_GPU_SceneMirrorColour_", DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM),
-            new MirrorPoolTexture("FFX_GPU_SceneMirrorDepth_",  DXGI_FORMAT.DXGI_FORMAT_R32_FLOAT));
+            new MirrorPoolTexture("FFX_GPU_SceneMirrorDepth_",  DXGI_FORMAT.DXGI_FORMAT_R32_FLOAT),
+            new MirrorPoolTexture("FFX_GPU_SceneMirrorTransparent_", DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM),
+            new MirrorPoolTexture("FFX_GPU_SceneMirrorTransparentDepth_", DXGI_FORMAT.DXGI_FORMAT_R32_FLOAT),
+            new MirrorPoolTexture("FFX_GPU_SceneMirrorWaterOverBlack_", DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM),
+            new MirrorPoolTexture("FFX_GPU_SceneMirrorWaterOverWhite_", DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM));
         MirrorFrame.AddLayer(this);
     }
 
     public ID3D11RenderTargetView* RenderTargetView => _pool.View(_entry, Colour);
+    public ID3D11Resource* ColourTexture => _pool.Texture(_entry, Colour);
+    public ID3D11RenderTargetView* WaterOverBlackRenderTargetView => _pool.View(_entry, WaterOverBlack);
+    public ID3D11RenderTargetView* WaterOverWhiteRenderTargetView => _pool.View(_entry, WaterOverWhite);
     public ID3D11DepthStencilView* DepthStencilView => _depthStencilView;
+    public ID3D11RenderTargetView* TransparentRenderTargetView => _pool.View(_entry, TransparentColour);
+    public ID3D11DepthStencilView* TransparentDepthStencilView => _transparentDepthStencilView;
+    public ID3D11DepthStencilView* LayerDepthStencilView => _layerDepthStencilView;
+    public bool TransparentBegun => _transparentBegun;
 
     // Bot: Sized to the frame's screen, so the depth buffer follows FFX's swap chain when it resizes.
     public bool EnsureCreated(ID3D11DeviceContext* deviceContext, uint width, uint height)
@@ -49,7 +75,13 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         if (_device == null && !TryTakeDevice(deviceContext)) return false;
 
         ReleaseDepth();
-        if (!EnsureDepthCreated(_device, width, height)) return false;
+        if (!TryCreateDepth(_device, width, height, out _depthTexture, out _depthStencilView)) return false;
+        if (!TryCreateDepth(_device, width, height, out _transparentDepthTexture, out _transparentDepthStencilView)
+            || !TryCreateDepth(_device, width, height, out _layerDepthTexture, out _layerDepthStencilView))
+        {
+            ReleaseDepth();
+            return false;
+        }
 
         _width  = width;
         _height = height;
@@ -76,8 +108,16 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     {
         GpuTexture.Release((nint)_depthStencilView);
         GpuTexture.Release((nint)_depthTexture);
-        _depthStencilView = null;
-        _depthTexture     = null;
+        GpuTexture.Release((nint)_transparentDepthStencilView);
+        GpuTexture.Release((nint)_transparentDepthTexture);
+        GpuTexture.Release((nint)_layerDepthStencilView);
+        GpuTexture.Release((nint)_layerDepthTexture);
+        _depthStencilView            = null;
+        _depthTexture                = null;
+        _transparentDepthStencilView = null;
+        _transparentDepthTexture     = null;
+        _layerDepthStencilView       = null;
+        _layerDepthTexture           = null;
     }
 
     // Bot: False when no entry is free. The first replay of a frame takes its entry and clears it to the game's own
@@ -98,42 +138,73 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 
         float* rgba = stackalloc float[4] { colour.R, colour.G, colour.B, colour.A };
         _pool.Clear(deviceContext, _entry, Colour, rgba);
+        float* uncovered = stackalloc float[4] { 0.0f, 0.0f, 0.0f, 0.0f };
+        _pool.Clear(deviceContext, _entry, TransparentColour, uncovered);
+        _pool.Clear(deviceContext, _entry, WaterOverBlack, uncovered);
+        _pool.Clear(deviceContext, _entry, WaterOverWhite, uncovered);
+        _transparentBegun = false;
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
             .fnptr!(deviceContext, _depthStencilView, ClearDepthOnly, FarDepth, 0);
         return true;
+    }
+
+    public void BeginTransparent(ID3D11DeviceContext* deviceContext)
+    {
+        if (_transparentBegun) return;
+        _transparentBegun = true;
+        MirrorFrame.MarkSceneTransparentDrawn();
+
+        CopyOpaqueDepth(deviceContext);
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
+            .fnptr!(deviceContext, (ID3D11Resource*)_transparentDepthTexture, (ID3D11Resource*)_depthTexture);
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
+            .fnptr!(deviceContext, (ID3D11Resource*)_layerDepthTexture, (ID3D11Resource*)_depthTexture);
     }
 
     public void Finish(ID3D11DeviceContext* deviceContext, uint frameId)
     {
         if (_entry != MirrorTexturePool.NoEntry)
         {
-            FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
-                .fnptr!(deviceContext, _pool.Texture(_entry, Depth), (ID3D11Resource*)_depthTexture);
+            if (_transparentBegun)
+            {
+                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
+                    .fnptr!(deviceContext, _pool.Texture(_entry, TransparentDepth), (ID3D11Resource*)_transparentDepthTexture);
+            }
+            else
+            {
+                CopyOpaqueDepth(deviceContext);
+            }
         }
         _entry = MirrorTexturePool.NoEntry;
     }
 
+    private void CopyOpaqueDepth(ID3D11DeviceContext* deviceContext) =>
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
+            .fnptr!(deviceContext, _pool.Texture(_entry, Depth), (ID3D11Resource*)_depthTexture);
+
     public void Abandon() => _entry = MirrorTexturePool.NoEntry;
 
-    private bool EnsureDepthCreated(ID3D11Device* device, uint width, uint height)
+    private bool TryCreateDepth(
+        ID3D11Device* device, uint width, uint height, out ID3D11Texture2D* texture, out ID3D11DepthStencilView* view)
     {
-        _depthTexture = GpuTexture.Create(
+        view    = null;
+        texture = GpuTexture.Create(
             _logger, device, "mirror depth", width, height, DXGI_FORMAT.DXGI_FORMAT_D32_FLOAT,
             D3D11_BIND_FLAG.D3D11_BIND_DEPTH_STENCIL, shared: false);
-        if (_depthTexture == null) return false;
+        if (texture == null) return false;
 
         ID3D11DepthStencilView* depthView = null;
         HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateDepthStencilView(device)
-            .fnptr!(device, (ID3D11Resource*)_depthTexture, null, &depthView);
+            .fnptr!(device, (ID3D11Resource*)texture, null, &depthView);
         if (hr != HRESULT.S_OK || depthView == null)
         {
             _logger.Warning($"[scene-mirror] CreateDepthStencilView failed: 0x{(uint)hr:X8}");
-            GpuTexture.Release((nint)_depthTexture);
-            _depthTexture = null;
+            GpuTexture.Release((nint)texture);
+            texture = null;
             return false;
         }
 
-        _depthStencilView = depthView;
+        view = depthView;
         return true;
     }
 }

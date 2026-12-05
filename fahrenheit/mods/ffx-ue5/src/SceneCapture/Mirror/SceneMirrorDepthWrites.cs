@@ -13,6 +13,7 @@ internal sealed unsafe class SceneMirrorDepthWrites
 {
     private readonly FhLogger _logger;
     private readonly Dictionary<nint, nint> _replayStateByGameState = new();
+    private readonly Dictionary<nint, nint> _testOnlyStateByGameState = new();
 
     public SceneMirrorDepthWrites(FhLogger logger) => _logger = logger;
 
@@ -22,21 +23,74 @@ internal sealed unsafe class SceneMirrorDepthWrites
         if (gameState == 0) return 0;
         if (_replayStateByGameState.TryGetValue(gameState, out nint cached)) return cached;
 
-        nint replayState = SceneEffectClassifier.DepthUseOf(gameState) == SceneEffectClassifier.EffectDepthUse.TestsOnly
-            ? CreateWritingVariant(deviceContext, gameState)
-            : gameState;
-        // Bot: Held so D3D can't recycle the address for a state of another desc while it keys the cache.
-        FfxD3D11Calls.ComAddRef(gameState).fnptr!(gameState);
+        nint replayState = gameState;
+        if (SceneEffectClassifier.DepthUseOf(gameState) == SceneEffectClassifier.EffectDepthUse.TestsOnly)
+        {
+            D3D11_DEPTH_STENCIL_DESC desc = DescOf(gameState);
+            desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ALL;
+            replayState = CreateVariant(deviceContext, desc, gameState);
+        }
+        Keep(gameState);
         _replayStateByGameState[gameState] = replayState;
         return replayState;
     }
 
-    private nint CreateWritingVariant(ID3D11DeviceContext* deviceContext, nint gameState)
+    // Bot: The game's state with depth writes off, for a replay of a draw that is replayed again after it: the later
+    // replay would fail the test against the depth this one wrote.
+    public nint TestOnlyStateFor(ID3D11DeviceContext* deviceContext, nint gameState)
+    {
+        if (_testOnlyStateByGameState.TryGetValue(gameState, out nint cached)) return cached;
+
+        D3D11_DEPTH_STENCIL_DESC desc = gameState != 0 ? DescOf(gameState) : DefaultDesc();
+        nint testOnlyState = gameState;
+        if (desc.DepthWriteMask != D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ZERO)
+        {
+            desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ZERO;
+            testOnlyState = CreateVariant(deviceContext, desc, gameState);
+        }
+        Keep(gameState);
+        _testOnlyStateByGameState[gameState] = testOnlyState;
+        return testOnlyState;
+    }
+
+    private static D3D11_DEPTH_STENCIL_DESC DescOf(nint state)
     {
         D3D11_DEPTH_STENCIL_DESC desc = default;
-        FfxD3D11Calls.D3D11_ID3D11DepthStencilState_GetDesc(gameState).fnptr!(gameState, &desc);
-        desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ALL;
+        FfxD3D11Calls.D3D11_ID3D11DepthStencilState_GetDesc(state).fnptr!(state, &desc);
+        return desc;
+    }
 
+    // Bot: What D3D uses while no depth-stencil state is set.
+    private static D3D11_DEPTH_STENCIL_DESC DefaultDesc()
+    {
+        var face = new D3D11_DEPTH_STENCILOP_DESC
+        {
+            StencilFailOp      = D3D11_STENCIL_OP.D3D11_STENCIL_OP_KEEP,
+            StencilDepthFailOp = D3D11_STENCIL_OP.D3D11_STENCIL_OP_KEEP,
+            StencilPassOp      = D3D11_STENCIL_OP.D3D11_STENCIL_OP_KEEP,
+            StencilFunc        = D3D11_COMPARISON_FUNC.D3D11_COMPARISON_ALWAYS,
+        };
+        return new D3D11_DEPTH_STENCIL_DESC
+        {
+            DepthEnable      = true,
+            DepthWriteMask   = D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ALL,
+            DepthFunc        = D3D11_COMPARISON_FUNC.D3D11_COMPARISON_LESS,
+            StencilEnable    = false,
+            StencilReadMask  = 0xFF,
+            StencilWriteMask = 0xFF,
+            FrontFace        = face,
+            BackFace         = face,
+        };
+    }
+
+    // Bot: Held so D3D can't recycle the address for a state of another desc while it keys the caches.
+    private static void Keep(nint gameState)
+    {
+        if (gameState != 0) FfxD3D11Calls.ComAddRef(gameState).fnptr!(gameState);
+    }
+
+    private nint CreateVariant(ID3D11DeviceContext* deviceContext, D3D11_DEPTH_STENCIL_DESC desc, nint gameState)
+    {
         ID3D11Device* device = null;
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_GetDevice(deviceContext).fnptr!(deviceContext, &device);
 
@@ -46,7 +100,7 @@ internal sealed unsafe class SceneMirrorDepthWrites
 
         if (hr == HRESULT.S_OK && variant != 0) return variant;
 
-        _logger.Warning($"[scene-mirror] could not make a depth-writing variant: 0x{(uint)hr:X8}");
+        _logger.Warning($"[scene-mirror] could not make a depth state variant: 0x{(uint)hr:X8}");
         return gameState;
     }
 }

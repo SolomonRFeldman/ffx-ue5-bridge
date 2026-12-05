@@ -10,12 +10,19 @@ namespace FfxUe5;
 // A variant of the game's blend state that keeps its colour blending and replaces only its alpha.
 // FFX writes alpha as ONE/ZERO, correct against its own opaque backbuffer where alpha is never read;
 // here alpha is the coverage UE5 composites with, so replacing it would erase what is beneath.
-internal sealed unsafe class UiLayerBlendStateCache
+internal sealed unsafe class CoverageBlendStateCache
 {
     private readonly FhLogger _logger;
+    private readonly bool _additiveKeepsCoverage;
     private readonly Dictionary<nint, nint> _cache = new();
 
-    public UiLayerBlendStateCache(FhLogger logger) => _logger = logger;
+    // Bot: With additiveKeepsCoverage, a draw that adds onto its target leaves the coverage as it was, so what lies
+    // beneath still shows through it in full.
+    public CoverageBlendStateCache(FhLogger logger, bool additiveKeepsCoverage = false)
+    {
+        _logger                = logger;
+        _additiveKeepsCoverage = additiveKeepsCoverage;
+    }
 
     public ID3D11BlendState* GetOrCreate(ID3D11Device* device, ID3D11BlendState* gameBlendState)
     {
@@ -38,12 +45,14 @@ internal sealed unsafe class UiLayerBlendStateCache
         return (ID3D11BlendState*)variant;
     }
 
-    private static void AccumulateCoverage(ref D3D11_BLEND_DESC desc)
+    private void AccumulateCoverage(ref D3D11_BLEND_DESC desc)
     {
         ref D3D11_RENDER_TARGET_BLEND_DESC rt0 = ref desc.RenderTarget.AsSpan()[0];
+        bool adds = _additiveKeepsCoverage && rt0.BlendEnable && rt0.DestBlend == D3D11_BLEND.D3D11_BLEND_ONE;
+
         rt0.BlendEnable    = true;
-        rt0.SrcBlendAlpha  = D3D11_BLEND.D3D11_BLEND_ONE;
-        rt0.DestBlendAlpha = D3D11_BLEND.D3D11_BLEND_INV_SRC_ALPHA;
+        rt0.SrcBlendAlpha  = adds ? D3D11_BLEND.D3D11_BLEND_ZERO : D3D11_BLEND.D3D11_BLEND_ONE;
+        rt0.DestBlendAlpha = adds ? D3D11_BLEND.D3D11_BLEND_ONE  : D3D11_BLEND.D3D11_BLEND_INV_SRC_ALPHA;
         rt0.BlendOpAlpha   = D3D11_BLEND_OP.D3D11_BLEND_OP_ADD;
     }
 

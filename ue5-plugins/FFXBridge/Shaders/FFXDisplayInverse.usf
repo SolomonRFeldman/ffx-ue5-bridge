@@ -1,0 +1,140 @@
+// Bot: Builds the display inverse: for each display colour on a grid, the colour UE5's tonemapper turns into it. The
+// forward map is the engine's own: BuildLUTCS fills the colour grading LUT the tonemapper samples with the engine's
+// CombineLUTsCommon, at the engine LUT's size and precision, and SolveCS samples it the way the tonemapper does, so the
+// inverse holds whatever the view's post process settings grade.
+
+#include "/Engine/Private/PostProcessCombineLUTs.usf"
+
+RWTexture3D<float4> RWEngineLUT;
+uint EngineLUTSize;
+float EngineLUTLevels;
+
+[numthreads(THREADGROUP_SIZE, THREADGROUP_SIZE, THREADGROUP_SIZE)]
+void BuildLUTCS(uint3 Node : SV_DispatchThreadID)
+{
+	if (any(Node >= EngineLUTSize)) return;
+
+	const float3 Texel = CombineLUTsCommon(float3(Node) / (EngineLUTSize - 1.0f)).rgb;
+	RWEngineLUT[Node] = float4(round(saturate(Texel) * EngineLUTLevels) / EngineLUTLevels, 0.0f);
+}
+
+Texture3D<float4> EngineLUT;
+RWTexture3D<float4> RWDisplayInverse;
+uint InverseSize;
+float LUTMax;
+
+// Bot: The tonemapper's ColorLookupTable for a LUT-encoded colour: the LUT trilinearly filtered, scaled back by LUTMax.
+float3 Shown(float3 Encoded)
+{
+	uint Size, UnusedHeight, UnusedDepth;
+	EngineLUT.GetDimensions(Size, UnusedHeight, UnusedDepth);
+
+	const float3 Position = saturate(Encoded) * (Size - 1.0f);
+	const int3 Low = min(int3(floor(Position)), int(Size) - 2);
+	const float3 Fraction = Position - Low;
+
+	float3 Colour = 0;
+	UNROLL for (int Corner = 0; Corner < 8; ++Corner)
+	{
+		const int3 Offset = int3(Corner & 1, (Corner >> 1) & 1, (Corner >> 2) & 1);
+		const float3 Weight = lerp(1.0f - Fraction, Fraction, float3(Offset));
+		Colour += Weight.x * Weight.y * Weight.z * EngineLUT.Load(int4(Low + Offset, 0)).rgb;
+	}
+	return Colour * LUTMax;
+}
+
+float SquaredError(float3 Residual)
+{
+	return dot(Residual, Residual);
+}
+
+float3x3 InverseOf(float3x3 M)
+{
+	const float3 C0 = cross(M[1], M[2]);
+	const float3 C1 = cross(M[2], M[0]);
+	const float3 C2 = cross(M[0], M[1]);
+	const float Determinant = dot(M[0], C0);
+	return transpose(float3x3(C0, C1, C2)) / Determinant;
+}
+
+// Bot: Where grey of this encoded value lands on each channel, inverted by bisection.
+float3 GreyStart(float3 Target)
+{
+	float3 Low = 0.0f;
+	float3 High = 1.0f;
+	for (int Step = 0; Step < 16; ++Step)
+	{
+		const float3 Middle = 0.5f * (Low + High);
+		const float3 Grey = float3(Shown(Middle.rrr).r, Shown(Middle.ggg).g, Shown(Middle.bbb).b);
+		Low = select(Grey < Target, Middle, Low);
+		High = select(Grey < Target, High, Middle);
+	}
+	return 0.5f * (Low + High);
+}
+
+// Bot: Starts the solve from the grey curve of the target at a few intensities: the tone curve desaturates bright
+// light, so a saturated target is usually reached from a dimmer start than its own grey.
+float3 BestStart(float3 Target)
+{
+	float3 Best = 0.0f;
+	float BestError = SquaredError(Shown(Best) - Target);
+	UNROLL for (int Start = 0; Start < 4; ++Start)
+	{
+		const float3 Encoded = GreyStart(Target * (1.0f - 0.2f * Start));
+		const float Error = SquaredError(Shown(Encoded) - Target);
+		if (Error < BestError)
+		{
+			Best = Encoded;
+			BestError = Error;
+		}
+	}
+	return Best;
+}
+
+// Bot: Levenberg-Marquardt on the encoded colour, kept inside the LUT's domain, so targets outside what the tonemapper
+// can show settle on the nearest colour it can.
+[numthreads(THREADGROUP_SIZE, THREADGROUP_SIZE, THREADGROUP_SIZE)]
+void SolveCS(uint3 Texel : SV_DispatchThreadID)
+{
+	if (any(Texel >= InverseSize)) return;
+
+	const float3 Target = float3(Texel) / (InverseSize - 1.0f);
+	const float Delta = 1e-3f;
+
+	float3 Encoded = BestStart(Target);
+	float3 Residual = Shown(Encoded) - Target;
+	float Damping = 1e-3f;
+
+	for (int Iteration = 0; Iteration < 64 && SquaredError(Residual) > 1e-12f; ++Iteration)
+	{
+		float3x3 Jacobian;
+		UNROLL for (int Channel = 0; Channel < 3; ++Channel)
+		{
+			float3 Nudge = 0;
+			Nudge[Channel] = Encoded[Channel] + Delta > 1.0f ? -Delta : Delta;
+			Jacobian[Channel] = (Shown(Encoded + Nudge) - Shown(Encoded)) / Nudge[Channel];
+		}
+		// Bot: Rows above are d(display)/d(channel); the solve wants them as columns.
+		Jacobian = transpose(Jacobian);
+
+		const float3x3 Normal = mul(transpose(Jacobian), Jacobian);
+		const float3 Gradient = mul(transpose(Jacobian), Residual);
+		const float Scale = max((Normal[0][0] + Normal[1][1] + Normal[2][2]) / 3.0f, 1e-6f);
+		const float3x3 Damped = Normal + Damping * Scale * float3x3(1, 0, 0, 0, 1, 0, 0, 0, 1);
+		const float3 Candidate = saturate(Encoded - mul(InverseOf(Damped), Gradient));
+		const float3 CandidateResidual = Shown(Candidate) - Target;
+
+		if (SquaredError(CandidateResidual) < SquaredError(Residual))
+		{
+			Encoded = Candidate;
+			Residual = CandidateResidual;
+			Damping = max(Damping * 0.3f, 1e-7f);
+		}
+		else
+		{
+			Damping *= 10.0f;
+		}
+	}
+
+	RWDisplayInverse[Texel] = float4(Encoded, sqrt(SquaredError(Residual)));
+}

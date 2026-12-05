@@ -19,7 +19,7 @@ internal sealed unsafe class UiMirrorRenderer
     private readonly FhLogger _logger;
     private readonly FrameLayerTrack _layers;
     private readonly UiMirrorRenderTarget _targets;
-    private readonly UiLayerBlendStateCache _blendStates;
+    private readonly CoverageBlendStateCache _blendStates;
 
     private bool _isDrawing;
     private ulong _errorCount;
@@ -29,7 +29,7 @@ internal sealed unsafe class UiMirrorRenderer
         _logger      = logger;
         _layers      = layers;
         _targets     = targets;
-        _blendStates = new UiLayerBlendStateCache(logger);
+        _blendStates = new CoverageBlendStateCache(logger);
     }
 
     public void OnDrawIndexed(DrawIndexedEventArgs e) =>

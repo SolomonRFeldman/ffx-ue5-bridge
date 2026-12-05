@@ -34,7 +34,7 @@ namespace FFXFrameLayerOffsets
 {
     constexpr int32 WriteCount   = 0;
     constexpr int32 Records      = 16;
-    constexpr int32 RecordStride = 1552;
+    constexpr int32 RecordStride = 1556;
     constexpr int32 FrameId      = 0;
     constexpr int32 Count        = 4;
     constexpr int32 SceneEntry   = 5;
@@ -42,6 +42,7 @@ namespace FFXFrameLayerOffsets
     constexpr int32 Session      = 8;
     constexpr int32 Width        = 12;
     constexpr int32 Height       = 14;
-    constexpr int32 Layers       = 16;
+    constexpr int32 SceneTransparent = 16;
+    constexpr int32 Layers       = 20;
     constexpr int32 LayerStride  = 48;
 }

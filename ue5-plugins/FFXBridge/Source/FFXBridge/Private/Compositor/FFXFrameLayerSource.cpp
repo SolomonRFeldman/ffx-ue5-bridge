@@ -56,6 +56,10 @@ void FFXFrameLayerSource::Close()
     LayerTextures.Empty();
     SceneColours.Empty();
     SceneDepths.Empty();
+    SceneTransparents.Empty();
+    SceneTransparentDepths.Empty();
+    SceneWaterOverBlacks.Empty();
+    SceneWaterOverWhites.Empty();
     bHaveShown = false;
     Session = 0;
 }
@@ -68,7 +72,18 @@ const FFXFrameLayerList* FFXFrameLayerSource::GetShown() const
 FFXShownScene FFXFrameLayerSource::GetShownScene()
 {
     if (!bHaveShown) return FFXShownScene();
-    return { SceneColours.Find(Shown, Shown.SceneEntry), SceneDepths.Find(Shown, Shown.SceneEntry) };
+
+    FFXShownScene Scene;
+    Scene.Colour = SceneColours.Find(Shown, Shown.SceneEntry);
+    Scene.Depth  = SceneDepths.Find(Shown, Shown.SceneEntry);
+    if (Shown.bSceneTransparentDrawn)
+    {
+        Scene.TransparentColour = SceneTransparents.Find(Shown, Shown.SceneEntry);
+        Scene.TransparentDepth  = SceneTransparentDepths.Find(Shown, Shown.SceneEntry);
+        Scene.WaterOverBlack    = SceneWaterOverBlacks.Find(Shown, Shown.SceneEntry);
+        Scene.WaterOverWhite    = SceneWaterOverWhites.Find(Shown, Shown.SceneEntry);
+    }
+    return Scene;
 }
 
 EFFXFrameTake FFXFrameLayerSource::TryTake(uint32 FrameId)

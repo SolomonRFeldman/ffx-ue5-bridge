@@ -9,6 +9,7 @@
 #include "RHIStaticStates.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
+#include "RenderUtils.h"
 #include "SceneTexturesConfig.h"
 #include "SceneView.h"
 #include "ScreenPass.h"
@@ -19,12 +20,15 @@ FFXExposureMask::FFXExposureMask(const FAutoRegister& AutoRegister)
 }
 
 void FFXExposureMask::SetMirror(
-    UFFXMirrorTexture* InDepthTexture, FVector2f InDepthMapping, float InDistanceScale)
+    UFFXMirrorTexture* InDepthTexture, UFFXMirrorTexture* InSurfaceDepthTexture, FVector2f InDepthMapping,
+    float InDistanceScale)
 {
     FTextureRHIRef DepthRHI = InDepthTexture ? InDepthTexture->GetExternalTextureRHI() : FTextureRHIRef();
+    FTextureRHIRef SurfaceRHI = InSurfaceDepthTexture ? InSurfaceDepthTexture->GetExternalTextureRHI() : FTextureRHIRef();
 
     FScopeLock ScopeLock(&Lock);
-    MirrorDepthRHI = MoveTemp(DepthRHI);
+    MirrorDepthRHI  = MoveTemp(DepthRHI);
+    SurfaceDepthRHI = MoveTemp(SurfaceRHI);
     DepthMapping   = InDepthMapping;
     DistanceScale  = InDistanceScale;
 }
@@ -33,6 +37,7 @@ void FFXExposureMask::ClearMirror()
 {
     FScopeLock ScopeLock(&Lock);
     MirrorDepthRHI.SafeRelease();
+    SurfaceDepthRHI.SafeRelease();
 }
 
 bool FFXExposureMask::EnsureMaskTarget(FIntPoint Size)
@@ -131,12 +136,14 @@ FScreenPassTexture FFXExposureMask::WriteMask_RenderThread(
     FRDGBuilder& GraphBuilder, const FSceneView& InView, const FPostProcessMaterialInputs& Inputs)
 {
     FTextureRHIRef DepthRHI;
+    FTextureRHIRef SurfaceRHI;
     FTextureRHIRef TargetRHI;
     FVector2f      Mapping;
     float          Scale = 0.0f;
     {
         FScopeLock ScopeLock(&Lock);
-        DepthRHI  = MirrorDepthRHI;
+        DepthRHI   = MirrorDepthRHI;
+        SurfaceRHI = SurfaceDepthRHI;
         TargetRHI = MaskTargetRHI;
         Mapping   = DepthMapping;
         Scale     = DistanceScale;
@@ -166,6 +173,9 @@ FScreenPassTexture FFXExposureMask::WriteMask_RenderThread(
     Parameters->FFXDepthMappingB  = Mapping.Y;
     Parameters->FFXDistanceScale  = Scale;
     Parameters->FFXMirrorDepth    = DepthRHI;
+
+    // Bot: White is the far depth: no transparent surface anywhere.
+    Parameters->FFXSurfaceDepth   = SurfaceRHI.IsValid() ? SurfaceRHI : GWhiteTexture->TextureRHI;
     Parameters->FFXSceneDepth     = SceneDepth;
     Parameters->View              = InView.ViewUniformBuffer;
 

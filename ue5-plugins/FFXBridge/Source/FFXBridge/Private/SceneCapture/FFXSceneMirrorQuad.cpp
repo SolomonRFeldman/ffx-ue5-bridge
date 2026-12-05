@@ -1,16 +1,16 @@
 #include "SceneCapture/FFXSceneMirrorQuad.h"
 
-#include "Camera/PlayerCameraManager.h"
-#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Engine/StaticMesh.h"
 #include "FFXBridgeComponent.h"
 #include "FFXMirrorTexture.h"
-#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SceneCapture/FFXCameraLockedQuad.h"
+#include "SceneCapture/FFXDisplayInverse.h"
 #include "SceneCapture/FFXExposureMask.h"
+#include "SceneCapture/FFXSceneTransparentQuad.h"
 #include "SceneViewExtension.h"
 #include "StaticMeshSceneProxy.h"
 #include "SceneCapture/FFXWorldTransform.h"
@@ -19,15 +19,8 @@
 
 namespace
 {
-    const TCHAR* MirrorMaterialPath   = TEXT("/Game/Materials/M_FFXSceneMirror.M_FFXSceneMirror");
+    const TCHAR* MirrorMaterialPath   = TEXT("/Game/Materials/M_FFXSceneOpaque.M_FFXSceneOpaque");
     const TCHAR* QuadMeshPath         = TEXT("/Engine/BasicShapes/Plane.Plane");
-
-    // Bot: The engine plane is 100x100 units, so a unit of scale is 100cm of quad.
-    constexpr float PlaneMeshExtent = 100.0f;
-
-    constexpr float FrustumSlack = 2.0f;
-
-    constexpr float UnboundedExtent = 1.0e7f;
 
     // Removes the quad from velocity calculations for things like AA.
     class FFFXSceneMirrorQuadProxy final : public FStaticMeshSceneProxy
@@ -74,8 +67,7 @@ UFFXSceneMirrorQuad::UFFXSceneMirrorQuad()
 
 FBoxSphereBounds UFFXSceneMirrorQuad::CalcBounds(const FTransform& LocalToWorld) const
 {
-    const FVector Origin = LocalToWorld.GetLocation();
-    return FBoxSphereBounds(Origin, FVector(UnboundedExtent), UnboundedExtent);
+    return FFXCameraLockedQuad::UnboundedBounds(LocalToWorld);
 }
 
 FPrimitiveSceneProxy* UFFXSceneMirrorQuad::CreateStaticMeshSceneProxy(
@@ -98,7 +90,8 @@ bool UFFXSceneMirrorQuad::EnsureMaterial()
         {
             bWarnedMaterialMissing = true;
             UE_LOG(LogTemp, Warning,
-                TEXT("FFXBridge: [mirror-quad] '%s' could not be loaded; the layer will not draw."),
+                TEXT("FFXBridge: [mirror-quad] '%s' could not be loaded; the layer will not draw. Generate it with "
+                     "ue5-tools/generate_scene_opaque_material.py."),
                 MirrorMaterialPath);
         }
         return false;
@@ -117,26 +110,10 @@ FFXExposureMask* UFFXSceneMirrorQuad::ResolveExposureMask() const
     return Subsystem ? Subsystem->GetExposureMask().Get() : nullptr;
 }
 
-void UFFXSceneMirrorQuad::FaceCamera()
+void UFFXSceneMirrorQuad::Hide()
 {
-    APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(this, 0);
-    if (!CameraManager) return;
-
-    const FVector  CameraLocation = CameraManager->GetCameraLocation();
-    const FRotator CameraRotation = CameraManager->GetCameraRotation();
-    const float    HorizontalFov  = CameraManager->GetFOVAngle();
-
-    const float Distance   = GNearClippingPlane * 1.05f;
-    const float HalfExtent = Distance * FMath::Tan(FMath::DegreesToRadians(HorizontalFov * 0.5f)) * FrustumSlack;
-
-    const FVector Forward = CameraRotation.Vector();
-
-    SetWorldLocationAndRotation(
-        CameraLocation + Forward * Distance,
-        FRotationMatrix::MakeFromZ(-Forward).Rotator());
-
-    const float Scale = (HalfExtent * 2.0f) / PlaneMeshExtent;
-    SetWorldScale3D(FVector(Scale, Scale, 1.0f));
+    if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();
+    SetVisibility(false);
 }
 
 void UFFXSceneMirrorQuad::TickComponent(
@@ -144,14 +121,17 @@ void UFFXSceneMirrorQuad::TickComponent(
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-    if (!EnsureMaterial()) return;
+    if (!EnsureMaterial())
+    {
+        Hide();
+        return;
+    }
 
     UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
     const FFXShownScene Scene = BridgeComponent ? BridgeComponent->GetShownScene() : FFXShownScene();
     if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !Scene.IsValid())
     {
-        if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();
-        SetVisibility(false);
+        Hide();
         return;
     }
 
@@ -159,8 +139,15 @@ void UFFXSceneMirrorQuad::TickComponent(
     const FVector2f DepthMapping = Camera.GetDepthMapping();
     if (DepthMapping.X == 0.0f && DepthMapping.Y == 0.0f)
     {
-        if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();
-        SetVisibility(false);
+        Hide();
+        return;
+    }
+
+    UFFXSceneMirrorSubsystem* Subsystem = GetWorld()->GetSubsystem<UFFXSceneMirrorSubsystem>();
+    FFXDisplayInverse* DisplayInverse = Subsystem ? Subsystem->GetDisplayInverse().Get() : nullptr;
+    if (!DisplayInverse || !DisplayInverse->ApplyTo(*MirrorMaterial))
+    {
+        Hide();
         return;
     }
 
@@ -178,11 +165,11 @@ void UFFXSceneMirrorQuad::TickComponent(
 
     if (FFXExposureMask* Mask = ResolveExposureMask())
     {
-        Mask->SetMirror(Scene.Depth, DepthMapping, DistanceScale);
+        Mask->SetMirror(Scene.Depth, Scene.TransparentDepth, DepthMapping, DistanceScale);
     }
 
     SetVisibility(true);
-    FaceCamera();
+    FFXCameraLockedQuad::FaceCamera(*this);
 }
 
 void UFFXSceneMirrorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
@@ -205,15 +192,25 @@ void UFFXSceneMirrorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     QuadActor->SetRootComponent(Quad);
     Quad->RegisterComponent();
 
+    UFFXSceneTransparentQuad* TransparentQuad = NewObject<UFFXSceneTransparentQuad>(QuadActor);
+    TransparentQuad->SetupAttachment(Quad);
+    TransparentQuad->RegisterComponent();
+
     if (!ExposureMask.IsValid())
     {
         ExposureMask = FSceneViewExtensions::NewExtension<FFXExposureMask>();
+    }
+
+    if (!DisplayInverse.IsValid())
+    {
+        DisplayInverse = FSceneViewExtensions::NewExtension<FFXDisplayInverse>(&InWorld);
     }
 }
 
 void UFFXSceneMirrorSubsystem::Deinitialize()
 {
     ExposureMask.Reset();
+    DisplayInverse.Reset();
 
     Super::Deinitialize();
 }

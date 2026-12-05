@@ -4,6 +4,7 @@
 #include "/Engine/Private/Common.ush"
 
 Texture2D    FFXMirrorDepth;
+Texture2D    FFXSurfaceDepth;
 SamplerState FFXMirrorDepthSampler;
 Texture2D    FFXSceneDepth;
 float2       FFXMaskInvSize;
@@ -11,26 +12,36 @@ float        FFXDepthMappingA;
 float        FFXDepthMappingB;
 float        FFXDistanceScale;
 
-static const float FFXPlateDepthTolerance = 0.01f;
+static const float FFXPlateDepthTolerance   = 0.01f;
+static const float FFXSurfaceDepthTolerance = 0.001f;
+
+float FFXDistance(float Depth)
+{
+    return max(FFXDepthMappingA / (FFXDepthMappingB - Depth), 0.0f) * FFXDistanceScale;
+}
 
 void MainPS(float4 SvPosition : SV_POSITION, out float OutWeight : SV_Target0)
 {
     const float2 Uv    = SvPosition.xy * FFXMaskInvSize;
     const float  Depth = FFXMirrorDepth.SampleLevel(FFXMirrorDepthSampler, Uv, 0).r;
 
-    // Bot: M_FFXSceneMirror's FFXMirrorCoverage test.
+    const int2  SceneTexel    = int2(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy);
+    const float SceneDistance = ConvertFromDeviceZ(FFXSceneDepth.Load(int3(SceneTexel, 0)).r);
+
+    // Bot: M_FFXSceneMirror's FFXMirrorCoverage test. Where it shows nothing, M_FFXSceneTransparent shows FFX's own
+    // colour wherever a transparent surface lies over nothing FFX drew and in front of UE5's surfaces.
     if (Depth >= 0.999999f)
     {
-        OutWeight = 1.0f;
+        const float SurfaceDepth = FFXSurfaceDepth.SampleLevel(FFXMirrorDepthSampler, Uv, 0).r;
+        const bool bSurfaceIsVisible = SurfaceDepth < 0.999999f
+            && SceneDistance >= FFXDistance(SurfaceDepth) * (1.0f - FFXSurfaceDepthTolerance);
+
+        OutWeight = bSurfaceIsVisible ? 0.0f : 1.0f;
         return;
     }
 
     // Bot: The view-axis depth M_FFXSceneMirror gives the plate through Pixel Depth Offset.
-    const float PlateDistance =
-        max(FFXDepthMappingA / (FFXDepthMappingB - Depth), 0.0f) * FFXDistanceScale;
-
-    const int2  SceneTexel    = int2(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy);
-    const float SceneDistance = ConvertFromDeviceZ(FFXSceneDepth.Load(int3(SceneTexel, 0)).r);
+    const float PlateDistance = FFXDistance(Depth);
 
     // Bot: Only the plate itself is dropped - anything UE5 drew in front of it still sets exposure.
     const bool bPlateIsVisible =

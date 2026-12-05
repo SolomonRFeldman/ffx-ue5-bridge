@@ -9,11 +9,16 @@
 
 class UFFXMirrorTexture;
 
-// Bot: The mirrored scene of the FFX frame UE5 shows; both null when that frame mirrored no scene draws.
+// Bot: The mirrored scene of the FFX frame UE5 shows, opaque, transparent and its refraction water; all null when that
+// frame mirrored no scene draws.
 struct FFXShownScene
 {
     UFFXMirrorTexture* Colour = nullptr;
     UFFXMirrorTexture* Depth = nullptr;
+    UFFXMirrorTexture* TransparentColour = nullptr;
+    UFFXMirrorTexture* TransparentDepth = nullptr;
+    UFFXMirrorTexture* WaterOverBlack = nullptr;
+    UFFXMirrorTexture* WaterOverWhite = nullptr;
 
     bool IsValid() const { return Colour && Depth; }
 };
@@ -56,6 +61,10 @@ private:
     FFXMirrorTexturePool LayerTextures { TEXT("FFX_UE5_FrameLayer_") };
     FFXMirrorTexturePool SceneColours { TEXT("FFX_GPU_SceneMirrorColour_") };
     FFXMirrorTexturePool SceneDepths { TEXT("FFX_GPU_SceneMirrorDepth_") };
+    FFXMirrorTexturePool SceneTransparents { TEXT("FFX_GPU_SceneMirrorTransparent_") };
+    FFXMirrorTexturePool SceneTransparentDepths { TEXT("FFX_GPU_SceneMirrorTransparentDepth_") };
+    FFXMirrorTexturePool SceneWaterOverBlacks { TEXT("FFX_GPU_SceneMirrorWaterOverBlack_") };
+    FFXMirrorTexturePool SceneWaterOverWhites { TEXT("FFX_GPU_SceneMirrorWaterOverWhite_") };
 
     FFXFrameLayerChannel LayerChannel;
 

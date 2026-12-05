@@ -17,7 +17,10 @@ class FFXBRIDGE_API FFXExposureMask : public FSceneViewExtensionBase
 public:
     FFXExposureMask(const FAutoRegister& AutoRegister);
 
-    void SetMirror(UFFXMirrorTexture* InDepthTexture, FVector2f InDepthMapping, float InDistanceScale);
+    // Bot: InSurfaceDepthTexture is the transparent layer's depth, null when the frame drew no transparent layer.
+    void SetMirror(
+        UFFXMirrorTexture* InDepthTexture, UFFXMirrorTexture* InSurfaceDepthTexture, FVector2f InDepthMapping,
+        float InDistanceScale);
     void ClearMirror();
 
     // Bot: ~ FSceneViewExtensionBase
@@ -45,6 +48,7 @@ private:
     // Bot: Written on the game thread, read by the pass a stage later.
     FCriticalSection Lock;
     FTextureRHIRef   MirrorDepthRHI;
+    FTextureRHIRef   SurfaceDepthRHI;
     FTextureRHIRef   MaskTargetRHI;
     FVector2f        DepthMapping   = FVector2f::ZeroVector;
     float            DistanceScale  = 0.0f;

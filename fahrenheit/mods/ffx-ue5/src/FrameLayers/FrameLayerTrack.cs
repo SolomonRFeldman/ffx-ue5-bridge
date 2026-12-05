@@ -62,8 +62,8 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
 
     public void Finish(ID3D11DeviceContext* deviceContext, uint frameId)
     {
-        _channel.Publish(frameId, MirrorFrame.SceneEntry, MirrorFrame.ScreenWidth, MirrorFrame.ScreenHeight,
-            MirrorFrame.ScreenGeneration, _layers);
+        _channel.Publish(frameId, MirrorFrame.SceneEntry, MirrorFrame.SceneTransparentDrawn, MirrorFrame.ScreenWidth,
+            MirrorFrame.ScreenHeight, MirrorFrame.ScreenGeneration, _layers);
         Reset();
     }
 

@@ -255,7 +255,7 @@ internal sealed unsafe class SceneDrawCapture
             {
                 _mirror.Replay(
                     deviceContext, _pipeline.RenderTargetView, _pipeline.DepthStencilState, _pipeline.StencilRef,
-                    drawsOwnSurface: main != FfxMainShader.Chry0shadow,
+                    drawsOwnSurface: main != FfxMainShader.Chry0shadow, refracts: _mainResolver.Refracts(pixelShader),
                     indexCount, startIndexLocation, baseVertexLocation);
             }
             else

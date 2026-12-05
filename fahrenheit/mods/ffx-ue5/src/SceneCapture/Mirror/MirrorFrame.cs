@@ -37,6 +37,9 @@ internal static unsafe class MirrorFrame
     // Bot: The scene mirror's pool entry this frame, or MirrorTexturePool.NoEntry while it drew nothing.
     public static int SceneEntry { get; private set; } = MirrorTexturePool.NoEntry;
 
+    // Bot: Whether a blended or refraction draw went into the scene entry's transparent textures this frame.
+    public static bool SceneTransparentDrawn { get; private set; }
+
     public static void AddLayer(IMirrorFrameLayer layer) => _layers.Add(layer);
 
     public static void UseScreen(GameScreen screen) => _screen = screen;
@@ -73,6 +76,8 @@ internal static unsafe class MirrorFrame
 
     public static void UseSceneEntry(int entry) => SceneEntry = entry;
 
+    public static void MarkSceneTransparentDrawn() => SceneTransparentDrawn = true;
+
     // Bot: A layer couldn't get a texture, so the frame would reach UE5 without it.
     public static void MarkIncomplete() => _incomplete = true;
 
@@ -108,5 +113,6 @@ internal static unsafe class MirrorFrame
         _open       = false;
         _incomplete = false;
         SceneEntry  = MirrorTexturePool.NoEntry;
+        SceneTransparentDrawn = false;
     }
 }
