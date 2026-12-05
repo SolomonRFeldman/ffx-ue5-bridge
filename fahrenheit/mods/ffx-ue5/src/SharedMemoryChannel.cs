@@ -33,6 +33,8 @@ internal sealed class SharedMemoryChannel
 
     public ushort ReadUInt16(int offset) => _accessor?.ReadUInt16(offset) ?? 0;
 
+    public float ReadSingle(int offset) => _accessor?.ReadSingle(offset) ?? 0;
+
     public int ReadBytes(int offset, byte[] destination, int count)
         => _accessor?.ReadArray(offset, destination, 0, count) ?? 0;
 

@@ -3,11 +3,8 @@
 #include "CoreMinimal.h"
 #include "FFXSharedMemoryChannel.h"
 
-// Digital buttons FFX's input layer (fahrenheit/mods/ffx-ue5/src/Input/FfxInput.cs) knows how to
-// press. Named for the original PS2-era DualShock layout (Select/Start), matching FfxButton on
-// the mod side. Bit order in FFXInputState::ButtonMask must match FfxInputSyncModule's
-// _buttonOrder table on the mod side - both sides just walk this list positionally, there's no
-// separate wire-format enum to keep in sync.
+// Bot: FFX's pad buttons, in the order of its Phyre pad semantics (0x0B Square .. 0x1A DPadLeft): bit i of
+// FFXInputState::PadButtons is semantic 0x0B + i. The mod's FfxButton enum names the same semantics.
 enum class EFFXInputButton : uint8
 {
     Square = 0,
@@ -28,25 +25,45 @@ enum class EFFXInputButton : uint8
     DPadLeft,
 };
 
-// One frame of controller state to forward to FFX. Digital buttons only - no stick axes.
+// Bot: FFX's stick axes, in the order its stick read takes them. Each is -1..1; -1 Y is up.
+enum class EFFXStickAxis : uint8
+{
+    LeftX = 0,
+    LeftY,
+    RightX,
+    RightY,
+    Count,
+};
+
+// Bot: One frame of the player's devices as FFX sees them: its pad and its keyboard. FFX's own bindings turn them into
+// game buttons.
 struct FFXInputState
 {
-    uint32 ButtonMask = 0;
+    static constexpr int32 KeyboardWords = 4;
 
-    void SetButton(EFFXInputButton Button, bool bPressed)
+    uint32 PadButtons = 0;
+    float Sticks[static_cast<int32>(EFFXStickAxis::Count)] = {};
+    // Bot: Bit i is FFX keyboard code FFXKeyboardCodes::First + i.
+    uint32 KeyboardKeys[KeyboardWords] = {};
+
+    void PressButton(EFFXInputButton Button)
     {
-        const uint32 Bit = 1u << static_cast<uint8>(Button);
-        if (bPressed)
-            ButtonMask |= Bit;
-        else
-            ButtonMask &= ~Bit;
+        PadButtons |= 1u << static_cast<uint8>(Button);
+    }
+
+    void SetStick(EFFXStickAxis Axis, float Value)
+    {
+        Sticks[static_cast<int32>(Axis)] = Value;
+    }
+
+    void PressKey(int32 KeyIndex)
+    {
+        KeyboardKeys[KeyIndex / 32] |= 1u << (KeyIndex % 32);
     }
 };
 
-// Writes FFXInputState into a named shared memory section that the FFX mod's
-// FfxInputSyncModule reads every native frame and applies as an FFX pad source. This is the reverse
-// direction of the geometry stream: UE5 is the writer here, FFX is the
-// reader.
+// Bot: Writes FFXInputState into a named shared memory section that the FFX mod's Ue5InputDevicesModule answers FFX's
+// device reads from: UE5 writes, FFX reads.
 class FFXSharedInputWriter
 {
 public:
@@ -64,6 +81,8 @@ constexpr int32 FFX_INPUT_MEMORY_SIZE = 64;
 
 namespace FFXInputOffsets
 {
-    constexpr int32 Frame      = 0;
-    constexpr int32 ButtonMask = 4;
+    constexpr int32 Frame        = 0;
+    constexpr int32 PadButtons   = 4;
+    constexpr int32 Sticks       = 8;
+    constexpr int32 KeyboardKeys = 24;
 }

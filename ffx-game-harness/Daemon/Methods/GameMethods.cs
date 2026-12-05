@@ -15,7 +15,7 @@ internal sealed class GameMethods(FfxCommands ffx, StateSetup state, RoomStateRe
             [], async c => await ffx.CurrentAsync(c.Ct)) { ReadOnly = true },
 
         new("hold", MethodAccess.Drive,
-            $"Hold buttons and sticks for a number of game ticks (30 per second), then release; returns when done. Buttons: {ButtonNames}. Sticks are -1 to 1, 0 centred, -1 Y = pushed up. Overrides the real controller and UE5's input while held. Returns moved: how far the player walked on the ground. Prefer walk_to for getting somewhere. Needs the lease.",
+            $"Hold buttons and sticks for a number of game ticks (30 per second), then release; returns when done. Buttons: {ButtonNames}. Sticks are -1 to 1, 0 centred, -1 Y = pushed up. Overrides UE5's input while held. Returns moved: how far the player walked on the ground. Prefer walk_to for getting somewhere. Needs the lease.",
             [Param.Required("ticks", ParamType.Integer),
              Param.Optional("buttons", ParamType.StringList),
              Param.Defaulted("left_x", ParamType.Number, 0),
@@ -42,7 +42,7 @@ internal sealed class GameMethods(FfxCommands ffx, StateSetup state, RoomStateRe
             async c => await ffx.PressAsync(c.Str("button"), c.Count("ticks"), c.Ct)),
 
         new("release_input", MethodAccess.Drive,
-            "Cancel any scripted input; the real controller and UE5 take over again. Needs the lease.",
+            "Cancel any scripted input; UE5's input takes over again. Needs the lease.",
             [], async c => await ffx.ReleaseInputAsync(c.Ct)),
 
         new("warp", MethodAccess.Drive,

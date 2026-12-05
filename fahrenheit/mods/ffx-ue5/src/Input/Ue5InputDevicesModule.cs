@@ -1,0 +1,58 @@
+using System.IO;
+using System.Runtime.InteropServices;
+
+using Fahrenheit;
+using Fahrenheit.Events;
+
+namespace FfxUe5;
+
+/// <summary>
+///     Bot: Makes UE5 FFX's only pad and keyboard: FFX's device reads answer from <see cref="Ue5InputChannel"/>, never
+///     from its own devices, so its bindings, rebinding and menus all run on what the player pressed in UE5.
+/// </summary>
+[FhLoad(FhGameId.FFX)]
+public sealed class Ue5InputDevicesModule : FhModule
+{
+    // Bot: FUN_00629d50 and FUN_00629ca0, thiscall on the input system (FUN_00623b90): "is keyboard code / pad semantic
+    // held on device n". Every keyboard and pad button read in FFX goes through one of them.
+    private const nint OffsetIsKeyDown    = 0x229D50;
+    private const nint OffsetIsButtonDown = 0x229CA0;
+
+    // Bot: FUN_00628470, thiscall on the input system's device table: pad n's stick axis (0 LX, 1 LY, 2 RX, 3 RY), -1..1.
+    // FUN_00628460, which every stick read calls, jumps to it.
+    private const nint OffsetStick = 0x228470;
+
+    private const uint PlayerDevice = 0;
+
+    [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
+    private delegate byte d_IsDown(nint inputSystem, int code, uint device);
+
+    [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
+    private delegate float d_Stick(nint deviceTable, int axis, uint device);
+
+    private readonly CachedCall<d_IsDown> _isKeyDown    = CachedCall<d_IsDown>.InFfx(OffsetIsKeyDown);
+    private readonly CachedCall<d_IsDown> _isButtonDown = CachedCall<d_IsDown>.InFfx(OffsetIsButtonDown);
+    private readonly CachedCall<d_Stick>  _stick        = CachedCall<d_Stick>.InFfx(OffsetStick);
+
+    private readonly Ue5InputChannel _ue5 = new();
+
+    public override bool init(FhModContext mod_context, FileStream global_state_file)
+    {
+        _ue5.Open(_logger);
+        FhApi.Events.Common.GameLoop.PreUpdate.subscribe(e => _ue5.Follow(e.delta));
+
+        if (!_isKeyDown.Hook(this, h_is_key_down) || !_isButtonDown.Hook(this, h_is_button_down) || !_stick.Hook(this, h_stick))
+            _logger.Error("Couldn't hook FFX's device reads; FFX reads its own devices, not UE5's input.");
+
+        return true;
+    }
+
+    private byte h_is_key_down(nint inputSystem, int code, uint device)
+        => device == PlayerDevice && _ue5.IsKeyDown(code) ? (byte)1 : (byte)0;
+
+    private byte h_is_button_down(nint inputSystem, int semantic, uint device)
+        => device == PlayerDevice && _ue5.IsDown((FfxButton)semantic) ? (byte)1 : (byte)0;
+
+    private float h_stick(nint deviceTable, int axis, uint device)
+        => device == PlayerDevice ? _ue5.Stick(axis) : 0f;
+}

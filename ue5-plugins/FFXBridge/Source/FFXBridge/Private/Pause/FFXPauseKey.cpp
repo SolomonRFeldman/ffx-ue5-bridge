@@ -2,13 +2,25 @@
 
 #include "Blueprint/UserWidget.h"
 #include "CommonGameViewportClient.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Menu/FFXMenuInputSettings.h"
 #include "Pause/FFXPauseSubsystem.h"
 
 bool FFXPauseKey::OwnsStart(const UFFXPauseSubsystem& Pause)
 {
     return Pause.IsPaused() || Pause.IsFfxInPlay();
+}
+
+TArray<FKey> FFXPauseKey::OwnedKeys(const APlayerController& PlayerController, const UFFXPauseSubsystem& Pause)
+{
+    if (!OwnsStart(Pause)) return {};
+    const UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController.GetLocalPlayer());
+    const UInputAction* PauseAction = UFFXMenuInputSettings::Pause();
+    if (!Input || !PauseAction) return {};
+    return Input->QueryKeysMappedToAction(PauseAction);
 }
 
 void FFXPauseKey::Follow(APlayerController& PlayerController, const UFFXPauseSubsystem& Pause)

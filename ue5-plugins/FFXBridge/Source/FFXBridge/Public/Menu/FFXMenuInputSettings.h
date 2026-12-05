@@ -10,8 +10,8 @@ class ULocalPlayer;
 
 // Bot: The menus' Enhanced Input actions, under Project Settings > FFX Menu Input. CommonUI matches their keys against the
 // mapping context itself, so a held key never presses twice. Cross and Circle are CommonUI's own click and back actions,
-// set in its input data. The context must map Pause to Gamepad_Special_Right and Z, the keys FFXInputForwarder withholds
-// from FFX as Start. Blueprint API: append only, never rename.
+// set in its input data. While a game is in play FFX doesn't get the keys Pause is mapped to (FFXPauseKey).
+// Blueprint API: append only, never rename.
 UCLASS(config = Game, defaultconfig, meta = (DisplayName = "FFX Menu Input"))
 class FFXBRIDGE_API UFFXMenuInputSettings : public UDeveloperSettings
 {

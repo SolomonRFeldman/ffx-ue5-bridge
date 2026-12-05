@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Runtime.InteropServices;
 using Fahrenheit;
 
@@ -18,8 +18,7 @@ public sealed class FfxInputDriverModule : FhModule
     private static FhCallHandle<d_InputCommit> Handle
         => new(new FhCallLocation("FFX.exe", OFFSET_INPUT_COMMIT));
 
-    private readonly DirectInputPadFocusGuard _padFocusGuard = new();
-    private readonly ImGuiPadFeed             _imGuiPadFeed  = new();
+    private readonly ImGuiPadFeed _imGuiPadFeed = new();
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
@@ -33,10 +32,6 @@ public sealed class FfxInputDriverModule : FhModule
             _logger.Warning("Failed to hook the input manager commit; input driving disabled.");
 
         RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
-
-        if (!_padFocusGuard.Install(this))
-            _logger.Warning("Failed to hook the Phyre device dispatch; a DirectInput pad will read D-pad Up while FFX is unfocused.");
-
         return true;
     }
 
