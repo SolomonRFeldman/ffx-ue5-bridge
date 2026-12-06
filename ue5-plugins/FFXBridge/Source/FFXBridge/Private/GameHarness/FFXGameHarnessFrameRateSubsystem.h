@@ -5,7 +5,8 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXGameHarnessFrameRateSubsystem.generated.h"
 
-// Bot: Publishes the play session's frame rate and shortest and longest frame time to ffx-game-harness once a second.
+// Bot: Publishes the play session's frame rate, shortest and longest frame time, and the player's last input to
+// ffx-game-harness once a second.
 // Exists only in an editor the harness launched.
 UCLASS()
 class UFFXGameHarnessFrameRateSubsystem : public UTickableWorldSubsystem
@@ -22,6 +23,8 @@ public:
     virtual TStatId GetStatId() const override;
 
 private:
+    static TOptional<double> SecondsSinceUserInput(double Now);
+
     FFXGameHarnessFrameRateChannel Channel;
     double WindowStartSeconds = 0.0;
     uint64 WindowStartFrame = 0;

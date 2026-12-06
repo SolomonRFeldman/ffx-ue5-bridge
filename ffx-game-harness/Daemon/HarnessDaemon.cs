@@ -68,7 +68,8 @@ internal static class HarnessDaemon
         });
         var queue       = new HarnessQueue();
         var connections = new ClientConnections();
-        var status      = new HarnessStatus(ownership, lease, queue, ffx, frameGate, new Ue5FrameRateReader());
+        var ue5Frames   = new Ue5FrameRateReader();
+        var status      = new HarnessStatus(ownership, lease, queue, ffx, frameGate, ue5Frames);
         var feed        = new ViewerFeed(driver, walkmesh, exits);
         var restart     = new DaemonRestart();
         var handoff     = new LeaseHandoff(paths, lease, connections, log);
@@ -102,7 +103,7 @@ internal static class HarnessDaemon
             shutdown.Cancel();
         }, TaskScheduler.Default);
 
-        Task reaper  = new IdleLeaseReaper(lease, ownership, log).RunAsync(shutdown.Token);
+        Task reaper  = new IdleLeaseReaper(lease, ownership, new PlayerPresence(ue5Frames), log).RunAsync(shutdown.Token);
         Task resumed = handoff.ResumeAsync(shutdown.Token);
 
         log.Info($"daemon started, pid {Environment.ProcessId}, harness build {builds.RunningBuild ?? "without a build-id (not built by build.ps1)"}, catalog {methods.Catalog.Version}");

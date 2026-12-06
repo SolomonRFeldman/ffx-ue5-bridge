@@ -1,6 +1,7 @@
 #include "GameHarness/FFXGameHarnessFrameRateSubsystem.h"
 
 #include "GameHarness/FFXGameHarnessTraceChannel.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformTime.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXGameHarnessFrameRateSubsystem)
@@ -53,11 +54,20 @@ void UFFXGameHarnessFrameRateSubsystem::Tick(float DeltaTime)
     if (Elapsed < 1.0) return;
 
     Channel.Publish(static_cast<float>((GFrameCounter - WindowStartFrame) / Elapsed),
-                    static_cast<float>(ShortestFrameSeconds * 1000.0), static_cast<float>(LongestFrameSeconds * 1000.0));
+                    static_cast<float>(ShortestFrameSeconds * 1000.0), static_cast<float>(LongestFrameSeconds * 1000.0),
+                    SecondsSinceUserInput(Now));
     WindowStartSeconds   = Now;
     WindowStartFrame     = GFrameCounter;
     ShortestFrameSeconds = TNumericLimits<double>::Max();
     LongestFrameSeconds  = 0.0;
+}
+
+// Bot: Slate stamps every key, button, stick and mouse event it receives with its own clock, FPlatformTime::Seconds.
+TOptional<double> UFFXGameHarnessFrameRateSubsystem::SecondsSinceUserInput(double Now)
+{
+    if (!FSlateApplication::IsInitialized()) return {};
+    const double LastInput = FSlateApplication::Get().GetLastUserInteractionTime();
+    return LastInput > 0.0 ? TOptional<double>(FMath::Max(0.0, Now - LastInput)) : TOptional<double>();
 }
 
 TStatId UFFXGameHarnessFrameRateSubsystem::GetStatId() const

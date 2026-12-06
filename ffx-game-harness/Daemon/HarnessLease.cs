@@ -76,7 +76,8 @@ internal sealed class HarnessLease(Action tearDown)
 
     public void EndCall(string client) => MarkIdle(client, DateTime.UtcNow);
 
-    // Bot: Time under a claim isn't the holder's idling, so a waiting acquire can't take over the moment the user returns.
+    // Bot: Time under a claim, or while someone plays the harness's game, isn't the holder's idling, so a waiting acquire
+    // can't take over the moment the user returns or stops playing.
     public void RestartIdle()
     {
         lock (_lock)

@@ -72,8 +72,8 @@ stops the FFX and editor the harness started. When it's busy, wait_for_harness p
 in the order they started waiting. A wait that times out keeps your place for 2 minutes, so call it again at once: a
 lease freed while you aren't waiting goes to the next agent who is. A harness build restarting the daemon empties the
 line; running waits resend themselves and line up afresh. While you hold the lease and others wait, each harness result ends with a "Harness queue" notice: finish the test
-you are in, then release once you have what you need from live runs rather than keep the lease for later. After 10 minutes with no calls from you the
-first agent in line takes it over, and after 30 it ends by itself, along with a hand_to_user still unanswered. `ffx-game-harness claim`, `return`
+you are in, then release once you have what you need from live runs rather than keep the lease for later. After 10 minutes with no calls from you (someone
+playing the harness's UE5 counts as a call) the first agent in line takes it over, and after 30 it ends by itself, along with a hand_to_user still unanswered. `ffx-game-harness claim`, `return`
 and `stop-daemon` are the user's commands; never run them.
 
 ## Changing the harness
