@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
+import { captureUrl } from "../captures";
 import type { Call, CapturedImage, FrameStrip, RecordedVideo } from "../state";
 
 const STUCK_TO_BOTTOM_PX = 40;
-const CAPTURES_DIR = /[\\/]captures[\\/](.+)$/;
 
 // Bot: The shown agent's harness calls with their raw replies, kept scrolled to the newest while the user is there; a
 // newly picked agent opens at its newest. calls are null while the picked agent's are on their way.
@@ -103,11 +103,6 @@ function Recordings({ result }: { result: unknown }) {
 function Strip({ strip }: { strip: FrameStrip }) {
   const url = captureUrl(strip.path);
   return url ? <img src={url} width={strip.width} height={strip.height} className="mt-1.5 block h-auto max-w-full" /> : null;
-}
-
-function captureUrl(path: string) {
-  const relative = path.match(CAPTURES_DIR)?.[1];
-  return relative && "/captures/" + relative.split(/[\\/]/).map(encodeURIComponent).join("/");
 }
 
 function Text({ children }: { children: string }) {

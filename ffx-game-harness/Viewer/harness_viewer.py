@@ -151,8 +151,8 @@ def handler_for(state, capture_dir, game):
             self.send_response(404)
             self.end_headers()
 
-        # Bot: /user/call takes {"method", "params"} for the daemon and answers at once; the call's progress and reply come
-        # with /state. 409 while a call of the user's still runs.
+        # Bot: /user/call takes {"method", "params"} for the daemon, and /user/capture screenshots beside it; both answer at
+        # once, and progress and replies come with /state. 409 while the same kind of call still runs.
         def do_POST(self):
             if self.headers.get(DRIVE_HEADER) != "1" or not self.addressed_to_this_server():
                 return self.send_text("only the viewer's page drives the harness", 403)
@@ -161,6 +161,12 @@ def handler_for(state, capture_dir, game):
             path = urlparse(self.path).path
             if path == "/user/cancel":
                 state.user.cancel()
+                return self.send_json(None)
+            if path == "/user/capture":
+                try:
+                    state.user.capture()
+                except UserBusy as busy:
+                    return self.send_text(str(busy), 409)
                 return self.send_json(None)
             if path != "/user/call":
                 return self.send_text("no such action", 404)

@@ -2,7 +2,7 @@
 The user's live view of the harness: lease, room map or battle, and the harness calls of the lease holder or of any
 agent the user picks. Any number of viewers can watch the same FFX and daemon; none needs the lease. Its toolbar is the
 user's own harness client, "user viewer", which waits for the lease like any agent and starts and stops FFX and UE5 on
-the checkout the user picks.
+the checkout the user picks, and captures their windows, lease or not.
 
 ```powershell
 python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # builds web/ with npm, then serves
@@ -22,7 +22,8 @@ python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # 
 - `call_journal.py` tails the daemon's call journal, `run/calls.jsonl` (`Daemon/CallJournal.cs` writes it), keeping
   the recent calls of the last 20 clients; `/state?agent=<client>` shows one, otherwise the lease holder (or the last one)
 - `harness_user.py` is the user's client: a standing connection that keeps its lease while the viewer runs, and a
-  pipe per call, which the page starts with `POST /user/call` and cancels with `POST /user/cancel` (both need the
+  pipe per call, which the page starts with `POST /user/call` and cancels with `POST /user/cancel`, and a capture
+  beside them with `POST /user/capture`, its latest reply in `/state`'s `user` (all need the
   `X-Harness-Viewer` header and the viewer's own address as Host, so no other site's page can drive the harness; calls
   are limited to the toolbar's methods and the game folder's checkouts). It starts the daemon when none answers
 - `checkouts.py` lists the game folder's checkouts and the UE5 project's mods for `/checkouts`

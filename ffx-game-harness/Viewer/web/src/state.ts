@@ -212,6 +212,23 @@ export interface AgentView {
 export interface UserView {
   client: string;
   running: { method: string; params: unknown; since: string } | null;
+  capturing: boolean;
+  capture: UserCapture | null;
+}
+
+// Bot: The user's latest toolbar capture: the daemon's capture reply, or why it never got one.
+export interface UserCapture {
+  result: CaptureResult | null;
+  error: string | null;
+  time: string;
+}
+
+export interface CaptureResult {
+  directory: string;
+  ffx_tick: number | null;
+  images: CapturedImage[];
+  not_running: string[];
+  not_displayed: string[];
 }
 
 // Bot: What /checkouts lists: the checkouts the user can take the harness for, and the UE5 mods start_ue5 can enable.

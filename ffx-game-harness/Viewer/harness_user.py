@@ -1,7 +1,8 @@
 # Bot: The user at the viewer as one more harness client, "user viewer": the same lease, line and calls as an agent's.
 # A standing connection keeps the client connected between calls, so its lease outlives each call's pipe, as an MCP
 # server's does; the viewer stopping ends it. Calls go one at a time, each on its own pipe, and a waiting one can be
-# cancelled. Like an agent's MCP server, it starts the daemon when none answers.
+# cancelled. A capture runs beside them, so the user can screenshot while waiting in line. Like an agent's MCP server,
+# it starts the daemon when none answers.
 import os
 import subprocess
 import threading
@@ -34,12 +35,13 @@ class UserClient:
         self.lock = threading.Lock()
         self.running = None
         self.cancelled = threading.Event()
+        self.capturing, self.last_capture = False, None
         self.standing, self.retry_standing = threading.Event(), threading.Event()
         threading.Thread(target=self.stay_connected, daemon=True).start()
 
     def view(self):
         with self.lock:
-            return {"client": CLIENT, "running": self.running}
+            return {"client": CLIENT, "running": self.running, "capturing": self.capturing, "capture": self.last_capture}
 
     def begin(self, method, params):
         with self.lock:
@@ -48,6 +50,23 @@ class UserClient:
             self.running = {"method": method, "params": params, "since": datetime.now(timezone.utc).isoformat()}
             self.cancelled.clear()
         threading.Thread(target=self.run, args=(method, params), daemon=True).start()
+
+    def capture(self):
+        with self.lock:
+            if self.capturing:
+                raise UserBusy("a capture is still running")
+            self.capturing = True
+        threading.Thread(target=self.run_capture, daemon=True).start()
+
+    # Bot: A screenshot minutes late is no use, so a capture reports a pending restart rather than waiting it out.
+    def run_capture(self):
+        try:
+            result, error = self.call_once("capture", {}), None
+        except (DaemonRefused, DaemonRestarting, DaemonAbsent, OSError, ValueError) as failure:
+            result, error = None, str(failure)
+        with self.lock:
+            self.capturing = False
+            self.last_capture = {"result": result, "error": error, "time": datetime.now(timezone.utc).isoformat()}
 
     def cancel(self):
         self.cancelled.set()
@@ -66,16 +85,20 @@ class UserClient:
 
     def call(self, method, params):
         while True:
-            connection = connect()
             try:
-                self.await_standing()
-                return connection.call(method, params, self.cancelled)
+                return self.call_once(method, params, self.cancelled)
             # Bot: A pending restart can wait minutes on others' calls, so Cancel ends the retries.
             except DaemonRestarting:
                 if self.cancelled.wait(RESTART_RETRY_SECONDS):
                     return None
-            finally:
-                connection.close()
+
+    def call_once(self, method, params, cancelled=None):
+        connection = connect()
+        try:
+            self.await_standing()
+            return connection.call(method, params, cancelled)
+        finally:
+            connection.close()
 
     # Bot: A lease lives while any of its client's pipes is open, so a call that takes one must not close its pipe before
     # the standing connection holds it, as when the call has just started the daemon.

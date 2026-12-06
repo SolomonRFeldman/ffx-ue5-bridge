@@ -1,11 +1,14 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { place } from "../agents";
-import type { Checkouts, DaemonStatus, HarnessProcess, UserView } from "../state";
+import { captureUrl } from "../captures";
+import type { Checkouts, DaemonStatus, HarnessProcess, UserCapture, UserView } from "../state";
+import { CaptureDialog } from "./CaptureDialog";
 
 const REASON = "the user, from the viewer";
 const WAIT_SECONDS = 24 * 3600;
 const IDLE_WARN_SECONDS = 8 * 60;
 const SETTINGS = "viewer.userToolbar";
+const CAPTURED = ["FFX", "UnrealEditor"];
 
 interface Settings {
   checkout: string | null;
@@ -19,9 +22,9 @@ const defaults: Settings = { checkout: null, nativeDisplay: false, mods: [], sta
 type Call = (method: string, params?: object) => void;
 
 // Bot: The user's own harness controls, in rows beside the header's: the lease for a checkout (waiting in line like any
-// agent), then FFX and UE5, each started and stopped on it with its options, then the call running. A call's outcome
-// is in the call log. One call at a time; a running one can be cancelled. With no daemon running (harness null) Take
-// lease starts one.
+// agent), then FFX and UE5, each started and stopped on it with its options, then capture, then the call running. A
+// call's outcome is in the call log. One call at a time, which can be cancelled, and a capture beside it. With no daemon
+// running (harness null) Take lease starts one.
 export function UserToolbar({ user, harness }: { user: UserView | null; harness: DaemonStatus | null }) {
   const [settings, change] = useSettings();
   const [listed, refresh] = useCheckouts();
@@ -66,6 +69,8 @@ export function UserToolbar({ user, harness }: { user: UserView | null; harness:
         <ModMenu mods={listed?.mods ?? []} picked={settings.mods} onChange={mods => change({ mods })} />
       </App>
 
+      <CaptureRow user={user} anyRunning={harness?.processes.some(p => CAPTURED.includes(p.name)) ?? false} />
+
       {busy && <Running user={user} inLine={(harness?.queue.findIndex(q => q.client === user.client) ?? -1) + 1} />}
     </div>
   );
@@ -104,6 +109,42 @@ function App({ name, process, enabled, switching, onStart, onStop, children }:
         <SmallButton disabled={!enabled || !process} onClick={onStop}>Stop</SmallButton>
       </span>
       <span className="flex items-center gap-1">{children}</span>
+    </>
+  );
+}
+
+// Bot: Screenshots FFX's and UE5's windows, lease or not and beside any other call; the latest is a thumbnail that opens
+// it. The dialog keeps the capture it opened on, so a newer one never changes it.
+function CaptureRow({ user, anyRunning }: { user: UserView; anyRunning: boolean }) {
+  const [shown, setShown] = useState<UserCapture | null>(null);
+  const last = user.capture;
+  const capture = () => { post("/user/capture", {}).catch(console.error); };
+
+  return (
+    <>
+      <span className="w-40 font-semibold">Capture</span>
+      <span className="flex gap-1">
+        <SmallButton disabled={user.capturing || !anyRunning} onClick={capture}
+                     title={anyRunning ? "Screenshot FFX's and UE5's windows" : "Neither FFX nor UE5 is running"}>
+          {user.capturing ? <span className="loading loading-spinner loading-xs" /> : "Capture"}
+        </SmallButton>
+      </span>
+      <span className="flex min-w-0 items-center gap-1">
+        {last?.error && <span className="truncate text-error" title={last.error}>failed: {last.error}</span>}
+        {last?.result && (
+          <button className="flex items-center gap-1 rounded hover:bg-base-300" onClick={() => setShown(last)}
+                  title="Open the latest capture">
+            {last.result.images.map(image => {
+              const url = captureUrl(image.path);
+              return url && <img key={image.path} src={url} alt={image.source} className="h-5 w-auto rounded-sm border border-base-300" />;
+            })}
+            <span className="text-base-content/60">
+              {last.result.images.length === 0 ? "no windows" : new Date(last.time).toLocaleTimeString()}
+            </span>
+          </button>
+        )}
+      </span>
+      {shown?.result && <CaptureDialog capture={shown.result} time={shown.time} onClose={() => setShown(null)} />}
     </>
   );
 }
