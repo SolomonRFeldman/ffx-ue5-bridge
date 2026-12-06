@@ -36,8 +36,9 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
         HarnessConfig config = HarnessConfig.Load(paths);
         Ue5ModSelection mods = Ue5ModSelection.Resolve(config, requestedMods);
         var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null, null, mods.Key, standalone ? true : null);
-        if (ownership.Owned(ProcessName) is { } running && running.Build == build && (!standalone || ownership.Owned("FFX") != null)
-            && await trace.IsPlayingAsync(ct))
+        RunnerBuild? gameFfxBuild = standalone ? await ffx.BuildForGameLaunchAsync(checkout, ct) : null;
+        if (ownership.Owned(ProcessName) is { } running && running.Build == build
+            && (!standalone || ownership.Owned("FFX")?.Build == gameFfxBuild) && await trace.IsPlayingAsync(ct))
             return new Ue5Start(running.Pid, true, 0, build);
 
         Stop();
@@ -45,7 +46,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
         DesktopSession.Require("the UE5 editor");
         deployer.Deploy(checkout, config.Ue5PluginDir);
         await builder.BuildAsync(config, mods, ct);
-        GameLaunchedFfx? gameFfx = standalone ? ffx.PrepareForGameLaunch(checkout) : null;
+        GameLaunchedFfx? gameFfx = gameFfxBuild != null ? ffx.PrepareForGameLaunch(checkout, gameFfxBuild) : null;
 
         var clock = Stopwatch.StartNew();
 

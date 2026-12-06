@@ -55,7 +55,7 @@ dotnet build -c Release .\Fahrenheit.slnx
 - `ffx-game-harness mcp` is the MCP server agents use (registered in `.mcp.json`); its procedure is the
   `ffx-game-harness` skill, `.claude/skills/ffx-game-harness/SKILL.md`
 - `ffx-game-harness status | claim | return | stop-daemon` are the user's commands: agents never run `claim`, `return` or `stop-daemon` on the real harness. Scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
-- Agents testing through the harness don't deploy or build the UE5 plugin by hand: the lease names their checkout (the game folder or a worktree), and `start_ffx` and `start_ue5` deploy its mod build and plugin
+- Agents testing through the harness don't deploy or build the UE5 plugin by hand: the lease names their checkout (the game folder or a worktree), and `start_ffx` and `start_ue5` build and deploy its mod and plugin
 
 ## Harness Viewer
 `ffx-game-harness/Viewer` is the user's read-only live view of the harness, running from the game folder on port 8765

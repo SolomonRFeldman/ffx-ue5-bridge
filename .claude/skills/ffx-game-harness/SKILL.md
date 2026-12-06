@@ -11,11 +11,10 @@ UE5 does against what FFX did, frame by frame. Time is game ticks (30 per second
 ## The loop, for one feature change
 1. Before the change, pick or write the cheapest scenario that would show the bug or the feature
    (`ffx-game-harness/Scenarios/*.json`; run_scenario describes the format). Run it once for a baseline report.
-2. Make the change in the game folder or your own git worktree of it, and build the mod there with
-   `fahrenheit/mods/ffx-ue5/build.ps1`. Take the lease for that checkout (its absolute path), then call start_ffx and
-   start_ue5 before each test: they deploy and run the checkout's current builds, and leave them running when they
-   already do (stop_ffx or stop_ue5 first forces a restart). Never deploy or build the UE5 plugin by hand; never close
-   an editor the user started. A new worktree needs fahrenheit-src; clone the game folder's:
+2. Make the change in the game folder or your own git worktree of it. Take the lease for that checkout (its absolute
+   path), then call start_ffx and start_ue5 before each test: they build, deploy and run the checkout's current mod and
+   plugin, and leave them running when they already do (stop_ffx or stop_ue5 first forces a restart). Never deploy or
+   build the UE5 plugin by hand; never close an editor the user started. A new worktree needs fahrenheit-src; clone the game folder's:
    `git -c protocol.file.allow=always -c "submodule.fahrenheit-src.url=<game folder>/.git/modules/fahrenheit-src" submodule update --init fahrenheit-src`
 3. Run the scenario again. Read the report's outcome and each check's first_failure first; open the raw traces in
    report_directory (ffx-ticks.jsonl, ue5.jsonl) only when that isn't enough.

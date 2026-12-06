@@ -13,7 +13,7 @@ internal sealed class ModDeployer(HarnessPaths paths, DaemonLog log)
         foreach (string file in BuildOutputs)
         {
             string built = Path.Combine(checkout.ModBuildDir, file);
-            if (!File.Exists(built)) throw new HarnessException($"no {built}; build the mod there with build.ps1");
+            if (!File.Exists(built)) throw new HarnessException($"no {built} after building the mod");
         }
         return ContentHash.Of(checkout.ModBuildDir, BuildOutputs);
     }

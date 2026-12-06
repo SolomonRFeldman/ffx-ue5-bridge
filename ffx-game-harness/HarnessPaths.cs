@@ -24,6 +24,7 @@ internal sealed class HarnessPaths
     public string CallJournal   => Path.Combine(RunDir, "calls.jsonl");
     public string PreviousCallJournal => Path.Combine(RunDir, "calls.1.jsonl");
     public string Ue5BuildLog   => Path.Combine(RunDir, "ue5-build.log");
+    public string ModBuildLog   => Path.Combine(RunDir, "mod-build.log");
     public string ConfigFile    => Path.Combine(GameDir, "ffx-game-harness", "harness.local.json");
 
     public static HarnessPaths Locate()

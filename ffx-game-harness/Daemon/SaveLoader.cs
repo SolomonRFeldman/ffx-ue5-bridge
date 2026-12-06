@@ -23,9 +23,10 @@ internal sealed class SaveLoader(FfxLauncher launcher, HarnessOwnership ownershi
     {
         int slot = SlotOf(save);
 
+        await launcher.BuildModAsync(checkout, ct);
         RunnerBuild? running = ownership.Owned("FFX")?.Build;
         if (running != null && await ffx.IsTickingAsync(ct) && !AtBoot(ffx.LastSnapshot())) launcher.Stop();
-        await launcher.StartAsync(checkout, running?.Debugger ?? false, running?.NativeDisplay ?? false, ct);
+        await launcher.StartBuiltAsync(checkout, running?.Debugger ?? false, running?.NativeDisplay ?? false, ct);
         await ReachTitleAsync(ct);
 
         autoSave.Protect();
