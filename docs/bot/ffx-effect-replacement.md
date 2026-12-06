@@ -653,7 +653,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       run state, world matrix), `Spell` (magic id, phase), `BattleEffect` (source, role, effNo, copy). `FFFXEffectHit` is a hit.
       A Replaced By actor's `UFFXEffectStateComponent` broadcasts On Started, On Updated every tick and On Hit
       for spells and battle effects alike, whichever family's rule spawned it; spells get the caster as Attacker and
-      the cast's targets, field effects no characters or hits. `ffx.Spells.Log 1` logs every spell hit. A `UFFXEffectNiagaraComponent` sets its actor's systems' user parameters FFXAttackerPosition,
+      the cast's targets, field effects bound to an actor that actor as DrawnOn (with its bone), and no hits. `ffx.Spells.Log 1` logs every spell hit. A `UFFXEffectNiagaraComponent` sets its actor's systems' user parameters FFXAttackerPosition,
       FFXTargetPosition, FFXTargetCentre, FFXHasAttacker, FFXTargetCount, FFXHitCount,
       FFXLastHitPosition, FFXLastHitDamage, for battle effects FFXWeaponElements and the trail (FFXTrailStart and the
       rest; the context's `BattleEffect` trail fields for actors), and for spells FFXSpellPhase. FFXTargetCentre and

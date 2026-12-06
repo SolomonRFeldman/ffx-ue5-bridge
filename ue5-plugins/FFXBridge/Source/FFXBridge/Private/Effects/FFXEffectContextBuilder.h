@@ -19,6 +19,6 @@ namespace FFXEffectContextBuilder
     FFFXEffectHit Hit(const FFFXEffectHitRecord& Record, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorHub& Actors);
     FFFXEffectContext FieldEffect(const FString& LevelName, const FFFXFieldEffectInstance& Instance, const UFFXActorHub& Actors);
 
-    // Bot: For the hubs' hit logs, e.g. "on chr 20: critical, reaction 6, hp 812, mp 0 (unset), ctb 0 (unset)".
+    // Bot: For the hubs' hit logs, e.g. "on chr 20: critical, hp 812, mp 0 (unset), ctb 0 (unset)".
     FString DescribeHit(const FFFXEffectHit& Hit);
 }
