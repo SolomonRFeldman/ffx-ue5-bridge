@@ -1,17 +1,22 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Effects/FFXBattleParticipant.h"
 #include "Effects/FFXEffectContext.h"
 #include "Effects/FFXEffectChannelReader.h"
 
 // Bot: One fp entry of the loaded room, as the mod's FieldEffectInstanceChannel.cs publishes it.
-// WorldMatrix is FFX's row-vector world matrix in field space (y down), meaningful only with bHasWorldMatrix.
+// WorldMatrix is FFX's row-vector world matrix in field space (y down), meaningful only with bHasWorldMatrix. With
+// bBoundToActor, FFX binds the entry to bone BoundBone of BoundActor.
 struct FFFXFieldEffectInstance
 {
     uint16                  Entry = 0;
     EFFXFieldEffectRunState RunState = EFFXFieldEffectRunState::Stopped;
     bool                    bHasWorldMatrix = false;
     FMatrix                 WorldMatrix = FMatrix::Identity;
+    bool                    bBoundToActor = false;
+    uint16                  BoundBone = 0;
+    FFFXBattleParticipant   BoundActor;
 };
 
 struct FFFXFieldEffectSnapshot

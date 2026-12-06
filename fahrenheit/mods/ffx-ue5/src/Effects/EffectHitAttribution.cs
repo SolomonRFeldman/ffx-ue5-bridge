@@ -9,11 +9,11 @@ using Fahrenheit.FFX.Battle;
 
 namespace FfxUe5;
 
-// Bot: Keeps each hit FFX applies for the followed effects it belongs to. FUN_0078f060(attacker, command serial, target,
+// Bot: Keeps each hit FFX applies for the followed battle effects and the spell cast it belongs to. FUN_0078f060(attacker, command serial, target,
 // out, flags) applies the target's next hit of that command and returns bit 1 when it did. A target's hit records: 2
 // blocks of 0x2D8 at chr+0x774, each +0 the next hit, +1 the hit count, +2 the attacker, +3 the command serial, hits of
 // 0x2C from +0x18.
-internal sealed unsafe class BattleEffectHitAttribution
+internal sealed unsafe class EffectHitAttribution
 {
     private const nint ApplyHitRva     = 0x38F060;
     private const uint HitApplied      = 2;
@@ -26,7 +26,6 @@ internal sealed unsafe class BattleEffectHitAttribution
     private const int  RecordCommand   = 3;
     private const int  RecordHits      = 0x18;
     private const int  HitStride       = 0x2C;
-    private const int  HitReaction     = 0x00;
     private const int  HitOutcome      = 0x01;
     private const int  HitDamageMask   = 0x18;
     private const int  HitHp           = 0x20;
@@ -39,16 +38,18 @@ internal sealed unsafe class BattleEffectHitAttribution
     private readonly CachedCall<d_ApplyHit> _applyHit = CachedCall<d_ApplyHit>.InFfx(ApplyHitRva);
 
     private readonly BattleEffectRoots _roots;
+    private readonly SpellCastHits _spellHits;
     private readonly List<BattleEffectRoot> _hitOwners = new();
 
-    public BattleEffectHitAttribution(BattleEffectRoots roots)
+    public EffectHitAttribution(BattleEffectRoots roots, SpellCastHits spellHits)
     {
-        _roots = roots;
+        _roots     = roots;
+        _spellHits = spellHits;
     }
 
     public bool Install(FhModule owner) => _applyHit.Hook(owner, h_apply_hit);
 
-    // Bot: The effects a hit FFX applies belongs to. From inside an effect (ET op 0x22, skills and spells): the one
+    // Bot: The battle effects a hit FFX applies belongs to. From inside an effect (ET op 0x22, skills and spells): the one
     // running. Otherwise, as for a normal attack, whose hit FUN_007b7680 applies right after starting the hit
     // effect: every followed effect started this update whose owner is that attacker and whose targets include that
     // character. An older effect may keep its owner slot (a status aura) and would collect later attacks' hits.
@@ -73,11 +74,12 @@ internal sealed unsafe class BattleEffectHitAttribution
     private uint h_apply_hit(uint attacker, uint command, uint target, nint result, uint flags)
     {
         Chr* characters = Globals.Battle.player_characters;
-        if (characters == null || target >= BattleParticipantReader.ChrCount || _roots.Count == 0)
+        if (characters == null || target >= BattleParticipantReader.ChrCount)
             return _applyHit.Next(attacker, command, target, result, flags);
 
         CollectHitOwners(attacker, target, _hitOwners);
-        if (_hitOwners.Count == 0) return _applyHit.Next(attacker, command, target, result, flags);
+        List<BattleEffectHit>? castHits = attacker < BattleParticipantReader.ChrCount ? _spellHits.OfCasting((byte)attacker) : null;
+        if (_hitOwners.Count == 0 && castHits == null) return _applyHit.Next(attacker, command, target, result, flags);
 
         byte* records = (byte*)(characters + target) + ChrHitRecords;
         Span<BattleEffectHit> pending = stackalloc BattleEffectHit[HitRecordBlocks];
@@ -88,7 +90,7 @@ internal sealed unsafe class BattleEffectHitAttribution
             if (record[RecordAttacker] != (byte)attacker || record[RecordCommand] != (byte)command || record[RecordNextHit] >= record[RecordHitCount]) continue;
 
             byte* hit = record + RecordHits + record[RecordNextHit] * HitStride;
-            pending[pendingCount++] = new BattleEffectHit((byte)target, (sbyte)hit[HitReaction], (sbyte)hit[HitOutcome], *(ushort*)(hit + HitDamageMask),
+            pending[pendingCount++] = new BattleEffectHit((byte)target, (sbyte)hit[HitOutcome], *(ushort*)(hit + HitDamageMask),
                                                           *(int*)(hit + HitHp), *(int*)(hit + HitMp), *(int*)(hit + HitCtb));
         }
 
@@ -96,6 +98,7 @@ internal sealed unsafe class BattleEffectHitAttribution
         if ((applied & HitApplied) == 0) return applied;
         foreach (BattleEffectRoot effect in _hitOwners)
             for (int i = 0; i < pendingCount; i++) effect.Hits.Add(pending[i]);
+        for (int i = 0; castHits != null && i < pendingCount; i++) castHits.Add(pending[i]);
         return applied;
     }
 }

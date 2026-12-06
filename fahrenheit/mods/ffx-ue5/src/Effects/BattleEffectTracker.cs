@@ -13,11 +13,11 @@ namespace FfxUe5;
 // bytes (R, G, B, A; 0x80 is 1.0).
 internal readonly record struct BattleEffectTrail(Vector3 Start, Vector3 End, uint Colour);
 
-// Bot: One live battle effect on one character it is drawn on. Instance numbers it for UE5; Anchor is that character;
+// Bot: One live battle effect on one character it is drawn on. Instance numbers it for UE5; DrawnOn is that character's chr;
 // Copy counts the characters FFX has drawn the effect on, in the order it first did (op 0x5D copies an effect onto
 // each target), CopyCount how many so far; Owner its attacker and targets; Hits every hit FFX applied while it ran,
 // oldest first; Trail is set once it has stretched a ribbon.
-internal readonly record struct BattleEffect(int Instance, BattleEffectKey Key, BattleParticipant Anchor, int Copy, int CopyCount,
+internal readonly record struct BattleEffect(int Instance, BattleEffectKey Key, byte DrawnOn, int Copy, int CopyCount,
                                              BattleEffectOwner Owner, IReadOnlyList<BattleEffectHit> Hits, BattleEffectTrail? Trail);
 
 // Bot: Follows the effects FFX plays in battle from its battle common effect file (status and element auras, enemy
@@ -59,9 +59,8 @@ internal sealed unsafe class BattleEffectTracker
     private readonly EtRunningUnit _runningUnit;
     private readonly BattleEffectRoots _roots;
     private readonly BattleEffectTrailSampler _trails;
-    private readonly BattleEffectHitAttribution _hits;
     private readonly List<nint> _ended = new();
-    private readonly Dictionary<byte, BattleCharacter> _characters = new();
+    private readonly InvolvedCharacters _characters = new();
     private readonly HashSet<nint> _reportedFiles = new();
     private readonly HashSet<int> _reportedWeaponless = new();
     private int _nextInstance;
@@ -72,17 +71,18 @@ internal sealed unsafe class BattleEffectTracker
         _runningUnit = new EtRunningUnit();
         _roots       = new BattleEffectRoots(_runningUnit);
         _trails      = new BattleEffectTrailSampler(_roots);
-        _hits        = new BattleEffectHitAttribution(_roots);
     }
+
+    public BattleEffectRoots Roots => _roots;
 
     public void Install(FhModule owner)
     {
-        if (!_spawnRoot.Hook(owner, h_spawn_root) || !_runningUnit.Install(owner) || !_trails.Install(owner) || !_hits.Install(owner))
+        if (!_spawnRoot.Hook(owner, h_spawn_root) || !_runningUnit.Install(owner) || !_trails.Install(owner))
             _logger.Error("[battle-effects] ET hooks failed; battle effects cannot be replaced.");
     }
 
     // Bot: The characters the live effects read by the last ReadLive involve (anchors, attackers, targets), by chr.
-    public IReadOnlyDictionary<byte, BattleCharacter> Characters => _characters;
+    public IReadOnlyDictionary<byte, BattleCharacter> Characters => _characters.ByChr;
 
     // Bot: Drops ended effects and lists the live ones that have drawn, with the characters they involve.
     // Outside battle the pool is not FFX's to keep, so nothing is read there.
@@ -109,22 +109,17 @@ internal sealed unsafe class BattleEffectTracker
             if (effect.Copies.Count == 0) continue;
 
             BattleEffectOwner owner = BattleEffectOwnerReader.Read(root);
-            if (owner.Attacker is byte attacker) Involve(attacker);
-            foreach (byte target in owner.Targets) Involve(target);
-            foreach (BattleEffectHit hit in effect.Hits) Involve(hit.Target);
+            if (owner.Attacker is byte attacker) _characters.Involve(attacker);
+            foreach (byte target in owner.Targets) _characters.Involve(target);
+            foreach (BattleEffectHit hit in effect.Hits) _characters.Involve(hit.Target);
             for (int copy = 0; copy < effect.Copies.Count; copy++)
             {
                 BattleEffectRoot.DrawnCopy drawn = effect.Copies[copy];
-                live.Add(new BattleEffect(drawn.Instance, effect.Key, Involve(drawn.Chr).Participant, copy, effect.Copies.Count, owner, effect.Hits, effect.Trail));
+                _characters.Involve(drawn.Chr);
+                live.Add(new BattleEffect(drawn.Instance, effect.Key, drawn.Chr, copy, effect.Copies.Count, owner, effect.Hits, effect.Trail));
             }
         }
         foreach (nint root in _ended) _roots.Unfollow(root);
-    }
-
-    private BattleCharacter Involve(byte chr)
-    {
-        if (!_characters.TryGetValue(chr, out BattleCharacter character)) _characters[chr] = character = BattleCharacterReader.Read(chr);
-        return character;
     }
 
     // Bot: While a VFX object is created or updated: the battle effect whose unit is running, if any.

@@ -15,16 +15,22 @@ namespace
         const FFFXEffectContext& Context = State.Context;
         const FVector Own = Niagara.GetComponentLocation();
         const FVector Fallback = Context.bHasDrawnOn ? Context.DrawnOn.Centre : Own;
+        // Bot: Some battle effects list a target once per hit; centre and count go by distinct characters.
+        TArray<int32, TInlineAllocator<8>> Distinct;
         FVector TargetCentre = FVector::ZeroVector;
-        for (const FFFXEffectCharacter& Target : Context.Targets) TargetCentre += Target.Centre;
+        for (const FFFXEffectCharacter& Target : Context.Targets)
+        {
+            if (Distinct.Contains(Target.Chr)) continue;
+            Distinct.Add(Target.Chr);
+            TargetCentre += Target.Centre;
+        }
 
         Niagara.SetVariableBool(TEXT("FFXHasAttacker"), Context.bHasAttacker);
         Niagara.SetVariablePosition(TEXT("FFXAttackerPosition"), Context.bHasAttacker ? Context.Attacker.Centre : Fallback);
         Niagara.SetVariablePosition(TEXT("FFXTargetPosition"), Context.Targets.IsEmpty() ? Fallback : Context.Targets[0].Centre);
-        Niagara.SetVariablePosition(TEXT("FFXTargetCentre"), Context.Targets.IsEmpty() ? Fallback : TargetCentre / Context.Targets.Num());
-        Niagara.SetVariableInt(TEXT("FFXTargetCount"), Context.Targets.Num());
+        Niagara.SetVariablePosition(TEXT("FFXTargetCentre"), Distinct.IsEmpty() ? Fallback : TargetCentre / Distinct.Num());
+        Niagara.SetVariableInt(TEXT("FFXTargetCount"), Distinct.Num());
         Niagara.SetVariableInt(TEXT("FFXHitCount"), Context.HitCount);
-        Niagara.SetVariableInt(TEXT("FFXWeaponElements"), Context.bHasAttacker ? Context.Attacker.WeaponElements : 0);
         if (Context.bHasDrawnOn && Context.DrawnOn.bHasBody)
         {
             Niagara.SetVariableFloat(TEXT("FFXSizeScale"), Context.DrawnOn.SizeScale);
@@ -34,6 +40,7 @@ namespace
         if (Context.Family == EFFXEffectFamily::BattleEffect)
         {
             const FFFXBattleEffectDetails& Battle = Context.BattleEffect;
+            Niagara.SetVariableInt(TEXT("FFXWeaponElements"), Context.bHasAttacker ? Context.Attacker.WeaponElements : 0);
             Niagara.SetVariableInt(TEXT("FFXCopy"), Battle.Copy);
             Niagara.SetVariableInt(TEXT("FFXCopyCount"), Battle.CopyCount);
 

@@ -14,8 +14,9 @@ internal enum SpellPhase : byte
     Finish = 6,
 }
 
-// Bot: One cast in progress: the caster's Counter numbers its casts, so (Caster, Counter) is the instance.
-internal sealed record SpellCast(int MagicId, SpellPhase Phase, int Counter, BattleParticipant Caster, List<BattleParticipant> Targets);
+// Bot: One cast in progress: the caster's Counter numbers its casts, so (Caster, Counter) is the instance. Targets are
+// chr ids in FFX's order; Hits every hit FFX applied for the cast so far, oldest first.
+internal sealed record SpellCast(int MagicId, SpellPhase Phase, int Counter, byte Caster, List<byte> Targets, IReadOnlyList<BattleEffectHit> Hits);
 
 // Bot: Reads FFX's battle characters for casts the magic DLL is playing. Per character (stride 0xF90 from
 // the battle chr base): +0xDFB the effect state (request 16, cast motion 2, waiting on load 3, then
@@ -28,38 +29,59 @@ internal static unsafe class SpellCastReader
     private const int  CounterOffset = 0xE1C;
     private const byte EndOfTargets  = 0xFF;
 
-    public static void ReadPlaying(List<SpellCast> casts)
+    // Bot: Lists the casts playing, with the characters they involve (caster, targets and every hit's target), and
+    // forgets the hits of casts that ended.
+    public static void ReadPlaying(List<SpellCast> casts, SpellCastHits hits, InvolvedCharacters characters)
     {
         casts.Clear();
-        if (Fahrenheit.FhCall.MsBattleCheck.fnptr!() == 0) return;
-
-        Chr* characters = Globals.Battle.player_characters;
-        if (characters == null) return;
-
-        for (int chr = 0; chr < BattleParticipantReader.ChrCount; chr++)
+        characters.Clear();
+        if (Fahrenheit.FhCall.MsBattleCheck.fnptr!() == 0)
         {
-            byte* character = (byte*)(characters + chr);
-            if (!IsPlaying(character[StateOffset])) continue;
-
-            casts.Add(new SpellCast(
-                EffectOwnership.LoadedMagicId,
-                (SpellPhase)character[StateOffset],
-                *(int*)(character + CounterOffset),
-                BattleParticipantReader.Read((byte)chr),
-                TargetsOf(character)));
+            hits.KeepOnly(casts);
+            return;
         }
+
+        Chr* characterTable = Globals.Battle.player_characters;
+        for (int chr = 0; characterTable != null && chr < BattleParticipantReader.ChrCount; chr++)
+        {
+            if (!TryGetPlaying((byte)chr, out int counter)) continue;
+
+            byte* character = (byte*)(characterTable + chr);
+            var cast = new SpellCast(EffectOwnership.LoadedMagicId, (SpellPhase)character[StateOffset], counter, (byte)chr, TargetsOf(character),
+                                     hits.Of((byte)chr, counter));
+            casts.Add(cast);
+
+            characters.Involve(cast.Caster);
+            foreach (byte target in cast.Targets) characters.Involve(target);
+            foreach (BattleEffectHit hit in cast.Hits) characters.Involve(hit.Target);
+        }
+        hits.KeepOnly(casts);
+    }
+
+    // Bot: Whether chr is casting a spell the magic DLL plays, and that cast's counter.
+    public static bool TryGetPlaying(byte chr, out int counter)
+    {
+        counter = 0;
+        Chr* characters = Globals.Battle.player_characters;
+        if (characters == null || chr >= BattleParticipantReader.ChrCount) return false;
+
+        byte* character = (byte*)(characters + chr);
+        if (!IsPlaying(character[StateOffset])) return false;
+
+        counter = *(int*)(character + CounterOffset);
+        return true;
     }
 
     private static bool IsPlaying(byte state) => state is (byte)SpellPhase.Start or (byte)SpellPhase.Hit or (byte)SpellPhase.Finish;
 
-    private static List<BattleParticipant> TargetsOf(byte* caster)
+    private static List<byte> TargetsOf(byte* caster)
     {
-        var targets = new List<BattleParticipant>();
+        var targets = new List<byte>();
         for (int i = 0; i < BattleParticipantReader.ChrCount; i++)
         {
             byte target = caster[TargetsOffset + i];
             if (target == EndOfTargets) break;
-            if (target < BattleParticipantReader.ChrCount) targets.Add(BattleParticipantReader.Read(target));
+            if (target < BattleParticipantReader.ChrCount) targets.Add(target);
         }
         return targets;
     }

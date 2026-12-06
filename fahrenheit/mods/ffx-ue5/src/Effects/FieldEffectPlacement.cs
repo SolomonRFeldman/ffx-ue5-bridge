@@ -28,6 +28,12 @@ internal sealed unsafe class FieldEffectPlacement
     private const nint FpBindRva       = 0x930260;  // FpBind[Capacity], stride 0x4C; +0 flags
     private const int  FpBindStride    = 0x4C;
     private const uint BindDisplayOff  = 0x10;
+
+    // Bot: FUN_00728ac0: flag 1 binds the entry to a bone of an actor, FpBind+4 the actor, +8 the bone
+    // (FUN_00833c30); flags 2 and 8 bind it to a map group or part instead.
+    private const uint BindActorBone   = 0x1;
+    private const int  BindActor       = 0x4;
+    private const int  BindBone        = 0x8;
     private const nint WorldMatrixRva  = 0x1F0FFA0; // g_pppWorldMtx, row-vector, translation in row 3
 
     // Bot: FpPart+0: -0x1000 stopped, >= 0 start-delay countdown, any other negative running.
@@ -69,6 +75,15 @@ internal sealed unsafe class FieldEffectPlacement
         int state = *FhUtil.ptr_at<int>(FpPartRva + entry * FpPartStride);
         if (state == StateStopped) return FieldEffectRunState.Stopped;
         return state >= 0 ? FieldEffectRunState.Waiting : FieldEffectRunState.Running;
+    }
+
+    // Bot: The actor and bone the entry is bound to, or false when it is bound to none.
+    public static bool TryReadBoundActor(int entry, out nint actor, out int bone)
+    {
+        byte* bind = FhUtil.ptr_at<byte>(FpBindRva + entry * FpBindStride);
+        actor = *(nint*)(bind + BindActor);
+        bone  = *(int*)(bind + BindBone);
+        return (*(uint*)bind & BindActorBone) != 0 && actor != 0;
     }
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]

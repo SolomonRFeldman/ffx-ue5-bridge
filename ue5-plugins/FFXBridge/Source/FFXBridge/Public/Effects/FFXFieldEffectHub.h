@@ -28,10 +28,13 @@ public:
 
 private:
     void Follow(UFFXEffectRegistry& Registry, const FFFXFieldEffectEntry& Key, const FFFXFieldEffectInstance& Instance);
+    void LogBindings();
 
     FFXBridgeLink Bridge;
     FFXFieldEffectInstanceChannel Channel;
     FFFXFieldEffectSnapshot Snapshot;
+    // Bot: ffx.FieldEffects.Log's last bindings: actor slot and bone by entry.
+    TMap<FFFXFieldEffectEntry, TPair<int32, uint16>> LoggedBindings;
 
     TFFXLiveEffects<FFFXFieldEffectEntry> Live;
     TFFXEffectStandIns<FFFXFieldEffectEntry> StandIns;

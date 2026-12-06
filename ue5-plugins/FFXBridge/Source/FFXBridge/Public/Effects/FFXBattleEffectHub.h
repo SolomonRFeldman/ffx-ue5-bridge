@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Effects/FFXBattleEffectChannel.h"
+#include "Effects/FFXEffectHitCollector.h"
 #include "Effects/FFXEffectContext.h"
 #include "Effects/FFXBattleParticipant.h"
 #include "Effects/FFXEffectRegistry.h"
@@ -35,16 +36,14 @@ private:
     static TArray<const FFFXEffectRule*> RulesFor(const FFFXBattleEffect& Effect);
     // Bot: ffx.BattleEffects.Log: logs each effect once as it starts, with its effNo and character.
     void DescribeOnce(const FFFXBattleEffect& Effect);
-    // Bot: Adds the hits FFX applied since the last tick to the effect's, in order.
+    // Bot: Adds the hits FFX applied since the last tick to the effect's, in order; ffx.BattleEffects.Log logs them.
     void CollectHits(const FFFXBattleEffect& Effect);
 
     FFXBridgeLink Bridge;
     FFXBattleEffectChannel Channel;
     TArray<FFFXBattleEffect> Effects;
-    TArray<FFFXBattleEffectCharacter> Characters;
-    // Bot: By instance: how many of its hits have been collected, and those the channel still held then.
-    TMap<int32, uint32> CollectedHitCount;
-    TMap<int32, TArray<FFFXEffectHit>> HitsByInstance;
+    TArray<FFFXBattleCharacterRecord> Characters;
+    TFFXEffectHitCollector<int32> Hits;
 
     TSet<int32> Described;
 

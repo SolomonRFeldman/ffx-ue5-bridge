@@ -252,25 +252,23 @@ Static scan of all 581 `magicFiles/FFX/*.dll` (calls through the table, by offse
   | 13 | top of head | |
   | 14 | weapon hand (right; = 5 on every npc) | |
   | 15 | left forearm / off hand (= 4 on every npc) | |
-  | 16, 17 | effect centre: chest on party models, body on monsters | battle effects attach at 16 (`FUN_00804270`) |
+  | 16, 17 | effect centre: chest on party models, body on monsters | one effect-program instruction places its piece at 16 (`FUN_00804270`, mode 0); other instructions and weapon trails (the weapon's own points) place elsewhere |
   | 19, 20 | right, left shoulder | body facing for the look-at |
 
   Party c1xx models (facial rigs) define no 16/17, so there those fall back to point 0. In battle Yuna has
   her own Effect Centre (measured 2026-11-03: Cure is magic 108, cast on herself), so battles use the
   models that define it. A chr's battle
   screen anchor (cursor, `FUN_0079F290`) is the point named by its own chr+0xDF9.
-- **Later, agreed direction (2026-11-03), its own branch together with weapons below: points back into FFX.**
-  Once UE5 skeletons map the points, the mod
-  overwrites a replaced actor's points (after `FUN_008350F0`) with the replacement's sockets in FFX space.
-  Vanilla spells, the cursor, look-at and damage numbers then aim at the replacement. Shifting captured
-  draws in UE5 instead can't work: a draw has no participant, and arcs aren't rigid. Open: one-frame lag,
-  mounted chrs, body size (chr+0x3A0), FFX's own window drifting off its model.
-- **Weapons, in the same two-way branch as the points:** a weapon actor attaches to its owner's bone, not a point
+- **Settled (2026-12-05): FFX's own effects stay aimed at FFX's own models.** Replacements don't retarget
+  vanilla spells, battle effects, weapon trails, the cursor or damage numbers. Why: a spell asks api 0x430
+  for a point during the FFX update, before UE5 poses the replacement for it, so the retargeted socket for
+  that update doesn't exist yet. Every route only predicts it (FFX's bone times a one-update-old offset;
+  sampling the clip a frame ahead, which misses clip changes and anim-graph layers). Shifting captured draws in UE5
+  can't work either: a draw has no participant, arcs aren't rigid, and which point each piece rides is the
+  effect's own. Replacement effects aim themselves at the replacement's FFX_<Point> sockets.
+- **Weapons:** a weapon actor attaches to its owner's bone, not a point
   (actor+0x19C owner, +0x1A0 bone, scale +0x1B4, offset +0x1A4..+0x1AC; Tidus's w007 rides bone 50, his
-  points 5/14). Writing points won't move it. Same pattern: overwrite the weapon's attach matrix with the
-  replacement's socket so the captured weapon and its trails follow (two-way), or draw a real mesh on the
-  socket in UE5 (one-way, but FFX's weapon effects stay at FFX's hand). Unchecked: whether any weapon
-  effect reads the owner's bone directly.
+  points 5/14), so FFX's weapon effects follow FFX's hand, not the replacement's.
 - **Spells' point use** (immediate arguments to api 0x430 across all DLLs): 17 in 141 DLLs, 16 in 72, 6 in
   72, 11/5/14/12/1/4 in a handful; 233 calls pass a value read from data.
 - **Fira (magic 82)**: point 17 (effect centre) three times plus two from data, targets' live, centred and
@@ -461,14 +459,17 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     matrix. Run state comes from `FpPart+0` (-0x1000 stopped, >= 0 start-delay countdown,
     other negative running) and `FpBind` flag 0x10 (hidden).
   - `FieldEffectInstanceChannel` (`FFX_UE5_FieldEffects`) publishes every entry of the
-    room every game update, replaced or not (layout 3): entry, run state, matrix (FFX field space,
+    room every game update, replaced or not (layout 4): entry, run state, matrix (FFX field space,
     y down). UE5's field effect hub spawns stand-ins at the entries its rules list; the FFX
     Effects tab lights the rows of running entries through the catalog, from the play session's hub.
   - The suppression snapshot carries replaced magic ids after the field effect entries. `SpellCastReader`
     reads every battle character whose effect state is Start/Hit/Finish, with its cast counter and
-    targets; `SpellCastChannel` (`FFX_UE5_Spells`, layout 3) publishes every playing cast with the
-    caster's and each target's actor slot, render matrix (as actor placement reads it) and 22 model
-    points (`ModelPointReader`, FFX's own `FUN_008354F0`, fallbacks included).
+    targets; `SpellCastChannel` (`FFX_UE5_Spells`, layout 6) publishes every playing cast with its caster,
+    targets and hits, and the same per-chr character table as the battle effect channel
+    (`BattleCharacterLayout`: actor slot, render matrix, 22 model points from `ModelPointReader`, weapon look,
+    elements and body). A magic DLL applies its hits through api 0x3BC, which is `FUN_0078d980` with the
+    caster as attacker (decompiled 2026-12-05), so `EffectHitAttribution`'s `FUN_0078f060` hook gives a hit to
+    the cast its attacker is playing (`SpellCastHits`), as well as to any battle effect it belongs to.
   - `EffectReplacement` groups all of the above for `SceneDrawCapture`.
 - **UE5**:
   - `FieldEffectReplacements` (definition, (room, entry) keys, name, enabled) in the
@@ -590,9 +591,9 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     started it (for an enemy's death, the attacker). An effect is published only once it has drawn.
     `EffectOwnership` attributes a VFX object to the battle effect whose unit is running (walking
     children to their root), and `EffectDrawScope` skips the replaced ones. `BattleEffectChannel`
-    (`FFX_UE5_BattleEffects`, layout 7, 64 effects) publishes every live one with its source,
-    effNo and character as a participant (the spell channel's layout, shared through
-    `BattleParticipantLayout`). The suppression snapshot carries the packed keys the enabled rules list (see
+    (`FFX_UE5_BattleEffects`, layout 9, 64 effects) publishes every live one with its source,
+    effNo and the chr it is drawn on, placed by the per-chr character table the spell channel shares
+    (`BattleCharacterLayout`). The suppression snapshot carries the packed keys the enabled rules list (see
     Rule keys above) after the magic ids.
   - UE5: `UFFXBattleEffectHub` spawns one stand-in per instance and rule covering it, bound to the character it is
     drawn on, and retires it when the effect ends. `ffx.BattleEffects.Log 1` logs every
@@ -609,8 +610,19 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       target through `FUN_00794330` and per chr calls `FUN_0078f060(attacker, command serial, chr, out, flags)`
       (cdecl; returns bit 1 when it applied a hit). The target's hit records: 2 blocks of 0x2D8 at chr+0x774
       (+0 next hit, +1 hit count, +2 attacker, +3 command serial; hits of 0x2C from +0x18: +0 reaction for
-      `FUN_0078ca20`, +1 outcome (1 and 2 make `FUN_0079fa00` show popup 3 or 4; meaning not measured), +0x18
-      damage mask (bit 0 HP, 1 MP, 2 CTB, "CTB DAMAGE" log), +0x20/+0x24/+0x28 the amounts). Op 0xA2 sub1
+      `FUN_0078ca20`, +1 outcome, +0x18 damage mask, +0x20/+0x24/+0x28 the amounts). Decompiled 2026-12-05:
+      `FUN_007892e0` takes a block (`FUN_0078d040`) per target of a command and `FUN_00789740` fills its hits with
+      `FUN_0078e630`. Outcome is `FUN_0078c640`: 0 landed, 1 missed (`FUN_0078a890` evasion roll, or a failed status
+      roll; popup 3, "Miss"), 2 immune (gravity immunity `FUN_0078ad80`, every element taken by a Nul status
+      `FUN_0078bfb0`, status immunity; popup 4). Damage mask: bits 0-2 HP/MP/CTB, 0x20 halved by Shell (magical, class
+      2, `FUN_0078adc0`), 0x40 halved by Protect (physical, class 1, `FUN_0078ad40`), 0x80 HP damage at least the
+      target's overkill threshold (ChrRam +0x64; party members' is 0, so not published), 0x100 critical
+      (`FUN_00789690`, doubled; debug flags never_crit/always_crit). Amounts are clamped to +-9999 or +-99999; a
+      negative one heals (absorbed element, cures). Entry +0 is the reaction motion (`FUN_0078c270`: 5 a damage flinch, 3 and
+      4 the no-flinch physical/magical variants (chr+0x447), 6 or 5 a critical, 1 an evade, other small numbers for
+      status-only hits); FFX plays it, so it is not published. A death (`FUN_0078c740`) sets chr+0xDCC, the killer chr+0xDEE, and chr+0xF5F
+      when the killing blow's accumulated damage passed the overkill threshold (popup 5, "Overkill");
+      `FUN_0078d530` clears it. Op 0xA2 sub1
       branches on a hit's reaction == 1. `FUN_0078d980` has other callers: a normal attack's hit is applied by
       `FUN_007b7680` (attack hit frame), which first starts the hit effect (`FUN_0079eba0(attacker, 0,
       chr+0xE0E, 1)`, unless the result is 0/1/0x11) and then applies to every chr (`FUN_0078d980(attacker,
@@ -636,15 +648,30 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       only while one of the followed effects' units runs). Channel layout 5 adds per effect the attacker,
       targets and the newest 8 hits with a running count, and a per-chr table of involved characters.
     - UE5: one stand-in API for every family. `FFFXEffectContext` holds Family, Instance, the drawn-on character,
-      attacker, targets and hit count (each character's transform and Battle Effect Centre; for battle effects also
-      weapon look, elements and body, `bHasBody`), plus per-family details: `FieldEffect` (level, entry,
+      attacker, targets and hit count (each character's transform and Battle Effect Centre, weapon look, elements
+      and body, `bHasBody`), plus per-family details: `FieldEffect` (level, entry,
       run state, world matrix), `Spell` (magic id, phase), `BattleEffect` (source, role, effNo, copy). `FFFXEffectHit` is a hit.
       A Replaced By actor's `UFFXEffectStateComponent` broadcasts On Started, On Updated every tick and On Hit
-      (battle effects only so far), whichever family's rule spawned it; spells get the caster as Attacker and the
-      cast's targets, field effects no characters. A `UFFXEffectNiagaraComponent` sets its actor's systems' user parameters FFXAttackerPosition,
-      FFXTargetPosition, FFXTargetCentre, FFXHasAttacker, FFXTargetCount, FFXHitCount, FFXWeaponElements,
-      FFXLastHitPosition, FFXLastHitDamage, the battle effect trail (FFXTrailStart and the rest; the context's
-      `BattleEffect` trail fields for actors), and for spells FFXSpellPhase.
+      for spells and battle effects alike, whichever family's rule spawned it; spells get the caster as Attacker and
+      the cast's targets, field effects no characters or hits. `ffx.Spells.Log 1` logs every spell hit. A `UFFXEffectNiagaraComponent` sets its actor's systems' user parameters FFXAttackerPosition,
+      FFXTargetPosition, FFXTargetCentre, FFXHasAttacker, FFXTargetCount, FFXHitCount,
+      FFXLastHitPosition, FFXLastHitDamage, for battle effects FFXWeaponElements and the trail (FFXTrailStart and the
+      rest; the context's `BattleEffect` trail fields for actors), and for spells FFXSpellPhase. FFXTargetCentre and
+      FFXTargetCount go by distinct targets: effNo 0x88-0x8F list a target once per hit.
+    - Named hits and characters (2026-12-05; spell layout 5, battle effect layout 8): `FFFXEffectHit` has
+      `Outcome` (`EFFXHitOutcome` Landed/Missed/Immune), `bCritical`, `bHalvedByProtect`, `bHalvedByShell`
+      (spell layout 6 and battle effect layout 9 dropped the raw reaction motion and the battle effect's own copy
+      of its character). Each character has `bHasHome`/`HomePosition` (`FUN_007948e0` called by the mod: the
+      battle map's position for its group and slot via `FUN_007abfe0`, or the chr+0x3B0 override, plus hover
+      height, the api 0x84C point) and `KilledBy`/`bOverkilled` while dead; a death effect's killer is its
+      DrawnOn's `KilledBy`. Ground (`FUN_0083d7e0`): an actor in motion type 2 (swimming, actor+0x186) gets 8 or 9
+      (actor+0x194 bit 29), otherwise `DAT_01301af8[DAT_01301b00 * 4 + (actor+0x828 >> 9 & 3)]`, a table an atel
+      call (`FUN_00a77b30`) fills per room for the walkmesh's four surface kinds; which look each id means is
+      still unmapped.
+    - Bound field effects (field layout 4): `FpBind` +0 flag 1 binds an entry to a bone of an actor (+4 the
+      Actor*, +8 the bone; `FUN_00833c30`), flags 2 and 8 to a map group or part. The mod publishes the bound
+      actor as a participant (chr 0xFF) and the bone; the context's DrawnOn is that actor (no body) and
+      `FieldEffect.BoundBone` the bone. `ffx.FieldEffects.Log 1` logs entries as they bind and unbind.
     - Body and copies (channel layout 6): per character Height and Width (FUN_007950f0, FUN_00795a20), SizeScale
       max/18 (FUN_00800c10's factor), Flying (Chr+0x505), HoverHeight (Chr+0x534, field y), Ground (FUN_0083d7e0 on
       ET's actor table DAT_012a8100[chr], the id op 0xD4 jumps on; ids unmapped); Niagara gets FFXSizeScale,
@@ -653,7 +680,9 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       first drawn), each its own instance and stand-in with Copy/CopyCount, all sharing the effect's hits.
       Harness 2026-11-08, bsil05: m009 height 11 width 6 size 0.61; m028 (bird) height 24 size 1.33 flying hover -26;
       Yuna height 16.5 size 0.92; ground 1 everywhere there. Every effect seen was copy 0 of 1: no multi-target
-      battle effect was played, so more than one copy is not yet seen live.
+      battle effect was played, so more than one copy is not yet seen live. Evrae (hiku15_00, with
+      enemy_command_input) plays Poison Breath, Photon Spray and Cid's Guided Missiles as spells 261, 264 and 355, not
+      as its model's per-target numbers, so that battle shows no copies either (2026-12-05).
     - **Static walk of the effect programs (2026-11-08):** every handler at 0xC48EC8 read for its length and
       branches (`EffectInstructions`: modes in the word's top nibble, packed operands per set bit of 0xF000 for
       0x0A-0x17/0xD6-0xE0, flag ops 05/2E/2F/3E, threads 26/80, children 32/83/5D, call 03 with one return slot per

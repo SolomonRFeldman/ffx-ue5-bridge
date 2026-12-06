@@ -48,24 +48,17 @@ void UFFXBattleEffectHub::Tick(float DeltaTime)
     Described = Described.Intersect(Present);
     StandIns.RetireAllBut(Present);
     Live.EndAllBut(Registry, Present);
-    for (auto It = CollectedHitCount.CreateIterator(); It; ++It)
-    {
-        if (!Present.Contains(It->Key)) It.RemoveCurrent();
-    }
-    for (auto It = HitsByInstance.CreateIterator(); It; ++It)
-    {
-        if (!Present.Contains(It->Key)) It.RemoveCurrent();
-    }
+    Hits.KeepOnly(Present);
 }
 
 void UFFXBattleEffectHub::Follow(UFFXEffectRegistry& Registry, const FFFXBattleEffect& Effect)
 {
     CollectHits(Effect);
-    FFFXEffectState State{ FFXEffectContextBuilder::BattleEffect(Effect, Characters, *GetWorld()->GetSubsystem<UFFXActorHub>()), HitsByInstance.FindRef(Effect.Instance) };
+    FFFXEffectState State{ FFXEffectContextBuilder::BattleEffect(Effect, Characters, *GetWorld()->GetSubsystem<UFFXActorHub>()), Hits.Hits(Effect.Instance) };
     const FFFXEffectHandle Handle = Live.Publish(Registry, EFFXEffectFamily::BattleEffect, Effect.Instance, MoveTemp(State));
 
     TArray<FFFXWantedStandIn, TInlineAllocator<4>> Wanted;
-    if (Effect.Anchor.bHasActor)
+    if (Characters.IsValidIndex(Effect.DrawnOn) && Characters[Effect.DrawnOn].Participant.bHasActor)
     {
         for (const FFFXEffectRule* Rule : RulesFor(Effect)) Wanted.Add({ Rule });
     }
@@ -87,18 +80,20 @@ void UFFXBattleEffectHub::DescribeOnce(const FFFXBattleEffect& Effect)
 
     TArray<FString> Targets;
     for (const uint8 Target : Effect.Targets) Targets.Add(FString::FromInt(Target));
-    const FFFXBattleEffectCharacter* Attacker = Characters.IsValidIndex(Effect.Attacker) ? &Characters[Effect.Attacker] : nullptr;
-    const FFFXBattleEffectCharacter* DrawnOn = Characters.IsValidIndex(Effect.Anchor.Chr) ? &Characters[Effect.Anchor.Chr] : nullptr;
+    const FFFXBattleCharacterRecord* Attacker = Characters.IsValidIndex(Effect.Attacker) ? &Characters[Effect.Attacker] : nullptr;
+    const FFFXBattleCharacterRecord* DrawnOn = Characters.IsValidIndex(Effect.DrawnOn) ? &Characters[Effect.DrawnOn] : nullptr;
     const FString Body = DrawnOn
-        ? FString::Printf(TEXT("height %.1f, width %.1f, size %.2f, %s, hover %.1f, ground %d"), DrawnOn->Height, DrawnOn->Width, DrawnOn->SizeScale,
-                          DrawnOn->bFlying ? TEXT("flying") : TEXT("not flying"), DrawnOn->HoverHeight, DrawnOn->Ground)
+        ? FString::Printf(TEXT("height %.1f, width %.1f, size %.2f, %s, hover %.1f, ground %d, at %s, home %s, killed by %d%s"), DrawnOn->Height,
+                          DrawnOn->Width, DrawnOn->SizeScale, DrawnOn->bFlying ? TEXT("flying") : TEXT("not flying"), DrawnOn->HoverHeight,
+                          DrawnOn->Ground, *DrawnOn->Participant.RenderMatrix.GetOrigin().ToString(), DrawnOn->bHasHome ? *DrawnOn->Home.ToString() : TEXT("none"),
+                          DrawnOn->KilledBy == 0xFF ? -1 : DrawnOn->KilledBy, DrawnOn->bOverkilled ? TEXT(" (overkill)") : TEXT(""))
         : FString(TEXT("not published"));
 
     UE_LOG(LogTemp, Log, TEXT("[battle-effects] %s (0x%02X)%s on chr %u%s (copy %d of %d; %s), attacker %s (weapon 0x%04X, elements 0x%02X), targets [%s]"),
            *FFXBattleEffectKey::Describe(Effect.Source, Effect.Role, Effect.EffNo),
            Effect.EffNo, RulesFor(Effect).IsEmpty() ? TEXT("") : TEXT(" (replaced)"),
-           Effect.Anchor.Chr,
-           Effect.Anchor.bHasActor ? TEXT("") : TEXT(" (no model)"),
+           Effect.DrawnOn,
+           DrawnOn && DrawnOn->Participant.bHasActor ? TEXT("") : TEXT(" (no model)"),
            Effect.Copy, Effect.CopyCount, *Body,
            Attacker ? *FString::FromInt(Effect.Attacker) : TEXT("none"), Attacker ? Attacker->WeaponModel : 0xFFFF, Attacker ? Attacker->WeaponElements : 0,
            *FString::Join(Targets, TEXT(", ")));
@@ -106,24 +101,16 @@ void UFFXBattleEffectHub::DescribeOnce(const FFFXBattleEffect& Effect)
 
 void UFFXBattleEffectHub::CollectHits(const FFFXBattleEffect& Effect)
 {
-    uint32& Collected = CollectedHitCount.FindOrAdd(Effect.Instance);
-    if (!Effect.Hits.IsEmpty() && Effect.Hits[0].Number > Collected)
+    const UFFXActorHub& Actors = *GetWorld()->GetSubsystem<UFFXActorHub>();
+    const int32 Before = Hits.Collect(Effect.Instance, Effect.HitCount, Effect.Hits,
+                                      [&](const FFFXEffectHitRecord& Record) { return FFXEffectContextBuilder::Hit(Record, Characters, Actors); },
+                                      [&Effect] { return FFXBattleEffectKey::Describe(Effect.Source, Effect.Role, Effect.EffNo); });
+    if (!CVarLogBattleEffects.GetValueOnGameThread()) return;
+
+    const TArray<FFFXEffectHit>& Collected = Hits.Hits(Effect.Instance);
+    for (int32 Index = Before; Index < Collected.Num(); ++Index)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[battle-effects] %s applied %u hits in one tick, more than the channel holds; its stand-in misses hits %u-%u."),
-               *FFXBattleEffectKey::Describe(Effect.Source, Effect.Role, Effect.EffNo), Effect.HitCount - Collected, Collected, Effect.Hits[0].Number - 1);
+        const FFFXEffectHit& Hit = Collected[Index];
+        UE_LOG(LogTemp, Log, TEXT("[battle-effects] instance %d hit %d %s"), Effect.Instance, Hit.Number, *FFXEffectContextBuilder::DescribeHit(Hit));
     }
-    const bool bLog = CVarLogBattleEffects.GetValueOnGameThread();
-    for (const FFFXBattleEffectHitRecord& Record : Effect.Hits)
-    {
-        if (Record.Number < Collected) continue;
-        const FFFXEffectHit Hit = FFXEffectContextBuilder::BattleEffectHit(Record, Characters, *GetWorld()->GetSubsystem<UFFXActorHub>());
-        if (bLog)
-        {
-            UE_LOG(LogTemp, Log, TEXT("[battle-effects] instance %d hit %d on chr %d: reaction %d, outcome %d, hp %d%s, mp %d%s, ctb %d%s"),
-                   Effect.Instance, Hit.Number, Hit.Target.Chr, Hit.Reaction, Hit.Outcome, Hit.HpDamage, Hit.bDamagesHp ? TEXT("") : TEXT(" (unset)"),
-                   Hit.MpDamage, Hit.bDamagesMp ? TEXT("") : TEXT(" (unset)"), Hit.CtbDamage, Hit.bDamagesCtb ? TEXT("") : TEXT(" (unset)"));
-        }
-        HitsByInstance.FindOrAdd(Effect.Instance).Add(Hit);
-    }
-    Collected = Effect.HitCount;
 }

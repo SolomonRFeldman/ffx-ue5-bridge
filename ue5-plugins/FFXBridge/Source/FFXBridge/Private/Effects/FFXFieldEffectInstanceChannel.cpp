@@ -3,21 +3,24 @@
 namespace
 {
     const TCHAR*     FieldEffectSectionName   = TEXT("FFX_UE5_FieldEffects");
-    constexpr uint32 FieldEffectLayoutVersion = 3;
+    constexpr uint32 FieldEffectLayoutVersion = 4;
 
     constexpr int32 OffLevelLength         = 12;
     constexpr int32 OffLevelName           = 16;
     constexpr int32 MaxLevelName           = 48;
-    constexpr int32 OffInstances           = 64;
-    constexpr int32 InstanceStride         = 72;
-    constexpr int32 MaxInstances           = 128;
-    constexpr int32 FieldEffectSectionSize = OffInstances + MaxInstances * InstanceStride;
-
     constexpr int32 InstanceEntry      = 0;
     constexpr int32 InstanceRunState   = 2;
     constexpr int32 InstanceHasMatrix  = 3;
+    constexpr int32 InstanceBound      = 4;
+    constexpr int32 InstanceBone       = 6;
     constexpr int32 InstanceMatrix     = 8;
+    constexpr int32 InstanceActor      = 72;
     constexpr int32 MatrixElementSize  = 4;
+
+    constexpr int32 OffInstances           = 64;
+    constexpr int32 InstanceStride         = InstanceActor + FFXBattleParticipantLayout::Stride;
+    constexpr int32 MaxInstances           = 128;
+    constexpr int32 FieldEffectSectionSize = OffInstances + MaxInstances * InstanceStride;
 }
 
 FFXFieldEffectInstanceChannel::FFXFieldEffectInstanceChannel()
@@ -75,6 +78,12 @@ bool FFXFieldEffectInstanceChannel::Decode(FFFXFieldEffectSnapshot& Out)
             {
                 Instance.WorldMatrix.M[Row][Column] = Reader.ReadAt<float>(At + InstanceMatrix + (Row * 4 + Column) * MatrixElementSize);
             }
+        }
+        Instance.bBoundToActor = Reader.ReadAt<uint8>(At + InstanceBound) != 0;
+        if (Instance.bBoundToActor)
+        {
+            Instance.BoundBone = Reader.ReadAt<uint16>(At + InstanceBone);
+            FFXBattleParticipantLayout::Read(Reader.BytesAt(At + InstanceActor), Instance.BoundActor);
         }
     }
     return true;

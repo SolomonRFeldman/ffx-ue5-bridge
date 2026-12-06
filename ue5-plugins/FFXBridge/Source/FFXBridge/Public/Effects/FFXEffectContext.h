@@ -47,13 +47,26 @@ enum class EFFXSpellPhase : uint8
     Finish = 6,
 };
 
-// Bot: A battle character an FFX effect involves, where FFX shows it this tick.
+// Bot: How a hit went for its target, as FFX's hit record has it (the values are FFX's).
+UENUM(BlueprintType)
+enum class EFFXHitOutcome : uint8
+{
+    Landed = 0,
+    // Bot: FFX shows "Miss": the target evaded, or the hit's status roll failed.
+    Missed = 1,
+    // Bot: The target was immune: to the hit's kind of damage or status, or a Nul status took every element it had.
+    Immune = 2,
+};
+
+// Bot: A character an FFX effect involves, where FFX shows it this tick: a battle character, or for a field effect
+// the actor FFX binds it to.
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXEffectCharacter
 {
     GENERATED_BODY()
 
-    // Bot: FFX's battle character number: 0-6 the party, 7 Seymour, 8-17 the aeons, 20-27 the monsters.
+    // Bot: FFX's battle character number: 0-6 the party, 7 Seymour, 8-17 the aeons, 20-27 the monsters; -1 for a
+    // field actor.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 Chr = INDEX_NONE;
 
@@ -65,7 +78,7 @@ struct FFXBRIDGE_API FFFXEffectCharacter
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FTransform Transform;
 
-    // Bot: Its Battle Effect Centre model point, where FFX attaches battle effects to it.
+    // Bot: Its Battle Effect Centre model point (Points[16]).
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FVector Centre = FVector::ZeroVector;
 
@@ -74,7 +87,7 @@ struct FFXBRIDGE_API FFFXEffectCharacter
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     TArray<FVector> Points;
 
-    // Bot: False when the channel that published it carries only the model (spells); then the fields below say nothing.
+    // Bot: False when FFX's effect channel didn't list it; then the fields below say nothing.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bHasBody = false;
 
@@ -110,10 +123,27 @@ struct FFXBRIDGE_API FFFXEffectCharacter
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     float HoverHeight = 0.f;
 
-    // Bot: FFX's ground id under it, 0-9, which effects can play a variant for; -1 without a model. Which ground each
-    // id is has not been mapped.
+    // Bot: FFX's ground id under it, which effects can play a variant for; -1 without a model. 0-7 are what the
+    // room's script assigns to the walkmesh's four surface kinds there, 8-9 a character in its swimming motion. Which
+    // look each id stands for has not been mapped.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 Ground = INDEX_NONE;
+
+    // Bot: Where it stands in formation and walks back to after moving to act: its battle position, raised by its
+    // hover height. False when FFX has none for it; then HomePosition says nothing.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    bool bHasHome = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    FVector HomePosition = FVector::ZeroVector;
+
+    // Bot: While it is dead, the chr that killed it, and whether the killing damage went past its overkill threshold
+    // (FFX shows "Overkill"); -1 while it lives.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    int32 KilledBy = INDEX_NONE;
+
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    bool bOverkilled = false;
 };
 
 // Bot: One hit FFX applied to a target while the effect played: its damage, as FFX applies it, on the tick it does.
@@ -129,13 +159,19 @@ struct FFXBRIDGE_API FFFXEffectHit
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FFFXEffectCharacter Target;
 
-    // Bot: FFX's damage reaction number for the target, as its hit record has it.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    int32 Reaction = 0;
+    EFFXHitOutcome Outcome = EFFXHitOutcome::Landed;
 
-    // Bot: FFX's outcome number from the hit record: 1 and 2 make FFX show a popup; what they mean is not measured yet.
+    // Bot: FFX doubled the damage as a critical hit.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    int32 Outcome = 0;
+    bool bCritical = false;
+
+    // Bot: The target's Protect halved this physical damage, or its Shell this magical damage.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    bool bHalvedByProtect = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    bool bHalvedByShell = false;
 
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bDamagesHp = false;
@@ -146,6 +182,7 @@ struct FFXBRIDGE_API FFFXEffectHit
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bDamagesCtb = false;
 
+    // Bot: Negative heals, as when the target absorbs the element or is healed.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 HpDamage = 0;
 
@@ -179,6 +216,11 @@ struct FFXBRIDGE_API FFFXFieldEffectDetails
 
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FTransform Transform;
+
+    // Bot: While FFX binds the entry to a bone of an actor (the context's DrawnOn), that bone's number in the actor's
+    // model; -1 when it is not bound to one.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    int32 BoundBone = INDEX_NONE;
 };
 
 USTRUCT(BlueprintType)
@@ -248,7 +290,8 @@ struct FFXBRIDGE_API FFFXEffectContext
     int32 Instance = 0;
 
     // Bot: The character it is on: the one FFX draws a battle effect on; for a spell stand-in, the target it sits on
-    // (a spell itself is on no one). False for field effects; then DrawnOn says nothing.
+    // (a spell itself is on no one); for a field effect, the actor FFX binds it to a bone of (FieldEffect.BoundBone),
+    // with no body. False when it is on no one; then DrawnOn says nothing.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bHasDrawnOn = false;
 
@@ -256,7 +299,8 @@ struct FFXBRIDGE_API FFFXEffectContext
     FFFXEffectCharacter DrawnOn;
 
     // Bot: Whoever FFX says started the effect: a battle effect's owner (for one a character plays on itself, such as
-    // a monster's glow or death, that character), a spell's caster. False when there is none; then Attacker says nothing.
+    // a monster's glow or death, that character; a death's killer is the character's KilledBy), a spell's caster.
+    // False when there is none; then Attacker says nothing.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bHasAttacker = false;
 
@@ -266,7 +310,7 @@ struct FFXBRIDGE_API FFFXEffectContext
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     TArray<FFFXEffectCharacter> Targets;
 
-    // Bot: How many hits FFX has applied while it played; battle effects only so far.
+    // Bot: How many hits FFX has applied while it played; a field effect applies none.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 HitCount = 0;
 

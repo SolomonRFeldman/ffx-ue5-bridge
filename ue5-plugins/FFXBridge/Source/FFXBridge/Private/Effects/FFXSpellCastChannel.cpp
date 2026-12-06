@@ -3,19 +3,21 @@
 namespace
 {
     const TCHAR*     SpellSectionName   = TEXT("FFX_UE5_Spells");
-    constexpr uint32 SpellLayoutVersion = 3;
+    constexpr uint32 SpellLayoutVersion = 6;
 
     constexpr int32 OffCasts         = 16;
     constexpr int32 MaxCasts         = 4;
     constexpr int32 MaxSpellTargets  = 8;
-    constexpr int32 OffCaster        = 16;
-    constexpr int32 CastStride       = OffCaster + (1 + MaxSpellTargets) * FFXBattleParticipantLayout::Stride;
-    constexpr int32 SpellSectionSize = OffCasts + MaxCasts * CastStride;
-
-    constexpr int32 CastPhase       = 0;
-    constexpr int32 CastTargetCount = 1;
-    constexpr int32 CastMagicId     = 4;
-    constexpr int32 CastCounter     = 8;
+    constexpr int32 CastPhase        = 0;
+    constexpr int32 CastTargetCount  = 1;
+    constexpr int32 CastCaster       = 2;
+    constexpr int32 CastMagicId      = 4;
+    constexpr int32 CastCounter      = 8;
+    constexpr int32 CastTargets      = 12;
+    constexpr int32 CastHits         = CastTargets + MaxSpellTargets;
+    constexpr int32 CastStride       = CastHits + FFXEffectHitLayout::Size;
+    constexpr int32 OffCharacters    = OffCasts + MaxCasts * CastStride;
+    constexpr int32 SpellSectionSize = OffCharacters + FFXBattleCharacterLayout::Size;
 
     bool IsPhase(uint8 Phase)
     {
@@ -28,16 +30,18 @@ FFXSpellCastChannel::FFXSpellCastChannel()
 {
 }
 
-bool FFXSpellCastChannel::TryRead(TArray<FFFXSpellCast>& Out)
+bool FFXSpellCastChannel::TryRead(TArray<FFFXSpellCast>& Out, TArray<FFFXBattleCharacterRecord>& OutCharacters)
 {
     TArray<FFFXSpellCast> Decoded;
-    if (!Reader.IsPublished() || !Decode(Decoded)) return false;
+    TArray<FFFXBattleCharacterRecord> DecodedCharacters;
+    if (!Reader.IsPublished() || !Decode(Decoded, DecodedCharacters)) return false;
 
     Out = MoveTemp(Decoded);
+    OutCharacters = MoveTemp(DecodedCharacters);
     return true;
 }
 
-bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out)
+bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out, TArray<FFFXBattleCharacterRecord>& OutCharacters)
 {
     const uint32 Layout = Reader.Layout();
     if (Layout != SpellLayoutVersion)
@@ -69,15 +73,13 @@ bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out)
         Cast.MagicId = Reader.ReadAt<int32>(At + CastMagicId);
         Cast.Phase   = static_cast<EFFXSpellPhase>(Phase);
         Cast.Counter = Reader.ReadAt<int32>(At + CastCounter);
-        FFXBattleParticipantLayout::Read(Reader.BytesAt(At + OffCaster), Cast.Caster);
-
+        Cast.Caster  = Reader.ReadAt<uint8>(At + CastCaster);
         Cast.Targets.SetNum(TargetCount);
-        for (int32 Target = 0; Target < TargetCount; ++Target)
-        {
-            FFXBattleParticipantLayout::Read(Reader.BytesAt(At + OffCaster + (1 + Target) * FFXBattleParticipantLayout::Stride),
-                                             Cast.Targets[Target]);
-        }
+        for (int32 Target = 0; Target < TargetCount; ++Target) Cast.Targets[Target] = Reader.ReadAt<uint8>(At + CastTargets + Target);
+        FFXEffectHitLayout::Read(Reader, At + CastHits, Cast.HitCount, Cast.Hits);
     }
+
+    FFXBattleCharacterLayout::ReadAll(Reader, OffCharacters, OutCharacters);
     return true;
 }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 using Fahrenheit;
@@ -7,17 +8,34 @@ using Fahrenheit.FFX.Battle;
 
 namespace FfxUe5;
 
-// Bot: One hit FFX applied to a target while a battle effect ran (FUN_0078f060, reached from ET op 0x22), from the
-// target's hit record entry it applied: Reaction is the damage reaction FUN_0078ca20 plays (entry +0), Outcome
-// entry +1 (1 and 2 make FFX show popup 3 or 4; what they are is not measured), DamageMask which of Hp, Mp and Ctb
-// it applies (entry +0x18, bits 0-2), and the amounts (+0x20, +0x24, +0x28).
-internal readonly record struct BattleEffectHit(byte Target, sbyte Reaction, sbyte Outcome, ushort DamageMask, int Hp, int Mp, int Ctb);
+// Bot: One hit FFX applied to a target (FUN_0078f060), from the target's hit record entry, which FUN_0078e630
+// fills as it computes the hit: Outcome entry +1 (FUN_0078c640: 0 landed, 1 missed, 2 immune; FFX shows popup 3 or 4
+// for 1 and 2), DamageMask entry +0x18 (bits 0-2 which of Hp, Mp and Ctb it applies, 0x20 halved by Shell, 0x40
+// halved by Protect, 0x100 critical), and the amounts (+0x20, +0x24, +0x28; a negative one heals).
+internal readonly record struct BattleEffectHit(byte Target, sbyte Outcome, ushort DamageMask, int Hp, int Mp, int Ctb);
 
 // Bot: A battle character an effect involves: where FFX draws it, its equipped weapon look (a party member's,
-// chr/wep/wNNN; NoWeapon otherwise), that weapon's elements, and its body as FFX's effects see it.
-internal readonly record struct BattleCharacter(BattleParticipant Participant, ushort WeaponModel, ElementFlags WeaponElements, BattleCharacterBody Body)
+// chr/wep/wNNN; NoWeapon otherwise), that weapon's elements, its body as FFX's effects see it, where it stands in
+// formation and who killed it.
+internal readonly record struct BattleCharacter(BattleParticipant Participant, ushort WeaponModel, ElementFlags WeaponElements, BattleCharacterBody Body,
+                                                BattleCharacterHome Home, BattleCharacterDeath Death)
 {
     public const ushort NoWeapon = 0xFFFF;
+}
+
+// Bot: Where a battle character returns to: FUN_007948e0, the home position magic DLLs read through api 0x84C (its
+// formation slot in the battle map's positions, or its scripted override, raised by its hover height), in render space.
+internal readonly record struct BattleCharacterHome(bool Known, Vector3 Position)
+{
+    public static readonly BattleCharacterHome Unknown = new(false, Vector3.Zero);
+}
+
+// Bot: Who killed a dead battle character: FUN_0078c740, its death, sets chr+0xDCC, the killer chr+0xDEE and, when
+// the killing damage passed its overkill threshold, chr+0xF5F (FFX's "Overkill" popup); FUN_0078d530 clears that on
+// revival. KilledBy is null while it lives.
+internal readonly record struct BattleCharacterDeath(byte? KilledBy, bool Overkilled)
+{
+    public static readonly BattleCharacterDeath Alive = new(null, false);
 }
 
 // Bot: A battle character's body as FFX's effect instructions read it. Height and Width in FFX units; SizeScale the
@@ -78,11 +96,13 @@ internal static unsafe class BattleCharacterReader
     {
         Chr* characters = Globals.Battle.player_characters;
         if (characters == null || chr >= BattleParticipantReader.ChrCount)
-            return new BattleCharacter(BattleParticipantReader.Read(chr), BattleCharacter.NoWeapon, ElementFlags.NONE, BattleCharacterBody.None);
+            return new BattleCharacter(BattleParticipantReader.Read(chr), BattleCharacter.NoWeapon, ElementFlags.NONE, BattleCharacterBody.None,
+                                       BattleCharacterHome.Unknown, BattleCharacterDeath.Alive);
 
         Chr* character = characters + chr;
         return new BattleCharacter(BattleParticipantReader.Read(chr), WeaponOf(character), character->ram.elem_wpn,
-                                   BattleCharacterBodyReader.Read(chr, character));
+                                   BattleCharacterBodyReader.Read(chr, character), BattleCharacterHomeReader.Read(chr),
+                                   BattleCharacterDeathReader.Read(character));
     }
 
     public static ushort WeaponOf(Chr* character)
@@ -123,5 +143,38 @@ internal static unsafe class BattleCharacterBodyReader
         sbyte ground = actor == 0 ? BattleCharacterBody.NoGround : (sbyte)Ground.Function(actor);
         return new BattleCharacterBody(height, width, Math.Max(height, width) / SizeBaseline, character->flying,
                                        *(float*)((byte*)character + ChrHoverHeight), ground);
+    }
+}
+
+internal static unsafe class BattleCharacterHomeReader
+{
+    private const nint HomeRva = 0x3948E0;
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int d_Home(int chr, Vector4* position);
+
+    private static readonly CachedCall<d_Home> Home = CachedCall<d_Home>.InFfx(HomeRva);
+
+    public static BattleCharacterHome Read(byte chr)
+    {
+        Vector4 position;
+        return Home.Function(chr, &position) == 0
+            ? BattleCharacterHome.Unknown
+            : new BattleCharacterHome(true, RenderSpace.FromField(position));
+    }
+}
+
+internal static unsafe class BattleCharacterDeathReader
+{
+    private const int ChrDead       = 0xDCC;
+    private const int ChrKilledBy   = 0xDEE;
+    private const int ChrOverkilled = 0xF5F;
+
+    public static BattleCharacterDeath Read(Chr* character)
+    {
+        byte* bytes = (byte*)character;
+        return bytes[ChrDead] == 0
+            ? BattleCharacterDeath.Alive
+            : new BattleCharacterDeath(bytes[ChrKilledBy], bytes[ChrOverkilled] != 0);
     }
 }
