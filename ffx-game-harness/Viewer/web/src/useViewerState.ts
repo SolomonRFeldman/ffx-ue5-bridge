@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgentView, Battle, Call, HarnessState, Room, RosterEntry, SnapshotState, Walkmesh } from "./state";
+import type { AgentView, Battle, Call, HarnessState, Room, RosterEntry, SnapshotState, UserView, Walkmesh } from "./state";
 
 const POLL_MS = 150;
 const PICKED_AGENT = "viewer.pickedAgent";
@@ -13,6 +13,7 @@ export interface Viewer {
   mesh: Walkmesh | null;
   meshKey: string;
   agent: AgentView | null;
+  user: UserView | null;
   roster: RosterEntry[];
   calls: Call[];
   callsFor: string | null;
@@ -27,6 +28,7 @@ const initial: Viewer = {
   mesh: null,
   meshKey: "",
   agent: null,
+  user: null,
   roster: [],
   calls: [],
   callsFor: null,
@@ -80,6 +82,7 @@ export function useViewerState() {
           mesh: state.room.mesh ?? (state.room.mesh_key ? previous.mesh : null),
           meshKey,
           agent: state.agent,
+          user: state.user,
           roster: state.agent.roster ?? previous.roster,
           calls: state.agent.calls ?? previous.calls,
           callsFor: state.agent.calls ? state.agent.shown : previous.callsFor,

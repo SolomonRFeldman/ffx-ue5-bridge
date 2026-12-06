@@ -108,11 +108,21 @@ export interface Lease {
   idle_seconds: number | null;
 }
 
+// Bot: A place in line for the lease; waiting is false while its client isn't in a wait_for_harness, though it keeps
+// its place a while.
+export interface QueuedClient {
+  client: string;
+  reason: string;
+  checkout: string;
+  waiting: boolean;
+}
+
 export interface DaemonStatus {
   daemon_pid: number;
   user_holds_harness: boolean;
   user_reason: string | null;
   lease: Lease | null;
+  queue: QueuedClient[];
   processes: HarnessProcess[];
   ffx_ticking: boolean;
   ue5_frames: FrameRate | { error: string } | null;
@@ -198,10 +208,28 @@ export interface AgentView {
   roster?: RosterEntry[];
 }
 
+// Bot: The user's own harness client in the viewer: the call it runs, else null, and the last one's reply.
+export interface UserView {
+  client: string;
+  running: { method: string; params: unknown; since: string } | null;
+}
+
+// Bot: What /checkouts lists: the checkouts the user can take the harness for, and the UE5 mods start_ue5 can enable.
+export interface Checkout {
+  root: string;
+  branch: string | null;
+}
+
+export interface Checkouts {
+  checkouts: Checkout[];
+  mods: string[];
+}
+
 export interface ViewerState {
   snapshot: SnapshotState;
   battle: Battle | null;
   harness: HarnessState;
   room: Room;
   agent: AgentView;
+  user: UserView | null;
 }

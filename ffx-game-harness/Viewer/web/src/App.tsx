@@ -6,6 +6,7 @@ import { GameStatus } from "./components/GameStatus";
 import { HarnessStatus } from "./components/HarnessStatus";
 import { MenuPanel } from "./components/MenuPanel";
 import { RoomMap } from "./components/RoomMap";
+import { UserToolbar } from "./components/UserToolbar";
 import { useViewerState } from "./useViewerState";
 
 export function App() {
@@ -16,10 +17,13 @@ export function App() {
 
   return (
     <div className="grid h-screen grid-rows-[auto_1fr] overflow-hidden text-[13px]">
-      <header className="border-b border-base-300 bg-base-200 px-4 py-1.5">
-        <GameStatus snapshot={viewer.snapshot} failure={viewer.failure} />
-        <FrameRates snapshot={viewer.snapshot} harness={viewer.harness} />
-        <HarnessStatus harness={viewer.harness} agent={viewer.agent} />
+      <header className="flex items-start gap-4 border-b border-base-300 bg-base-200 px-4 py-1.5">
+        <div className="min-w-0 flex-1">
+          <GameStatus snapshot={viewer.snapshot} failure={viewer.failure} />
+          <FrameRates snapshot={viewer.snapshot} harness={viewer.harness} />
+          <HarnessStatus harness={viewer.harness} agent={viewer.agent} />
+        </div>
+        <UserToolbar user={viewer.user} harness={"error" in viewer.harness ? null : viewer.harness} />
       </header>
       <main className="grid min-h-0 grid-cols-1 grid-rows-[55vh_1fr] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:grid-rows-1">
         <section className="relative min-h-0 border-b border-base-300 md:border-r md:border-b-0">

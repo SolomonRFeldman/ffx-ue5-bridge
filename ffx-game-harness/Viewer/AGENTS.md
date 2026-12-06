@@ -1,13 +1,16 @@
 # Harness Viewer
-The user's read-only live view of the harness: lease, room map or battle, and the harness calls of the lease holder or
-of any agent the user picks. Any number of viewers can watch the same FFX and daemon; none needs the lease.
+The user's live view of the harness: lease, room map or battle, and the harness calls of the lease holder or of any
+agent the user picks. Any number of viewers can watch the same FFX and daemon; none needs the lease. Its toolbar is the
+user's own harness client, "user viewer", which waits for the lease like any agent and starts and stops FFX and UE5 on
+the checkout the user picks.
 
 ```powershell
 python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # builds web/ with npm, then serves
 ```
 
 - The user's viewer runs from the game folder on port 8765 (and Tailscale). Agents never stop or restart it
-- Run from a worktree, a viewer takes a free port and prints its URL; work on the viewer there
+- Run from a worktree, a viewer takes a free port and prints its URL; work on the viewer there. It has no toolbar unless
+  `$env:FFX_GAME_HARNESS_INSTANCE` names a test daemon, so it never drives the real harness as the user
 - Hot reload: `$env:VIEWER_PORT = <that port>; npm run dev` in `web/`
 - Whether the page looks right is the user's call: give them the URL and ask
 
@@ -18,6 +21,11 @@ python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # 
   when a page polls, never taking the lease. The mod's shared memory is the daemon's to read, not the viewer's
 - `call_journal.py` tails the daemon's call journal, `run/calls.jsonl` (`Daemon/CallJournal.cs` writes it), keeping
   the recent calls of the last 20 clients; `/state?agent=<client>` shows one, otherwise the lease holder (or the last one)
+- `harness_user.py` is the user's client: a standing connection that keeps its lease while the viewer runs, and a
+  pipe per call, which the page starts with `POST /user/call` and cancels with `POST /user/cancel` (both need the
+  `X-Harness-Viewer` header and the viewer's own address as Host, so no other site's page can drive the harness; calls
+  are limited to the toolbar's methods and the game folder's checkouts). It starts the daemon when none answers
+- `checkouts.py` lists the game folder's checkouts and the UE5 project's mods for `/checkouts`
 - `claude_sessions.py` names each agent's Claude Code session from `~/.claude/sessions/<pid>.json` while it runs
 - `web/` is React, TypeScript, Tailwind and daisyUI; `web/src/state.ts` types the `/state` payload
 

@@ -1,5 +1,6 @@
 # Bot: The harness daemon's status and its feed of the game, read over its pipe as a client that never takes the lease.
 # A daemon that isn't running is reported, never started: starting it is the harness's job.
+import _winapi
 import json
 import os
 import threading
@@ -19,38 +20,77 @@ POLL_SECONDS = 1.0
 RETRY_SECONDS = 2.0
 GAME_FRESH_SECONDS = 0.1
 NOT_RUNNING = "the harness daemon isn't running"
+INTERRUPT_CHECK_MS = 100
+WAIT_TIMEOUT = 0x102
 
 
 class DaemonRefused(Exception):
     """The daemon is up and answered a call with an error."""
 
 
-class DaemonConnection:
+class DaemonRestarting(Exception):
+    """The daemon is moving onto a new build and didn't run the call; send it again on a new connection."""
 
-    def __init__(self):
-        self.pipe = open(PIPE_PATH, "r+b", buffering=0)
+
+class DaemonConnection:
+    """One pipe to the daemon as a named client. Overlapped, so a call waiting for its reply can still send the cancel
+    that ends it."""
+
+    def __init__(self, client=CLIENT_NAME):
+        self.handle = _winapi.CreateFile(PIPE_PATH, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, _winapi.NULL,
+                                         _winapi.OPEN_EXISTING, _winapi.FILE_FLAG_OVERLAPPED, _winapi.NULL)
         self.pending = b""
         try:
-            self.call("hello", {"client": CLIENT_NAME})
+            self.call("hello", {"client": client})
         except BaseException:
-            self.pipe.close()
+            self.close()
             raise
 
-    def call(self, method, params=None):
-        self.pipe.write((json.dumps({"method": method, "params": params}) + "\n").encode())
-        while b"\n" not in self.pending:
-            chunk = self.pipe.read(65536)
-            if not chunk:
-                raise OSError("the daemon closed the pipe")
-            self.pending += chunk
-        line, self.pending = self.pending.split(b"\n", 1)
-        reply = json.loads(line)
+    # Bot: Setting cancelled sends the daemon a cancel, which ends the call and is answered on its own line after it.
+    def call(self, method, params=None, cancelled=None):
+        self.send({"method": method, "params": params})
+        reply, cancel_sent = None, False
+        while reply is None:
+            reply = self.next_line(lambda: cancelled is not None and cancelled.is_set() and not cancel_sent)
+            if reply is None:
+                self.send({"method": "cancel", "params": None})
+                cancel_sent = True
+        if cancel_sent:
+            self.next_line(lambda: False)
+        reply = json.loads(reply)
+        if reply.get("restarting"):
+            raise DaemonRestarting(reply.get("error"))
         if not reply.get("ok"):
             raise DaemonRefused(reply.get("error") or f"{method} failed")
         return reply.get("result")
 
+    def send(self, request):
+        overlapped, _ = _winapi.WriteFile(self.handle, (json.dumps(request) + "\n").encode(), overlapped=True)
+        overlapped.GetOverlappedResult(True)
+
+    # Bot: None as soon as interrupt() turns true while the line hasn't come.
+    def next_line(self, interrupt):
+        while b"\n" not in self.pending:
+            overlapped, _ = _winapi.ReadFile(self.handle, 65536, overlapped=True)
+            try:
+                while _winapi.WaitForSingleObject(overlapped.event, INTERRUPT_CHECK_MS) == WAIT_TIMEOUT:
+                    if interrupt():
+                        overlapped.cancel()
+                        overlapped.GetOverlappedResult(True)
+                        self.pending += overlapped.getbuffer() or b""
+                        return None
+                read, _ = overlapped.GetOverlappedResult(True)
+            except BaseException:
+                overlapped.cancel()
+                raise
+            if read == 0:
+                raise OSError("the daemon closed the pipe")
+            self.pending += overlapped.getbuffer()
+        line, self.pending = self.pending.split(b"\n", 1)
+        return line
+
     def close(self):
-        self.pipe.close()
+        _winapi.CloseHandle(self.handle)
 
 
 class DaemonGame:

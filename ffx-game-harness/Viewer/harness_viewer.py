@@ -1,5 +1,6 @@
 # Bot: Live view of the harness for the user: who holds it and what FFX and UE5 run, the room or battle FFX is in as the
-# daemon reports it, and any recent agent's harness calls from the daemon's call journal. Read-only. Serves on localhost, and with --tailscale on this machine's Tailscale address too:
+# daemon reports it, and any recent agent's harness calls from the daemon's call journal. The user drives the harness
+# from it as one more client (harness_user.py). Serves on localhost, and with --tailscale on this machine's Tailscale address too:
 #   python ffx-game-harness/Viewer/harness_viewer.py [--tailscale] [--port N]
 # It builds the page in web/ with npm first. From the game folder it serves on the user's port, 8765; from a worktree on
 # a free port, so agents' viewers run beside the user's.
@@ -16,7 +17,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from call_journal import AgentLog
-from harness_daemon import DaemonGame, DaemonStatus, qualify
+from checkouts import checkouts, ue5_mods
+from harness_daemon import INSTANCE, DaemonGame, DaemonStatus, qualify
+from harness_user import UserBusy, UserClient
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
@@ -25,6 +28,11 @@ TAILSCALE_EXE = r"C:\Program Files\Tailscale\tailscale.exe"
 USER_PORT = 8765
 CAPTURES_URL = "/captures/"
 CAPTURE_CACHE = "max-age=31536000, immutable"
+# Bot: A header another site's page can't send here without a CORS preflight, which this server never grants, so only
+# the viewer's own page drives the harness.
+DRIVE_HEADER = "X-Harness-Viewer"
+# Bot: The toolbar's calls; the daemon's user-only commands (claim, return, shutdown) and the rest stay off the web.
+USER_METHODS = {"wait_for_harness", "release_harness", "start_ffx", "stop_ffx", "start_ue5", "stop_ue5"}
 
 
 # Bot: The game folder, found the way the harness finds it, so this works from the game folder and its worktrees alike.
@@ -38,9 +46,12 @@ def game_dir():
     return folder
 
 
+def runs_from_game_folder(game):
+    return os.path.samefile(os.path.dirname(os.path.dirname(HERE)), game)
+
+
 def default_port(game):
-    checkout = os.path.dirname(os.path.dirname(HERE))
-    return USER_PORT if os.path.samefile(checkout, game) else 0
+    return USER_PORT if runs_from_game_folder(game) else 0
 
 
 # Bot: npm writes node_modules/.package-lock.json last in a successful install, so a missing one or one older than the
@@ -85,17 +96,18 @@ def parse_range(header, size):
 class ViewerState:
     """Everything the page shows, gathered for one poll."""
 
-    def __init__(self, daemon, game, agent_log):
-        self.daemon, self.game, self.agent_log = daemon, game, agent_log
+    def __init__(self, daemon, game, agent_log, user):
+        self.daemon, self.game, self.agent_log, self.user = daemon, game, agent_log, user
 
     def gather(self, known_mesh_key, picked_agent, known_calls_key, known_roster_version):
         status = self.daemon.current()
         return {**self.game.current(known_mesh_key),
                 "harness": status,
-                "agent": self.agent_log.view(status, picked_agent, known_calls_key, known_roster_version)}
+                "agent": self.agent_log.view(status, picked_agent, known_calls_key, known_roster_version),
+                "user": self.user.view() if self.user else None}
 
 
-def handler_for(state, capture_dir):
+def handler_for(state, capture_dir, game):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -108,8 +120,19 @@ def handler_for(state, capture_dir):
             self.end_headers()
             self.wfile.write(body)
 
+        def send_json(self, value):
+            self.send(json.dumps(value).encode(), "application/json")
+
+        def send_text(self, text, status):
+            self.send(text.encode(), "text/plain", status=status)
+
         def do_GET(self):
             url = urlparse(self.path)
+            if url.path == "/checkouts":
+                try:
+                    return self.send_json({"checkouts": checkouts(game), "mods": ue5_mods(game)})
+                except (OSError, ValueError, KeyError) as error:
+                    return self.send_text(f"{type(error).__name__}: {error}", 500)
             if url.path == "/state":
                 query = {key: values[0] for key, values in parse_qs(url.query).items()}
                 try:
@@ -127,6 +150,38 @@ def handler_for(state, capture_dir):
                 return self.send_file(path, cache)
             self.send_response(404)
             self.end_headers()
+
+        # Bot: /user/call takes {"method", "params"} for the daemon and answers at once; the call's progress and reply come
+        # with /state. 409 while a call of the user's still runs.
+        def do_POST(self):
+            if self.headers.get(DRIVE_HEADER) != "1" or not self.addressed_to_this_server():
+                return self.send_text("only the viewer's page drives the harness", 403)
+            if not state.user:
+                return self.send_text("this viewer doesn't drive the harness", 404)
+            path = urlparse(self.path).path
+            if path == "/user/cancel":
+                state.user.cancel()
+                return self.send_json(None)
+            if path != "/user/call":
+                return self.send_text("no such action", 404)
+            try:
+                request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+                method, params = request["method"], request.get("params") or {}
+                if method not in USER_METHODS:
+                    return self.send_text(f"the toolbar doesn't call {method}", 403)
+                if "checkout" in params and not is_listed_checkout(params["checkout"], game):
+                    return self.send_text("the checkout isn't one of the game folder's", 403)
+                state.user.begin(method, params)
+            except UserBusy as busy:
+                return self.send_text(str(busy), 409)
+            except (ValueError, KeyError, TypeError) as error:
+                return self.send_text(f"bad request: {error}", 400)
+            return self.send_json(None)
+
+        # Bot: A page on another site that rebinds its name to this address still sends its own name as Host.
+        def addressed_to_this_server(self):
+            port = self.server.server_address[1]
+            return (self.headers.get("Host") or "").lower() in {f"{name}:{port}" for name in self.server.names}
 
         # Bot: Browsers fetch videos in byte ranges to seek; a range answer is 206 with the slice and where it sits.
         def send_file(self, path, cache):
@@ -157,14 +212,24 @@ def handler_for(state, capture_dir):
     return Handler
 
 
-def tailscale_address():
+def is_listed_checkout(root, game):
+    return isinstance(root, str) and any(os.path.normcase(os.path.normpath(root)) == os.path.normcase(c["root"])
+                                         for c in checkouts(game))
+
+
+# Bot: This machine's Tailscale IPv4 address and the names a tailnet browser may reach it by: its MagicDNS name, short
+# and full.
+def tailscale_names():
     exe = shutil.which("tailscale") or TAILSCALE_EXE
     if not os.path.exists(exe):
         raise SystemExit(f"Tailscale isn't installed ({TAILSCALE_EXE} is missing)")
-    result = subprocess.run([exe, "ip", "-4"], capture_output=True, text=True)
-    if result.returncode != 0 or not result.stdout.strip():
+    result = subprocess.run([exe, "status", "--json"], capture_output=True, text=True)
+    me = json.loads(result.stdout).get("Self", {}) if result.returncode == 0 else {}
+    address = next((ip for ip in me.get("TailscaleIPs") or [] if "." in ip), None)
+    if not address:
         raise SystemExit(f"Tailscale has no IPv4 address; is it connected? {result.stderr.strip()}")
-    return result.stdout.split()[0]
+    dns_name = (me.get("DNSName") or "").rstrip(".").lower()
+    return address, {address, dns_name, dns_name.split(".")[0]} - {""}
 
 
 class ViewerServer(ThreadingHTTPServer):
@@ -178,9 +243,12 @@ class ViewerServer(ThreadingHTTPServer):
         super().server_bind()
 
 
-def serve(host, port, handler):
+# Bot: names are the Host values (without the port) the server takes the toolbar's calls under.
+def serve(host, names, port, handler):
     try:
-        return ViewerServer((host, port), handler)
+        server = ViewerServer((host, port), handler)
+        server.names = names
+        return server
     except OSError as error:
         raise SystemExit(f"can't serve on {host}:{port} ({error.strerror}); is another viewer running there?")
 
@@ -190,15 +258,19 @@ def main():
     parser.add_argument("--tailscale", action="store_true", help="also serve on this machine's Tailscale address")
     parser.add_argument("--port", type=int, help=f"default {USER_PORT} from the game folder, a free one from a worktree")
     args = parser.parse_args()
-    hosts = ["127.0.0.1"] + ([tailscale_address()] if args.tailscale else [])
+    hosts = [("127.0.0.1", {"127.0.0.1", "localhost"})] + ([tailscale_names()] if args.tailscale else [])
     game = game_dir()
 
     run_dir = os.path.join(game, "ffx-game-harness", qualify("run"))
-    handler = handler_for(ViewerState(DaemonStatus(), DaemonGame(), AgentLog(run_dir)), os.path.join(run_dir, "captures"))
+    # Bot: Only the user's viewer (the game folder's) or a test daemon's drives a harness; an agent's viewer from a
+    # worktree would otherwise join the real daemon as the user.
+    user = UserClient() if INSTANCE or runs_from_game_folder(game) else None
+    handler = handler_for(ViewerState(DaemonStatus(), DaemonGame(), AgentLog(run_dir), user),
+                          os.path.join(run_dir, "captures"), game)
     # Bot: The ports are taken before the build, so a second viewer on the same port stops before rebuilding the page.
-    first = serve(hosts[0], default_port(game) if args.port is None else args.port, handler)
+    first = serve(*hosts[0], default_port(game) if args.port is None else args.port, handler)
     port = first.server_address[1]
-    servers = [first] + [serve(host, port, handler) for host in hosts[1:]]
+    servers = [first] + [serve(*host, port, handler) for host in hosts[1:]]
     build_page()
     for server in servers:
         print(f"harness viewer on http://{server.server_address[0]}:{port}", flush=True)
