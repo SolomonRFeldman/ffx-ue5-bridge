@@ -12,31 +12,28 @@ namespace
 {
     const FLinearColor FocusedColor(0.1f, 0.3f, 0.8f, 0.6f);
     const FLinearColor UnfocusedColor(0.0f, 0.0f, 0.0f, 0.0f);
+    const FLinearColor SelectedCellColor(0.2f, 0.5f, 1.0f, 0.8f);
+    constexpr float ValueWidth = 260.0f;
 }
 
 void UFFXSettingRow::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
-    const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 18);
-
     NameText = WidgetTree->ConstructWidget<UTextBlock>();
-    NameText->SetFont(Font);
-
-    ValueText = WidgetTree->ConstructWidget<UTextBlock>();
-    ValueText->SetFont(Font);
-    ValueText->SetJustification(ETextJustify::Center);
-    USizeBox* ValueBox = WidgetTree->ConstructWidget<USizeBox>();
-    ValueBox->SetWidthOverride(260.0f);
-    ValueBox->SetContent(ValueText);
+    NameText->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 18));
+    NameText->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+    NameText->SetClipping(EWidgetClipping::ClipToBounds);
 
     UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
     UHorizontalBoxSlot* NameSlot = Line->AddChildToHorizontalBox(NameText);
     NameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     NameSlot->SetVerticalAlignment(VAlign_Center);
+    NameSlot->SetPadding(FMargin(0.0f, 0.0f, 16.0f, 0.0f));
     Line->AddChildToHorizontalBox(Arrow(FText::FromString(TEXT("<")), false))->SetVerticalAlignment(VAlign_Center);
-    Line->AddChildToHorizontalBox(ValueBox)->SetVerticalAlignment(VAlign_Center);
+    Line->AddChildToHorizontalBox(ValueCell())->SetVerticalAlignment(VAlign_Center);
     Line->AddChildToHorizontalBox(Arrow(FText::FromString(TEXT(">")), true))->SetVerticalAlignment(VAlign_Center);
+    Line->AddChildToHorizontalBox(ValueCell())->SetVerticalAlignment(VAlign_Center);
 
     Highlight = WidgetTree->ConstructWidget<UBorder>();
     Highlight->SetBrushColor(UnfocusedColor);
@@ -45,6 +42,7 @@ void UFFXSettingRow::NativeOnInitialized()
     WidgetTree->RootWidget = Highlight;
 
     SetIsFocusable(true);
+    SetColumnCount(1);
 }
 
 UWidget* UFFXSettingRow::Arrow(const FText& Glyph, bool bForward)
@@ -61,21 +59,72 @@ UWidget* UFFXSettingRow::Arrow(const FText& Glyph, bool bForward)
     return Button;
 }
 
+UWidget* UFFXSettingRow::ValueCell()
+{
+    UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
+    Text->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 18));
+    Text->SetJustification(ETextJustify::Center);
+
+    UBorder* Cell = WidgetTree->ConstructWidget<UBorder>();
+    Cell->SetBrushColor(UnfocusedColor);
+    Cell->SetHorizontalAlignment(HAlign_Center);
+    Cell->SetContent(Text);
+
+    USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
+    Box->SetMinDesiredWidth(ValueWidth);
+    Box->SetContent(Cell);
+
+    ValueTexts.Add(Text);
+    ValueCells.Add(Cell);
+    return Box;
+}
+
 void UFFXSettingRow::SetName(const FText& Name)
 {
     NameText->SetText(Name);
 }
 
-void UFFXSettingRow::SetSteppable(bool bSteppable)
+void UFFXSettingRow::SetSteppable(bool bInSteppable)
 {
-    for (UWidget* Each : Arrows) Each->SetVisibility(bSteppable ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
+    bSteppable = bInSteppable;
+    SetColumnCount(ColumnCount);
 }
 
-void UFFXSettingRow::Refresh(const FText& Value, bool bAvailable)
+void UFFXSettingRow::SetColumnCount(int32 Count)
 {
-    ValueText->SetText(Value);
+    ColumnCount = FMath::Clamp(Count, 1, ValueCells.Num());
+    SelectedColumn = FMath::Min(SelectedColumn, ColumnCount - 1);
+    const ESlateVisibility ArrowVisibility = bSteppable && ColumnCount == 1 ? ESlateVisibility::Visible : ESlateVisibility::Hidden;
+    Arrows[0]->SetVisibility(ArrowVisibility);
+    // Bot: The forward arrow sits between the two cells, so with two columns it collapses rather than leaving a gap.
+    Arrows[1]->SetVisibility(ColumnCount > 1 ? ESlateVisibility::Collapsed : ArrowVisibility);
+    for (int32 Column = 0; Column < ValueCells.Num(); ++Column)
+    {
+        ValueCells[Column]->GetParent()->SetVisibility(Column < ColumnCount ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    }
+    ShowSelection();
+}
+
+void UFFXSettingRow::Refresh(TConstArrayView<FText> Values, bool bAvailable)
+{
+    for (int32 Column = 0; Column < ColumnCount && Column < Values.Num(); ++Column) ValueTexts[Column]->SetText(Values[Column]);
     SetIsEnabled(bAvailable);
     SetIsFocusable(bAvailable);
+}
+
+void UFFXSettingRow::SelectColumn(int32 Column)
+{
+    SelectedColumn = FMath::Clamp(Column, 0, ColumnCount - 1);
+    ShowSelection();
+}
+
+void UFFXSettingRow::ShowSelection()
+{
+    for (int32 Column = 0; Column < ValueCells.Num(); ++Column)
+    {
+        const bool bSelected = bFocused && ColumnCount > 1 && Column == SelectedColumn;
+        ValueCells[Column]->SetBrushColor(bSelected ? SelectedCellColor : UnfocusedColor);
+    }
 }
 
 FNavigationReply UFFXSettingRow::NativeOnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent, const FNavigationReply& InDefaultReply)
@@ -86,20 +135,39 @@ FNavigationReply UFFXSettingRow::NativeOnNavigation(const FGeometry& MyGeometry,
         return Super::NativeOnNavigation(MyGeometry, InNavigationEvent, InDefaultReply);
     }
 
-    OnStep.ExecuteIfBound(Direction == EUINavigation::Right ? 1 : -1);
+    const int32 Step = Direction == EUINavigation::Right ? 1 : -1;
+    if (ColumnCount > 1) SelectColumn(SelectedColumn + Step);
+    else OnStep.ExecuteIfBound(Step);
     return FNavigationReply::Stop();
+}
+
+FReply UFFXSettingRow::NativeOnMouseButtonDoubleClick(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+    for (int32 Column = 0; Column < ColumnCount; ++Column)
+    {
+        if (!ValueCells[Column]->GetCachedGeometry().IsUnderLocation(InMouseEvent.GetScreenSpacePosition())) continue;
+        SelectColumn(Column);
+        SetFocus();
+        OnActivate.ExecuteIfBound(Column);
+        return FReply::Handled();
+    }
+    return Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
 }
 
 void UFFXSettingRow::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent)
 {
     Super::NativeOnAddedToFocusPath(InFocusEvent);
+    bFocused = true;
     Highlight->SetBrushColor(FocusedColor);
+    ShowSelection();
 }
 
 void UFFXSettingRow::NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent)
 {
     Super::NativeOnRemovedFromFocusPath(InFocusEvent);
+    bFocused = false;
     Highlight->SetBrushColor(UnfocusedColor);
+    ShowSelection();
 }
 
 void UFFXSettingRow::StepBack()

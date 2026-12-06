@@ -36,3 +36,13 @@ const UInputAction* UFFXMenuInputSettings::Apply()
 {
     return LoadAction(GetDefault<UFFXMenuInputSettings>()->ApplyAction, TEXT("Apply"));
 }
+
+const UInputAction* UFFXMenuInputSettings::NextTab()
+{
+    return LoadAction(GetDefault<UFFXMenuInputSettings>()->NextTabAction, TEXT("Next Tab"));
+}
+
+const UInputAction* UFFXMenuInputSettings::PreviousTab()
+{
+    return LoadAction(GetDefault<UFFXMenuInputSettings>()->PreviousTabAction, TEXT("Previous Tab"));
+}

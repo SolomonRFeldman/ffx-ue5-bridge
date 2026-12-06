@@ -7,6 +7,7 @@
 #include "Mods/FFXModLoadOrder.h"
 #include "Settings/FFXCoreSettings.h"
 #include "Settings/FFXSettingEntry.h"
+#include "Settings/FFXGameBindingSettings.h"
 #include "Settings/FFXGameUserSettings.h"
 #include "Settings/FFXKeyBindingSettings.h"
 #include "Settings/FFXRegisteredSettings.h"
@@ -32,6 +33,7 @@ void UFFXSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     AddSource(MakeShared<FFXUpscalerSettings>(*UserSettings));
     AddSource(MakeShared<FFXAudioSettings>(*UserSettings));
     AddSource(MakeShared<FFXKeyBindingSettings>(*GetGameInstance()));
+    AddSource(MakeShared<FFXGameBindingSettings>(*UserSettings));
 
     // Bot: A standalone game applies these as its engine starts; the editor doesn't for a play session.
     if (GIsEditor) UserSettings->ApplyNonResolutionSettings();

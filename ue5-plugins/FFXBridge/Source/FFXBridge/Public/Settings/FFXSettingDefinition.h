@@ -11,7 +11,8 @@ enum class EFFXSettingKind : uint8
     Bool,
     Number,
     Choice,
-    // Bot: A keyboard key binding: an Enhanced Input player-mappable key, listed by the registry; owners can't register one.
+    // Bot: A key binding: an Enhanced Input player-mappable key or one of FFX's own bindings, listed by the registry;
+    // owners can't register one.
     Key,
 };
 
@@ -123,6 +124,15 @@ struct FFXBRIDGE_API FFFXSettingDefinition
     // Bot: A preference such as Slider or Spinbox; menus may ignore it.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
     FName WidgetHint;
+
+    // Bot: Key only: the keys it takes, EKeys::Invalid among them when it can be left without one; empty, any keyboard key.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
+    TArray<FKey> AcceptedKeys;
+
+    // Bot: Key only: the setting holding the same action's second key, which a menu may show beside this one in place of
+    // a row of its own.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
+    FName SecondKey;
 
     bool Accepts(const FFFXSettingValue& Value) const;
     bool CanChoose(FName Id) const;

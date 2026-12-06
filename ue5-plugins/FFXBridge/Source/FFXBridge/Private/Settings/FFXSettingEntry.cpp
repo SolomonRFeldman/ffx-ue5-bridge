@@ -71,7 +71,7 @@ FText UFFXSettingEntry::ValueText(const FFFXSettingDefinition& Definition, const
         return Option ? Option->Label : FText::FromName(Value.Choice);
     }
     case EFFXSettingKind::Key:
-        return Value.Key.GetDisplayName();
+        return Value.Key.IsValid() ? Value.Key.GetDisplayName() : LOCTEXT("NoKey", "None");
     }
     return FText::GetEmpty();
 }

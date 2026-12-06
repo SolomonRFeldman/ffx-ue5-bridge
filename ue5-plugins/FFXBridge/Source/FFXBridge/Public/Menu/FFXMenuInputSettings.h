@@ -23,6 +23,8 @@ public:
 
     static const UInputAction* Pause();
     static const UInputAction* Apply();
+    static const UInputAction* NextTab();
+    static const UInputAction* PreviousTab();
 
     UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Input")
     TSoftObjectPtr<UInputMappingContext> MappingContext;
@@ -32,4 +34,10 @@ public:
 
     UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Input")
     TSoftObjectPtr<UInputAction> ApplyAction;
+
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Input")
+    TSoftObjectPtr<UInputAction> NextTabAction;
+
+    UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Input")
+    TSoftObjectPtr<UInputAction> PreviousTabAction;
 };

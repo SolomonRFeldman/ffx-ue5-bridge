@@ -39,7 +39,7 @@ bool FFFXSettingDefinition::Accepts(const FFFXSettingValue& Value) const
     case EFFXSettingKind::Choice:
         return CanChoose(Value.Choice);
     case EFFXSettingKind::Key:
-        return IsKeyboardKey(Value.Key);
+        return AcceptedKeys.IsEmpty() ? IsKeyboardKey(Value.Key) : AcceptedKeys.Contains(Value.Key);
     }
     return false;
 }

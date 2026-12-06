@@ -1,5 +1,6 @@
-"""Bot: Builds the menus' Enhanced Input assets in /Game/FFXBridge/Input, on FFX's own keys (FFXInputForwarder's): Pause and
-Apply, CommonUI's Click (Cross) and Back (Circle), their mapping context, and the CommonUI input data naming Click and Back.
+"""Bot: Builds the menus' Enhanced Input assets in /Game/FFXBridge/Input, on the pad buttons' keys in the game's default
+keyboard layout (the mod's FfxKeyBindings): Pause, Apply, Next and Previous Tab, CommonUI's Click (Cross) and Back
+(Circle), their mapping context, and the CommonUI input data naming Click and Back.
 Assets already there are updated in place, so what references them keeps working.
 
 The project's DefaultGame.ini names them:
@@ -10,6 +11,8 @@ bEnableEnhancedInputSupport=True
 MappingContext=/Game/FFXBridge/Input/IMC_FFXMenu.IMC_FFXMenu
 PauseAction=/Game/FFXBridge/Input/IA_FFXPause.IA_FFXPause
 ApplyAction=/Game/FFXBridge/Input/IA_FFXApply.IA_FFXApply
+NextTabAction=/Game/FFXBridge/Input/IA_FFXNextTab.IA_FFXNextTab
+PreviousTabAction=/Game/FFXBridge/Input/IA_FFXPreviousTab.IA_FFXPreviousTab
 
 Run headless:
 UnrealEditor-Cmd.exe FinalFantasyX.uproject -run=pythonscript -script=<this file> -unattended -nullrhi
@@ -21,6 +24,8 @@ FOLDER = "/Game/FFXBridge/Input"
 ACTION_KEYS = {
     "IA_FFXPause": ["Gamepad_Special_Right", "Z"],
     "IA_FFXApply": ["Gamepad_FaceButton_Top", "SpaceBar", "I"],
+    "IA_FFXNextTab": ["Gamepad_RightShoulder", "T"],
+    "IA_FFXPreviousTab": ["Gamepad_LeftShoulder", "Q"],
     "IA_FFXClick": ["Gamepad_FaceButton_Bottom", "Enter", "E"],
     "IA_FFXBack": ["Gamepad_FaceButton_Right", "BackSpace", "B"],
 }

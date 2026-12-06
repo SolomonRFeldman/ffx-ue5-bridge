@@ -1,19 +1,47 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/Button.h"
 #include "Menu/FFXMenu.h"
 #include "Settings/FFXSettingDefinition.h"
 #include "FFXDefaultMenu.generated.h"
 
 class IInputProcessor;
-class UButton;
+class UHorizontalBox;
 class UFFXSettingRow;
 class UFFXSettingsSubsystem;
 class UScrollBox;
 
-// Bot: The framework's plain menu, shown when no mod claims the slot: every owner's settings from the registry in generic rows, Core first. No FFX art.
-// Every change waits in the menu until Apply (Triangle); Cross steps a choice forward, or on a key binding takes the next
-// keyboard key pressed (Start or any gamepad button cancels); Start and Circle resume, leaving any not applied.
+// Bot: The tab the menu shows: one of Core's pages, or every mod's settings under their owners' names.
+struct FFXMenuTab
+{
+    FText Title;
+    FName CorePage;
+    bool bMods = false;
+};
+
+// Bot: A tab's button, for the mouse only; L1 and R1 change tabs.
+UCLASS()
+class UFFXMenuTabButton : public UButton
+{
+    GENERATED_BODY()
+
+public:
+    UFFXMenuTabButton();
+
+    int32 Index = INDEX_NONE;
+    TDelegate<void(int32)> OnPicked;
+
+private:
+    UFUNCTION()
+    void Pick();
+};
+
+// Bot: The framework's plain menu, shown when no mod claims the slot: the registry's settings in generic rows, a tab for
+// each of Core's pages, then one for the mods; a key binding with a second key shows it in a second column. No FFX art.
+// Every change waits in the menu, on any tab, until Apply (Triangle); Cross steps a choice forward, or on a key binding
+// (also double-clicked) takes the next key pressed that it can take (any other, or Start, cancels); Start and Circle
+// resume, leaving any not applied.
 UCLASS()
 class FFXBRIDGE_API UFFXDefaultMenu : public UFFXMenu
 {
@@ -28,10 +56,15 @@ protected:
     virtual void NativeDestruct() override;
 
 private:
+    void BuildTabs();
+    void ShowTab(int32 Index);
+    void StepTab(int32 Direction);
     void BuildRows();
     void AddOwner(FName Owner);
     void AddHeading(const FText& Heading, int32 Size);
-    void AddRow(const FFFXSettingDefinition& Definition);
+    void AddRows(TConstArrayView<FFFXSettingDefinition> Settings);
+    void AddColumnHeadings();
+    void AddRow(const FFFXSettingDefinition& Definition, const FFFXSettingDefinition* Second);
     void RefreshRows();
 
     FFFXSettingValue ShownValue(FName Key) const;
@@ -41,6 +74,7 @@ private:
     void SetPending(const FFFXSettingDefinition& Definition, const FFFXSettingValue& Next);
     bool IsPauseKey(const FKey& Key) const;
     void HandleSelectAction();
+    void ActivateRow(int32 Row, int32 Column);
     void StartListening(FName Key);
     void HandleCapturedKey(const FKey& Pressed);
     void StopListening();
@@ -49,16 +83,25 @@ private:
     void ApplyPending();
 
     UPROPERTY()
+    TObjectPtr<UHorizontalBox> TabBar;
+
+    UPROPERTY()
     TObjectPtr<UScrollBox> List;
 
     UPROPERTY()
     TObjectPtr<UButton> ApplyButton;
 
-    // Bot: Parallel to RowDefinitions.
+    // Bot: Parallel to RowDefinitions and RowSeconds.
     UPROPERTY()
     TArray<TObjectPtr<UFFXSettingRow>> RowWidgets;
 
     TArray<FFFXSettingDefinition> RowDefinitions;
+    // Bot: A row's second key, shown in its second column.
+    TArray<TOptional<FFFXSettingDefinition>> RowSeconds;
+    // Bot: Every tab's, so a change on one tab can drop pending changes on another.
+    TArray<FFFXSettingDefinition> AllDefinitions;
+    TArray<FFXMenuTab> Tabs;
+    int32 ActiveTab = 0;
     TMap<FName, FFFXSettingValue> Pending;
     // Bot: The key binding waiting for its next key, or None.
     FName ListeningKey;
