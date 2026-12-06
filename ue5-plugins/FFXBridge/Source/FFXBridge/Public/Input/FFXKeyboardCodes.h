@@ -18,4 +18,10 @@ public:
     static constexpr int32 First = 0x1C;
 
     static TConstArrayView<FFXKeyboardCode> All();
+
+    // Bot: EKeys::Invalid for a code with no key.
+    static FKey KeyOf(int32 Code);
+
+    // Bot: INDEX_NONE for a key FFX has no code for.
+    static int32 CodeOf(const FKey& Key);
 };

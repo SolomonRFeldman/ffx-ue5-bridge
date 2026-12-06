@@ -23,13 +23,15 @@ public readonly unsafe struct FfxInputManager
         set => *(uint*)(_address + OffsetButtons) = value;
     }
 
+    // Bot: The actions button triggers under FFX's default pad layout, whatever the player rebound it to: the table's
+    // entry k is binding slot k (FUN_006315c0).
     public uint MaskFor(FfxButton button)
     {
         nint table = *(nint*)(_address + OffsetBindingTable);
         uint mask  = 0;
         for (int offset = PadBindingsStart; offset < PadBindingsEnd; offset += BindingSize)
         {
-            if (*(int*)(table + offset) == (int)button)
+            if (FfxKeyBindings.Default(offset / BindingSize) == (int)button)
                 mask |= *(uint*)(table + offset + 4);
         }
         return mask;

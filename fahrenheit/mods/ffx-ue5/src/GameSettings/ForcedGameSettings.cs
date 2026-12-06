@@ -1,9 +1,12 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace FfxUe5;
 
-// Bot: The graphics and sound options FFX's config holds under UE5. Options that only shape FFX's own final picture
-// are off; options that feed the draws UE5 mirrors are at FFX's High preset. UE5 owns the sound levels, so FFX's own
-// Master is full and never muted. The player's own values are kept aside, so they are what FFX writes back to
-// GameSetting.ini.
+// Bot: The options FFX's config holds under UE5. Options that only shape FFX's own final picture are off; options that
+// feed the draws UE5 mirrors are at FFX's High preset. UE5 owns the sound levels, so FFX's own Master is full and never
+// muted; and the key bindings, which start at FFX's defaults for KeyBindingsModule to set. The player's own values are
+// kept aside, so they are what FFX writes back to GameSetting.ini.
 internal sealed unsafe class ForcedGameSettings
 {
     // Bot: Config ids are the keys' order in GameSetting.ini (FUN_00401e00's key table at 0xC8A248); the config is an
@@ -36,7 +39,7 @@ internal sealed unsafe class ForcedGameSettings
     private const int HighPresetShadow   = 1;
     private const int HighTextureQuality = 0; // Bot: TQ_HIGH
 
-    private static readonly (ConfigId Id, int Value)[] Forced =
+    private static readonly (ConfigId Id, int Value)[] ForcedOptions =
     [
         (ConfigId.ScreenMode,      Borderless),
         (ConfigId.Quality,         CustomQuality),
@@ -53,15 +56,22 @@ internal sealed unsafe class ForcedGameSettings
         (ConfigId.Hdao,            Off),
     ];
 
-    private readonly int[] _playerValues = new int[Forced.Length];
+    private readonly (int Index, int Value)[] _forced;
+    private readonly int[] _playerValues;
     private bool _applied;
+
+    public ForcedGameSettings(IEnumerable<(int Index, int Value)> alsoForced)
+    {
+        _forced       = [.. ForcedOptions.Select(each => ((int)each.Id, each.Value)), .. alsoForced];
+        _playerValues = new int[_forced.Length];
+    }
 
     public void Apply(int* config)
     {
-        for (int i = 0; i < Forced.Length; i++)
+        for (int i = 0; i < _forced.Length; i++)
         {
-            _playerValues[i] = config[(int)Forced[i].Id];
-            config[(int)Forced[i].Id] = Forced[i].Value;
+            _playerValues[i] = config[_forced[i].Index];
+            config[_forced[i].Index] = _forced[i].Value;
         }
         _applied = true;
     }
@@ -74,8 +84,13 @@ internal sealed unsafe class ForcedGameSettings
             return;
         }
 
-        for (int i = 0; i < Forced.Length; i++) config[(int)Forced[i].Id] = _playerValues[i];
+        int[] live = new int[_forced.Length];
+        for (int i = 0; i < _forced.Length; i++)
+        {
+            live[i] = config[_forced[i].Index];
+            config[_forced[i].Index] = _playerValues[i];
+        }
         action();
-        for (int i = 0; i < Forced.Length; i++) config[(int)Forced[i].Id] = Forced[i].Value;
+        for (int i = 0; i < _forced.Length; i++) config[_forced[i].Index] = live[i];
     }
 }

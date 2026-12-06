@@ -3,34 +3,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "Input/FFXKeyboardCodes.h"
-
-namespace
-{
-    struct FPadButtonKey
-    {
-        FKey Key;
-        EFFXInputButton Button;
-    };
-
-    const FPadButtonKey PadButtons[] = {
-        {EKeys::Gamepad_FaceButton_Left, EFFXInputButton::Square},
-        {EKeys::Gamepad_FaceButton_Bottom, EFFXInputButton::Cross},
-        {EKeys::Gamepad_FaceButton_Right, EFFXInputButton::Circle},
-        {EKeys::Gamepad_FaceButton_Top, EFFXInputButton::Triangle},
-        {EKeys::Gamepad_LeftShoulder, EFFXInputButton::L1},
-        {EKeys::Gamepad_RightShoulder, EFFXInputButton::R1},
-        {EKeys::Gamepad_LeftTrigger, EFFXInputButton::L2},
-        {EKeys::Gamepad_RightTrigger, EFFXInputButton::R2},
-        {EKeys::Gamepad_Special_Left, EFFXInputButton::Select},
-        {EKeys::Gamepad_Special_Right, EFFXInputButton::Start},
-        {EKeys::Gamepad_LeftThumbstick, EFFXInputButton::L3},
-        {EKeys::Gamepad_RightThumbstick, EFFXInputButton::R3},
-        {EKeys::Gamepad_DPad_Up, EFFXInputButton::DPadUp},
-        {EKeys::Gamepad_DPad_Right, EFFXInputButton::DPadRight},
-        {EKeys::Gamepad_DPad_Down, EFFXInputButton::DPadDown},
-        {EKeys::Gamepad_DPad_Left, EFFXInputButton::DPadLeft},
-    };
-}
+#include "Input/FFXPadButtons.h"
 
 bool FFXInputForwarder::Open()
 {
@@ -59,7 +32,7 @@ void FFXInputForwarder::Update(APlayerController* PC, TConstArrayView<FKey> With
         return Input.GetRawKeyValue(Key) != 0.0f && !WithheldKeys.Contains(Key);
     };
 
-    for (const FPadButtonKey& Each : PadButtons)
+    for (const FFXPadButtonKey& Each : FFXPadButtons::All())
     {
         if (IsForwarded(Each.Key)) State.PressButton(Each.Button);
     }

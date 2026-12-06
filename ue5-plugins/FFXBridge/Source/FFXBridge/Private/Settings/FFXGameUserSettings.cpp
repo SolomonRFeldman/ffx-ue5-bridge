@@ -65,6 +65,12 @@ int32& UFFXGameUserSettings::VolumeOf(EFFXVolume Volume)
     }
 }
 
+void UFFXGameUserSettings::SetFFXKeyBinding(int32 Slot, int32 Code, int32 DefaultCode)
+{
+    if (Code == DefaultCode) FFXKeyBindings.Remove(Slot);
+    else FFXKeyBindings.Add(Slot, Code);
+}
+
 void UFFXGameUserSettings::ApplyAndSave()
 {
     if (!GIsEditor)
@@ -83,6 +89,7 @@ void UFFXGameUserSettings::SetToDefaults()
     Upscaler = EFFXUpscaler::Dlss;
     UpscalerQuality = DefaultUpscalerQuality;
     MasterVolume = MusicVolume = VoiceVolume = SfxVolume = FullVolume;
+    FFXKeyBindings.Reset();
 }
 
 int32 UFFXGameUserSettings::GetOverallScalabilityLevel() const

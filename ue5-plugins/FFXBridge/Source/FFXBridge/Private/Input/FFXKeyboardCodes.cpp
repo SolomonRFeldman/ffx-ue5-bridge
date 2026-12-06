@@ -40,3 +40,15 @@ TConstArrayView<FFXKeyboardCode> FFXKeyboardCodes::All()
     }();
     return Codes;
 }
+
+FKey FFXKeyboardCodes::KeyOf(int32 Code)
+{
+    const FFXKeyboardCode* Found = All().FindByPredicate([Code](const FFXKeyboardCode& Each) { return Each.Code == Code; });
+    return Found ? Found->Key : EKeys::Invalid;
+}
+
+int32 FFXKeyboardCodes::CodeOf(const FKey& Key)
+{
+    const FFXKeyboardCode* Found = All().FindByPredicate([&Key](const FFXKeyboardCode& Each) { return Each.Key == Key; });
+    return Found ? Found->Code : INDEX_NONE;
+}

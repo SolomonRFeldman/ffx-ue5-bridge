@@ -72,6 +72,12 @@ public:
     UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
     void SetVolume(EFFXVolume Volume, int32 Percent);
 
+    // Bot: FFX's binding slots the player moved off FFX's defaults, slot to code (FFXGameBindingSettings).
+    const TMap<int32, int32>& GetFFXKeyBindings() const { return FFXKeyBindings; }
+
+    // Bot: Back at its default, a slot is dropped.
+    void SetFFXKeyBinding(int32 Slot, int32 Code, int32 DefaultCode);
+
     // Bot: In the editor the play window is the editor's, so only the rest applies there.
     UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
     void ApplyAndSave();
@@ -101,6 +107,9 @@ private:
 
     UPROPERTY(config)
     int32 SfxVolume = FullVolume;
+
+    UPROPERTY(config)
+    TMap<int32, int32> FFXKeyBindings;
 
     FDelegateHandle UpscalerWaitHandle;
     bool bWarnedDlssUnsupported = false;

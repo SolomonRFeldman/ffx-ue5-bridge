@@ -6,8 +6,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Puts ForcedGameSettings into FFX's config as GameSetting.ini is read, before WinMain sets up graphics from it,
-// and hands FFX the player's values whenever it writes the file back.
+// Bot: Puts ForcedGameSettings into FFX's config as GameSetting.ini is read, before WinMain sets up graphics and input
+// from it, and hands FFX the player's values whenever it writes the file back.
 [FhLoad(FhGameId.FFX)]
 public sealed unsafe class GameSettingsOverrideModule : FhModule
 {
@@ -22,13 +22,13 @@ public sealed unsafe class GameSettingsOverrideModule : FhModule
     private static FhCallHandle<d_ConfigFile> LoadConfig => new(new FhCallLocation("FFX.exe", LoadConfigRva));
     private static FhCallHandle<d_ConfigFile> SaveConfig => new(new FhCallLocation("FFX.exe", SaveConfigRva));
 
-    private readonly ForcedGameSettings _forced = new();
+    private readonly ForcedGameSettings _forced = new(FfxKeyBindings.DefaultConfigValues());
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
         // Bot: Save first: forced values must never reach the config unless a save can still hand FFX the player's.
         bool hooked = SaveConfig.hook(this, h_save_config) && LoadConfig.hook(this, h_load_config);
-        if (!hooked) _logger.Error("[game-settings] Failed to hook FFX's GameSetting.ini load and save; FFX keeps the player's graphics options.");
+        if (!hooked) _logger.Error("[game-settings] Failed to hook FFX's GameSetting.ini load and save; FFX keeps the player's graphics options and key bindings.");
         return hooked;
     }
 
