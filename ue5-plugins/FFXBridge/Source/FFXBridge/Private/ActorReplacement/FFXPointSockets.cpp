@@ -22,7 +22,7 @@ FName FFXPointSockets::ForPoint(EFFXModelPoint Point)
         }
         return ByPoint;
     }();
-    return Names[static_cast<int32>(Point)];
+    return Names[static_cast<int32>(FFXModelPoints::NamedAs(Point))];
 }
 
 bool FFXPointSockets::FindPoint(TConstArrayView<AActor*> Actors, FName Name, FFFXPointSocket& Out)

@@ -13,7 +13,7 @@ class FFFXHandsOnWeapon;
 // arm left as retargeted. The left arm reaches the weapon by two-bone IK while FFX's off hand is on it, sliding along the
 // shaft to keep the bend the retargeter gave it, and otherwise to the nearest spot in reach, easing off short of full
 // extension. The node finds the weapon itself, through the FFX actor its mesh's owner stands in for, on the character's
-// FFX_WeaponHand riding weapon_r (authored). Works on Epic's standard skeleton
+// FFX_WeaponHand riding weapon_r (authored, or from FFX Meta Human Points). Works on Epic's standard skeleton
 // (MetaHumans, the UE5 mannequins) only.
 USTRUCT(BlueprintInternalUseOnly)
 struct FFXBRIDGE_API FFFXAnimNode_WeaponGrip : public FAnimNode_SkeletalControlBase

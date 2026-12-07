@@ -240,18 +240,18 @@ Static scan of all 581 `magicFiles/FFX/*.dll` (calls through the table, by offse
   | point | is | exe uses it for |
   |---|---|---|
   | 0 | root, on the ground | every unset point's fallback |
-  | 1 | head (offset up) | body centre (with 7/8); a marker 2 units above it (`FUN_007950B0`) |
+  | 1 | top of the head: 9's bone offset up to the model's top (+20 cm on Tidus) | body centre (with 7/8); a marker 2 units above it (`FUN_007950B0`) |
   | 2 | face front (mouth); monsters: head bone, other offset | ground-to-face height (`FUN_0092E110`) |
   | 3 | chest / neck; monsters: body (= 16/17 on 298 of 323) | |
   | 4, 5 | left, right hand (pc, npc; 34 monsters) | |
   | 6 | waist | moves a chr onto another's waist (`FUN_0078D680`) |
-  | 7, 8 | left, right foot | body centre; ground checks (`FUN_008338D0`) |
-  | 9 | head, no offset | head look-at pivot and target (`FUN_008348D0`) |
+  | 7, 8 | left, right foot, offset 10-20 cm down to the sole on most party models | body centre; ground checks (`FUN_008338D0`) |
+  | 9 | the head's own bone, no offset | head look-at pivot and target (`FUN_008348D0`) |
   | 10 | waist (= 6 almost always) | |
   | 11, 12 / 21, 22 | right, left eye (c1xx facial models only) | 11 in `FUN_007B78C0` |
-  | 13 | top of head | |
-  | 14 | weapon hand (right; = 5 on every npc) | |
-  | 15 | left forearm / off hand (= 4 on every npc) | |
+  | 13 | a bone of the head's 3-6 cm above 9, inside the skull (measured 2026-12-06; not the top of the head) | |
+  | 14 | weapon hand: on the party, a weapon bone off the hand that clips move (away with a thrown weapon); FFX attaches party weapons here (= 5 on every npc) | |
+  | 15 | left forearm offset 15-25 cm toward the wrist / off hand (= 4 on every npc) | |
   | 16, 17 | effect centre: chest on party models, body on monsters | one effect-program instruction places its piece at 16 (`FUN_00804270`, mode 0); other instructions and weapon trails (the weapon's own points) place elsewhere |
   | 19, 20 | right, left shoulder | body facing for the look-at |
 

@@ -374,19 +374,41 @@ Built on that API:
 - `UFFXActorPlacementComponent`, on an actor the hub spawns: each FFX update, moves the root to the FFX actor in the
   shown frame, hidden while FFX doesn't draw it. An actor FFX attaches to another's model point (the mod's
   `ActorAttachments` hooks FFX's attach, placement channel layout v5) is attached by its `FFX_AttachPoint` socket, else
-  its origin, to the holder's stand-in where `FFXPointSockets::Find` puts that point; a holder without it logs once
-  and the actor stays where FFX puts it. An actor FFX detaches (a thrown weapon) stands where FFX puts it again.
+  its origin, to the holder's stand-in where `FFXPointSockets::Find` puts that point (authored, or from FFX Meta Human Points below);
+  a holder without it logs once and the actor stays where FFX puts it. An actor FFX detaches (a thrown weapon) stands where FFX puts it again.
   Placement knows nothing of weapons: a weapon, Lulu's doll and a prop FFX puts in a hand all attach the same way.
 - `FFXPointSockets::Find`: point N on a stand-in is its `FFX_<Point>` socket or bone, or a component of that name
   (named from `EFFXModelPoint`, so point 14 is `FFX_WeaponHand`); a follower mesh's shared socket resolves to its
-  leader. It only looks names up; the character owns its points. Placement, the grip node and effects
-  (`PlaceAtSockets`) all ask it.
+  leader. It only looks names up; the character owns its points. The first point of that name it finds wins, as with
+  Unreal's own sockets: two of one name across a character's actors (or on one) is the author's to avoid. Placement, the grip node and effects (`PlaceAtSockets`) all ask it.
 - FFX's point 14 is a weapon bone of its own off the hand, which FFX's clips move (in the hand, or away with a thrown
   weapon). A stand-in's counterpart is `weapon_r`, a weightless bone right under `hand_r` in its body mesh;
   `FFX_WeaponHand` rides it and FFX Weapon Grip moves it with FFX's hold
   (below), so an effect that should follow a thrown weapon aims at the weapon.
 - Effects: a battle character a stand-in shows has its model points where `FFXPointSockets::Find` puts them, else at
   FFX's.
+- FFX's point table is CHRDATA section 2 (container `+0x20` pointer, `+0x24` count; `FUN_008350F0` reads it each
+  frame): 16 bytes per point, u16 point (low 14 bits) with flags `0x4000` bone plus offset / `0` and `0x8000` the bone
+  itself, u16 bone, then 3 floats of offset scaled like translations. A point a model leaves out falls back to point 0.
+  Across c001-c007, c101 and c102, points 10/6 and 17/16 always share a bone and 18 (c001 only) is 4's, so a stand-in
+  gives those as `FFX_Waist`, `FFX_BattleEffect` and `FFX_LeftHand` (`FFXModelPoints::NamedAs`); 16 is not
+  always 3's (c002, c006 differ) and 21 is a bone beside 11's. 9 and 1 share a bone but 1 is offset up to the top of the
+  model, so they keep their own names.
+- `UFFXMetaHumanPointsComponent` (FFX Meta Human Points), added by the author to a MetaHuman stand-in, gives it every
+  point whose Give box is ticked (all by default; untick one the Blueprint authors itself; 21 has no default), as it
+  registers, so in the editor too, where they show as markers (their axes and an orange dot) drawn over the body. Each is a transient component on a bone of the mesh components named `Body` or `Face` (renameable),
+  set per point on the component: the bone, a fit (on the bone; straight up to the top or down to the bottom of the
+  mesh's reference pose) and an offset in the mesh's reference pose. Defaults: Head at the top of the
+  face mesh above `head`, Head Pivot on `head`, Inside Head 5 cm above it, the feet at the soles, the off hand on
+  `hand_l` (as every NPC has it), the weapon hand on `weapon_r` at zero offset. A body without `weapon_r` gets no
+  weapon hand and nothing stands in for it: its weapon stays where FFX puts it and Placement logs the missing
+  point. Another missing mesh or bone logs an error once per class; the points on it stay at FFX's. A stand-in without the component has only the points it authors.
+  A weapon hand moved off `weapon_r` (an offset here, or an authored socket on the bone) is kept: FFX's hold turns the
+  weapon about that point.
+  A point on the bone keeps that bone's axes, so an actor FFX attaches there (not the
+  weapon hand) follows the replacement's bone but turns with Epic's bone frame unless the Blueprint authors that point.
+  Harness 2026-12-05, bsil05 with BP_TidusRosaTest and the party tests (before the fits above): the points sat
+  5-25 cm from FFX's (different bodies), Battle Effect Centre 7 cm on two and 32 cm on Tidus (FFX puts his on the chest).
 
 #### Held weapons
 
