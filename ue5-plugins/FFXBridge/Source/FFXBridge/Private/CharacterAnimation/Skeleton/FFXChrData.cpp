@@ -17,6 +17,7 @@ bool FFXFxsk::FChrData::Read(FReader& Reader)
     Bones.Reset();
     Parts.Reset();
     Relations.Reset();
+    Points.Reset();
 
     // Bot: Overrun only on a partial read (FFFXSkeletonFile::ReadClipOwners), which then reads the whole file.
     const int32 BoneCount = Reader.Read<int32>();
@@ -50,6 +51,15 @@ bool FFXFxsk::FChrData::Read(FReader& Reader)
     }
 
     TranslationFactor = Reader.Read<float>();
+
+    const int32 PointCount = Reader.Read<int32>();
+    for (int32 Point = 0; Point < PointCount && !Reader.bOverrun; ++Point)
+    {
+        FPoint& Out = Points.AddDefaulted_GetRef();
+        Out.Point  = Reader.Read<uint8>();
+        Out.Bone   = Reader.Read<uint16>();
+        Out.Offset = FVector(Reader.Read<FVector3f>());
+    }
     return !Reader.bOverrun;
 }
 

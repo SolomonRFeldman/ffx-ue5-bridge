@@ -5,6 +5,7 @@
 #include "ActorReplacement/FFXPointSockets.h"
 #include "Effects/FFXBattleEffectKey.h"
 #include "Effects/FFXModelPoint.h"
+#include "Effects/FFXWeaponTrailPoints.h"
 #include "SceneCapture/FFXWorldTransform.h"
 
 namespace
@@ -37,6 +38,7 @@ namespace
         Out.bHasModel = Participant.bHasActor;
         if (Out.bHasModel)
         {
+            Out.ActorSlot = Participant.ActorSlot;
             Out.Transform = UFFXActorHub::ToUnreal(Participant.RenderMatrix);
             for (const FVector& Point : Participant.Points) Out.Points.Add(FFXWorldTransform::PointMatrix().TransformPosition(Point));
             FFXPointSockets::PlaceAtSockets(Actors.GetReplacingActorsInSlot(Participant.ActorSlot), Out.Points);
@@ -111,6 +113,7 @@ FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& 
     {
         Context.BattleEffect.TrailStart  = FFXWorldTransform::PointMatrix().TransformPosition(Effect.TrailStart);
         Context.BattleEffect.TrailEnd    = FFXWorldTransform::PointMatrix().TransformPosition(Effect.TrailEnd);
+        if (Context.DrawnOn.bHasModel) FFXWeaponTrailPoints::Find(Actors, Context.DrawnOn.ActorSlot, Context.BattleEffect.TrailStart, Context.BattleEffect.TrailEnd);
         Context.BattleEffect.TrailColour = FLinearColor(Effect.TrailColour.R / 128.f, Effect.TrailColour.G / 128.f, Effect.TrailColour.B / 128.f, Effect.TrailColour.A / 128.f);
     }
     return Context;

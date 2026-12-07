@@ -5,6 +5,8 @@
 
 const FName FFXPointSockets::AttachPoint(TEXT("FFX_AttachPoint"));
 const FName FFXPointSockets::OffHandGrip(TEXT("FFX_OffHandGrip"));
+const FName FFXPointSockets::TrailStart(TEXT("FFX_TrailStart"));
+const FName FFXPointSockets::TrailEnd(TEXT("FFX_TrailEnd"));
 
 FTransform FFFXPointSocket::GetWorldTransform() const
 {
@@ -23,6 +25,13 @@ FName FFXPointSockets::ForPoint(EFFXModelPoint Point)
         return ByPoint;
     }();
     return Names[static_cast<int32>(FFXModelPoints::NamedAs(Point))];
+}
+
+FName FFXPointSockets::ForWeaponPoint(EFFXModelPoint Point)
+{
+    if (Point == EFFXModelPoint::WeaponHand) return TrailStart;
+    if (Point == EFFXModelPoint::Head) return TrailEnd;
+    return NAME_None;
 }
 
 bool FFXPointSockets::FindPoint(TConstArrayView<AActor*> Actors, FName Name, FFFXPointSocket& Out)

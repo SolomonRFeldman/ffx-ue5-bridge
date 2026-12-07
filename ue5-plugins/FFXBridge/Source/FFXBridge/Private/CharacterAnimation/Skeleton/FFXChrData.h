@@ -7,8 +7,8 @@ namespace FFXFxsk
     struct FReader;
 
     // Bot: A model's CHRDATA as an FXSK carries it: bones (parents first), parts, relations to other models'
-    // clips, and the clip translation factor. Rest: rotation in centidegrees, translation in thousandths,
-    // scale in 4096ths.
+    // clips, the clip translation factor and the model's points. Rest: rotation in centidegrees, translation in
+    // thousandths, scale in 4096ths.
     struct FChrData
     {
         struct FBone
@@ -29,10 +29,19 @@ namespace FFXFxsk
             TArray<int32> BoneByChannel;
         };
 
+        // Bot: Where FFX puts a model point (FUN_008350f0): Offset, in model units, in Bone's frame.
+        struct FPoint
+        {
+            uint8   Point = 0;
+            int32   Bone = INDEX_NONE;
+            FVector Offset = FVector::ZeroVector;
+        };
+
         TArray<FBone>     Bones;
         TArray<FPart>     Parts;
         TArray<FRelation> Relations;
         double            TranslationFactor = 0.0;
+        TArray<FPoint>    Points;
 
         // Bot: False when the reader runs out.
         bool Read(FReader& Reader);

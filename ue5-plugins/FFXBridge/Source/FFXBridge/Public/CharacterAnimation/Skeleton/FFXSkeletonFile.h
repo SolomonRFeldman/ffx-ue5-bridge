@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Effects/FFXModelPoint.h"
 
 // Bot: CHRDATA bone N, named SkeletonNode_N. Poses are parent-relative, row-vector, FFX model units.
 // BindLocal is the skinned mesh's bind where one carries the joint, else RestLocal; RestLocal is the pose
@@ -25,14 +26,24 @@ struct FFFXClipRelation
     TArray<int32> JointByChannel;
 };
 
+// Bot: Where FFX puts one of a model's points (CHRDATA section 2, FUN_008350f0): Offset, in FFX model units, in
+// Joint's frame.
+struct FFFXSkeletonPoint
+{
+    EFFXModelPoint Point = EFFXModelPoint::Root;
+    int32 Joint = INDEX_NONE;
+    FVector Offset = FVector::ZeroVector;
+};
+
 // Bot: An FFX model as FFX animates it: its joints, the models whose clips it plays besides its own,
-// and the factor taking clip translation channels to model units (FUN_00838f70).
+// the factor taking clip translation channels to model units (FUN_00838f70), and the points its CHRDATA places.
 struct FFXBRIDGE_API FFFXModelSkeleton
 {
     uint16 ModelId = 0;
     TArray<FFFXSkeletonJoint> Joints;
     TArray<FFFXClipRelation>  Relations;
     double TranslationFactor = 0.0;
+    TArray<FFFXSkeletonPoint> Points;
 
     // Bot: Per joint, the bone of ClipOwner's clip that drives it, or INDEX_NONE. Own clips map bone to
     // joint (FUN_00839980), another model's through its relation (FUN_00838f70); FFX plays no others.
@@ -72,7 +83,7 @@ struct FFFXMeshSegment
     FFFXSegmentId Id;
 };
 
-// Bot: Reads an 'FXSK' v4 payload: a file from the mod's dev dump (DevDumpModule), or a geometry-free
+// Bot: Reads an 'FXSK' v5 payload: a file from the mod's dev dump (DevDumpModule), or a geometry-free
 // entry from its skeleton store (ActorSkeletonMirror). Both carry the same model, so the editor and
 // runtime build the same skeleton.
 class FFXBRIDGE_API FFFXSkeletonFile

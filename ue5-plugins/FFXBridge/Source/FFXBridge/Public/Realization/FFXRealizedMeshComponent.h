@@ -14,9 +14,10 @@ struct FFFXRealizedMesh;
 struct FFFXRealizedModelLooks;
 struct FFFXRealizedSegmentLook;
 
-// Shows this actor's FFX weapon model as FFX draws it: FFX's own geometry, built in UE5 and posed by FFX's animations,
-// each segment with the texture FFX draws it with and FFX's live texture patches on top. Only weapons: characters are
-// replaced, not realized.
+// Bot: Shows this actor's FFX weapon model as FFX draws it: FFX's own geometry, built in UE5 and posed by FFX's
+// animations, each segment with the texture FFX draws it with and FFX's live texture patches on top, and gives its
+// owner FFX_TrailStart and FFX_TrailEnd components where FFX's point table puts the weapon's points 14 and 1. Only
+// weapons: characters are replaced, not realized.
 UCLASS(ClassGroup=(FFX), meta=(BlueprintSpawnableComponent))
 class FFXBRIDGE_API UFFXRealizedMeshComponent : public USkeletalMeshComponent
 {
@@ -46,6 +47,7 @@ public:
 private:
     void Show(const FFFXRealizedMesh& Realized);
     void PlayFfxAnimations(const FFFXRealizedMesh& Realized);
+    void PlacePoints(const FFFXRealizedMesh& Realized);
     void ApplyLooks(const FFFXRealizedModelLooks& Looks);
     bool ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look);
     UFFXMirrorTexture* OpenTexture(int32 TextureId);
@@ -59,6 +61,9 @@ private:
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMaterialInstanceDynamic>> SectionMaterials;
+
+    UPROPERTY(Transient)
+    TMap<FName, TObjectPtr<USceneComponent>> PointComponents;
 
     UPROPERTY(Transient)
     TMap<int32, TObjectPtr<UFFXMirrorTexture>> TexturesById;

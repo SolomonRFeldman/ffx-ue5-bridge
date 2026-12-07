@@ -2,6 +2,7 @@
 
 #include "ActorReplacement/FFXActorHub.h"
 #include "ActorReplacement/FFXModelPath.h"
+#include "ActorReplacement/FFXPointSockets.h"
 #include "CharacterAnimation/Pose/FFXActorPoseSource.h"
 #include "CharacterAnimation/Pose/FFXClipAnimInstance.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXVanillaSkeletonProfile.h"
@@ -112,6 +113,34 @@ void UFFXRealizedMeshComponent::Show(const FFFXRealizedMesh& Realized)
     }
 
     PlayFfxAnimations(Realized);
+    PlacePoints(Realized);
+}
+
+void UFFXRealizedMeshComponent::PlacePoints(const FFFXRealizedMesh& Realized)
+{
+    for (const FFFXRealizedPoint& Point : Realized.Points)
+    {
+        if (!DoesSocketExist(Point.Bone))
+        {
+            UE_LOG(LogTemp, Error, TEXT("[realized] %s: %s's %s is on %s, which its mesh lacks; it has no %s"), *GetNameSafe(GetOwner()),
+                   *FFXModelPath::Describe(FfxActor.ModelId), *Point.Name.ToString(), *Point.Bone.ToString(), *Point.Name.ToString());
+            continue;
+        }
+
+        TObjectPtr<USceneComponent>* Placed = PointComponents.Find(Point.Name);
+        if (!Placed)
+        {
+            // Bot: A point the owner authors itself wins, as it does on any stand-in.
+            FFFXPointSocket Authored;
+            if (FFXPointSockets::FindPoint({ GetOwner() }, Point.Name, Authored)) continue;
+
+            USceneComponent* Component = NewObject<USceneComponent>(GetOwner(), Point.Name, RF_Transient);
+            Component->RegisterComponent();
+            Placed = &PointComponents.Add(Point.Name, Component);
+        }
+        (*Placed)->AttachToComponent(this, FAttachmentTransformRules::KeepRelativeTransform, Point.Bone);
+        (*Placed)->SetRelativeLocation(Point.Location);
+    }
 }
 
 void UFFXRealizedMeshComponent::PlayFfxAnimations(const FFFXRealizedMesh& Realized)

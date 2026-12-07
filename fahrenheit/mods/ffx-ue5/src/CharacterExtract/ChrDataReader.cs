@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace FfxUe5;
@@ -15,13 +16,16 @@ internal sealed record ChrPart(ushort Bone, bool Skinned);
 // Bot: How the model plays SourceModel's clips: channel bone c drives BoneByChannel[c], 0xFFFF none.
 internal sealed record ChrRelation(ushort SourceModel, ushort[] BoneByChannel);
 
+// Bot: Where FFX puts one of the model's points (FUN_008350f0): Offset, in model units, in Bone's frame.
+internal sealed record ChrPoint(byte Point, ushort Bone, Vector3 Offset);
+
 // Bot: What FFX reads from a model's CHRDATA to animate it: skeleton and parts, its relations to other
-// models' clips, and the factor that takes clip translation channels to model units.
-internal sealed record ChrData(List<ChrBone> Bones, List<ChrPart> Parts, List<ChrRelation> Relations, float TranslationFactor);
+// models' clips, the factor that takes clip translation channels to model units, and its points.
+internal sealed record ChrData(List<ChrBone> Bones, List<ChrPart> Parts, List<ChrRelation> Relations, float TranslationFactor, List<ChrPoint> Points);
 
 // Bot: Reads a model's CHRDATA, FFX's file +0 (FUN_00825760 / FUN_00825ee0), from disk or a live actor.
 // Its pointers are relative to the address at +0x00 (FUN_008256f0), so one reader serves both. Sections:
-// 0 skeleton (FUN_008277f0), 4 relation tables (FUN_00838f70), 9 model parameters.
+// 0 skeleton (FUN_008277f0), 2 points (FUN_008350f0), 4 relation tables (FUN_00838f70), 9 model parameters.
 internal static unsafe class ChrDataReader
 {
     private const int ContainerBase         = 0x00;
@@ -31,6 +35,7 @@ internal static unsafe class ChrDataReader
     private const int SectionCountField     = 0x04;
 
     private const int SkeletonSection  = 0;
+    private const int PointSection     = 2;
     private const int RelationSection  = 4;
     private const int ParameterSection = 9;
 
@@ -57,6 +62,24 @@ internal static unsafe class ChrDataReader
     private const int   ParameterTranslationScale = 0x20;
     private const float DefaultTranslationScale   = 1.0f;
     private const float TranslationScaleUnit      = 0.001f;
+
+    // Bot: FUN_00825ee0 keeps this at model data +0x30, 1.0 without a parameter section.
+    private const int   ParameterPointScale = 0x0C;
+    private const float DefaultPointScale   = 1.0f;
+
+    // Bot: 16-byte records: u16 point | placement flags, s16 bone, f32 x3 offset. FUN_008350f0 puts a point on its bone
+    // for flags 0 and 0x8000, adds the offset scaled by 10000 / pointScale^2 x translationScale for 0x4000, and leaves
+    // it unwritten for 0xC000. It adds the offset after scaling the bone's translation by 1000, so in the bone
+    // matrices' own units, which are model units, the offset is a thousandth of that.
+    private const int    PointStride            = 0x10;
+    private const int    PointBone              = 0x02;
+    private const int    PointOffset            = 0x04;
+    private const ushort PointNumberMask        = 0x3FFF;
+    private const ushort PointPlacementMask     = 0xC000;
+    private const ushort PointWithOffset        = 0x4000;
+    private const ushort PointUnwritten         = 0xC000;
+    private const float  PointOffsetUnits       = 10000.0f;
+    private const float  BoneUnitsPerOffsetUnit = 0.001f;
 
     // Bot: The actor's model data (FUN_00826070) holds the container at +0x6C.
     private const int ActorModelData     = 0x1C4;
@@ -104,8 +127,32 @@ internal static unsafe class ChrDataReader
 
         uint parameters = Section(ParameterSection).Stored;
         float translationScale = parameters == 0 ? DefaultTranslationScale : *(float*)(Resolve(parameters) + ParameterTranslationScale);
+        float pointScale       = parameters == 0 ? DefaultPointScale       : *(float*)(Resolve(parameters) + ParameterPointScale);
 
-        return new ChrData(bones, parts, relations, translationScale * TranslationScaleUnit);
+        (uint pointSection, uint pointCount) = Section(PointSection);
+        float offsetScale = PointOffsetUnits / (pointScale * pointScale) * translationScale * BoneUnitsPerOffsetUnit;
+        List<ChrPoint> points = pointSection == 0 ? new() : ReadPoints(Resolve(pointSection), pointCount, offsetScale);
+
+        return new ChrData(bones, parts, relations, translationScale * TranslationScaleUnit, points);
+    }
+
+    // Bot: FFX writes the records in order, so a point listed twice ends where its last record puts it.
+    private static List<ChrPoint> ReadPoints(nint records, uint count, float offsetScale)
+    {
+        SortedDictionary<byte, ChrPoint> byPoint = new();
+        for (int index = 0; index < count; index++)
+        {
+            nint   record    = records + index * PointStride;
+            ushort field     = *(ushort*)record;
+            int    point     = field & PointNumberMask;
+            ushort placement = (ushort)(field & PointPlacementMask);
+            if (placement == PointUnwritten || point >= ModelPointReader.PointCount) continue;
+
+            Vector3 offset = placement == PointWithOffset ? *(Vector3*)(record + PointOffset) * offsetScale : Vector3.Zero;
+            byPoint[(byte)point] = new ChrPoint((byte)point, *(ushort*)(record + PointBone), offset);
+        }
+
+        return new List<ChrPoint>(byPoint.Values);
     }
 
     // Bot: A bone that is its own parent is the root.

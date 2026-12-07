@@ -41,6 +41,9 @@ public:
     // Bot: Every FFX actor currently of Model, e.g. "chr/pc/c001", replaced or not.
     TArray<FFFXActorHandle> GetActorsWithModel(const FString& Model);
 
+    // Bot: The FFX actor in Slot of FFX's actor array; unset for a slot out of range or with no model.
+    FFFXActorHandle GetActorInSlot(int32 Slot) const { return OccupantHandle(Slot); }
+
     // Bot: Whether an actor the hub spawned replaces the FFX actor in Slot of FFX's actor array.
     bool IsReplaced(int32 Slot) const;
 

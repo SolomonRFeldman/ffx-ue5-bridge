@@ -87,6 +87,9 @@ struct FFXBRIDGE_API FFFXEffectCharacter
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     TArray<FVector> Points;
 
+    // Bot: Its model's slot in FFX's actor array, INDEX_NONE without a model.
+    int32 ActorSlot = INDEX_NONE;
+
     // Bot: False when FFX's effect channel didn't list it; then the fields below say nothing.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bHasBody = false;
@@ -258,7 +261,8 @@ struct FFXBRIDGE_API FFFXBattleEffectDetails
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 CopyCount = 1;
 
-    // Bot: Whether FFX has stretched a weapon trail's ribbon; then TrailStart and TrailEnd are its newest points.
+    // Bot: Whether FFX has stretched a weapon trail's ribbon; then TrailStart and TrailEnd are its newest points: the
+    // FFX_TrailStart and FFX_TrailEnd of the actor showing the weapon of the character it is drawn on, else FFX's.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bHasTrail = false;
 

@@ -733,11 +733,24 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       for Tidus (`chr/pc/c001`) and Yuna (`chr/pc/c002`). With DirectionalBurst on 9 and RadialBurst on 8
       FFX's trail and hit were gone from UE5 and the stand-ins in their place.
     - Each monster plays effNo 4 from its own file while it lives (its glow): m009, m016, m028.
-  - A weapon trail's points and colour come from FFX: the mod hooks the ribbon sample (`0x413480`) and
-    sends the newest points and the unit's colour (+0xC8); the sample `NS_FFXBladeTrail` (a UE project asset,
-    `/Game/FFX/Effects`, not the framework) draws a ribbon
-    between them. Modders overriding trail points belongs with the weapon attachment work in the two-way
-    branch.
+  - A weapon trail's colour, and whether FFX has stretched it, come from FFX: the mod hooks the ribbon sample
+    (`0x413480`) and sends the newest points and the unit's colour (+0xC8); the sample `NS_FFXBladeTrail`
+    (WeaponAnchors' `BP_FFXWeaponTrail`) draws a ribbon between the points.
+  - **Weapon trail points.** Effect instruction 0x85 (`FUN_008139b0`, sub-op 0) reads two point arguments at +4 and
+    +6; each update (sub-op 1) it takes the drawn-on chr's weapon actor (`FUN_00795b40(chr, 0)`) and places them with
+    `FUN_00805430`: an argument with `0x8000` is that actor's model point (`FUN_00835660`), else its bone. Every
+    weapon file with a trail (`battle/wep` w0001-w0007 Tidus, w0011-w0016 Yuna, w0021-w0025 Auron, w0031-w0036
+    Kimahri, w0061-w0065 Rikku, w0071 Seymour; checked 2026-12-07 from `FFX_Data.vbf`) runs one from `0x800E` to
+    `0x8001`, the weapon model's points 14 and 1: its base partway up the blade (w007: 1 FFX unit above the grip)
+    and its tip (13). Rikku's effNo 9 adds two more ribbons, points 4 to 7 and 5 to 8, which only w061 and w064's
+    models place; the channel carries one pair, the newest sampled. Wakka's and Lulu's weapons have none.
+  - In UE5 a trail runs between the weapon's own points: `FFX_TrailStart` (point 14) and `FFX_TrailEnd` (point 1)
+    on the actor showing the weapon FFX holds at the drawn-on character's Weapon Hand (`FFXWeaponTrailPoints`,
+    through `FFXPointSockets`). A stand-in weapon authors them as sockets or components; a realized FFX weapon
+    (`AFFXRealizedWeapon`) gets them as components from its model's point table (FXSK v5 carries it). The context's
+    `TrailStart`/`TrailEnd` take them at each FFX update, and `UFFXEffectNiagaraComponent` reads them again every
+    UE5 frame for `FFXTrailStart` and the rest. A weapon without either point keeps FFX's. `bHasTrail` and the
+    colour stay FFX's.
   - **The mirror stalls when the editor is throttled** (seen 2026-11-03, not caused by effects): with the
     editor in the background UE throttles it (0.2 CPU-seconds per 3 s against 7 in front), and the FFX to
     UE5 mirror froze for good (camera, actors and UI stuck while UE5 kept drawing); only restarting the

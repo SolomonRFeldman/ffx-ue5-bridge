@@ -11,7 +11,7 @@
 namespace
 {
     constexpr uint32 FxskMagic   = 0x4B535846; // 'FXSK'
-    constexpr uint32 FxskVersion = 4;
+    constexpr uint32 FxskVersion = 5;
 
     // Bot: Holds the leading CHRDATA of a model with a few hundred bones; a longer one is read whole.
     constexpr int64 LeadingChrDataBytes = 16 * 1024;
@@ -134,6 +134,11 @@ namespace
             OutSkeleton.Joints            = MoveTemp(Joints);
             OutSkeleton.Relations         = ToClipRelations(Chr);
             OutSkeleton.TranslationFactor = Chr.TranslationFactor;
+            OutSkeleton.Points.Reset();
+            for (const FFXFxsk::FChrData::FPoint& Point : Chr.Points)
+            {
+                OutSkeleton.Points.Add({ static_cast<EFFXModelPoint>(Point.Point), Point.Bone, Point.Offset });
+            }
         }
 
     private:
@@ -165,6 +170,13 @@ namespace
         uint16 ModelId = 0;
         FFXFxsk::FChrData Chr;
         if (!ReadLeadingChrData(Reader, Path, ModelId, Chr, Error)) return false;
+
+        for (const FFXFxsk::FChrData::FPoint& Point : Chr.Points)
+        {
+            if (Point.Point < FFXModelPoints::Count && Chr.Bones.IsValidIndex(Point.Bone)) continue;
+            Error = FString::Printf(TEXT("%s: point %u is on bone %d of %d"), *Path, Point.Point, Point.Bone, Chr.Bones.Num());
+            return false;
+        }
 
         const int32 MeshCount = Reader.Read<int32>();
         if (OutSegments) OutSegments->Reset();

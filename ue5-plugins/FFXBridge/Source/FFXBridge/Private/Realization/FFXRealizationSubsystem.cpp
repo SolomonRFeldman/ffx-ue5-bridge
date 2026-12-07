@@ -3,6 +3,8 @@
 #include "ActorReplacement/FFXActorHub.h"
 #include "ActorReplacement/FFXCharacterSource.h"
 #include "ActorReplacement/FFXModelPath.h"
+#include "ActorReplacement/FFXPointSockets.h"
+#include "CharacterAnimation/Skeleton/FFXModelBasis.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXVanillaSkeletonProfile.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -122,6 +124,18 @@ void UFFXRealizationSubsystem::TryBuild(uint16 ModelId, FRealizedModel& Realized
     Built.Mesh = Mesh;
     if (!Cloth.IsEmpty()) Built.Cloth = MakeShared<const FFFXClothModel>(MoveTemp(Cloth));
     for (const FFFXMeshSegment& Segment : Segments) Built.Sections.Add(Segment.Id);
+
+    // Bot: The mesh's bones rest at the joints' bind poses (UFFXVanillaSkeletonProfile).
+    const TArray<FMatrix> BindWorld = FFFXSkeletonFile::BindWorldPoses(Skeleton.Joints);
+    for (const FFFXSkeletonPoint& Point : Skeleton.Points)
+    {
+        const FName Name = FFXPointSockets::ForWeaponPoint(Point.Point);
+        if (Name.IsNone()) continue;
+
+        const FMatrix& Joint = BindWorld[Point.Joint];
+        const FVector OnMesh = FFXModelBasis::PointMatrix().TransformPosition(Joint.TransformPosition(Point.Offset));
+        Built.Points.Add({ Name, FName(Skeleton.Joints[Point.Joint].Name), FFXModelBasis::ToUnreal(Joint).InverseTransformPosition(OnMesh) });
+    }
 }
 
 void UFFXRealizationSubsystem::ReadLooks(uint16 ModelId, FRealizedModel& Realized)

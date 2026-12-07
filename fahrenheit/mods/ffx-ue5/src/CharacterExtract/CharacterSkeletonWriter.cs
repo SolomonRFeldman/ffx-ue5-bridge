@@ -4,12 +4,12 @@ using System.Text;
 
 namespace FfxUe5;
 
-// Bot: The 'FXSK' v4 payload read by the plugin's FFFXSkeletonFile, little-endian in Write's order.
+// Bot: The 'FXSK' v5 payload read by the plugin's FFFXSkeletonFile, little-endian in Write's order.
 // Strings are u16-length-prefixed UTF-8; a joints-only payload has no vertex blocks or indices.
 internal static class CharacterSkeletonWriter
 {
     private const uint Magic   = 0x4B535846; // 'FXSK'
-    private const uint Version = 4;
+    private const uint Version = 5;
 
     private const int IndexStride = 2;
     private const int MatrixBytes = 0x40;
@@ -121,6 +121,16 @@ internal static class CharacterSkeletonWriter
         }
 
         writer.Write(chr.TranslationFactor);
+
+        writer.Write(chr.Points.Count);
+        foreach (ChrPoint point in chr.Points)
+        {
+            writer.Write(point.Point);
+            writer.Write(point.Bone);
+            writer.Write(point.Offset.X);
+            writer.Write(point.Offset.Y);
+            writer.Write(point.Offset.Z);
+        }
     }
 
     private static void WriteString(BinaryWriter writer, string value)

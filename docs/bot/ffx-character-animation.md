@@ -394,6 +394,13 @@ Built on that API:
   gives those as `FFX_Waist`, `FFX_BattleEffect` and `FFX_LeftHand` (`FFXModelPoints::NamedAs`); 16 is not
   always 3's (c002, c006 differ) and 21 is a bone beside 11's. 9 and 1 share a bone but 1 is offset up to the top of the
   model, so they keep their own names.
+- A weapon model's points share the numbering but not the meaning: on every weapon with a trail, point 14 is the
+  trail's base partway up the blade and point 1 its tip (both on bone 0 with an offset, Rikku's claws on bone 3).
+  A weapon names them `FFX_TrailStart` and `FFX_TrailEnd` (`FFXPointSockets::ForWeaponPoint`), never
+  `FFX_WeaponHand`/`FFX_Head`; nothing reads a weapon's other points. The mod's FXSK v5 carries each model's table
+  (`ChrPoint`: point, bone, offset in model units = raw x 10000 / s9[0x0C]^2 x s9[0x20] / 1000, as `FUN_008350f0`
+  adds it after scaling the bone's translation by 1000), and a realized weapon's mesh carries those two as
+  components on their bones (`UFFXRealizedMeshComponent`). See ffx-effect-replacement.md, Weapon trail points.
 - `UFFXMetaHumanPointsComponent` (FFX Meta Human Points), added by the author to a MetaHuman stand-in, gives it every
   point whose Give box is ticked (all by default; untick one the Blueprint authors itself; 21 has no default), as it
   registers, so in the editor too, where they show as markers (their axes and an orange dot) drawn over the body. Each is a transient component on a bone of the mesh components named `Body` or `Face` (renameable),
@@ -566,7 +573,7 @@ The **Dump FFX** toolbar button asks the running game over `FFX_UE5_DevDump` (la
 
 - Every model-owned bank of every model, read from disk into `motion/` with `motion_names.tsv`.
 - Every model's cluster loaded with the vertex capture armed (`ModelSkeletonDump`, one model per update) into
-  `skeletons/chr_<kind>_<model>.fxsk` (FXSK v4: model id, CHRDATA from disk, meshes with each segment's
+  `skeletons/chr_<kind>_<model>.fxsk` (FXSK v5: model id, CHRDATA from disk with its point table, meshes with each segment's
   `m_modeIndex`; skinned meshes first).
 - `loadPCluster` returns null for a cluster FFX already holds, so its geometry is read back from the GPU
   (`GpuBufferReadback`): the game thread AddRefs the buffers, and the copies run inside FFX's next

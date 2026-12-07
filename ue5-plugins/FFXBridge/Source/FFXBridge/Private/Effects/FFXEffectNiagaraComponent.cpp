@@ -1,7 +1,9 @@
 #include "Effects/FFXEffectNiagaraComponent.h"
 
+#include "ActorReplacement/FFXActorHub.h"
 #include "Effects/FFXEffectPlacementComponent.h"
 #include "Effects/FFXEffectRegistry.h"
+#include "Effects/FFXWeaponTrailPoints.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "NiagaraComponent.h"
@@ -10,7 +12,7 @@
 
 namespace
 {
-    void SetParameters(UNiagaraComponent& Niagara, const FFFXEffectState& State, bool bNewHit)
+    void SetParameters(UNiagaraComponent& Niagara, const FFFXEffectState& State, const UFFXActorHub& Actors, bool bNewHit)
     {
         const FFFXEffectContext& Context = State.Context;
         const FVector Own = Niagara.GetComponentLocation();
@@ -45,8 +47,10 @@ namespace
             Niagara.SetVariableInt(TEXT("FFXCopyCount"), Battle.CopyCount);
 
             // Bot: Until FFX has stretched a ribbon, a zero-width one at the system rather than a default of the world origin.
-            const FVector Start = Battle.bHasTrail ? Battle.TrailStart : Own;
-            const FVector End   = Battle.bHasTrail ? Battle.TrailEnd : Own;
+            // Once it has, the weapon's own points as UE5 shows them this frame, else FFX's from its last update.
+            FVector Start = Battle.bHasTrail ? Battle.TrailStart : Own;
+            FVector End   = Battle.bHasTrail ? Battle.TrailEnd : Own;
+            if (Battle.bHasTrail && Context.DrawnOn.bHasModel) FFXWeaponTrailPoints::Find(Actors, Context.DrawnOn.ActorSlot, Start, End);
             const FVector Span  = End - Start;
             Niagara.SetVariablePosition(TEXT("FFXTrailStart"), Start);
             Niagara.SetVariablePosition(TEXT("FFXTrailEnd"), End);
@@ -116,11 +120,12 @@ void UFFXEffectNiagaraComponent::TickComponent(float DeltaTime, ELevelTick TickT
     const FFFXEffectState* State = GetWorld()->GetSubsystem<UFFXEffectRegistry>()->GetBoundState(GetOwner());
     if (!State) return;
 
+    const UFFXActorHub& Actors = *GetWorld()->GetSubsystem<UFFXActorHub>();
     const bool bNewHit = State->Hits.Num() > HitsShown;
     HitsShown = State->Hits.Num();
     for (const TWeakObjectPtr<UNiagaraComponent>& Niagara : Systems)
     {
-        if (Niagara.IsValid()) SetParameters(*Niagara, *State, bNewHit);
+        if (Niagara.IsValid()) SetParameters(*Niagara, *State, Actors, bNewHit);
     }
     if (AwaitingStart.IsEmpty()) return;
     SecondsOnEffect += DeltaTime;

@@ -10,12 +10,22 @@
 
 class USkeletalMesh;
 
-// Bot: A realized model's FFX geometry as a mesh on its character source's skeleton, one section per segment.
-// Cloth is null for a model without any.
+// Bot: A named point of a realized model: Location in Bone's frame, on its mesh.
+struct FFFXRealizedPoint
+{
+    FName   Name;
+    FName   Bone;
+    FVector Location = FVector::ZeroVector;
+};
+
+// Bot: A realized model's FFX geometry as a mesh on its character source's skeleton, one section per segment, and
+// the points its CHRDATA places that have a weapon point name (FFXPointSockets::ForWeaponPoint). Cloth is null for
+// a model without any.
 struct FFFXRealizedMesh
 {
     TObjectPtr<USkeletalMesh> Mesh;
     TArray<FFFXSegmentId> Sections;
+    TArray<FFFXRealizedPoint> Points;
     TSharedPtr<const FFFXClothModel> Cloth;
 };
 
