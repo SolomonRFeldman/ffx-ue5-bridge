@@ -19,21 +19,13 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-    // Bot: Where the attach point sits off the holder's point while attached, in the point's frame, in world
-    // centimetres: how the hand holding it holds it this frame. Identity lays it on the point.
-    void SetHeldOffset(const FTransform& Offset);
-
 private:
     void OnFrameStart(bool bNewUpdate);
     void Apply(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement);
     bool TryAttach(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement);
-    void PlaceOnPoint();
     void Detach();
     void ReportMissingSocket(const AActor& Holder, FName Socket);
 
-    FTransform HeldOffset;
-    // Bot: The actor's scale in the point's units, at FFX's scale; unset while it isn't attached.
-    TOptional<FVector> ScaleOnPoint;
     FFFXActorHandle FfxActor;
     FDelegateHandle FrameStartHandle;
     TOptional<bool> LastDrawn;

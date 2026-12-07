@@ -7,13 +7,14 @@
 
 class FFFXHandsOnWeapon;
 
-// Puts a MetaHuman's hands on the weapon FFX gives its party member. The weapon rides the weapon hand as the FFX Pose
-// node's retargeter places it, off FFX_WeaponHand as FFX's sits off the spot on FFX's palm that the retargeter carries onto
-// that grip, so it twirls, spins and slides as FFX's does with the weapon arm left as retargeted. The left arm reaches the
-// weapon by two-bone IK while FFX's off hand is on it, sliding along the shaft to keep the bend the retargeter gave it,
-// and otherwise to the nearest spot in reach, easing off short of full extension. The node finds the weapon itself, through the FFX actor its mesh's owner stands in for. A
-// character without an FFX_WeaponHand socket gets one made from its palm when its Animation Blueprint starts. Works on
-// Epic's standard skeleton (MetaHumans, the UE5 mannequins) only.
+// Bot: Puts a MetaHuman's hands on the weapon FFX gives its party member. The weapon rides the mesh's weapon_r, right under
+// its weapon hand, which the node moves off the grip that bone rests on as FFX's weapon sits off the spot on FFX's palm
+// that the FFX Pose node's retargeter carries onto that grip, so it twirls, spins and slides as FFX's does with the weapon
+// arm left as retargeted. The left arm reaches the weapon by two-bone IK while FFX's off hand is on it, sliding along the
+// shaft to keep the bend the retargeter gave it, and otherwise to the nearest spot in reach, easing off short of full
+// extension. The node finds the weapon itself, through the FFX actor its mesh's owner stands in for, on the character's
+// FFX_WeaponHand riding weapon_r (authored). Works on Epic's standard skeleton
+// (MetaHumans, the UE5 mannequins) only.
 USTRUCT(BlueprintInternalUseOnly)
 struct FFXBRIDGE_API FFFXAnimNode_WeaponGrip : public FAnimNode_SkeletalControlBase
 {
@@ -24,8 +25,6 @@ struct FFXBRIDGE_API FFFXAnimNode_WeaponGrip : public FAnimNode_SkeletalControlB
     virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
     virtual bool HasPreUpdate() const override { return true; }
     virtual void PreUpdate(const UAnimInstance* InAnimInstance) override;
-    virtual bool NeedsOnInitializeAnimInstance() const override { return true; }
-    virtual void OnInitializeAnimInstance(const FAnimInstanceProxy* InProxy, const UAnimInstance* InAnimInstance) override;
 
 private:
     struct FArmBones
@@ -45,6 +44,7 @@ private:
     FFFXGripTargets Targets;
 
     FBoneReference WeaponHand;
+    FBoneReference Weapon;
     FArmBones OffArm;
     bool bReportedMissingBones = false;
 

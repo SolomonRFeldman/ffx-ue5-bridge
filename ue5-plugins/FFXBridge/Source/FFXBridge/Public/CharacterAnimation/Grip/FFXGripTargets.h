@@ -5,6 +5,10 @@
 // Bot: How a character's hands hold the weapon FFX gives it this frame, in its mesh's component space.
 struct FFXBRIDGE_API FFFXGripTargets
 {
+    // Bot: Where the weapon bone goes, relative to the weapon hand bone, while FFX's hold is on the weapon; unset, it
+    // stays as animated.
+    TOptional<FTransform> WeaponInWeaponHand;
+
     // Bot: Where the off hand bone goes, relative to the weapon hand bone.
     FTransform OffHandInWeaponHand;
 

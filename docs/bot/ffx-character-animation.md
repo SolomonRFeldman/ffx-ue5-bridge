@@ -381,10 +381,10 @@ Built on that API:
   (named from `EFFXModelPoint`, so point 14 is `FFX_WeaponHand`); a follower mesh's shared socket resolves to its
   leader. It only looks names up; the character owns its points. Placement, the grip node and effects
   (`PlaceAtSockets`) all ask it.
-- A character whose Animation Blueprint runs FFX Weapon Grip and has no `FFX_WeaponHand` gets one from the node as the
-  Animation Blueprint starts (`FFXWeaponHandPoint`): a transient component on `hand_r` at the mesh's own palm (wrist,
-  index and pinky knuckles), where the grip placed by hand on BP_Tidus's MetaHuman lies, kept in palm terms and sized to
-  each hand. The mesh asset is never changed.
+- FFX's point 14 is a weapon bone of its own off the hand, which FFX's clips move (in the hand, or away with a thrown
+  weapon). A stand-in's counterpart is `weapon_r`, a weightless bone right under `hand_r` in its body mesh;
+  `FFX_WeaponHand` rides it and FFX Weapon Grip moves it with FFX's hold
+  (below), so an effect that should follow a thrown weapon aims at the weapon.
 - Effects: a battle character a stand-in shows has its model points where `FFXPointSockets::Find` puts them, else at
   FFX's.
 
@@ -397,25 +397,28 @@ above; the holder poses its hands:
 
 - `FFFXAnimNode_WeaponGrip` (FFX Weapon Grip) in the holder's Animation Blueprint, after FFX Pose, with no wiring.
   Before each anim update, on the game thread, its `FFFXHandsOnWeapon` finds the weapon itself: the FFX actor FFX attaches
-  to its character's weapon hand (`UFFXActorHub::GetAttachedActors`), and that weapon's stand-in attached to this mesh.
+  to its character's weapon hand (`UFFXActorHub::GetAttachedActors`), and that weapon's stand-in attached on this mesh's
+  `weapon_r`. A weapon attached to the character but not on a `weapon_r` right under `hand_r` (an authored point on
+  another bone, or a body without the bone) logs `[weapon-grip]` once per cause and its hands leave the weapon be.
   It reads FFX's hold on FFX's joint (`FFFXFfxHold`) every UE5 frame, from the same interpolated, crossfaded clip pose
   the holder shows, never from the weapon's placement, which only moves with FFX's ticks. It works on Epic's standard
   skeleton only (MetaHumans, the UE5 mannequins; names in `FFXGripBones`), and logs once on a skeleton without those
   bones. It reads FFX's arms through the FFX Pose node's Source Skeleton and Retargeter, so that node must use the
   humanoid profile, whose `ffx_` arm joints it looks up; on another profile it logs an error and leaves the hands be.
-  Without the grip node the weapon's origin sits fixed on `FFX_WeaponHand` at the standard grip's axes. A fist weapon then
+  Without the grip node `weapon_r` stays as animated, at rest on the standard grip. A fist weapon then
   rests where it should but loses FFX's in-hand motion; a weapon FFX holds off the standard grip loses that offset too
   (Wakka's ball sits centred in the hand instead of resting on the palm); and the left hand stays off the weapon.
 
 The hold follows the FFX Pose node's retargeter. The standard grip (`FFXGripStandard`, a weapon lying in the hand as
-Tidus's sword does in the grip placed on BP_Tidus) on the mesh's palm is `FFX_WeaponHand`; on FFX it is the spot on FFX's
+Tidus's sword does in the grip placed on BP_Tidus) on the mesh's palm is where `weapon_r` rests (Rosa's was added
+there with Unreal's skeleton modifier); on FFX it is the spot on FFX's
 palm that the retargeter carries onto it. The retargeter's FK arm chains copy each hand's turn away from its retarget
 pose, so FFX's palm and the mesh's keep one fixed turn in every frame (12.7-17.5 degrees for the party, within about 1
 degree); `FFFXPalmFit` reads it off the retargeter's source and target retarget poses. For the four fist holders the
 spot is instead where FFX's weapon origin rests on FFX's palm (`FFFXPartyHold::FistOnFfxPalm`): measured from the dump,
 every in-hand frame keeps it there to a hundredth of a palm except slides and throws, so the weapon's origin lands on
-`FFX_WeaponHand`. Each frame the weapon sits off
-`FFX_WeaponHand` as FFX's sits off that spot (`UFFXActorPlacementComponent::SetHeldOffset`): its slide along the shaft
+the grip. Each frame the grip node writes `weapon_r` in the body's own graph, off its rest as FFX's weapon sits off
+that spot (`FFFXGripTargets::WeaponInWeaponHand`), and leaves it as animated once FFX lets go: its slide along the shaft
 sized from FFX's arm (`ffx_upperarm` to `ffx_hand`, the retargeter's Arm chain) to the mesh's as posed, its distance
 across the shaft from FFX's palm to the mesh's within one palm of the grip (so the shaft sits in the mesh's fist as in
 FFX's; Kimahri's hands are 2.4 times Rosa's against 1.3 times for his arms) and by arm beyond. It turns exactly as FFX's

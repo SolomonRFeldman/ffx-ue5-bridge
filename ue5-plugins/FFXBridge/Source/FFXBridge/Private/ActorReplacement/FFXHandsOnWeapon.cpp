@@ -1,7 +1,6 @@
 #include "ActorReplacement/FFXHandsOnWeapon.h"
 
 #include "ActorReplacement/FFXActorHub.h"
-#include "ActorReplacement/FFXActorPlacementComponent.h"
 #include "ActorReplacement/FFXGripStandard.h"
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXPartyHolds.h"
@@ -9,6 +8,7 @@
 #include "CharacterAnimation/Pose/FFXAnimNode_Pose.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSkeletonProfile.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
@@ -22,19 +22,6 @@ namespace
     float Fading(double Distance, double Full, double None)
     {
         return 1.0f - FMath::Clamp(float((Distance - Full) / (None - Full)), 0.0f, 1.0f);
-    }
-
-    // Bot: Whether Component hangs from Mesh, directly or through components attached to it, and from which bone.
-    bool RidesBoneOf(const USceneComponent& Component, const USkeletalMeshComponent& Mesh, FName& OutBone)
-    {
-        const USceneComponent* Child = &Component;
-        for (const USceneComponent* Parent = Component.GetAttachParent(); Parent; Child = Parent, Parent = Parent->GetAttachParent())
-        {
-            if (Parent != &Mesh) continue;
-            OutBone = Mesh.GetSocketBoneName(Child->GetAttachSocketName());
-            return true;
-        }
-        return false;
     }
 
     // Bot: The longest side of the bounds; FFX holds a weapon by its grip, so the shaft runs through that, whatever a
@@ -87,16 +74,35 @@ bool FFFXHandsOnWeapon::FindHeld(USkeletalMeshComponent& Mesh, FHeld& Out)
 
         for (AActor* Weapon : Out.Hub->GetReplacingActors(Attached))
         {
-            const USceneComponent* Root = Weapon->GetRootComponent();
-            FName Bone;
-            if (!RidesBoneOf(*Root, Mesh, Bone)) continue;
-            if (Bone != FFXGripBones::WeaponArm().Hand) return false;
+            const USceneComponent& Root = *Weapon->GetRootComponent();
+            if (!Root.GetAttachParent() || Root.GetAttachParent()->GetOwner() != Mesh.GetOwner()) continue;
+            const USceneComponent* On = &Root;
+            while (On && On->GetAttachParent() != &Mesh) On = On->GetAttachParent();
 
-            Out.WeaponPlacer = Weapon->FindComponentByClass<UFFXActorPlacementComponent>();
-            if (!Out.WeaponPlacer) return false;
-
-            Out.Weapon    = Weapon;
-            Out.HandPoint = { Root->GetAttachParent(), Root->GetAttachSocketName() };
+            const FName WeaponBone = FFXGripBones::WeaponBone();
+            const FReferenceSkeleton& Bones = Mesh.GetSkeletalMeshAsset()->GetRefSkeleton();
+            const int32 WeaponIndex = Bones.FindBoneIndex(WeaponBone);
+            FString Failure;
+            if (WeaponIndex == INDEX_NONE || Bones.GetParentIndex(WeaponIndex) != Bones.FindBoneIndex(FFXGripBones::WeaponArm().Hand))
+            {
+                Failure = FString::Printf(TEXT("%s has no %s bone right under %s"), *Mesh.GetSkeletalMeshAsset()->GetName(), *WeaponBone.ToString(),
+                                          *FFXGripBones::WeaponArm().Hand.ToString());
+            }
+            else if (!On || Mesh.GetSocketBoneName(On->GetAttachSocketName()) != WeaponBone)
+            {
+                Failure = FString::Printf(TEXT("%s holds its weapon on %s, not on %s's %s"), *GetNameSafe(Mesh.GetOwner()),
+                                          *GetNameSafe(Root.GetAttachParent()), *Mesh.GetName(), *WeaponBone.ToString());
+            }
+            if (!Failure.IsEmpty())
+            {
+                if (Failure != WeaponBoneFailure) UE_LOG(LogTemp, Error, TEXT("[weapon-grip] %s; its hands leave the weapon be"), *Failure);
+                WeaponBoneFailure = Failure;
+                return false;
+            }
+            const FTransform PointWorld = Root.GetAttachParent()->GetSocketTransform(Root.GetAttachSocketName());
+            Out.PointOnWeaponBone = Unscaled(PointWorld).GetRelativeTransform(Unscaled(Mesh.GetSocketTransform(WeaponBone)));
+            Out.WeaponBoneAtRest = Bones.GetRefBonePose()[WeaponIndex];
+            Out.Weapon = Weapon;
             return true;
         }
     }
@@ -105,9 +111,8 @@ bool FFFXHandsOnWeapon::FindHeld(USkeletalMeshComponent& Mesh, FHeld& Out)
 
 void FFFXHandsOnWeapon::Hold(const UAnimInstance& AnimInstance, USkeletalMeshComponent& Mesh, const FHeld& Held, float DeltaSeconds)
 {
-    const int32 HandIndex = Mesh.GetBoneIndex(FFXGripBones::WeaponArm().Hand);
     const FFFXPalmFit* Right = PrepareHand(WeaponHand, Held, AnimInstance, Mesh, FFXGripBones::WeaponArm());
-    if (HandIndex == INDEX_NONE || !Right || !FfxHold.Sample(*Held.Hub, Held.WeaponPlacement, Held.HolderPlacement.Transform.GetScale3D().X)
+    if (!Right || !FfxHold.Sample(*Held.Hub, Held.WeaponPlacement, Held.HolderPlacement.Transform.GetScale3D().X)
         || !Right->GetFfx().FitsPose(FfxHold.GetPose()))
     {
         Release(DeltaSeconds);
@@ -125,7 +130,7 @@ void FFFXHandsOnWeapon::Hold(const UAnimInstance& AnimInstance, USkeletalMeshCom
     MeasureShape(Weapon, AttachPoint);
 
     // Bot: FFX's weapon as it sits off FFX's grip, the spot on FFX's palm the retargeter carries onto the standard grip on
-    // the mesh's. In a fist that spot is where FFX's weapon origin rests on its palm, so the origin lands on FFX_WeaponHand
+    // the mesh's. In a fist that spot is where FFX's weapon origin rests on its palm, so the origin lands on that grip
     // and leaves it only when FFX slides or throws the weapon. Along the shaft the offset is sized from FFX's arm to the
     // mesh's, as the retargeter sizes FFX's reach; across it, from FFX's palm to the mesh's within one palm of the grip,
     // so the shaft sits in the mesh's fist as FFX's sits in FFX's, and by arm beyond, where the weapon has left the fist.
@@ -143,13 +148,14 @@ void FFFXHandsOnWeapon::Hold(const UAnimInstance& AnimInstance, USkeletalMeshCom
     const double Across = AcrossShaft.Size(), InFist = FMath::Min(Across, FfxPalm.Length());
     const double SizedAcross = InFist * PalmRatio + (Across - InFist) * ArmRatio;
     const FTransform OffGrip(FfxOffGrip.GetRotation(), AlongShaft * ArmRatio + AcrossShaft.GetSafeNormal() * SizedAcross);
-    if (HeldPlacer.Get() != Held.WeaponPlacer) LetGoOfPlacer();
-    HeldPlacer = Held.WeaponPlacer;
-    Held.WeaponPlacer->SetHeldOffset(OffGrip);
 
-    // Bot: Where the weapon lies in the hand bone's space.
-    const FTransform PointInHand = Unscaled(Held.HandPoint.GetWorldTransform()).GetRelativeTransform(Unscaled(Mesh.GetBoneTransform(HandIndex)));
-    const FTransform GripInHand  = OffGrip * PointInHand;
+    // Bot: Where the weapon lies in the hand bone's space: off the point it rides as that point rests on weapon_r.
+    // weapon_r goes where it carries the point there.
+    const FTransform& Rest = Held.WeaponBoneAtRest;
+    const FTransform PointAtRest = Held.PointOnWeaponBone * FTransform(Rest.GetRotation(), Rest.GetLocation() * MeshScale);
+    const FTransform GripInHand  = OffGrip * PointAtRest;
+    const FTransform WeaponBoneInHand = Held.PointOnWeaponBone.Inverse() * GripInHand;
+    Targets.WeaponInWeaponHand = FTransform(WeaponBoneInHand.GetRotation(), WeaponBoneInHand.GetLocation() / MeshScale);
 
     float OffHandHold = 0.0f;
     const FFFXPalmFit* Left = PrepareHand(OffHand, Held, AnimInstance, Mesh, FFXGripBones::OffArm());
@@ -189,14 +195,8 @@ void FFFXHandsOnWeapon::Hold(const UAnimInstance& AnimInstance, USkeletalMeshCom
 
 void FFFXHandsOnWeapon::Release(float DeltaSeconds)
 {
-    LetGoOfPlacer();
+    Targets.WeaponInWeaponHand.Reset();
     Targets.OffHandAlpha = FMath::FInterpConstantTo(Targets.OffHandAlpha, 0.0f, DeltaSeconds, BlendRate);
-}
-
-void FFFXHandsOnWeapon::LetGoOfPlacer()
-{
-    if (UFFXActorPlacementComponent* Placer = HeldPlacer.Get()) Placer->SetHeldOffset(FTransform::Identity);
-    HeldPlacer.Reset();
 }
 
 const FFFXPalmFit* FFFXHandsOnWeapon::PrepareHand(FHandFit& Hand, const FHeld& Held, const UAnimInstance& AnimInstance, const USkeletalMeshComponent& Mesh,

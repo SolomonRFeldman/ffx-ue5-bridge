@@ -23,6 +23,13 @@ namespace FFXGripBones
         return Arm;
     }
 
+    // Bot: The bone right under the weapon hand that the weapon rides; FFX Weapon Grip moves it as FFX moves its weapon.
+    inline const FName& WeaponBone()
+    {
+        static const FName Bone(TEXT("weapon_r"));
+        return Bone;
+    }
+
     inline const FArm& OffArm()
     {
         static const FArm Arm{ TEXT("l"), TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), TEXT("index_01_l"), TEXT("pinky_01_l") };
