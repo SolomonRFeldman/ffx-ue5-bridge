@@ -8,8 +8,10 @@
 
 namespace
 {
-    constexpr double GustsPerSecond = 1.5;
-    constexpr double GustStrength   = 0.4;
+    constexpr double GustsPerSecond = 0.5;
+
+    // Bot: Wind sources give their speed in m/s, as Chaos Cloth reads it.
+    constexpr double CentimetresPerMetre = 100.0;
 
     // Bot: How a point has turned from rest, from its neighbours' directions.
     FQuat TurnFromRest(const FFFXClothModel& Cloth, TConstArrayView<FVector> Posed, int32 Index)
@@ -50,7 +52,9 @@ void FFFXClothRig::PreUpdate(const USkeletalMeshComponent& Component, float Delt
         FVector Direction;
         float Speed = 0.0f, MinGust = 0.0f, MaxGust = 0.0f;
         Scene->GetWindParameters_GameThread(ComponentToWorld.GetLocation(), Direction, Speed, MinGust, MaxGust);
-        Weather.Wind = Direction * (Speed * Settings.WindSpeed * (1.0 + GustStrength * FMath::PerlinNoise1D(World.GetTimeSeconds() * GustsPerSecond)));
+        // Bot: Gusts stray from the source's speed by up to its largest gust share.
+        const double Gust = MaxGust * FMath::PerlinNoise1D(World.GetTimeSeconds() * GustsPerSecond);
+        Weather.Wind = Direction * (Speed * CentimetresPerMetre * (1.0 + Gust));
     }
 }
 

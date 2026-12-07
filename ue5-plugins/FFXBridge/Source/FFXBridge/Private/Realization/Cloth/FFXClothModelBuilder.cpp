@@ -301,13 +301,18 @@ FFFXClothModel FFXClothModelBuilder::Build(const TArray<FFFXMeshSegment>& Segmen
             Segment.Influences[Vertex].Add({ Point.Bone, 1.0f });
         }
 
-        FClothLinker Linker(Piece);
-        Linker.AddTriangles(Segment.Indices, Welded.PointByVertex);
-        Linker.HangLoosePieces();
-        Linker.AddTethers();
-        Linker.PickTurnNeighbours();
-        Linker.ShareArea();
+        Link(Piece, Segment.Indices, Welded.PointByVertex);
         Model.Append(Piece);
     }
     return Model;
+}
+
+void FFXClothModelBuilder::Link(FFFXClothModel& Piece, const TArray<uint32>& Indices, const TArray<int32>& PointByVertex)
+{
+    FClothLinker Linker(Piece);
+    Linker.AddTriangles(Indices, PointByVertex);
+    Linker.HangLoosePieces();
+    Linker.AddTethers();
+    Linker.PickTurnNeighbours();
+    Linker.ShareArea();
 }

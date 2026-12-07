@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Chaos/PBDSoftsEvolutionFwd.h"
 
 struct FFFXClothModel;
 struct FFFXClothSettings;
@@ -13,7 +14,6 @@ namespace Chaos
     {
         class FPBDEvolution;
         class FPBDLongRangeConstraints;
-        class FPBDSpringConstraints;
     }
 }
 
@@ -43,6 +43,7 @@ private:
     void AddParticles(double Scale);
     void AddConstraints(double Scale);
     void AddAir();
+    void CapLinks(Chaos::Softs::FSolverParticles& Solved) const;
     void RestartAt(TConstArrayView<FVector> Targets);
     FVector3f ToLocal(const FVector& World) const { return FVector3f(World - Origin); }
 
@@ -60,8 +61,9 @@ private:
     TArray<TConstArrayView<TTuple<int32, int32, float>>> TetherBatches;
     TUniquePtr<Chaos::FTriangleMesh> Triangles;
 
+    // Bot: Each link's longest length, scaled. Links only pull, never push, so the cloth folds and bunches freely.
+    TArray<float> LinkLengths;
+
     TUniquePtr<Chaos::Softs::FPBDEvolution> Evolution;
-    TUniquePtr<Chaos::Softs::FPBDSpringConstraints> Edges;
-    TUniquePtr<Chaos::Softs::FPBDSpringConstraints> Bends;
     TUniquePtr<Chaos::Softs::FPBDLongRangeConstraints> Tethers;
 };

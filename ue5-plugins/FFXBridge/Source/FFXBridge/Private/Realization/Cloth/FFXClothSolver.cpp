@@ -2,7 +2,6 @@
 
 #include "Chaos/PBDEvolution.h"
 #include "Chaos/PBDLongRangeConstraints.h"
-#include "Chaos/PBDSpringConstraints.h"
 #include "Chaos/TriangleMesh.h"
 #include "Realization/Cloth/FFXClothModel.h"
 #include "Realization/FFXClothSettings.h"
@@ -17,9 +16,9 @@ namespace
     constexpr double TeleportCentimetres = 300.0;
 
     // Bot: Kilograms and centimetres, as Chaos takes them.
-    constexpr float ClothKilogramsPerSquareCentimetre = 0.35e-4f;
-    constexpr float AirKilogramsPerCubicCentimetre    = 1.225e-6f;
-    constexpr float LightestPointKilograms            = 1.0e-5f;
+    constexpr float SquareCentimetresPerSquareMetre = 1.0e4f;
+    constexpr float AirKilogramsPerCubicCentimetre  = 1.225e-6f;
+    constexpr float LightestPointKilograms          = 1.0e-6f;
 }
 
 FFFXClothSolver::FFFXClothSolver(const FFFXClothModel& InCloth, const FFFXClothSettings& InSettings)
@@ -93,7 +92,7 @@ void FFFXClothSolver::AddParticles(double Scale)
     FSolverParticles& Particles = Evolution->Particles();
     for (int32 Point = 0; Point < Cloth.Points.Num(); ++Point)
     {
-        const float Mass = FMath::Max(float(Cloth.Points[Point].Area * Scale * Scale) * ClothKilogramsPerSquareCentimetre, LightestPointKilograms);
+        const float Mass = FMath::Max(float(Cloth.Points[Point].Area * Scale * Scale) * Settings.Density / SquareCentimetresPerSquareMetre, LightestPointKilograms);
         Particles.SetX(Point, FSolverVec3(Cloth.Points[Point].Rest * Scale));
         Particles.SetP(Point, Particles.GetX(Point));
         Particles.SetV(Point, FSolverVec3(0.0f));
@@ -105,34 +104,44 @@ void FFFXClothSolver::AddParticles(double Scale)
 
 void FFFXClothSolver::AddConstraints(double Scale)
 {
-    TArray<Chaos::TVec2<int32>> EdgePairs, BendPairs;
-    for (const FFFXClothLink& Link : Cloth.Links) (Link.bBend ? BendPairs : EdgePairs).Add(Chaos::TVec2<int32>(Link.A, Link.B));
+    for (const FFFXClothLink& Link : Cloth.Links) LinkLengths.Add(float(Link.Length * Scale));
 
     for (const FFFXClothTether& Tether : Cloth.Tethers) TetherStorage.Emplace(Tether.Pin, Tether.Point, float(Tether.Length * Scale));
     TetherBatches.Add(TetherStorage);
 
-    const int32 Count = Cloth.Points.Num();
-    const FSolverParticles& Particles = Evolution->Particles();
     const TConstArrayView<Chaos::FRealSingle> Unweighted;
-    Edges   = MakeUnique<FPBDSpringConstraints>(Particles, 0, Count, EdgePairs, Unweighted, FSolverVec2(1.0f, 1.0f));
-    Bends   = MakeUnique<FPBDSpringConstraints>(Particles, 0, Count, BendPairs, Unweighted, FSolverVec2(Settings.BendStiffness, Settings.BendStiffness));
-    Tethers = MakeUnique<FPBDLongRangeConstraints>(Particles, 0, Count, TetherBatches, Unweighted, Unweighted);
+    Tethers = MakeUnique<FPBDLongRangeConstraints>(Evolution->Particles(), 0, Cloth.Points.Num(), TetherBatches, Unweighted, Unweighted);
 
     Evolution->AddConstraintInitRange(1, true);
     Evolution->ConstraintInits()[0] = [this](FSolverParticles&, const FSolverReal Seconds)
     {
-        Edges->ApplyProperties(Seconds, IterationsPerStep);
-        Bends->ApplyProperties(Seconds, IterationsPerStep);
         Tethers->ApplyProperties(Seconds, IterationsPerStep);
     };
 
     Evolution->AddConstraintRuleRange(1, true);
     Evolution->ConstraintRules()[0] = [this](FSolverParticles& Solved, const FSolverReal Seconds)
     {
-        Bends->Apply(Solved, Seconds);
-        Edges->Apply(Solved, Seconds);
+        CapLinks(Solved);
         Tethers->Apply(Solved, Seconds);
     };
+}
+
+void FFFXClothSolver::CapLinks(FSolverParticles& Solved) const
+{
+    for (int32 Index = 0; Index < Cloth.Links.Num(); ++Index)
+    {
+        const FFFXClothLink& Link = Cloth.Links[Index];
+        const FSolverReal ShareA = Solved.InvM(Link.A), ShareB = Solved.InvM(Link.B);
+        if (ShareA + ShareB <= 0.0f) continue;
+
+        const FSolverVec3 Apart = Solved.P(Link.B) - Solved.P(Link.A);
+        const FSolverReal Length = Apart.Size();
+        if (Length <= LinkLengths[Index]) continue;
+
+        const FSolverVec3 Correction = Apart * ((Length - LinkLengths[Index]) / (Length * (ShareA + ShareB)));
+        Solved.P(Link.A) += Correction * ShareA;
+        Solved.P(Link.B) -= Correction * ShareB;
+    }
 }
 
 void FFFXClothSolver::AddAir()
