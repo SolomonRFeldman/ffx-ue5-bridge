@@ -386,7 +386,7 @@ Built on that API:
   `FFX_WeaponHand` rides it and FFX Weapon Grip moves it with FFX's hold
   (below), so an effect that should follow a thrown weapon aims at the weapon.
 - FFX's point 15 is where it hangs the party's armor (below); a stand-in's counterpart is `armor_l`, a weightless
-  bone under `lowerarm_l` in its body mesh at the armor standard, and `FFX_OffHand` rides it.
+  bone under `lowerarm_l` in its body mesh at the armor standard, and `FFX_Armor` rides it.
 - Effects: a battle character a stand-in shows has its model points where `FFXPointSockets::Find` puts them, else at
   FFX's.
 - FFX's point table is CHRDATA section 2 (container `+0x20` pointer, `+0x24` count; `FUN_008350F0` reads it each
@@ -408,10 +408,10 @@ Built on that API:
   registers, so in the editor too, where they show as markers (their axes and an orange dot) drawn over the body. Each is a transient component on a bone of the mesh components named `Body` or `Face` (renameable),
   set per point on the component: the bone, a fit (on the bone; straight up to the top or down to the bottom of the
   mesh's reference pose) and an offset in the mesh's reference pose. Defaults: Head at the top of the
-  face mesh above `head`, Head Pivot on `head`, Inside Head 5 cm above it, the feet at the soles, the off hand on
+  face mesh above `head`, Head Pivot on `head`, Inside Head 5 cm above it, the feet at the soles, the armor point on
   `armor_l`, the weapon hand on `weapon_r`, both at zero offset. A body without `weapon_r` gets no
   weapon hand and nothing stands in for it: its weapon stays where FFX puts it and Placement logs the missing
-  point; likewise a body without `armor_l` gets no off hand, and its armor stays where FFX puts it. Another missing mesh or bone logs an error once per class; the points on it stay at FFX's. A stand-in without the component has only the points it authors.
+  point; likewise a body without `armor_l` gets no armor point, and its armor stays where FFX puts it. Another missing mesh or bone logs an error once per class; the points on it stay at FFX's. A stand-in without the component has only the points it authors.
   A weapon hand moved off `weapon_r` (an offset here, or an authored socket on the bone) is kept: FFX's hold turns the
   weapon about that point.
   A point on the bone keeps that bone's axes, so an actor FFX attaches there (not the

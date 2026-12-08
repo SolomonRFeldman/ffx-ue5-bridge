@@ -251,7 +251,7 @@ Static scan of all 581 `magicFiles/FFX/*.dll` (calls through the table, by offse
   | 11, 12 / 21, 22 | right, left eye (c1xx facial models only) | 11 in `FUN_007B78C0` |
   | 13 | a bone of the head's 3-6 cm above 9, inside the skull (measured 2026-12-06; not the top of the head) | |
   | 14 | weapon hand: on the party, a weapon bone off the hand that clips move (away with a thrown weapon); FFX attaches party weapons here (= 5 on every npc) | |
-  | 15 | left forearm offset 15-25 cm toward the wrist / off hand (= 4 on every npc) | |
+  | 15 | armor: on the party, the left forearm 15-25 cm toward the wrist (Lulu's left hand), where FFX hangs the party's armor; a stand-in gives it as `FFX_Armor` (= 4 on every npc) | |
   | 16, 17 | effect centre: chest on party models, body on monsters | one effect-program instruction places its piece at 16 (`FUN_00804270`, mode 0); other instructions and weapon trails (the weapon's own points) place elsewhere |
   | 19, 20 | right, left shoulder | body facing for the look-at |
 

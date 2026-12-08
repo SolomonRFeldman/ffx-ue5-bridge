@@ -24,7 +24,7 @@ namespace
             const FFFXPartyHold* Hold = FFXPartyHolds::Find(WearerModelId);
             return Hold ? Hold->GetGripOnWeapon() : FTransform::Identity;
         }
-        if (Point == EFFXModelPoint::OffHand) return FFXPartyArmor::FindStandardOnArmor(WearerModelId).Get(FTransform::Identity);
+        if (Point == EFFXModelPoint::Armor) return FFXPartyArmor::FindStandardOnArmor(WearerModelId).Get(FTransform::Identity);
         return FTransform::Identity;
     }
 }
