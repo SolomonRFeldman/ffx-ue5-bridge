@@ -19,6 +19,8 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
     private const string PlayCommand = "ffx.Harness.PlayInWindow"; // Bot: FFXGameHarnessPlayCommand.cpp
     // Bot: FFXGameLaunchSubsystem.cpp; the harness's editor leaves FFX to start_ffx.
     private const string NoAutoLaunch = "-FFXNoAutoLaunch";
+    // Bot: UE5 mutes itself while its window isn't focused, as the harness's always is; recordings take its sound.
+    private const string PlayWhileUnfocused = "au.DisableAppVolume 1";
 
     private static readonly TimeSpan ReadyTimeout     = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan FfxLaunchTimeout = TimeSpan.FromSeconds(60);
@@ -50,7 +52,8 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
 
         var clock = Stopwatch.StartNew();
 
-        string playArguments = standalone ? StandaloneGame : $"{NoAutoLaunch} -ExecCmds=\"{PlayCommand}\"";
+        string playArguments = standalone ? $"{StandaloneGame} -ExecCmds=\"{PlayWhileUnfocused}\""
+                                          : $"{NoAutoLaunch} -ExecCmds=\"{PlayCommand}, {PlayWhileUnfocused}\"";
         Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{config.Ue5Project}\"{mods.EditorArgument} {playArguments}")
         {
             UseShellExecute = true,

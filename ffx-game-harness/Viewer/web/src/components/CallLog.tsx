@@ -88,7 +88,7 @@ function Recordings({ result }: { result: unknown }) {
     if (!url) return null;
     return (
       <div key={video.path} className="px-2.5 py-2">
-        <video src={url} title={video.source} width={video.width} height={video.height} controls loop muted preload="metadata"
+        <video src={url} title={video.source} width={video.width} height={video.height} controls loop preload="metadata"
                className="block h-auto max-w-full bg-black" />
         <p className="mt-1 font-mono text-xs text-base-content/50">
           {video.source} · {video.seconds.toFixed(1)}s · {(video.bytes / 1e6).toFixed(1)} MB

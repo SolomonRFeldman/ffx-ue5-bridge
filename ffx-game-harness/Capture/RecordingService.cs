@@ -8,9 +8,13 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
+// Bot: Sound says whether UE5's sound is being recorded; NoSound says why not when it was asked for.
 public sealed record RecordingStarted(string Directory, uint? FfxTick, double Seconds, IReadOnlyList<string> Recording,
                                       IReadOnlyList<string> NoFrameYet, IReadOnlyList<string> NotRunning,
-                                      IReadOnlyList<string> NotDisplayed);
+                                      IReadOnlyList<string> NotDisplayed, bool Sound, string? NoSound);
+
+// Bot: Silent sound came out all zeros, as an editor started without au.DisableAppVolume plays while unfocused.
+public sealed record RecordedSound(bool Silent, double? PeakDbfs);
 
 // Bot: Master is the full-quality recording (deleted by the next start_recording) and Ticks a CSV of seconds,tick for the
 // video's time; both are null on trims.
@@ -18,30 +22,31 @@ public sealed record RecordedVideo(string Source, string Path, int Width, int He
                                    FrameStripImage? Strip, string? Master, string? Ticks);
 
 // Bot: Frozen lists the windows that never changed while recorded, so have no video. FfxTickEnd is FFX's tick when the
-// recording stopped, null when FFX didn't tick during it or restarted.
+// recording stopped, null when FFX didn't tick during it or restarted. Sound is null for a recording without it.
 public sealed record RecordingResult(string Directory, uint? FfxTickStart, uint? FfxTickEnd, IReadOnlyList<RecordedVideo> Videos,
                                      IReadOnlyList<string> Frozen, IReadOnlyList<string> NotRunning,
-                                     IReadOnlyList<string> NotDisplayed);
+                                     IReadOnlyList<string> NotDisplayed, RecordedSound? Sound);
 
 public sealed record TrimResult(string Directory, ClipRange Range, IReadOnlyList<RecordedVideo> Videos);
 
-// Bot: A window's full-quality recording and how long it ran, which trim_recording cuts from.
-internal sealed record RecordedMaster(string Source, string Path, double Seconds);
+// Bot: A window's full-quality recording, how long it ran and the sound under it, which trim_recording cuts from.
+internal sealed record RecordedMaster(string Source, string Path, double Seconds, AudioTrack? Sound);
 
 internal sealed record RecordedMasters(string Directory, IReadOnlyList<RecordedMaster> Masters);
 
-// Bot: The lease holder's recording of chosen windows, into the capture folder. It runs while its starter drives with
-// other calls and stops itself after its length unless stop_recording comes first; stop_recording or wait_for_recording
-// then hands over AV1
-// mp4s small enough to share, with frame strips and tick maps. The lease ending discards a recording still going. The
-// latest recording's masters stay, for trim_recording.
+// Bot: The lease holder's recording of chosen windows, and of UE5's sound, into the capture folder. It runs while its
+// starter drives with other calls and stops itself after its length unless stop_recording comes first; stop_recording or
+// wait_for_recording then hands over AV1 mp4s small enough to share, with frame strips and tick maps. The lease ending
+// discards a recording still going. The latest recording's masters stay, for trim_recording.
 internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses processes, FfxCommands ffx, Ffmpeg ffmpeg, ShareEncoder share,
                                        FrameStrip strips)
 {
     public const int MaxSeconds = 60;
 
     private const int    MaxFps       = 60;
-    private const string MasterSuffix = ".master.mkv";
+    private const string MasterSuffix     = ".master.mkv";
+    private const string SoundMaster      = "sound.master.pcm";
+    private const string AnyMasterPattern = "*.master.*";
 
     private static readonly TimeSpan FirstFrameWait     = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan HarnessDeathMargin = TimeSpan.FromSeconds(10);
@@ -54,7 +59,8 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
     private RecordingSession? _current;
     private RecordedMasters?  _latest;
 
-    public async Task<RecordingStarted> StartAsync(string client, string? label, int seconds, IReadOnlyList<string> sources, CancellationToken ct)
+    public async Task<RecordingStarted> StartAsync(string client, string? label, int seconds, IReadOnlyList<string> sources, bool sound,
+                                                   CancellationToken ct)
     {
         if (seconds is < 1 or > MaxSeconds) throw new HarnessException($"seconds must be 1 to {MaxSeconds}, not {seconds}");
         if (sources.Count == 0) throw new HarnessException($"pick at least one window: {string.Join(", ", CaptureWindows.AllSources)}");
@@ -78,8 +84,11 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
             string dir   = CaptureWindows.CreateFolder(paths, label);
             var          clock    = Stopwatch.StartNew();
             var recordings = new List<WindowRecording>();
+            Process? ue5 = sound ? processes.ByName(HarnessProcesses.Editor).FirstOrDefault() : null;
+            ProcessAudioRecording? soundRecording = null;
             try
             {
+                if (ue5 != null) soundRecording = ProcessAudioRecording.Start(ue5.Id, Path.Combine(dir, SoundMaster), clock);
                 foreach (CaptureWindow window in windows)
                     recordings.Add(ffmpeg.StartWindowRecording(window, Path.Combine(dir, window.Source + MasterSuffix), MaxFps,
                                                                TimeSpan.FromSeconds(seconds) + HarnessDeathMargin, clock));
@@ -87,11 +96,13 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
             catch
             {
                 recordings.ForEach(r => r.Dispose());
+                soundRecording?.Dispose();
                 Directory.Delete(dir, recursive: true);
                 throw;
             }
 
-            var session = new RecordingSession(client, dir, ffxStart, recordings, notRunning, notDisplayed, TimeSpan.FromSeconds(seconds), clock);
+            var session = new RecordingSession(client, dir, ffxStart, recordings, soundRecording, notRunning, notDisplayed,
+                                               TimeSpan.FromSeconds(seconds), clock);
             session.Finished = FinishAsync(session);
             _current = session;
 
@@ -112,7 +123,8 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
             }
             if (recordings.Any(r => r.FirstFrame.IsCompleted)) DeleteMastersOutside(dir);
             return new RecordingStarted(dir, ffxStart?.Tick, seconds, recordings.Select(r => r.Source).ToList(),
-                                        recordings.Where(r => !r.FirstFrame.IsCompleted).Select(r => r.Source).ToList(), notRunning, notDisplayed);
+                                        recordings.Where(r => !r.FirstFrame.IsCompleted).Select(r => r.Source).ToList(), notRunning, notDisplayed,
+                                        soundRecording != null, sound && ue5 == null ? "UE5 isn't running" : null);
         }
         finally
         {
@@ -200,7 +212,7 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
             string output = Path.Combine(latest.Directory, FormattableString.Invariant($"{recorded.Source}-{range.From:0.##}-{range.To:0.##}s.mp4"));
             try
             {
-                long bytes = await share.EncodeCutAsync(recorded.Path, output, cuts[i], ct);
+                long bytes = await share.EncodeCutAsync(recorded.Path, recorded.Sound, output, cuts[i], ct);
                 VideoInfo info = await ffmpeg.ProbeAsync(output, ct) ?? throw new HarnessException($"{output} has no video after encoding");
                 videos.Add(new RecordedVideo(recorded.Source, output, info.Width, info.Height, info.Seconds ?? range.Seconds, bytes, null, null, null));
             }
@@ -227,11 +239,13 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
             stoppedAt = session.Clock.Elapsed;
             await Task.WhenAll(session.Windows.Select(w => w.StopAsync()));
             session.Windows.ForEach(w => w.Dispose());
+            session.Sound?.Dispose();
         }
 
         var videos   = new List<RecordedVideo>();
         var frozen   = new List<string>();
         var failures = new List<string>();
+        if (session.Sound?.Failure is { } soundFailure) failures.Add($"recording the sound failed: {soundFailure}");
         foreach (WindowRecording window in session.Windows)
         {
             if (session.Discarded) break;
@@ -251,7 +265,8 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
             }
         }
         if (failures.Count > 0) throw new HarnessException(FailureMessage(failures, videos, session.Masters));
-        return new RecordingResult(session.Directory, session.FfxStart?.Tick, tickEnd, videos, frozen, session.NotRunning, session.NotDisplayed);
+        RecordedSound? sound = session.Sound is { } recordedSound ? new RecordedSound(recordedSound.PeakDbfs == null, recordedSound.PeakDbfs) : null;
+        return new RecordingResult(session.Directory, session.FfxStart?.Tick, tickEnd, videos, frozen, session.NotRunning, session.NotDisplayed, sound);
     }
 
     private static string FailureMessage(List<string> failures, List<RecordedVideo> videos, List<RecordedMaster> masters)
@@ -319,16 +334,21 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
         TimeSpan videoStart = window.VideoStart ?? TimeSpan.Zero;
         double   lastFrame  = (await ffmpeg.FrameTimesAsync(window.Path, session.DiscardedToken)).DefaultIfEmpty(0).Last();
         double   recorded   = Math.Max((stoppedAt - videoStart).TotalSeconds, lastFrame + FrameSeconds);
-        session.Masters.Add(new RecordedMaster(window.Source, window.Path, recorded));
+        AudioTrack? sound   = SoundUnder(session.Sound, videoStart);
+        session.Masters.Add(new RecordedMaster(window.Source, window.Path, recorded, sound));
 
         string output = Path.Combine(session.Directory, window.Source + ".mp4");
-        long   bytes  = await share.EncodeAsync(window.Path, output, recorded, recorded - lastFrame - FrameSeconds, session.DiscardedToken);
+        long   bytes  = await share.EncodeAsync(window.Path, sound, output, recorded, recorded - lastFrame - FrameSeconds, session.DiscardedToken);
         VideoInfo info = await ffmpeg.ProbeAsync(output, session.DiscardedToken) ?? throw new HarnessException($"{output} has no video after encoding");
         double length = info.Seconds ?? recorded;
         FrameStripImage strip = await strips.MakeAsync(output, info, length, Path.Combine(session.Directory, window.Source + "-strip.png"), session.DiscardedToken);
         string? tickMap = ticks.Count == 0 ? null : WriteTickMap(Path.Combine(session.Directory, window.Source + "-ticks.csv"), ticks, videoStart, length);
         return new RecordedVideo(window.Source, output, info.Width, info.Height, length, bytes, strip, window.Path, tickMap);
     }
+
+    // Bot: A sound that failed or never got a packet goes in no video.
+    private static AudioTrack? SoundUnder(ProcessAudioRecording? sound, TimeSpan videoStart)
+        => sound is { Failure: null, StartSeconds: { } start } ? new AudioTrack(sound.Path, start - videoStart.TotalSeconds) : null;
 
     // Bot: Each row is the tick FFX was on from that many seconds into the video; the first row is the tick at 0, or at FFX's
     // first tick when it was stalled as the video started.
@@ -351,7 +371,7 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
     private void DeleteMastersOutside(string keep)
     {
         _latest = null;
-        foreach (string master in Directory.EnumerateFiles(paths.CaptureDir, "*" + MasterSuffix, SearchOption.AllDirectories))
+        foreach (string master in Directory.EnumerateFiles(paths.CaptureDir, AnyMasterPattern, SearchOption.AllDirectories))
             if (!string.Equals(Path.GetFullPath(Path.GetDirectoryName(master)!), Path.GetFullPath(keep), StringComparison.OrdinalIgnoreCase))
                 File.Delete(master);
     }
@@ -362,7 +382,7 @@ internal sealed class RecordingService(HarnessPaths paths, HarnessProcesses proc
 // Bot: A recording in progress. Finished runs from the start: it samples ticks until the length is up or StopEarly,
 // then stops the windows and encodes, unless discarded. Masters fills as each window's master is probed.
 internal sealed class RecordingSession(string client, string directory, FfxSnapshot? ffxStart, List<WindowRecording> windows,
-                                       List<string> notRunning, List<string> notDisplayed, TimeSpan length, Stopwatch clock)
+                                       ProcessAudioRecording? sound, List<string> notRunning, List<string> notDisplayed, TimeSpan length, Stopwatch clock)
 {
     private readonly CancellationTokenSource _stopEarly = new();
     private readonly CancellationTokenSource _discarded = new();
@@ -372,6 +392,7 @@ internal sealed class RecordingSession(string client, string directory, FfxSnaps
     public string                Directory      => directory;
     public FfxSnapshot?          FfxStart       => ffxStart;
     public List<WindowRecording> Windows        => windows;
+    public ProcessAudioRecording? Sound         => sound;
     public List<string>          NotRunning     => notRunning;
     public List<string>          NotDisplayed   => notDisplayed;
     public TimeSpan              Length         => length;
