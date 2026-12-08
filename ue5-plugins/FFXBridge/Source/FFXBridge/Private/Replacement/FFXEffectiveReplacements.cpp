@@ -83,8 +83,8 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
         BattleEffects.Add(BattleEffectsOfStandIn, StandIn.Priority);
     }
 
-    // Bot: Once every replacement is in, so a stand-in for a weapon wins over realizing it whatever the load order.
-    Effective.AddRealizedWeapons(ReplacedModels);
+    // Bot: Once every replacement is in, so a stand-in for a weapon or armor wins over the default whatever the load order.
+    Effective.AddOwnedModels(ReplacedModels);
 
     Effective.FieldEffectRules  = MoveTemp(FieldEffects.Merged);
     Effective.SpellRules        = MoveTemp(Spells.Merged);
@@ -92,7 +92,7 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
     return Effective;
 }
 
-void FFXEffectiveReplacements::AddRealizedWeapons(const TSet<FString>& ReplacedModels)
+void FFXEffectiveReplacements::AddOwnedModels(const TSet<FString>& ReplacedModels)
 {
     const TSoftClassPtr<AActor> RealizedWeapon(AFFXRealizedWeapon::StaticClass());
     for (const FFXWeaponOwners::FOwnedRange& Range : FFXWeaponOwners::OwnedRanges)
@@ -100,10 +100,13 @@ void FFXEffectiveReplacements::AddRealizedWeapons(const TSet<FString>& ReplacedM
         FString Owner;
         if (!FFXModelPath::ToPath(Range.OwnerModel, Owner) || !ReplacedModels.Contains(Owner)) continue;
 
-        for (uint16 Weapon = Range.FirstWeapon; Weapon <= Range.LastWeapon; ++Weapon)
+        for (uint16 Owned = Range.FirstModel; Owned <= Range.LastModel; ++Owned)
         {
             FString Model;
-            if (FFXModelPath::ToPath(Weapon, Model) && !ReplacedModels.Contains(Model)) AddReplacement({ Model, RealizedWeapon, RealizedWeapon });
+            if (!FFXModelPath::ToPath(Owned, Model) || ReplacedModels.Contains(Model)) continue;
+
+            if (Range.Look == FFXWeaponOwners::EOwnedLook::Realized) AddReplacement({ Model, RealizedWeapon, RealizedWeapon });
+            else Suppression.AddUnique(TPair<FString, FString>(Model, FString()));
         }
     }
 }

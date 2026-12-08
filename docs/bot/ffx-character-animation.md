@@ -385,6 +385,8 @@ Built on that API:
   weapon). A stand-in's counterpart is `weapon_r`, a weightless bone right under `hand_r` in its body mesh;
   `FFX_WeaponHand` rides it and FFX Weapon Grip moves it with FFX's hold
   (below), so an effect that should follow a thrown weapon aims at the weapon.
+- FFX's point 15 is where it hangs the party's armor (below); a stand-in's counterpart is `armor_l`, a weightless
+  bone under `lowerarm_l` in its body mesh at the armor standard, and `FFX_OffHand` rides it.
 - Effects: a battle character a stand-in shows has its model points where `FFXPointSockets::Find` puts them, else at
   FFX's.
 - FFX's point table is CHRDATA section 2 (container `+0x20` pointer, `+0x24` count; `FUN_008350F0` reads it each
@@ -407,9 +409,9 @@ Built on that API:
   set per point on the component: the bone, a fit (on the bone; straight up to the top or down to the bottom of the
   mesh's reference pose) and an offset in the mesh's reference pose. Defaults: Head at the top of the
   face mesh above `head`, Head Pivot on `head`, Inside Head 5 cm above it, the feet at the soles, the off hand on
-  `hand_l` (as every NPC has it), the weapon hand on `weapon_r` at zero offset. A body without `weapon_r` gets no
+  `armor_l`, the weapon hand on `weapon_r`, both at zero offset. A body without `weapon_r` gets no
   weapon hand and nothing stands in for it: its weapon stays where FFX puts it and Placement logs the missing
-  point. Another missing mesh or bone logs an error once per class; the points on it stay at FFX's. A stand-in without the component has only the points it authors.
+  point; likewise a body without `armor_l` gets no off hand, and its armor stays where FFX puts it. Another missing mesh or bone logs an error once per class; the points on it stay at FFX's. A stand-in without the component has only the points it authors.
   A weapon hand moved off `weapon_r` (an offset here, or an authored socket on the bone) is kept: FFX's hold turns the
   weapon about that point.
   A point on the bone keeps that bone's axes, so an actor FFX attaches there (not the
@@ -470,6 +472,33 @@ Then:
 of one member shares them), so nothing waits on a clip bank. A stand-in weapon's `FFX_AttachPoint` goes where FFX's
 weapon has its origin, with the standard's axes: the middle of a sword's or staff's grip, the centre of Wakka's ball, the
 middle of Lulu's doll. A realized weapon (`AFFXRealizedWeapon`) keeps FFX's origin and turns its mesh to those axes.
+
+#### Worn armor
+
+FFX shows the equipped armor as a model of its own (its chr/wep models w066-w098, five or four per party member,
+`FFXWeaponOwners`), hung like a weapon but on point 15. A character actor keeps two slots: the weapon at `+0xAF4` and
+the armor at `+0xAF8`, their model ids at `+0xB04`/`+0xB06`, attach points at `+0xAFC`/`+0xB00`, each loaded only
+while its bit of `+0xB14` is set (`FUN_00861850`, re-equipped by `FUN_008CFD70`). The armor's model is the equipped
+armor's `model_id` (`FUN_007ABB70`: the member's equipped armor index at `0x0113208A + member * 0x94`, its equipment
+record `+0x0C`). Point 15 is the left forearm joint plus a fixed offset (Kimahri: `l_arm` under it), so the armor
+never moves on the forearm; Lulu's is her left hand's `l_weapon`, bent off the forearm by the wrist. Kimahri's and
+Rikku's have chain bones FFX's cloth swings.
+
+The armor standard (`FFXPartyArmor`): X along the forearm to the wrist, Z the way the upper arm leaves the elbow,
+Y = Z ^ X. Measured over every battle clip, point 15's joint keeps one square turn of it in every frame for all but
+Lulu (17 degrees at the median); a MetaHuman's `lowerarm_l` keeps it too, a quarter turn about X (Y = its +Z, Z = its
+-Y), so `armor_l` is authored with those axes where the armor should sit. Along the forearm FFX puts it, in forearm
+lengths from the elbow, then off the axis along +Y: Tidus 0.65 and 0.32, Yuna 1.1 (past the wrist) and 0.18, Auron
+0.6 and 0, Kimahri 0.79 and 0.3, Wakka 0.36 and 0, Lulu 1.23 and 0.38 (on the hand), Rikku 0.7 and 0.18. A realized armor keeps FFX's origin and size
+and turns its mesh to the standard, so the bone's place decides whether it floats: the party test bodies put `armor_l`
+0.65 forearm lengths from the elbow and 0.5 cm outside the outermost surface along +Y (skin, or a sleeve over it),
+measured once from the body's and outfit's meshes in their rest pose. FFX's off-axis distance is not reused: it is sized
+to FFX's thicker arms.
+
+Only Auron's and Wakka's armor wraps the forearm (a ring seen down the arm); the other five sit on its outside (plates,
+Kimahri's bracer, Rikku's disc). So a replaced party member gets the five realized, but Auron's and Wakka's are only
+hidden (`EOwnedLook::Hidden`): a cuff sized to FFX's arm fits no other body. A stand-in that ships fitted ones claims
+those models itself.
 
 ### Skeleton profiles
 

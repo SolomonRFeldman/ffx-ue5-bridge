@@ -67,7 +67,7 @@ UFFXMetaHumanPointsComponent::UFFXMetaHumanPointsComponent()
         Standard(LeftEye,       OnFace, TEXT("FACIAL_L_Eye")),
         Standard(HeadInner,     OnFace, TEXT("head"), OnBone, FVector(0.0, 0.0, 5.0)),
         Standard(WeaponHand,    OnBody, TEXT("weapon_r")),
-        Standard(OffHand,       OnBody, TEXT("hand_l")),
+        Standard(OffHand,       OnBody, TEXT("armor_l")),
         Standard(BattleEffect,  OnBody, TEXT("spine_03")),
         Standard(RightShoulder, OnBody, TEXT("upperarm_r")),
         Standard(LeftShoulder,  OnBody, TEXT("upperarm_l")),
@@ -108,8 +108,10 @@ bool UFFXMetaHumanPointsComponent::Give(const FFFXMetaHumanPoint& Spec, USkeleta
 
     const USkeletalMesh& Asset = *Mesh.GetSkeletalMeshAsset();
     const int32 BoneIndex = Asset.GetRefSkeleton().FindBoneIndex(Spec.Bone);
-    // Bot: A body holds a weapon only on its weapon bone, the one FFX Weapon Grip moves; without one it has no weapon hand.
-    if (BoneIndex == INDEX_NONE && Spec.Point == EFFXModelPoint::WeaponHand) return true;
+    // Bot: A body holds a weapon only on its weapon bone, the one FFX Weapon Grip moves, and wears armor only on its armor
+    // bone; without one it has no such point.
+    const bool bOnOwnBone = Spec.Point == EFFXModelPoint::WeaponHand || Spec.Point == EFFXModelPoint::OffHand;
+    if (BoneIndex == INDEX_NONE && bOnOwnBone) return true;
     if (BoneIndex == INDEX_NONE)
     {
         OutProblem = FString::Printf(TEXT("%s has no %s bone"), *Asset.GetName(), *Spec.Bone.ToString());

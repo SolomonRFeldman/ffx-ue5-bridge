@@ -24,7 +24,7 @@ enum class EFFXModelPoint : uint8
     LeftEye          = 12 UMETA(DisplayName = "Left Eye (12)", ToolTip = "Only on the party's c1xx facial models."),
     HeadInner        = 13 UMETA(DisplayName = "Inside Head (13)", ToolTip = "A bone of the head's, a few centimetres above Head Pivot (9), inside the skull. The exe never reads it."),
     WeaponHand       = 14 UMETA(DisplayName = "Weapon Hand (14)"),
-    OffHand          = 15 UMETA(DisplayName = "Off Hand (15)", ToolTip = "Left forearm or hand."),
+    OffHand          = 15 UMETA(DisplayName = "Off Hand (15)", ToolTip = "Left forearm or hand: where FFX hangs the party's armor. A MetaHuman stand-in gives it on its armor_l bone."),
     BattleEffect     = 16 UMETA(DisplayName = "Battle Effect Centre (16)", ToolTip = "Where one of FFX's effect-program instructions places battle effects; chest on party models, body on monsters."),
     EffectCentre     = 17 UMETA(DisplayName = "Effect Centre (17)", ToolTip = "The point spells use most: Battle Effect Centre (16)'s bone on every party model. A stand-in gives it as FFX_BattleEffect."),
     LeftHandAlt      = 18 UMETA(DisplayName = "Left Hand (18)", ToolTip = "Set only on Tidus's c001, on Left Hand (4)'s bone. A stand-in gives it as FFX_LeftHand."),
