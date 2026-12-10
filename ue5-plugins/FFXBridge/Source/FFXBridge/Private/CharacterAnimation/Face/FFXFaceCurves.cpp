@@ -92,8 +92,9 @@ void FFFXFaceCurves::Convert(const FFFXModelSkeleton& Model, TConstArrayView<FTr
         if (bLid)
         {
             // Bot: FFX's lids follow the gaze, as a MetaHuman's look curves already do, so only the lid's own closing counts.
-            const double Shut = (TurnOf(Role, EFFXFaceTurn::Rx) - TurnOf(Eye, EFFXFaceTurn::Rx)) / Held->LidShutAt;
-            Targets[Point] = Solver.GetBlinkMove(Point) * FMath::Clamp(Shut, -1.0, 1.0);
+            const double Shut = FMath::Clamp((TurnOf(Role, EFFXFaceTurn::Rx) - TurnOf(Eye, EFFXFaceTurn::Rx)) / Held->LidShutAt, -1.0, 1.0);
+            // Bot: Squared, as a lid FFX holds a little low reads as a squint on a MetaHuman; a shut one still shuts.
+            Targets[Point] = Solver.GetBlinkMove(Point) * (Shut > 0.0 ? Shut * Shut : Shut);
         }
         else
         {
