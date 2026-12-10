@@ -9,17 +9,18 @@ namespace FfxUe5;
 // plus the game tick, read by the plugin's FFXActorAnimationChannel.h while FFX waits at the frame gate. A clip FFX
 // starts waits here until FFX first decodes it, so a clip started after the decode shows from the next update, as in
 // FFX. Each actor array FFX allocates gets its own generation, sized to it and with no clips; versions keep counting
-// so none repeats.
+// so none repeats. Each record also carries the actor's babble: whether it is talking, and the site of the last babble a
+// script started on it, until another actor takes the slot.
 internal sealed class ActorAnimationChannel
 {
     public const string AnchorName = "FFX_UE5_ActorAnimation";
 
-    private const uint LayoutVersion = 7;
+    private const uint LayoutVersion = 9;
 
     private const int OffTick       = 0;
     private const int OffActorCount = 4;
     private const int OffRecords    = 16;
-    private const int RecordStride  = 80;
+    private const int RecordStride  = 112;
 
     private const int RecVersion      = 0;
     private const int RecModelId      = 4;
@@ -34,12 +35,21 @@ internal sealed class ActorAnimationChannel
     private const int RecShownStep    = 32;
     private const int RecKeyLength    = 44;
     private const int RecKey          = 48;
-    private const int RecKeyCapacity  = RecordStride - RecKey;
+    private const int RecKeyCapacity  = RecBabbleVersion - RecKey;
+
+    private const int RecBabbleVersion        = 80;
+    private const int RecBabbleStartTick      = 84;
+    private const int RecBabbleOffset         = 88;
+    private const int RecBabbleScriptLength   = 92;
+    private const int RecTalking              = 93;
+    private const int RecBabbleScript         = 96;
+    private const int RecBabbleScriptCapacity = RecordStride - RecBabbleScript;
 
     private readonly GenerationalSection _section = new(AnchorName, LayoutVersion);
 
     private (nint Base, int Count)? _actorArray;
     private ActorClipStart?[]       _pendingStarts = [];
+    private ushort[]                _babblerModels = [];
     private uint                    _tick;
     private uint                    _version;
 
@@ -76,6 +86,35 @@ internal sealed class ActorAnimationChannel
         _section.WriteUInt32(at + RecShownStep,  (uint)frame.Step);
     }
 
+    public void PublishBabbleStart(in BabbleStart start)
+    {
+        byte[] script = Encoding.ASCII.GetBytes(start.Site.Script);
+        if (script.Length > RecBabbleScriptCapacity) throw new ArgumentException($"script name {start.Site.Script} exceeds {RecBabbleScriptCapacity} bytes");
+
+        int at = RecordAt(start.Slot);
+        ActorArray.TryReadEnabledModel(start.Slot, out _babblerModels[start.Slot]);
+        _section.WriteUInt32(at + RecBabbleVersion,      ++_version);
+        _section.WriteUInt32(at + RecBabbleStartTick,    _tick);
+        _section.WriteUInt32(at + RecBabbleOffset,       (uint)start.Site.Offset);
+        _section.WriteByte  (at + RecBabbleScriptLength, (byte)script.Length);
+        _section.WriteBytes (at + RecBabbleScript, script, script.Length);
+    }
+
+    // Bot: Game thread at PostUpdate, once every script has run.
+    public void PublishBabbles()
+    {
+        FollowActorArray();
+        for (int slot = 0; slot < _actorArray!.Value.Count; slot++)
+        {
+            int  at      = RecordAt(slot);
+            bool enabled = ActorArray.TryReadEnabledModel(slot, out ushort modelId);
+            bool talking = enabled && ActorTalking.Of(ActorArray.Address(slot));
+            _section.WriteByte(at + RecTalking, (byte)(talking ? 1 : 0));
+
+            if (!enabled || modelId != _babblerModels[slot]) _section.WriteUInt32(at + RecBabbleVersion, 0);
+        }
+    }
+
     private void WriteClipStart(int at, in ActorClipStart start)
     {
         byte[] key = Encoding.ASCII.GetBytes(start.BankKey);
@@ -100,6 +139,7 @@ internal sealed class ActorAnimationChannel
 
         _actorArray    = actorArray;
         _pendingStarts = new ActorClipStart?[actorArray.Count];
+        _babblerModels = new ushort[actorArray.Count];
 
         _section.Replace(OffRecords + actorArray.Count * RecordStride);
         _section.WriteUInt32(OffTick, _tick);

@@ -281,6 +281,14 @@ bool UFFXActorHub::TryGetClip(const FFFXActorHandle& FfxActor, FFFXActorClipReco
     return true;
 }
 
+bool UFFXActorHub::TryGetBabble(const FFFXActorHandle& FfxActor, FFFXActorBabble& Babble) const
+{
+    if (!IsActorValid(FfxActor) || !FrameClips.IsValidIndex(FfxActor.Slot)) return false;
+
+    Babble = FrameClips[FfxActor.Slot].Babble;
+    return true;
+}
+
 int64 UFFXActorHub::GetTick() const
 {
     return FrameTick;

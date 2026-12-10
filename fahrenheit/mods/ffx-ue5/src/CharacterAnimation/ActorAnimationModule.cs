@@ -6,8 +6,8 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Bot: Publishes the clip and frame FFX shows on every actor each update, plus a tick per game update, and mirrors the
-// motion banks and skeletons those clips name for as long as FFX holds them.
+// Bot: Publishes the clip and frame FFX shows on every actor each update, and its babble, plus a tick per game update, and
+// mirrors the motion banks and skeletons those clips name for as long as FFX holds them.
 [FhLoad(FhGameId.FFX)]
 public sealed class ActorAnimationModule : FhModule
 {
@@ -33,7 +33,8 @@ public sealed class ActorAnimationModule : FhModule
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return new MotionBankRegistrationHook(_logger).Install(this)
             && new ClipStartHook(_logger, on_clip_start).Install(this)
-            && new ClipClockHooks(_logger, on_clip_frame).Install(this);
+            && new ClipClockHooks(_logger, on_clip_frame).Install(this)
+            && new BabbleStartHooks(_logger, on_babble_start).Install(this);
     }
 
     private void on_pre_update(UpdateLoopEventArgs e) => _channel.AdvanceTick();
@@ -42,6 +43,7 @@ public sealed class ActorAnimationModule : FhModule
     {
         SyncMirrors();
         _channel.FollowActorArray();
+        PublishBabbles();
     }
 
     private void SyncMirrors()
@@ -57,6 +59,39 @@ public sealed class ActorAnimationModule : FhModule
         {
             _logger.Error($"[actor-animation] mirror sync threw; banks and skeletons no longer follow FFX: {ex}");
             _mirrorsFailed = true;
+        }
+    }
+
+    private void PublishBabbles()
+    {
+        if (_failed) return;
+
+        try
+        {
+            _channel.PublishBabbles();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"[actor-animation] talking publish failed; channel stopped: {ex.Message}");
+            _failed = true;
+        }
+    }
+
+    private void on_babble_start(BabbleStart start)
+    {
+        if (_failed) return;
+
+        try
+        {
+            _channel.PublishBabbleStart(start);
+            ActorArray.TryReadEnabledModel(start.Slot, out ushort modelId);
+            ModelPath.ToPath(modelId, out string model);
+            _logger.Info($"[babble] {model} babbles at {start.Site.Script}/{start.Site.Offset}");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"[actor-animation] babble publish failed; channel stopped: {ex.Message}");
+            _failed = true;
         }
     }
 

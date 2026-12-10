@@ -3,6 +3,7 @@
 #include "ActorReplacement/FFXActorHub.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
+#include "CharacterAnimation/Face/FFXBabbleFlap.h"
 #include "CharacterAnimation/Face/FFXFaceCurves.h"
 #include "CharacterAnimation/Face/FFXFacePreviewClip.h"
 #include "CharacterAnimation/Face/FFXFaceSolver.h"
@@ -16,7 +17,8 @@
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXAnimNode_Face)
 
 // Bot: The solver measured from the mesh's rig. PreUpdate, on the game thread, only notes where the bound FFX actor's clip
-// is this frame; Update samples it there (or the preview clip, unbound) and solves Curves; Evaluate reads them.
+// is this frame and whether it is talking; Update samples the clip there (or the preview clip, unbound), solves Curves and
+// flaps the jaw over them; Evaluate reads them.
 struct FFFXAnimNode_Face::FRuntime
 {
     FFFXFaceCurves Reader;
@@ -27,6 +29,8 @@ struct FFFXAnimNode_Face::FRuntime
     bool bBound = false;
     TSharedPtr<const FFFXMotionClipLibrary> BoundMotion;
     FFFXActorClipPose BoundPose;
+    FFFXBabbleFlap Flap;
+    bool bTalking = false;
 #if WITH_EDITOR
     TSharedPtr<const FFFXFacePreviewClip> Preview;
     FString PreviewPath;
@@ -58,12 +62,17 @@ void FFFXAnimNode_Face::PreUpdate(const UAnimInstance* InAnimInstance)
     if (!Runtime || !Runtime->Solver) return;
     Runtime->BoundMotion.Reset();
     Runtime->BoundPose = FFFXActorClipPose();
+    Runtime->bTalking = false;
 
     const AActor* StandIn = InAnimInstance->GetOwningActor();
     UFFXActorHub* Hub = StandIn && StandIn->GetWorld() ? StandIn->GetWorld()->GetSubsystem<UFFXActorHub>() : nullptr;
     const FFFXActorHandle FfxActor = Hub ? Hub->GetBoundActor(StandIn) : FFFXActorHandle();
     Runtime->bBound = FfxActor.IsSet();
-    if (Runtime->bBound && Hub->TryGetClipPose(FfxActor, Runtime->BoundPose)) Runtime->BoundMotion = Hub->GetMotionLibrary(FfxActor.ModelId);
+    if (!Runtime->bBound) return;
+    if (Hub->TryGetClipPose(FfxActor, Runtime->BoundPose)) Runtime->BoundMotion = Hub->GetMotionLibrary(FfxActor.ModelId);
+
+    FFFXActorBabble Babble;
+    Runtime->bTalking = Hub->TryGetBabble(FfxActor, Babble) && Babble.bTalking;
 }
 
 void FFFXAnimNode_Face::Update_AnyThread(const FAnimationUpdateContext& Context)
@@ -74,9 +83,11 @@ void FFFXAnimNode_Face::Update_AnyThread(const FAnimationUpdateContext& Context)
     const FFFXModelSkeleton* Model = nullptr;
     if (Runtime->bBound)
     {
-        if (!Runtime->BoundMotion || !Runtime->Reader.HasFace(Runtime->BoundMotion->GetModel())) return;
-        Runtime->BoundPose.SampleJointPose(Runtime->JointPose);
-        Model = &Runtime->BoundMotion->GetModel();
+        if (Runtime->BoundMotion && Runtime->Reader.HasFace(Runtime->BoundMotion->GetModel()))
+        {
+            Runtime->BoundPose.SampleJointPose(Runtime->JointPose);
+            Model = &Runtime->BoundMotion->GetModel();
+        }
     }
 #if WITH_EDITOR
     else
@@ -85,6 +96,9 @@ void FFFXAnimNode_Face::Update_AnyThread(const FAnimationUpdateContext& Context)
     }
 #endif
     if (Model) Runtime->Reader.Convert(*Model, Runtime->JointPose, *Runtime->Solver, Runtime->Curves);
+
+    const float JawOpen = Runtime->Flap.Advance(Context.GetDeltaTime(), Runtime->bTalking);
+    if (JawOpen > UE_KINDA_SMALL_NUMBER) FFFXFaceCurves::OpenJaw(JawOpen, Runtime->Curves);
 }
 
 #if WITH_EDITOR

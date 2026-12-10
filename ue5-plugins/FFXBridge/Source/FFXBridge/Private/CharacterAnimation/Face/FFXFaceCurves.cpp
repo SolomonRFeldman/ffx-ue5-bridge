@@ -119,6 +119,14 @@ void FFFXFaceCurves::Convert(const FFFXModelSkeleton& Model, TConstArrayView<FTr
     for (const TPair<FName, float>& Sum : Sums) OutCurves.Emplace(Sum.Key, FMath::Clamp(Sum.Value, 0.0f, 1.0f));
 }
 
+void FFFXFaceCurves::OpenJaw(float Open, TArray<TPair<FName, float>>& InOutCurves)
+{
+    static const FName JawOpen = FFFXMetaHumanFace::ExpressionCurve(TEXT("jawOpen"));
+    TPair<FName, float>* Curve = InOutCurves.FindByPredicate([](const TPair<FName, float>& Each) { return Each.Key == JawOpen; });
+    if (!Curve) Curve = &InOutCurves.Emplace_GetRef(JawOpen, 0.0f);
+    Curve->Value = FMath::Max(Curve->Value, Open);
+}
+
 const FFFXFaceRig& FFFXFaceCurves::RigOf(const FFFXModelSkeleton& Model)
 {
     if (const FFFXFaceRig* Known = RigByModel.Find(Model.ModelId)) return *Known;

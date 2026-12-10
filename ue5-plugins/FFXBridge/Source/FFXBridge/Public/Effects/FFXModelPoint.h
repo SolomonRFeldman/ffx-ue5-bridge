@@ -22,7 +22,7 @@ enum class EFFXModelPoint : uint8
     WaistAlt         = 10 UMETA(DisplayName = "Waist (10)", ToolTip = "Waist (6)'s bone on every party model. A stand-in gives it as FFX_Waist."),
     RightEye         = 11 UMETA(DisplayName = "Right Eye (11)", ToolTip = "Only on the party's c1xx facial models."),
     LeftEye          = 12 UMETA(DisplayName = "Left Eye (12)", ToolTip = "Only on the party's c1xx facial models."),
-    HeadInner        = 13 UMETA(DisplayName = "Inside Head (13)", ToolTip = "A bone of the head's, a few centimetres above Head Pivot (9), inside the skull. The exe never reads it."),
+    HeadInner        = 13 UMETA(DisplayName = "Inside Head (13)", ToolTip = "The jaw's bone, a few centimetres above Head Pivot (9) on party models: FFX's babble turns it."),
     WeaponHand       = 14 UMETA(DisplayName = "Weapon Hand (14)"),
     Armor            = 15 UMETA(DisplayName = "Armor (15)", ToolTip = "Where FFX hangs the party's armor: the left forearm (Lulu's left hand); Left Hand (4)'s bone on NPCs. A MetaHuman stand-in gives it on its armor_l bone."),
     BattleEffect     = 16 UMETA(DisplayName = "Battle Effect Centre (16)", ToolTip = "Where one of FFX's effect-program instructions places battle effects; chest on party models, body on monsters."),

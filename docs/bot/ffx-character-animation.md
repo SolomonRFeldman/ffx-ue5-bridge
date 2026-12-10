@@ -292,9 +292,9 @@ resized. A fixed 16-byte anchor `{name}` (layout, session, generation) names the
 mapped for readers finishing with it. The session is random per game run, so the plugin sees a restart as
 `NewSession` and drops everything of the last run.
 
-**`FFX_UE5_ActorAnimation`** (layout 7), written from `ClipClockHooks`: a generation per actor array FFX allocates
+**`FFX_UE5_ActorAnimation`** (layout 9), written from `ClipClockHooks`: a generation per actor array FFX allocates
 (`ActorArray.Shape`: base and count, which change on each event jump), holding the tick, the actor count and one
-80-byte record per actor slot of what FFX shows on it: the clip (version, model, clip index, start/end frame, loop
+112-byte record per actor slot of what FFX shows on it: the clip (version, model, clip index, start/end frame, loop
 mode, blend frames, motion id, bank key) and the frame of it FFX last decoded (its tick, frame and step, frames << 8).
 The clip-start hook only queues a clip; it reaches the record in the update FFX first decodes it. `ClipClockHooks` hooks FFX's per-actor animation update
 `FUN_00838c90` and the clip decode inside it, `FUN_008393c0`: the decode reads the clock at `actor+0x740`, and the
@@ -302,6 +302,16 @@ step is how far the update moved the clock after it. The step carries the actor'
 it in `FUN_0078ac20`: haste ×2, slow ×½, petrify and threaten 0) times the clip's `actor+0x754`. A new generation starts with no clips; versions count on across
 generations so none repeats. The tick increments at each game update's PreUpdate. State, not events, so UE5 can
 join at any update.
+
+Each record also carries the actor's **babble**, FFX's random jaw flap on an actor its script marks as talking
+(`actor+0x4D4`). `FUN_008344f0` turns the jaw joint (model point 13) to its rest plus the flap angle (`actor+0x4DC`,
+tenths of a degree, 0 to 6.9) about the model's jaw axis, after the clip decode, so it overrides the clip; once the flag
+clears the jaw eases shut. At PostUpdate the record takes just the flag (`ActorTalking`); UE5 flaps its own mouths. `BabbleStartHooks`
+adds the **babble site**, the script call that turned the flag on, as `{event or battle}/{offset in its script's code}`,
+e.g. `mtgz0200/24465`: the name is in the script chunk, and the thread's `pc` stands on the call while the command runs
+(its storage argument is the thread + 0x2C). The calls are `Ch_076` (the script's own actor), `Ch_07E` (another),
+`Btl_110` and `Btl_122`. The scripts are fixed data on disc, so a site is the same every time: 9,037 of them over the
+397 events, nearly all one per spoken line, with or without a voice, plus the battles'. The log prints each as it starts.
 
 **Mirror stores** (`MirrorStore.cs` / `FFXMirrorStore`, layout 2): each payload its own section
 `{store}_{session}_p{id}`, listed by key in a directory that is a generational section, replaced whole on
@@ -358,7 +368,7 @@ slot's occupant changes it retires what it spawned (`FFXStandInRetirement`: dest
 the actor is bound before BeginPlay. A ReplacementMap edit that changes a model's Replaced By classes ends
 its slots, so the next frame spawns the new ones. A self-destroyed instance isn't respawned until the occupant changes. Queries take an
 `FFFXActorHandle` (slot + generation + model): `GetBoundActor`, `GetActorsWithModel`, `GetPlacement`,
-`TryGetClip`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
+`TryGetClip`, `TryGetBabble`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
 character source (profile skeleton, source mesh, pose mapper) per profile and reference stance.
 
 Built on that API:
@@ -379,7 +389,9 @@ Built on that API:
   the expression curves of the bound actor's close-up face. `FFFXFaceRig` finds the face joints by their rest
   offsets, `FFFXFaceCurves` reads each spot's move from the model's neutral (`MetaHumanFaceRest()`, written by
   `ue5-tools/face-calibration`), and `FFFXFaceSolver` finds the curves that move the MetaHuman's face the same way,
-  measured once from its RigLogic. Models with no calibration hold still. `PreviewClip` plays a dumped clip unbound.
+  measured once from its RigLogic. Models with no calibration hold still. While the
+  actor talks, `FFFXBabbleFlap` opens and shuts `jawOpen` at random, on every model; a close-up's clip keeps whatever
+  jaw it opens further. The lower-detail models have no other face motion. `PreviewClip` plays a dumped clip unbound.
 - `UFFXActorPlacementComponent`, on an actor the hub spawns: each FFX update, moves the root to the FFX actor in the
   shown frame, hidden while FFX doesn't draw it. An actor FFX attaches to another's model point (the mod's
   `ActorAttachments` hooks FFX's attach, placement channel layout v5) is attached by its `FFX_AttachPoint` socket, else

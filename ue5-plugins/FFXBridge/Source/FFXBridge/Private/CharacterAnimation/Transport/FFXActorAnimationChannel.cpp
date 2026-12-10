@@ -3,12 +3,12 @@
 namespace
 {
     const TCHAR*     AnimationAnchorName    = TEXT("FFX_UE5_ActorAnimation");
-    constexpr uint32 AnimationLayoutVersion = 7;
+    constexpr uint32 AnimationLayoutVersion = 9;
 
     constexpr int32 OffTick                = 0;
     constexpr int32 OffAnimationActorCount = 4;
     constexpr int32 OffRecords             = 16;
-    constexpr int32 RecordStride           = 80;
+    constexpr int32 RecordStride           = 112;
 
     constexpr int32 RecVersion      = 0;
     constexpr int32 RecModelId      = 4;
@@ -23,10 +23,40 @@ namespace
     constexpr int32 RecShownStep    = 32;
     constexpr int32 RecKeyLength    = 44;
     constexpr int32 RecKey          = 48;
-    constexpr int32 RecKeyCapacity  = RecordStride - RecKey;
+    constexpr int32 RecKeyCapacity  = 32;
+
+    constexpr int32 RecBabbleVersion        = 80;
+    constexpr int32 RecBabbleStartTick      = 84;
+    constexpr int32 RecBabbleOffset         = 88;
+    constexpr int32 RecBabbleScriptLength   = 92;
+    constexpr int32 RecTalking              = 93;
+    constexpr int32 RecBabbleScript         = 96;
+    constexpr int32 RecBabbleScriptCapacity = RecordStride - RecBabbleScript;
 
     // Bot: FFX keeps clip frames as fixed point, frame << 8.
     constexpr float FixedFramesPerFrame = 256.0f;
+
+    template <int32 Capacity>
+    FString ReadName(const FFXSharedMemoryChannel& Channel, int32 LengthAt, int32 NameAt)
+    {
+        ANSICHAR Name[Capacity + 1] = {};
+        Channel.ReadBytes(NameAt, reinterpret_cast<uint8*>(Name), FMath::Min<int32>(Channel.ReadByte(LengthAt), Capacity));
+        return ANSI_TO_TCHAR(Name);
+    }
+
+    FFFXActorBabble ReadBabble(const FFXSharedMemoryChannel& Channel, int32 At)
+    {
+        FFFXActorBabble Babble;
+        Babble.Version   = Channel.ReadUInt32(At + RecBabbleVersion);
+        Babble.StartTick = Channel.ReadUInt32(At + RecBabbleStartTick);
+        Babble.bTalking  = Channel.ReadByte(At + RecTalking) != 0;
+        if (Babble.Version != 0)
+        {
+            Babble.Site = FString::Printf(TEXT("%s/%u"), *ReadName<RecBabbleScriptCapacity>(Channel, At + RecBabbleScriptLength, At + RecBabbleScript),
+                                          Channel.ReadUInt32(At + RecBabbleOffset));
+        }
+        return Babble;
+    }
 }
 
 FFXActorAnimationChannel::FFXActorAnimationChannel()
@@ -51,6 +81,8 @@ void FFXActorAnimationChannel::ReadSlots(TArray<FFFXActorClipRecord>& Out) const
         FFFXActorClipStart& Start = Out[Slot].Start;
         FFFXActorClipShown& Shown = Out[Slot].Shown;
 
+        Out[Slot].Babble = ReadBabble(Channel, At);
+
         Start.Version = Channel.ReadUInt32(At + RecVersion);
         if (Start.Version == 0) continue;
 
@@ -62,10 +94,7 @@ void FFXActorAnimationChannel::ReadSlots(TArray<FFFXActorClipRecord>& Out) const
         Start.BlendFrames = Channel.ReadInt16(At + RecBlendFrames);
         Start.MotionId    = static_cast<int32>(Channel.ReadUInt32(At + RecMotionId));
 
-        const int32 KeyLength = FMath::Min<int32>(Channel.ReadByte(At + RecKeyLength), RecKeyCapacity);
-        ANSICHAR Key[RecKeyCapacity + 1] = {};
-        Channel.ReadBytes(At + RecKey, reinterpret_cast<uint8*>(Key), KeyLength);
-        Start.BankKey = ANSI_TO_TCHAR(Key);
+        Start.BankKey     = ReadName<RecKeyCapacity>(Channel, At + RecKeyLength, At + RecKey);
 
         Shown.Tick  = Channel.ReadUInt32(At + RecShownTick);
         Shown.Frame = static_cast<int32>(Channel.ReadUInt32(At + RecShownFrame)) / FixedFramesPerFrame;

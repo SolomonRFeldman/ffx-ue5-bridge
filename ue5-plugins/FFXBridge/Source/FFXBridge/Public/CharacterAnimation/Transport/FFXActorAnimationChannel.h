@@ -34,10 +34,22 @@ struct FFFXActorClipShown
     float  Step = 0.0f;
 };
 
+// Bot: An actor's babble: its script marks it as talking, and FFX flaps its jaw at random. Site names the script call
+// that started the last one, {event or battle}/{offset in its script}, the same every time that stretch plays.
+struct FFFXActorBabble
+{
+    // Bot: Changes each time a script starts a babble on the actor. 0 is none yet.
+    uint32  Version = 0;
+    uint32  StartTick = 0;
+    FString Site;
+    bool    bTalking = false;
+};
+
 struct FFFXActorClipRecord
 {
     FFFXActorClipStart Start;
     FFFXActorClipShown Shown;
+    FFFXActorBabble    Babble;
 };
 
 // Bot: Reads FFX_UE5_ActorAnimation: the current tick, and one record per slot of FFX's actor array, in a generation

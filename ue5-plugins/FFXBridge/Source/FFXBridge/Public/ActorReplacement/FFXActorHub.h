@@ -69,6 +69,9 @@ public:
     // Bot: The clip FFX shows on the actor and the frame of it, in the update the bridge camera shows.
     bool TryGetClip(const FFFXActorHandle& FfxActor, FFFXActorClipRecord& Clip) const;
 
+    // Bot: The actor's babble in that update; false once the FFX actor is gone.
+    bool TryGetBabble(const FFFXActorHandle& FfxActor, FFFXActorBabble& Babble) const;
+
     // Bot: The model's FFX motion, no skeleton profile involved: its joints and every clip it plays,
     // for an FFFXActorClipPlayer fed TryGetClip and GetTick each tick. Built once per model and
     // shared until FFX releases it; null, logged once, for a model with no mirrored skeleton.

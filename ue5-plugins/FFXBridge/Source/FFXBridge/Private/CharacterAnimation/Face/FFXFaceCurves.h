@@ -16,6 +16,9 @@ public:
     // Bot: False for a model with no face rig (field models, monsters), whose pose needn't be sampled.
     bool HasFace(const FFFXModelSkeleton& Model) { return RigOf(Model).IsFound(); }
 
+    // Bot: Opens the jaw in Curves to Open, 0 to 1, where they leave it less open.
+    static void OpenJaw(float Open, TArray<TPair<FName, float>>& InOutCurves);
+
     // Bot: Model's face posed as JointPose, a component-space transform per FFX joint. Empty for a model with no face rig
     // or no measured face.
     void Convert(const FFFXModelSkeleton& Model, TConstArrayView<FTransform> JointPose, const FFFXFaceSolver& Solver,
