@@ -1,0 +1,31 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "CharacterAnimation/Face/FFXFaceRest.h"
+#include "CharacterAnimation/Face/FFXFaceRig.h"
+
+class FFFXFaceSolver;
+struct FFFXModelSkeleton;
+
+// Turns an FFX model's face, as posed, into MetaHuman expression curves: the curves Solver finds to move the MetaHuman's
+// face as FFX's face moves from the model's neutral, and the look curves for its eyeballs' turns. One per anim node
+// instance, on whichever thread updates it.
+class FFFXFaceCurves
+{
+public:
+    // Bot: False for a model with no face rig (field models, monsters), whose pose needn't be sampled.
+    bool HasFace(const FFFXModelSkeleton& Model) { return RigOf(Model).IsFound(); }
+
+    // Bot: Model's face posed as JointPose, a component-space transform per FFX joint. Empty for a model with no face rig.
+    void Convert(const FFFXModelSkeleton& Model, TConstArrayView<FTransform> JointPose, const FFFXFaceSolver& Solver,
+                 TConstArrayView<FFFXFaceRest> Rest, TArray<TPair<FName, float>>& OutCurves);
+
+private:
+    const FFFXFaceRig& RigOf(const FFFXModelSkeleton& Model);
+
+    TMap<uint16, FFFXFaceRig> RigByModel;
+    TArray<FVector> Targets;
+    TArray<TPair<FName, float>> Solved;
+    TMap<FName, float> Sums;
+    TSet<uint16> ReportedModels;
+};

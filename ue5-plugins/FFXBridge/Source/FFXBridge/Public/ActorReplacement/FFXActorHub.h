@@ -17,6 +17,7 @@ class FFFXActorMotionCache;
 class FFFXActorPoseSource;
 class FFFXMotionClipLibrary;
 class UFFXSkeletonProfile;
+struct FFFXActorClipPose;
 
 // Reads FFX's actor state in a play world at the start of each frame that selects a new FFX update, before any actor
 // ticks, and holds it until the next one. Spawns the stand-ins claiming each FFX actor's model on it, replacements and
@@ -86,6 +87,9 @@ public:
     // Bot: The FFX actor's clip pose this frame, the one its pose sources give: a component-space transform per FFX
     // joint, Unreal basis. Before FFX starts a clip, the held rest pose FFX draws it in. False for a gone actor.
     bool SampleJointPose(const FFFXActorHandle& FfxActor, TArray<FTransform>& OutComponentPose);
+
+    // Bot: Where to sample that pose, for a reader that samples it on another thread. Game thread; false for a gone actor.
+    bool TryGetClipPose(const FFFXActorHandle& FfxActor, FFFXActorClipPose& OutPose);
 
     // Bot: Component-to-world for a root whose space is FFXModelBasis, from FFX's render matrix.
     static FTransform ToUnreal(const FMatrix& RenderMatrix);

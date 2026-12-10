@@ -5,9 +5,10 @@
 
 namespace
 {
-    constexpr uint32 FxmcMagic      = 0x434D5846; // 'FXMC'
-    constexpr uint32 FxmcVersion    = 2;
-    constexpr int32  FxmcHeaderSize = 24;
+    constexpr uint32 FxmcMagic        = 0x434D5846; // 'FXMC'
+    constexpr uint32 FxmcVersion      = 2;
+    constexpr int32  FxmcHeaderSize   = 24;
+    constexpr int32  RecordHeaderSize = 16;
 
     constexpr int32  ChannelsPerPair = 32;
     constexpr int32  BitPairBytes    = 8;
@@ -114,9 +115,14 @@ void FFFXMotionClip::Decode(TConstArrayView<uint8> Record, FFFXMotionClip& Out)
 bool FFFXMotionClip::LoadFile(const FString& Path, FFFXMotionClip& Out, FString& Error)
 {
     TArray<uint8> Bytes;
-    FFileHelper::LoadFileToArray(Bytes, *Path);
+    if (!FFileHelper::LoadFileToArray(Bytes, *Path))
+    {
+        Error = FString::Printf(TEXT("no clip dump %s"), *Path);
+        return false;
+    }
 
-    if (Read<uint32>(Bytes, 0) != FxmcMagic || Read<uint32>(Bytes, 4) != FxmcVersion)
+    if (Bytes.Num() < FxmcHeaderSize || Read<uint32>(Bytes, 0) != FxmcMagic || Read<uint32>(Bytes, 4) != FxmcVersion
+        || Read<int32>(Bytes, 20) < RecordHeaderSize || Bytes.Num() < FxmcHeaderSize + Read<int32>(Bytes, 20))
     {
         Error = FString::Printf(TEXT("%s is not an FXMC v%u dump"), *Path, FxmcVersion);
         return false;

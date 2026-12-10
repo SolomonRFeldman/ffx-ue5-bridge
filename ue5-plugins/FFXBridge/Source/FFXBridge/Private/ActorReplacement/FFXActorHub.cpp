@@ -322,16 +322,22 @@ TSharedPtr<FFFXActorPoseSource> UFFXActorHub::MakePoseSource(const FFFXActorHand
 
 bool UFFXActorHub::SampleJointPose(const FFFXActorHandle& FfxActor, TArray<FTransform>& OutComponentPose)
 {
+    FFFXActorClipPose Pose;
+    if (!TryGetClipPose(FfxActor, Pose)) return false;
+
+    Pose.SampleJointPose(OutComponentPose);
+    return true;
+}
+
+bool UFFXActorHub::TryGetClipPose(const FFFXActorHandle& FfxActor, FFFXActorClipPose& OutPose)
+{
     if (!IsActorValid(FfxActor)) return false;
 
     const TSharedPtr<FFFXMotionClipLibrary> Library = GetMotionLibrary(FfxActor.ModelId);
     if (!Library) return false;
 
-    const FFFXActorClipPose& Pose = EnsureClipFeed(FfxActor, Library.ToSharedRef()).CurrentPose();
-    if (!Pose.IsValid()) return false;
-
-    Pose.SampleJointPose(OutComponentPose);
-    return true;
+    OutPose = EnsureClipFeed(FfxActor, Library.ToSharedRef()).CurrentPose();
+    return OutPose.IsValid();
 }
 
 FFFXActorClipFeed& UFFXActorHub::EnsureClipFeed(const FFFXActorHandle& FfxActor, TSharedRef<FFFXMotionClipLibrary> Library)

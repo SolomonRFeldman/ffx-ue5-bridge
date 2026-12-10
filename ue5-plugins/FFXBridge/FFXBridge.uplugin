@@ -36,6 +36,10 @@
             "Enabled": true
         },
         {
+            "Name": "RigLogic",
+            "Enabled": true
+        },
+        {
             "Name": "Niagara",
             "Enabled": true
         },

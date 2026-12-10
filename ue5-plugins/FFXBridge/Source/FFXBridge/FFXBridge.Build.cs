@@ -44,6 +44,7 @@ public class FFXBridge : ModuleRules
             "CommonInput",
             "EnhancedInput",
             "GameplayTags",
+            "RigLogicModule",
         });
 
         // Bot: room level creation and preview, proxy import and the FFX source library are editor-only.
