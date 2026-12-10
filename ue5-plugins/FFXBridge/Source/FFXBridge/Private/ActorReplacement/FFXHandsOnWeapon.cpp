@@ -211,7 +211,7 @@ const FFFXPalmFit* FFFXHandsOnWeapon::PrepareHand(FHandFit& Hand, const FHeld& H
     // Bot: FFX's hand is read in the skeleton the FFX Pose node retargets from. The hub logs why it has no source yet;
     // asked again next frame, as FFX may yet send the model's skeleton.
     const UFFXSkeletonProfile* Profile = PoseNode && PoseNode->SourceSkeleton ? PoseNode->SourceSkeleton.GetDefaultObject() : nullptr;
-    const TSharedPtr<const FFFXCharacterSource> Source = Profile ? Held.Hub->GetCharacterSource(Held.Holder.ModelId, *Profile) : nullptr;
+    const TSharedPtr<const FFFXCharacterSource> Source = Profile ? Held.Hub->GetCharacterSource(Held.Holder.ModelId, *Profile, PoseNode->ReferenceStance) : nullptr;
     if (Profile && !Source) return nullptr;
 
     Hand.Mesh       = Asset;

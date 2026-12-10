@@ -159,7 +159,10 @@ namespace
 
         Reader.ReadString();
         OutModelId = Reader.Read<uint16>();
-        return OutChr.Read(Reader);
+        if (OutChr.Read(Reader)) return true;
+
+        Error = FString::Printf(TEXT("%s is cut short"), *Path);
+        return false;
     }
 
     // Bot: Path names the payload in errors; it need not be a file. Geometry is decoded when OutSegments
@@ -184,6 +187,11 @@ namespace
         TArray<FFXFxsk::FMesh> Meshes;
         Meshes.SetNum(MeshCount);
         for (FFXFxsk::FMesh& Mesh : Meshes) Mesh.Read(Reader, OutSegments != nullptr);
+        if (Reader.bOverrun)
+        {
+            Error = FString::Printf(TEXT("%s is cut short"), *Path);
+            return false;
+        }
 
         const TArray<FPartPlacement> Placements = FFXFxsk::PlaceMeshes(Chr, Meshes);
 
@@ -239,6 +247,7 @@ bool FFFXSkeletonFile::ReadClipOwners(const FString& Path, TArray<uint16>& OutOw
     {
         if (!Reader.bOverrun || Bytes.Num() == File->TotalSize()) return false;
 
+        Error.Reset();
         Bytes.SetNumUninitialized(int32(File->TotalSize()));
         File->Seek(0);
         File->Serialize(Bytes.GetData(), Bytes.Num());

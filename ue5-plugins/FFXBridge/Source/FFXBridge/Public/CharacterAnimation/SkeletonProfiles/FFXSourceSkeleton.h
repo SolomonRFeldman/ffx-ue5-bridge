@@ -4,6 +4,7 @@
 #include "CharacterExtract/FFXRuntimeSkeleton.h"
 
 struct FFFXModelSkeleton;
+struct FFFXReferenceStance;
 class UFFXSkeletonProfile;
 
 // Bot: Takes Joint's world pose, moved onto PositionJoint and turned as RotationJoint turns from its bind
@@ -24,9 +25,10 @@ struct FFXBRIDGE_API FFFXSourceSkeleton
 {
     TArray<FFFXSourceBone> Bones;
 
-    // Bot: Profile's BuildSkeleton, then Validate, then StandOnFloor, so every source skeleton rests standing
-    // whatever its rig's origin; Error names the profile.
-    static bool Build(const UFFXSkeletonProfile& Profile, const FFFXModelSkeleton& Model, FFFXSourceSkeleton& Out, FString& Error);
+    // Bot: Profile's BuildSkeleton, then Validate, then its ConformToReference when Reference is set, then StandOnFloor,
+    // so every source skeleton rests standing whatever its rig's origin; Error names the profile.
+    static bool Build(const UFFXSkeletonProfile& Profile, const FFFXModelSkeleton& Model, const FFFXReferenceStance& Reference, FFFXSourceSkeleton& Out,
+                      FString& Error);
 
     // Bot: One root, parents before children, unique names, joints within the model's, and a Joint on
     // every bone that names a PositionJoint or RotationJoint. Error names the first fault.

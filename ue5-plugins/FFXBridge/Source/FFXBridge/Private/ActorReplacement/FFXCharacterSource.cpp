@@ -7,12 +7,13 @@
 #include "Engine/SkeletalMesh.h"
 #include "UObject/Package.h"
 
-TSharedPtr<FFFXCharacterSource> FFFXCharacterSource::Build(TSharedRef<FFFXMotionClipLibrary> Library, const UFFXSkeletonProfile& Profile, FString& Error)
+TSharedPtr<FFFXCharacterSource> FFFXCharacterSource::Build(TSharedRef<FFFXMotionClipLibrary> Library, const UFFXSkeletonProfile& Profile,
+                                                             const FFFXReferenceStance& Reference, FString& Error)
 {
     const FFFXModelSkeleton& Model = Library->GetModel();
 
     TSharedPtr<FFFXCharacterSource> Source = MakeShared<FFFXCharacterSource>();
-    if (!FFFXSourceSkeleton::Build(Profile, Model, Source->Skeleton, Error)) return nullptr;
+    if (!FFFXSourceSkeleton::Build(Profile, Model, Reference, Source->Skeleton, Error)) return nullptr;
 
     Source->SourceMesh = FFFXRuntimeSkeleton::Build(Source->Skeleton.RuntimeJoints(), GetTransientPackage());
 

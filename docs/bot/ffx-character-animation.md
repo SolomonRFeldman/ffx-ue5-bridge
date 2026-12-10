@@ -340,7 +340,7 @@ Three public layers:
    `FFFXActorClipPlayer`, `FFFXMotionClipSampler::SampleJointPose` (component space per FFX joint,
    Unreal basis; frames blended parent-relative, then recomposed).
 2. **Skeleton profiles**: `FFFXSourcePoseMapper` maps that pose onto a profile's source skeleton.
-3. **Poses**: `UFFXActorHub::MakePoseSource(Handle, Profile)` gives an `FFFXActorPoseSource`; every source
+3. **Poses**: `UFFXActorHub::MakePoseSource(Handle, Profile, Reference)` gives an `FFFXActorPoseSource`; every source
    on one actor shares the hub's `FFFXActorClipFeed`, which catches up once a frame. `FFFXTargetPoseWriter`
    puts a source pose on a target mesh, retargeted or copied by bone name. `UFFXClipAnimInstance` holds the
    pair.
@@ -359,7 +359,7 @@ the actor is bound before BeginPlay. A ReplacementMap edit that changes a model'
 its slots, so the next frame spawns the new ones. A self-destroyed instance isn't respawned until the occupant changes. Queries take an
 `FFFXActorHandle` (slot + generation + model): `GetBoundActor`, `GetActorsWithModel`, `GetPlacement`,
 `TryGetClip`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
-character source (profile skeleton, source mesh, pose mapper) per profile.
+character source (profile skeleton, source mesh, pose mapper) per profile and reference stance.
 
 Built on that API:
 
@@ -367,7 +367,11 @@ Built on that API:
   plays the clips of the FFX actor the mesh's owner is bound to, through `SourceSkeleton` (default FFX) and
   `Retargeter` (empty copies by bone name). `FFXRetargetSourceCheck` first checks the retargeter's root and
   chain bones exist on the built skeleton, or it logs every miss and holds the ref pose. A model FFX hasn't sent the
-  skeleton of yet holds the ref pose until it arrives. In the editor, an FFX Stand-In's data validation
+  skeleton of yet holds the ref pose until it arrives. `ReferenceModel` (such as c101, the model the retargeter was
+  tuned on) has the profile rest every model in that model's stance (`FFXHumanoidRestPose::ConformStance`: spine,
+  neck and head links aimed as its are, head facing as its does), so each model's own lean reaches the retargeter;
+  the editor node bakes it from the dev dump when the Animation Blueprint compiles, a compile error when the dump
+  can't be read. In the editor, an FFX Stand-In's data validation
   (`FFXStandInAnimationCheck`) runs the same check for each dumped model it claims, on every mesh whose Animation
   Blueprint has FFX Pose. Templates: `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile,
   `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).

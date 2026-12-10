@@ -74,7 +74,7 @@ void FFFXAnimNode_Pose::EnsureSource(const UAnimInstance& AnimInstance, FRuntime
 
     const UFFXSkeletonProfile& Profile = *SourceSkeleton.GetDefaultObject();
     // Bot: The hub logs why; asked again each frame, as FFX may yet send the model's skeleton.
-    const TSharedPtr<const FFFXCharacterSource> CharacterSource = Hub->GetCharacterSource(FfxActor.ModelId, Profile);
+    const TSharedPtr<const FFFXCharacterSource> CharacterSource = Hub->GetCharacterSource(FfxActor.ModelId, Profile, ReferenceStance);
     if (!CharacterSource) return;
 
     const TArray<FString> Problems = Retargeter ? FFXRetargetSourceCheck::FindProblems(*Retargeter, CharacterSource->Skeleton) : TArray<FString>();
@@ -85,7 +85,7 @@ void FFFXAnimNode_Pose::EnsureSource(const UAnimInstance& AnimInstance, FRuntime
         return;
     }
 
-    State.Source = Hub->MakePoseSource(FfxActor, Profile);
+    State.Source = Hub->MakePoseSource(FfxActor, Profile, ReferenceStance);
     State.SourceRetargeter = Retargeter;
 }
 

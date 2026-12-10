@@ -9,6 +9,7 @@
 #include "CharacterAnimation/Motion/FFXMotionClipSampler.h"
 #include "CharacterAnimation/Motion/FFXMotionNameTable.h"
 #include "CharacterAnimation/Pose/FFXSourcePoseMapper.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXReferenceStance.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSkeletonProfile.h"
 #include "CharacterExtract/FFXExtractPaths.h"
 #include "CharacterExtract/FFXRuntimeSkeleton.h"
@@ -41,7 +42,7 @@ bool FFFXSourceCharacter::BuildMesh(FFFXSourceReport& Report)
         return false;
     }
 
-    if (!FFFXSourceSkeleton::Build(*Profile, Skeleton, SourceSkeleton, Error))
+    if (!FFFXSourceSkeleton::Build(*Profile, Skeleton, FFFXReferenceStance(), SourceSkeleton, Error))
     {
         Report.Errors.Add(FString::Printf(TEXT("%s on %s: %s"), *Model.Path, *Profile->GetProfileName(), *Error));
         return false;

@@ -7,6 +7,7 @@ class FFFXMotionClipLibrary;
 class FFFXSourcePoseMapper;
 class UFFXSkeletonProfile;
 class USkeletalMesh;
+struct FFFXReferenceStance;
 
 // Bot: One FFX model's motion on one skeleton profile's skeleton: the model's clip library, the profile's
 // source skeleton, the runtime source mesh built from it, and the mapper from FFX's joint pose onto it.
@@ -18,6 +19,7 @@ struct FFXBRIDGE_API FFFXCharacterSource
     TSharedPtr<const FFFXSourcePoseMapper> PoseMapper;
     FFFXSourceSkeleton Skeleton;
 
-    // Bot: Fails for a model the profile does not serve.
-    static TSharedPtr<FFFXCharacterSource> Build(TSharedRef<FFFXMotionClipLibrary> Library, const UFFXSkeletonProfile& Profile, FString& Error);
+    // Bot: Fails for a model the profile does not serve, or that can't take Reference's stance.
+    static TSharedPtr<FFFXCharacterSource> Build(TSharedRef<FFFXMotionClipLibrary> Library, const UFFXSkeletonProfile& Profile,
+                                                 const FFFXReferenceStance& Reference, FString& Error);
 };

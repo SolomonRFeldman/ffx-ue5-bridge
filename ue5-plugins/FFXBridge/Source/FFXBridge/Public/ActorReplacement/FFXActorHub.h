@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "ActorReplacement/FFXActorTypes.h"
 #include "ActorReplacement/FFXCharacterSource.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXReferenceStance.h"
 #include "CharacterAnimation/Transport/FFXActorAnimationChannel.h"
 #include "CharacterAnimation/Transport/FFXActorPlacementChannel.h"
 #include "FFXBridgeLink.h"
@@ -72,14 +73,15 @@ public:
     // shared until FFX releases it; null, logged once, for a model with no mirrored skeleton.
     TSharedPtr<FFFXMotionClipLibrary> GetMotionLibrary(uint16 ModelId);
 
-    // Bot: GetMotionLibrary's motion on a skeleton profile's skeleton, built once per model and profile;
+    // Bot: GetMotionLibrary's motion on a skeleton profile's skeleton, conformed to Reference when it is set, built once per
+    // model, profile and reference;
     // null, logged once, for a model with none or one the profile does not serve.
-    TSharedPtr<const FFFXCharacterSource> GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile);
+    TSharedPtr<const FFFXCharacterSource> GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile, const FFFXReferenceStance& Reference = {});
 
     // Bot: A new pose source on the FFX actor's clips, on Profile's skeleton, for one consumer such as an anim
     // instance or node. Every source on one actor shares its clip player. Game thread. Null, logged once, for
     // a gone actor or a model the profile does not serve.
-    TSharedPtr<FFFXActorPoseSource> MakePoseSource(const FFFXActorHandle& FfxActor, const UFFXSkeletonProfile& Profile);
+    TSharedPtr<FFFXActorPoseSource> MakePoseSource(const FFFXActorHandle& FfxActor, const UFFXSkeletonProfile& Profile, const FFFXReferenceStance& Reference = {});
 
     // Bot: The FFX actor's clip pose this frame, the one its pose sources give: a component-space transform per FFX
     // joint, Unreal basis. Before FFX starts a clip, the held rest pose FFX draws it in. False for a gone actor.

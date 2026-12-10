@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimNodeBase.h"
 #include "CharacterAnimation/Pose/FFXTargetPoseWriter.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXReferenceStance.h"
 #include "Templates/SubclassOf.h"
 #include "FFXAnimNode_Pose.generated.h"
 
@@ -23,6 +24,15 @@ struct FFXBRIDGE_API FFFXAnimNode_Pose : public FAnimNode_Base
     // Retargets FFX's animations onto this mesh. Leave empty to copy them onto bones with the same names.
     UPROPERTY(EditAnywhere, Category = "FFX", meta = (PinHiddenByDefault))
     TObjectPtr<UIKRetargeter> Retargeter;
+
+    // The FFX model your Retargeter was tuned on, such as c101. Every model then rests in its stance, so their own lean reaches the
+    // Retargeter. Leave empty to retarget each model against its own rest. Measured from the dev dump when the Animation Blueprint compiles.
+    UPROPERTY(EditAnywhere, Category = "FFX")
+    FName ReferenceModel;
+
+    // Bot: ReferenceModel's stance as the Source Skeleton profile measures it, baked by the editor's FFX Pose node at compile.
+    UPROPERTY()
+    FFFXReferenceStance ReferenceStance;
 
     FFFXAnimNode_Pose();
 

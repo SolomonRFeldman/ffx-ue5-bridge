@@ -291,9 +291,9 @@ TSharedPtr<FFFXMotionClipLibrary> UFFXActorHub::GetMotionLibrary(uint16 ModelId)
     return HasMotion(ModelId) ? Motion->GetMotionLibrary(ModelId) : nullptr;
 }
 
-TSharedPtr<const FFFXCharacterSource> UFFXActorHub::GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile)
+TSharedPtr<const FFFXCharacterSource> UFFXActorHub::GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile, const FFFXReferenceStance& Reference)
 {
-    return HasMotion(ModelId) ? Motion->GetCharacterSource(ModelId, Profile) : nullptr;
+    return HasMotion(ModelId) ? Motion->GetCharacterSource(ModelId, Profile, Reference) : nullptr;
 }
 
 bool UFFXActorHub::HasMotion(uint16 ModelId)
@@ -304,7 +304,7 @@ bool UFFXActorHub::HasMotion(uint16 ModelId)
     return false;
 }
 
-TSharedPtr<FFFXActorPoseSource> UFFXActorHub::MakePoseSource(const FFFXActorHandle& FfxActor, const UFFXSkeletonProfile& Profile)
+TSharedPtr<FFFXActorPoseSource> UFFXActorHub::MakePoseSource(const FFFXActorHandle& FfxActor, const UFFXSkeletonProfile& Profile, const FFFXReferenceStance& Reference)
 {
     if (!IsActorValid(FfxActor))
     {
@@ -312,7 +312,7 @@ TSharedPtr<FFFXActorPoseSource> UFFXActorHub::MakePoseSource(const FFFXActorHand
         return nullptr;
     }
 
-    const TSharedPtr<const FFFXCharacterSource> Source = GetCharacterSource(FfxActor.ModelId, Profile);
+    const TSharedPtr<const FFFXCharacterSource> Source = GetCharacterSource(FfxActor.ModelId, Profile, Reference);
     if (!Source) return nullptr;
 
     EnsureClipFeed(FfxActor, Source->Library.ToSharedRef());

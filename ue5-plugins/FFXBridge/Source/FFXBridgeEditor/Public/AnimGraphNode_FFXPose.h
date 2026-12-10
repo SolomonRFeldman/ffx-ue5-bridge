@@ -19,4 +19,5 @@ public:
     virtual FText GetTooltipText() const override;
     virtual FString GetNodeCategory() const override;
     virtual FLinearColor GetNodeTitleColor() const override;
+    virtual void BakeDataDuringCompilation(FCompilerResultsLog& MessageLog) override;
 };

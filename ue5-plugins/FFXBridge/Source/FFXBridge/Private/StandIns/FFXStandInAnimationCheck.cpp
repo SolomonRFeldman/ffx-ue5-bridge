@@ -75,7 +75,7 @@ namespace
         const UFFXSkeletonProfile& Profile = *Node.SourceSkeleton.GetDefaultObject();
         FFFXSourceSkeleton Skeleton;
         FString Error;
-        if (!FFFXSourceSkeleton::Build(Profile, Model, Skeleton, Error)) return { FString::Printf(TEXT("the %s skeleton: %s"), *Profile.GetProfileName(), *Error) };
+        if (!FFFXSourceSkeleton::Build(Profile, Model, Node.ReferenceStance, Skeleton, Error)) return { FString::Printf(TEXT("the %s skeleton: %s"), *Profile.GetProfileName(), *Error) };
 
         TArray<FString> Problems = Node.Retargeter ? FFXRetargetSourceCheck::FindProblems(*Node.Retargeter, Skeleton) : TArray<FString>();
         if (!Node.Retargeter && !SharesBoneName(Mesh, Skeleton))

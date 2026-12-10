@@ -4,6 +4,7 @@
 #include "ActorReplacement/FFXModelPath.h"
 #include "CharacterAnimation/Motion/FFXMotionClipLibrary.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXReferenceStance.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSkeletonProfile.h"
 #include "CharacterAnimation/Transport/FFXActorSkeletonMirror.h"
 #include "CharacterAnimation/Transport/FFXMotionBankMirror.h"
@@ -42,16 +43,16 @@ TSharedPtr<FFFXMotionClipLibrary> FFFXActorMotionCache::GetMotionLibrary(uint16 
     return Library;
 }
 
-TSharedPtr<const FFFXCharacterSource> FFFXActorMotionCache::GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile)
+TSharedPtr<const FFFXCharacterSource> FFFXActorMotionCache::GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile, const FFFXReferenceStance& Reference)
 {
-    const TPair<uint16, FObjectKey> CacheKey(ModelId, FObjectKey(&Profile));
+    const TTuple<uint16, FObjectKey, FName> CacheKey(ModelId, FObjectKey(&Profile), Reference.Model);
     if (const TSharedPtr<const FFFXCharacterSource>* Cached = CharacterSources.Find(CacheKey)) return *Cached;
 
     const TSharedPtr<FFFXMotionClipLibrary> Library = GetMotionLibrary(ModelId);
     if (!Library) return nullptr;
 
     FString Error;
-    const TSharedPtr<FFFXCharacterSource> Source = FFFXCharacterSource::Build(Library.ToSharedRef(), Profile, Error);
+    const TSharedPtr<FFFXCharacterSource> Source = FFFXCharacterSource::Build(Library.ToSharedRef(), Profile, Reference, Error);
 
     if (Source) SourceMeshes.Add(Source->SourceMesh);
     else Fail(FString::Printf(TEXT("can't build %s on the %s skeleton profile: %s"), *FFXModelPath::Describe(ModelId), *Profile.GetProfileName(), *Error));
@@ -76,7 +77,7 @@ void FFFXActorMotionCache::ForgetUnloaded()
 
         for (auto It = CharacterSources.CreateIterator(); It; ++It)
         {
-            if (It->Key.Key != ModelId) continue;
+            if (It->Key.Get<0>() != ModelId) continue;
 
             // Bot: A pose source still showing the mesh holds its own reference.
             if (It->Value) SourceMeshes.Remove(It->Value->SourceMesh);

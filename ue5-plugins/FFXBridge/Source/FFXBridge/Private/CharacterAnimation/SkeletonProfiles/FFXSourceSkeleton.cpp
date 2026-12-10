@@ -1,6 +1,7 @@
 #include "CharacterAnimation/SkeletonProfiles/FFXSourceSkeleton.h"
 
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXReferenceStance.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSkeletonProfile.h"
 
 namespace
@@ -11,10 +12,12 @@ namespace
     }
 }
 
-bool FFFXSourceSkeleton::Build(const UFFXSkeletonProfile& Profile, const FFFXModelSkeleton& Model, FFFXSourceSkeleton& Out, FString& Error)
+bool FFFXSourceSkeleton::Build(const UFFXSkeletonProfile& Profile, const FFFXModelSkeleton& Model, const FFFXReferenceStance& Reference, FFFXSourceSkeleton& Out,
+                               FString& Error)
 {
     Out.Bones.Reset();
-    if (!Profile.BuildSkeleton(Model, Out, Error) || !Out.Validate(Model.Joints.Num(), Error))
+    if (!Profile.BuildSkeleton(Model, Out, Error) || !Out.Validate(Model.Joints.Num(), Error)
+        || (Reference.IsSet() && !Profile.ConformToReference(Out, Reference.Measurement, Error)))
     {
         Error = FString::Printf(TEXT("the %s skeleton profile: %s"), *Profile.GetProfileName(), *Error);
         return false;

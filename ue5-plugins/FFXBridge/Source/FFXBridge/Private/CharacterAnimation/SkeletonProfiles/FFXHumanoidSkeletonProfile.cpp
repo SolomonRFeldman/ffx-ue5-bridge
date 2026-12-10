@@ -7,6 +7,7 @@
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidRigChains.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXLabelledSkeletonBuilder.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSourceSkeleton.h"
+#include "StructUtils/InstancedStruct.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXHumanoidSkeletonProfile)
 
@@ -99,6 +100,25 @@ bool UFFXHumanoidSkeletonProfile::BuildSkeleton(const FFFXModelSkeleton& Model, 
     Skeleton.AddJoints(JointByLabel, FusedBoneTable, [&JointByLabel](FName Bone) { return HumanoidPadsAbove(Bone, JointByLabel); });
     PadMissingRigBones(Skeleton, FfxJoints, JointByLabel, World);
     return true;
+}
+
+bool UFFXHumanoidSkeletonProfile::MeasureReference(const FFFXSourceSkeleton& Reference, FInstancedStruct& Out, FString& Error) const
+{
+    FFFXHumanoidStance Stance;
+    if (!FFXHumanoidRestPose::MeasureStance(Reference, Stance, Error)) return false;
+    Out.InitializeAs<FFFXHumanoidStance>(MoveTemp(Stance));
+    return true;
+}
+
+bool UFFXHumanoidSkeletonProfile::ConformToReference(FFFXSourceSkeleton& Skeleton, const FInstancedStruct& Measurement, FString& Error) const
+{
+    const FFFXHumanoidStance* Stance = Measurement.GetPtr<FFFXHumanoidStance>();
+    if (!Stance)
+    {
+        Error = TEXT("the reference measurement isn't a humanoid stance; recompile the Animation Blueprint");
+        return false;
+    }
+    return FFXHumanoidRestPose::ConformStance(Skeleton, *Stance, Error);
 }
 
 FFFXRigChains UFFXHumanoidSkeletonProfile::GetRigChains() const

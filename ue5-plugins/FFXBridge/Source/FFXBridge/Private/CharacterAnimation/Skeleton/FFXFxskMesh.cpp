@@ -172,6 +172,7 @@ void FFXFxsk::FMesh::Read(FReader& Reader, bool bDecodeGeometry)
             Reader.Skip(Length);
         }
 
+        if (Reader.bOverrun) return;
         if (bDecodeGeometry) DecodeSegment(Reader.Bytes, Record, Segments.AddDefaulted_GetRef());
     }
 }
