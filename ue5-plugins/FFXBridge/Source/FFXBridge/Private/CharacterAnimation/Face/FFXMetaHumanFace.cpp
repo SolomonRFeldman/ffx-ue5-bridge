@@ -1,5 +1,6 @@
 #include "CharacterAnimation/Face/FFXMetaHumanFace.h"
 
+#include "AnimationRuntime.h"
 #include "DNAAsset.h"
 #include "DNAReader.h"
 #include "Engine/SkeletalMesh.h"
@@ -39,23 +40,12 @@ TSharedPtr<FFFXMetaHumanFace> FFFXMetaHumanFace::Load(USkeletalMesh& Mesh)
     const IDNAReader& Reader = *Context->DNAReader;
     for (uint16 Control = 0; Control < Reader.GetRawControlCount(); ++Control) Face->Curves.Add(CurveOf(Reader.GetRawControlName(Control)));
 
-    const FReferenceSkeleton& Skeleton = Mesh.GetRefSkeleton();
-    for (int32 Bone = 0; Bone < Skeleton.GetNum(); ++Bone)
-    {
-        Face->BoneNames.Add(Skeleton.GetBoneName(Bone));
-        Face->BoneParents.Add(Skeleton.GetParentIndex(Bone));
-    }
-    Face->RefLocal = Skeleton.GetRefBonePose();
-    for (uint16 Joint = 0; Joint < Reader.GetJointCount(); ++Joint) Face->BoneByJoint.Add(Skeleton.FindBoneIndex(FName(Reader.GetJointName(Joint))));
+    Face->Skeleton = Mesh.GetRefSkeleton();
+    for (uint16 Joint = 0; Joint < Reader.GetJointCount(); ++Joint) Face->BoneByJoint.Add(Face->Skeleton.FindBoneIndex(FName(Reader.GetJointName(Joint))));
     return Face;
 }
 
 FFFXMetaHumanFace::~FFFXMetaHumanFace() = default;
-
-int32 FFFXMetaHumanFace::FindBone(FName Bone) const
-{
-    return BoneNames.IndexOfByKey(Bone);
-}
 
 void FFFXMetaHumanFace::Pose(TConstArrayView<TPair<FName, float>> Set, TArray<FTransform>& OutComponentSpace) const
 {
@@ -67,7 +57,7 @@ void FFFXMetaHumanFace::Pose(TConstArrayView<TPair<FName, float>> Set, TArray<FT
     }
     RigLogic->Calculate(Instance.Get());
 
-    TArray<FTransform> Local = RefLocal;
+    TArray<FTransform> Local = Skeleton.GetRefBonePose();
     const TArrayView<const float> Neutral = RigLogic->GetNeutralJointValues();
     const TArrayView<const float> Delta = Instance->GetJointOutputs();
     for (int32 Joint = 0; Joint < BoneByJoint.Num(); ++Joint)
@@ -80,10 +70,5 @@ void FFFXMetaHumanFace::Pose(TConstArrayView<TPair<FName, float>> Set, TArray<FT
         Local[Bone] = FTransform(Rest.GetRotation() * Change.GetRotation(), Rest.GetTranslation() + Change.GetTranslation(), Rest.GetScale3D() + Change.GetScale3D());
     }
 
-    OutComponentSpace.SetNum(Local.Num());
-    for (int32 Bone = 0; Bone < Local.Num(); ++Bone)
-    {
-        const int32 Parent = BoneParents[Bone];
-        OutComponentSpace[Bone] = Parent == INDEX_NONE ? Local[Bone] : Local[Bone] * OutComponentSpace[Parent];
-    }
+    FAnimationRuntime::FillUpComponentSpaceTransforms(Skeleton, Local, OutComponentSpace);
 }

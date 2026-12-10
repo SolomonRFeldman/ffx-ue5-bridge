@@ -38,6 +38,13 @@ namespace FFXModelBasis
         return FTransform(Result);
     }
 
+    // Bot: ToUnreal undone: a component-space transform as an FFX model-space matrix.
+    inline FMatrix ToFfx(const FTransform& Unreal)
+    {
+        static const FMatrix FfxToComponent = PointMatrix(), ComponentToFfx = PointMatrix().Inverse();
+        return FfxToComponent * Unreal.ToMatrixWithScale() * ComponentToFfx;
+    }
+
     inline TArray<FTransform> ToUnreal(TConstArrayView<FMatrix> FfxMatrices)
     {
         TArray<FTransform> Result;

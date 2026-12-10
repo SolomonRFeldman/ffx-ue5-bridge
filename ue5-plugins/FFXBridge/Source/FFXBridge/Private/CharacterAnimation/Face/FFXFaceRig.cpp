@@ -1,5 +1,6 @@
 #include "CharacterAnimation/Face/FFXFaceRig.h"
 
+#include "ActorReplacement/FFXModelPath.h"
 #include "Algo/Count.h"
 #include "CharacterAnimation/Skeleton/FFXBoneLocal.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
@@ -22,6 +23,7 @@ namespace
     };
 
     // Bot: Spans every close-up's face block: the rest offsets of c101-c108, c121 and c122, with room to spare.
+    // ue5-tools/face-calibration/ffx_face.py finds the same joints by the same boxes; change both together.
     constexpr FRestBox BrowInnerBox = { { 150, 260 }, { -260, -60 },  { -300, 20 } };
     constexpr FRestBox BrowOuterBox = { { 400, 620 }, { -200, -90 },  { -20, 60 } };
     constexpr FRestBox UpperLidBox  = { { 250, 440 }, { -20, 24 },    { -760, -600 } };
@@ -109,7 +111,6 @@ namespace
                 }
             }
         }
-
 
     private:
         FIntVector Offset(int32 Joint) const
@@ -205,9 +206,12 @@ FFFXFaceRig FFFXFaceRig::Find(const FFFXModelSkeleton& Model)
     const FMatrix ModelToFace = FaceAxes.Inverse();
 
     const int32 EyeL = Rig.JointOf(EFFXFaceRole::EyeL);
-    if (EyeL == INDEX_NONE) return Rig;
-    Rig.EyeSpacing = 2.0 * FMath::Abs(ModelToFace.TransformPosition(BindWorld[Model.Joints[EyeL].ParentIndex].GetOrigin()).X);
-    if (Rig.EyeSpacing <= UE_KINDA_SMALL_NUMBER) return Rig;
+    Rig.EyeSpacing = EyeL == INDEX_NONE ? 0.0 : 2.0 * FMath::Abs(ModelToFace.TransformPosition(BindWorld[Model.Joints[EyeL].ParentIndex].GetOrigin()).X);
+    if (Rig.EyeSpacing <= UE_KINDA_SMALL_NUMBER)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ffx-face] %s's face has no left eye socket to measure it by"), *FFXModelPath::Describe(Model.ModelId));
+        return FFFXFaceRig();
+    }
 
     for (int32 Role = 0; Role < RoleCount; ++Role)
     {

@@ -375,6 +375,11 @@ Built on that API:
   (`FFXStandInAnimationCheck`) runs the same check for each dumped model it claims, on every mesh whose Animation
   Blueprint has FFX Pose. Templates: `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile,
   `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).
+- `FFFXAnimNode_Face` (FFX Face, editor side `UAnimGraphNode_FFXFace`): a MetaHuman face's reference pose carrying
+  the expression curves of the bound actor's close-up face. `FFFXFaceRig` finds the face joints by their rest
+  offsets, `FFFXFaceCurves` reads each spot's move from the model's neutral (`MetaHumanFaceRest()`, written by
+  `ue5-tools/face-calibration`), and `FFFXFaceSolver` finds the curves that move the MetaHuman's face the same way,
+  measured once from its RigLogic. Models with no calibration hold still. `PreviewClip` plays a dumped clip unbound.
 - `UFFXActorPlacementComponent`, on an actor the hub spawns: each FFX update, moves the root to the FFX actor in the
   shown frame, hidden while FFX doesn't draw it. An actor FFX attaches to another's model point (the mod's
   `ActorAttachments` hooks FFX's attach, placement channel layout v5) is attached by its `FFX_AttachPoint` socket, else

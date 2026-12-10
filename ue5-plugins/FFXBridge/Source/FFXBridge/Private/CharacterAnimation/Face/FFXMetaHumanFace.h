@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ReferenceSkeleton.h"
 
 class FRigInstance;
 class FRigLogic;
@@ -15,9 +16,12 @@ public:
     static TSharedPtr<FFFXMetaHumanFace> Load(USkeletalMesh& Mesh);
     ~FFFXMetaHumanFace();
 
-    // Bot: The curves RigLogic reads, as the face's anim graph names them: CTRL_expressions_jawOpen and the like.
+    // Bot: An expression's curve as the face's anim graph names it: jawOpen is CTRL_expressions_jawOpen.
+    static FName ExpressionCurve(const TCHAR* Expression) { return FName(FString(TEXT("CTRL_expressions_")) + Expression); }
+
+    // Bot: The curves RigLogic reads, as the face's anim graph names them.
     const TArray<FName>& GetCurves() const { return Curves; }
-    int32 FindBone(FName Bone) const;
+    int32 FindBone(FName Bone) const { return Skeleton.FindBoneIndex(Bone); }
 
     // Bot: Each bone's component-space transform with Curves set and every other curve at 0.
     void Pose(TConstArrayView<TPair<FName, float>> Curves, TArray<FTransform>& OutComponentSpace) const;
@@ -28,9 +32,7 @@ private:
     TSharedPtr<FRigLogic> RigLogic;
     TUniquePtr<FRigInstance> Instance;
     TArray<FName> Curves;
-    TArray<FName> BoneNames;
-    TArray<int32> BoneParents;
-    TArray<FTransform> RefLocal;
+    FReferenceSkeleton Skeleton;
     // Bot: Bone index of each DNA joint, INDEX_NONE where the mesh lacks it.
     TArray<int32> BoneByJoint;
 };

@@ -8,8 +8,6 @@ namespace
     const FName EyeLBone(TEXT("FACIAL_L_Eye"));
     const FName EyeRBone(TEXT("FACIAL_R_Eye"));
     const FName ChinBone(TEXT("FACIAL_C_Chin2"));
-    const FName BlinkL(TEXT("CTRL_expressions_eyeBlinkL"));
-    const FName BlinkR(TEXT("CTRL_expressions_eyeBlinkR"));
     constexpr int32 Sweeps = 60;
     // Bot: What each curve costs the mix: more uses fewer curves, each less far.
     constexpr double Penalty = 0.001;
@@ -30,7 +28,7 @@ namespace
         TArray<FName> Made;
         for (const TCHAR* Centre : { TEXT("jawOpen"), TEXT("jawFwd"), TEXT("jawBack") })
         {
-            Made.Add(FName(FString(TEXT("CTRL_expressions_")) + Centre));
+            Made.Add(FFFXMetaHumanFace::ExpressionCurve(Centre));
         }
         for (const TCHAR* Sided : { TEXT("mouthCornerPull"), TEXT("mouthCornerDepress"), TEXT("mouthCornerNarrow"), TEXT("mouthCornerWide"),
                                     TEXT("mouthStretch"), TEXT("mouthLipsPurseU"), TEXT("mouthLipsPurseD"), TEXT("mouthFunnelU"),
@@ -39,8 +37,8 @@ namespace
                                     TEXT("eyeWiden"), TEXT("eyeSquintInner"), TEXT("eyeCheekRaise"), TEXT("eyeLowerLidUp"),
                                     TEXT("eyeLowerLidDown"), TEXT("browDown"), TEXT("browLateral"), TEXT("browRaiseIn"), TEXT("browRaiseOuter") })
         {
-            Made.Add(FName(FString(TEXT("CTRL_expressions_")) + Sided + TEXT("L")));
-            Made.Add(FName(FString(TEXT("CTRL_expressions_")) + Sided + TEXT("R")));
+            Made.Add(FFFXMetaHumanFace::ExpressionCurve(*(FString(Sided) + TEXT("L"))));
+            Made.Add(FFFXMetaHumanFace::ExpressionCurve(*(FString(Sided) + TEXT("R"))));
         }
         return Made;
     }
@@ -49,6 +47,7 @@ namespace
 TSharedPtr<const FFFXFaceSolver> FFFXFaceSolver::Measure(const FFFXMetaHumanFace& Face, FString& Error)
 {
     const TArray<FName> Curves = MixedCurves();
+    const FName BlinkL = FFFXMetaHumanFace::ExpressionCurve(TEXT("eyeBlinkL")), BlinkR = FFFXMetaHumanFace::ExpressionCurve(TEXT("eyeBlinkR"));
     TArray<int32> Bones;
     for (const TPair<EFFXFaceRole, const TCHAR*>& Point : PointBones)
     {
@@ -72,8 +71,8 @@ TSharedPtr<const FFFXFaceSolver> FFFXFaceSolver::Measure(const FFFXMetaHumanFace
     const FVector Left = (Neutral[EyeL].GetLocation() - Neutral[EyeR].GetLocation()).GetSafeNormal();
     const FVector Down = FVector::VectorPlaneProject(Neutral[Chin].GetLocation() - EyeMiddle, Left).GetSafeNormal();
 
-    // Bot: Moves are matched across the face only. FFX's depth comes from spots placed by one model's skin, and
-    // matching it made Rosa push her jaw and lips forward where FFX's face doesn't.
+    // Bot: Moves are matched across the face only: FFX's spots' depth doesn't carry onto a MetaHuman face, whose jaw and
+    // lips it would push forward.
     const auto MovesOf = [&](FName Curve)
     {
         const TPair<FName, float> One(Curve, 1.0f);

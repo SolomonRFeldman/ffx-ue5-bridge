@@ -16,16 +16,21 @@ public:
     // Bot: False for a model with no face rig (field models, monsters), whose pose needn't be sampled.
     bool HasFace(const FFFXModelSkeleton& Model) { return RigOf(Model).IsFound(); }
 
-    // Bot: Model's face posed as JointPose, a component-space transform per FFX joint. Empty for a model with no face rig.
+    // Bot: Model's face posed as JointPose, a component-space transform per FFX joint. Empty for a model with no face rig
+    // or no measured face.
     void Convert(const FFFXModelSkeleton& Model, TConstArrayView<FTransform> JointPose, const FFFXFaceSolver& Solver,
-                 TConstArrayView<FFFXFaceRest> Rest, TArray<TPair<FName, float>>& OutCurves);
+                 TArray<TPair<FName, float>>& OutCurves);
 
 private:
     const FFFXFaceRig& RigOf(const FFFXModelSkeleton& Model);
+    // Bot: Null for a model MetaHumanFaceRest() doesn't measure.
+    const FFFXFaceRest* RestOf(uint16 ModelId);
+    void HoldStill(uint16 ModelId, const TCHAR* Why);
 
     TMap<uint16, FFFXFaceRig> RigByModel;
+    TMap<uint16, const FFFXFaceRest*> RestByModel;
     TArray<FVector> Targets;
     TArray<TPair<FName, float>> Solved;
     TMap<FName, float> Sums;
-    TSet<uint16> ReportedModels;
+    TSet<uint16> HeldStill;
 };
