@@ -56,7 +56,7 @@ namespace
     TArray<FName> DollPadsAbove(FName Bone)
     {
         if (Bone == TEXT("ffx_spine_02")) return { TEXT("ffx_spine_02_pada"), TEXT("ffx_spine_02_padb") };
-        if (Bone == TEXT("ffx_head")) return { TEXT("ffx_neck_01") };
+        if (Bone == TEXT("ffx_head")) return { TEXT("ffx_neck_01"), TEXT("ffx_neck_02") };
         return {};
     }
 

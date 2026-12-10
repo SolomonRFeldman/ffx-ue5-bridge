@@ -11,6 +11,19 @@ void FFFXHumanoidLabelWriter::AddNumbered(const TCHAR* Prefix, const TArray<int3
     }
 }
 
+void FFFXHumanoidLabelWriter::NeckAndHead(TArray<int32> WeightedUpNeck)
+{
+    int32 Head = WeightedUpNeck.Pop();
+    // Bot: A close-up model hangs its face off a frame fixed to the head pivot, turned only by swapping
+    // axes; the pivot, at the top of the neck, is the head the MetaHuman's head bone follows.
+    if (Shape.SwapsAxes(Head) && !WeightedUpNeck.IsEmpty() && WeightedUpNeck.Last() == Shape.Parent(Head)) Head = WeightedUpNeck.Pop();
+
+    // Bot: IK_FFX_Humanoid's neck runs ffx_neck_01 to ffx_neck_02, as the MetaHuman's does; joints between keep their FFX names.
+    if (WeightedUpNeck.Num() > 0) Add(TEXT("ffx_neck_01"), WeightedUpNeck[0]);
+    if (WeightedUpNeck.Num() > 1) Add(TEXT("ffx_neck_02"), WeightedUpNeck.Last());
+    Add(TEXT("ffx_head"), Head);
+}
+
 bool FFFXHumanoidLabelWriter::Expect(int32 Count, int32 Found, const TCHAR* What)
 {
     return Found == Count || Fail(FString::Printf(TEXT("%s: expected %d, found %d"), What, Count, Found));

@@ -43,9 +43,7 @@ namespace
             const FFFXHumanoidShape::FWalk Neck = Shape.Walk(NeckRoot, [](const TArray<int32>& Limbs) { return Limbs.Num() >= 2; });
             TArray<int32> NeckJoints = Neck.Path.FilterByPredicate([this](int32 Joint) { return Shape.IsWeighted(Joint); });
             if (!Writer.AtLeast(2, NeckJoints.Num(), TEXT("weighted neck and head joints"))) return false;
-            const int32 Head = NeckJoints.Pop();
-            Writer.AddNumbered(TEXT("ffx_neck"), NeckJoints, TEXT(""));
-            Writer.Add(TEXT("ffx_head"), Head);
+            Writer.NeckAndHead(MoveTemp(NeckJoints));
 
             int32 Left, Right;
             if (!Sided(Arms[0], Arms[1], TEXT("arms"), Left, Right)) return false;

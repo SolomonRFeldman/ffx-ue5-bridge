@@ -27,6 +27,8 @@ public:
     bool IsWeighted(int32 Joint) const { return Weighted[Joint]; }
     const FVector& Position(int32 Joint) const { return Positions[Joint]; }
     const TArray<int32>& ChildrenOf(int32 Joint) const { return Children[Joint]; }
+    // Bot: The joint's rest rotation only swaps axes (every angle a nonzero multiple of a quarter turn): a frame, not a bend.
+    bool SwapsAxes(int32 Joint) const { return AxisSwaps[Joint]; }
 
     bool IsLimb(int32 Joint) const { return !Children[Joint].IsEmpty() && Weights[Joint] >= 2; }
     TArray<int32> Limbs(const TArray<int32>& Branches) const;
@@ -55,6 +57,7 @@ private:
     TArray<double>  Reaches;
     TArray<bool>    InBody;
     TArray<bool>    Weighted;
+    TArray<bool>    AxisSwaps;
     TArray<FVector> Positions;
     TArray<TArray<int32>> Children;
 };

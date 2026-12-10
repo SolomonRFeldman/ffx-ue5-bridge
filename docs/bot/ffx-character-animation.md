@@ -526,7 +526,9 @@ fail.
 
 - Pelvis = deepest joint above every weighted joint; its upper limb reaches highest (Y-down).
 - Spine up to the split three limbs leave; neck = the limb reaching highest; head = last weighted joint
-  before hair or a collar splits off.
+  before hair or a collar splits off, or a lone childless bone (a jaw) hangs off it. A close-up's face frame,
+  fixed to the head pivot by an axis swap, is dropped: the pivot is `ffx_head`. The neck's first and last
+  joints are `ffx_neck_01` and `ffx_neck_02`.
 - Arms = clavicle, upper, fore, hand chains; the hand continues the arm's direction (props branch at an
   angle). Robed NPC arms end at the forearm.
 - NPC hands end in one tip chain (`ffx_mitten_*`, the whole hand's curl). Party fingers: of three roots
@@ -537,7 +539,7 @@ fail.
 
 The Humanoid profile's canonical skeleton: labelled joints plus every unlabelled skinned joint under its
 FFX name (Tidus's forearm-twist helpers turn 32-58° in his clips). Pads fill what a rig lacks (`ffx_neck_01`
-above the head, robed hands, finger segments, toes; two identity pads above `ffx_spine_02` keep the spine
+and `ffx_neck_02` above the head, the Neck chain ending at `ffx_neck_02`; robed hands, finger segments, toes; two identity pads above `ffx_spine_02` keep the spine
 chain one-to-one with the MetaHuman's).
 
 - **Pelvis fuse**: FFX's pelvis (SkeletonNode_1) only translates; the body's turn is on a hips joint

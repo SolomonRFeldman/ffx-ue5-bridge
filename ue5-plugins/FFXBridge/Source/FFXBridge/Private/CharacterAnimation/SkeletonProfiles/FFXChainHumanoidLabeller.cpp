@@ -78,8 +78,9 @@ namespace
             return NeckAndHead(Neck) && Arm(Limbs[0]) && Arm(Limbs[1]);
         }
 
-        // Bot: The head is the last weighted joint before two weighted branches leave (hair, a ponytail) or
-        // only tips remain (the head tip), so a heavier ponytail cannot lead the walk off the head.
+        // Bot: The head is the last weighted joint before two weighted branches leave (hair, a ponytail),
+        // only tips remain (the head tip) or a lone face bone hangs off it (a jaw leaf), so a heavier
+        // ponytail or the jaw cannot lead the walk off the head.
         bool NeckAndHead(int32 Neck)
         {
             TSet<int32> TipBones;
@@ -96,15 +97,13 @@ namespace
             {
                 Path.Add(Joint);
                 const TArray<int32> Branches = Shape.ChildrenOf(Joint).FilterByPredicate([this](int32 Child) { return Shape.Weight(Child) > 0; });
-                if (Branches.Num() != 1 || OnlyTips(Branches[0])) break;
+                if (Branches.Num() != 1 || OnlyTips(Branches[0]) || Shape.ChildrenOf(Branches[0]).IsEmpty()) break;
                 Joint = Branches[0];
             }
 
             TArray<int32> Weighted = Path.FilterByPredicate([this](int32 Joint) { return Shape.IsWeighted(Joint); });
             if (Weighted.IsEmpty()) return Writer.Fail(TEXT("head: no weighted joint up the neck"));
-            const int32 Head = Weighted.Pop();
-            Writer.AddNumbered(TEXT("ffx_neck"), Weighted, TEXT(""));
-            Writer.Add(TEXT("ffx_head"), Head);
+            Writer.NeckAndHead(MoveTemp(Weighted));
             return true;
         }
 

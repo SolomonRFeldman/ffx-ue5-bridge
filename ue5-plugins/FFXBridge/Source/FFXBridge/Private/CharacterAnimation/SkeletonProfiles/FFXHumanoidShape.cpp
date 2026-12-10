@@ -5,6 +5,19 @@
 namespace
 {
     constexpr double CoincidentDistance = 1e-3;
+
+    // Bot: RestFields hold rotation in centidegrees; FFX stores a quarter turn as 8991..9011.
+    bool RestSwapsAxes(const FFFXSkeletonJoint& Joint)
+    {
+        constexpr int32 QuarterTurn = 9000, Slack = 100;
+        for (int32 Axis = 0; Axis < 3; ++Axis)
+        {
+            const int32 Angle = FMath::Abs(static_cast<int32>(Joint.RestFields[Axis]));
+            const int32 Turns = (Angle + QuarterTurn / 2) / QuarterTurn;
+            if (Turns == 0 || FMath::Abs(Angle - Turns * QuarterTurn) > Slack) return false;
+        }
+        return true;
+    }
 }
 
 FFFXHumanoidShape::FFFXHumanoidShape(const TArray<FFFXSkeletonJoint>& Joints)
@@ -18,6 +31,7 @@ FFFXHumanoidShape::FFFXHumanoidShape(const TArray<FFFXSkeletonJoint>& Joints)
         Parents.Add(Joints[Joint].ParentIndex);
         InBody.Add(Joints[Joint].bInSkinnedMesh);
         Weighted.Add(Joints[Joint].bWeighted && InBody[Joint]);
+        AxisSwaps.Add(RestSwapsAxes(Joints[Joint]));
         Positions.Add(World[Joint].GetOrigin());
         Depths.Add(Parents[Joint] != INDEX_NONE ? Depths[Parents[Joint]] + 1 : 0);
         if (Parents[Joint] != INDEX_NONE && InBody[Joint]) Children[Parents[Joint]].Add(Joint);

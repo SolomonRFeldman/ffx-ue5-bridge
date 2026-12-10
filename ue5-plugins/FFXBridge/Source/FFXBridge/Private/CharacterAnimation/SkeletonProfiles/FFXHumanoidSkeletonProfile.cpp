@@ -28,12 +28,14 @@ namespace
     const FRigFinger RigFingers[] = { { TEXT("ffx_thumb"), 1, false }, { TEXT("ffx_index"), 2, true }, { TEXT("ffx_middle"), 2, true } };
 
     // Bot: Identity bones inserted above a canonical bone so its chain maps one-to-one onto the
-    // MetaHuman's; and the neck, above the head, for a rig with none.
+    // MetaHuman's; and the neck bones a rig lacks, above the head.
     TArray<FName> HumanoidPadsAbove(FName Bone, const TMap<FName, int32>& JointByLabel)
     {
         if (Bone == TEXT("ffx_spine_02")) return { TEXT("ffx_spine_02_pada"), TEXT("ffx_spine_02_padb") };
-        if (Bone == TEXT("ffx_head") && !JointByLabel.Contains(TEXT("ffx_neck_01"))) return { TEXT("ffx_neck_01") };
-        return {};
+        if (Bone != TEXT("ffx_head")) return {};
+        TArray<FName> Pads;
+        for (const TCHAR* Neck : { TEXT("ffx_neck_01"), TEXT("ffx_neck_02") }) if (!JointByLabel.Contains(Neck)) Pads.Add(Neck);
+        return Pads;
     }
 
     // Bot: An NPC mitten is one finger block pivoting at the knuckle line, so a finger it drives starts

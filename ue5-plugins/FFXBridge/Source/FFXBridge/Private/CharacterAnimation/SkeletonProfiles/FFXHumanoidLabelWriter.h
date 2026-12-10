@@ -27,6 +27,9 @@ public:
     // weighted joint, which carries hip height.
     bool RootAndPelvis(int32& OutPelvis);
 
+    // Bot: ffx_neck_01, ffx_neck_02 and ffx_head from the weighted joints up the neck, the head's candidate last.
+    void NeckAndHead(TArray<int32> WeightedUpNeck);
+
     // Bot: Three roots are a thumb, an index and one mitten for the other three (ffx_middle), as the party
     // binds them; five are a thumb to a pinky, the rest ordered by distance from the thumb. A finger's
     // segments are every joint down its line, weighted or not, so both hands label the same bones.
