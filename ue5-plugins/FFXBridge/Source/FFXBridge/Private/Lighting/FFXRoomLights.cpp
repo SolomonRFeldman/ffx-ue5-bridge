@@ -4,9 +4,11 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Levels/FFXRoomReplacementComponent.h"
 #include "Lighting/FFXDisplayLight.h"
+#include "Lighting/FFXRoomShadeMap.h"
 #include "Lighting/FFXRoomShadingSky.h"
 #include "SceneCapture/FFXWorldTransform.h"
 
@@ -17,6 +19,10 @@ namespace
     constexpr float FfxBrightestLight = 2.0f;
 
     const TCHAR* FogMaterialPath = TEXT("/Game/Materials/PP_FFXRoomFog.PP_FFXRoomFog");
+    const TCHAR* ShadeFunctionPath = TEXT("/Game/Materials/LF_FFXRoomShade.LF_FFXRoomShade");
+
+    // Bot: Far enough that no room's view runs out of its shade.
+    constexpr float ShadeReach = 10000000.0f;
 
     float BrightestOf(const FLinearColor& Colour)
     {
@@ -74,6 +80,8 @@ AFFXRoomLights::AFFXRoomLights()
         Key->SetMobility(EComponentMobility::Movable);
         Key->bAtmosphereSunLight = false;
         Key->Intensity = 0.0f;
+        Key->LightFunctionFadeDistance = ShadeReach;
+        Key->DisabledBrightness = 1.0f;
         KeyLights.Add(Key);
     }
 
@@ -91,8 +99,18 @@ void AFFXRoomLights::BeginPlay()
 {
     Super::BeginPlay();
 
-    // Bot: BeginPlay runs again each time the room level is shown after a battle; the fog made the first time stays set.
+    // Bot: BeginPlay runs again each time the room level is shown after a battle; the fog and shade made the first time
+    // stay set.
     if (Fog) return;
+
+    if (UMaterialInterface* ShadeMaterial = LoadObject<UMaterialInterface>(nullptr, ShadeFunctionPath))
+    {
+        ShadeFunction = UMaterialInstanceDynamic::Create(ShadeMaterial, this);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Error, TEXT("FFXBridge: [room-lights] no %s; FFX's walkmesh shade goes unshown (run ue5-tools/generate_room_shade_light_function.py)"), ShadeFunctionPath);
+    }
 
     UMaterialInterface* FogMaterial = LoadObject<UMaterialInterface>(nullptr, FogMaterialPath);
     if (!FogMaterial)
@@ -123,22 +141,46 @@ void AFFXRoomLights::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
-    if (!Channel.TryReadChanged(Read)) return;
+    const bool bShadeChanged = ShadeChannel.TryReadChanged(ShadeTriangles);
+    if (bShadeChanged) ApplyShade();
 
-    if (!ShadingSky || !ShadesAlike(Read, Shaded)) ApplyRig(Read);
-    ApplyFog(Read.Fog);
-    ApplyBrightness();
+    const bool bLightingChanged = Channel.TryReadChanged(Read);
+    if (bLightingChanged)
+    {
+        if (!ShadingSky || !ShadesAlike(Read, Shaded)) ApplyRig(Read);
+        ApplyFog(Read.Fog);
+    }
+    if (bShadeChanged || bLightingChanged) ApplyBrightness();
 }
 
 void AFFXRoomLights::ApplyBrightness()
 {
-    const float SpotLight = FFXDisplayLight::ToLinear(Read.SpotLight);
-    Shading->SetIntensity(SpotLight * Brightness);
+    Shading->SetIntensity(MeanShadeLight * Brightness);
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(KeyColours); ++Index)
     {
-        KeyLights[Index]->SetIntensity(BrightestOf(KeyColours[Index]) * SpotLight * Brightness * UE_PI);
+        KeyLights[Index]->SetIntensity(BrightestOf(KeyColours[Index]) * Brightness * UE_PI);
     }
-    ApplyPointLights(Read.PointLights, SpotLight);
+    ApplyPointLights(Read.PointLights, MeanShadeLight);
+}
+
+void AFFXRoomLights::ApplyShade()
+{
+    UMaterialInterface* KeyFunction = nullptr;
+    MeanShadeLight = 1.0f;
+    if (ShadeFunction && ShadeTriangles.Num() > 0)
+    {
+        const FFFXRoomShadeMap Map = FFXRoomShadeMap::Create(ShadeTriangles);
+        ShadeTexture = Map.Texture;
+        ShadeFunction->SetTextureParameterValue(TEXT("Shade"), ShadeTexture);
+        ShadeFunction->SetVectorParameterValue(TEXT("ShadeOrigin"), FLinearColor(Map.Origin.X, Map.Origin.Y, 0.0f));
+        ShadeFunction->SetVectorParameterValue(TEXT("ShadeSize"), FLinearColor(Map.Size.X, Map.Size.Y, 1.0f));
+        KeyFunction = ShadeFunction;
+        MeanShadeLight = Map.MeanLight;
+    }
+    for (UDirectionalLightComponent* Key : KeyLights)
+    {
+        Key->SetLightFunctionMaterial(KeyFunction);
+    }
 }
 
 void AFFXRoomLights::ApplyRig(const FFFXRoomLighting& Lighting)
@@ -197,7 +239,7 @@ void AFFXRoomLights::ApplyFog(const FFFXRoomFog& RoomFog)
     Fog->SetScalarParameterValue(TEXT("FogLimit"), RoomFog.Limit);
 }
 
-void AFFXRoomLights::ApplyPointLights(const TArray<FFFXRoomLight>& RoomLights, float SpotLight)
+void AFFXRoomLights::ApplyPointLights(const TArray<FFFXRoomLight>& RoomLights, float ShadeLight)
 {
     const FMatrix FieldToWorld = FFXWorldTransform::FieldPointMatrix();
     const float WorldPerField = FMath::Abs(FFXWorldTransform::PositionScale);
@@ -210,7 +252,7 @@ void AFFXRoomLights::ApplyPointLights(const TArray<FFFXRoomLight>& RoomLights, f
         Light->SetWorldLocation(FieldToWorld.TransformPosition(RoomLight.FieldPosition));
         const FLinearColor Excess = PointLightExcess(RoomLight.Colour);
         Light->SetLightColor(HueOf(Excess));
-        Light->SetIntensity(BrightestOf(Excess) * SpotLight * Brightness * UE_PI);
+        Light->SetIntensity(BrightestOf(Excess) * ShadeLight * Brightness * UE_PI);
         Light->SetAttenuationRadius(RoomLight.Radius * WorldPerField);
 
         // Bot: UE5 weights (1 - (d/R)^2) ^ exponent, FFX 1 - (d/R) ^ falloff: equal at FFX's usual falloff 2, nearest

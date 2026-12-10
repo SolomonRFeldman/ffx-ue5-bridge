@@ -39,7 +39,7 @@ internal struct ActorModelLook
 // but the material constants. MaterialColour has two writers, and the last call wins: the actor update's per-frame
 // colour for every part (FUN_0063bb30) and a whole-model alpha (FUN_0063b810) spells write after it. The actor update
 // writes the actor's shade colour times how lit FFX finds its spot; the look keeps only the shade, as the spot's light is
-// FFX Room Lights' to give. Model addresses recycle, so a slot's replaced model is forgotten.
+// FFX Room Lights' to give on the field, from the walkmesh shade, and nobody's in battle. Model addresses recycle, so a slot's replaced model is forgotten.
 internal sealed unsafe class ActorModelLooks
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

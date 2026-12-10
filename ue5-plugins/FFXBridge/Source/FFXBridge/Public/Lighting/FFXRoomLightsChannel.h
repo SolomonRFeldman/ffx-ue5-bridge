@@ -38,8 +38,6 @@ struct FFFXRoomLighting
     FFFXRigLight           Rig[3];
     FLinearColor           Ambient = FLinearColor::Black;
     FFFXRoomFog            Fog;
-    // Bot: How lit FFX finds the player's spot, scaling all of a character's light: 0.15 dark to 1 fully lit.
-    float                  SpotLight = 1.0f;
     TArray<FFFXRoomLight>  PointLights;
 };
 

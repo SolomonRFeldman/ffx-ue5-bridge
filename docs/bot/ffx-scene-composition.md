@@ -86,8 +86,8 @@ them against a literal.
   is baked into vertex colour; characters are lit by `Phyre::CharacterLighting::setShadeColor` /
   `calcShadeCoeffWithConfidence` / `graphicCharacterLightingSetLightDir`, fed per actor from
   `Actor.chr_shade_r/g/b_vec` at `+0x330`. There is nothing importable as a UE5 light in the scene files;
-  the room's character lighting is read live instead, from the renderer's rig and the room script's point lights
-  (mod `src/Lighting/`, plugin `FFX Room Lights`).
+  the room's character lighting is read live instead, from the renderer's rig, the room script's point lights and
+  the walkmesh's corner shade (`upper`, below) (mod `src/Lighting/`, plugin `FFX Room Lights`).
 - **No animation clips** in mesh clusters.
 - **No collision or navigation** — that is the VPA, an entirely separate file lineage.
 - **No actor placement.** Characters load as their own clusters and draw through per-actor *clones*
@@ -156,8 +156,10 @@ only `{0: 271483, 3: 18327}`. A 4-bit group plus a 3-bit flag explains the data;
 `49` and `48` unexplained neighbours of `1` and `0`. Not proven, but the shape is hard to read any
 other way.
 
-`upper` looks like a per-triangle ceiling with `0x7FFF` as "unbounded", but the magnitudes do not
-sit in the same range as the vertex Y values, so the unit is unresolved.
+`upper` is three 5-bit corner brightnesses, one per vertex in order (0 dark, 31 fully lit), so `0x7FFF` is a fully
+lit triangle. Each frame an actor that takes walkmesh shade (actor+0x194 & 0x40000) blends its triangle's three
+by distance to the corners (`FUN_00834110`) and eases its spot (actor+0x36C) toward that, and FFX scales the
+actor's light by 0.15 + 0.85 x spot.
 
 ### Coordinate space
 
@@ -211,4 +213,4 @@ there is nothing to capture in them, and a UE5 level for one of those has to be 
   Both settle in one live experiment: read `Actor.chr_pos_vec` for the player plus
   `Globals.Map.scale`, and compare against the walkmesh triangle the player is standing on.
 - Per-room fog/environment. `Sg_DrawSetEnvironment` is named but unexplored.
-- `upper`, `location`, `unk1`, `unk2` in the triangle flags.
+- `location`, `unk1`, `unk2` in the triangle flags.

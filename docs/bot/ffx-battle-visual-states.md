@@ -190,8 +190,9 @@ with a > 0 doesn't relink them.
 
 The mod takes the battle look from those writers (`ActorModelLooks`): `MaterialColour`, `hsv_scale` and the vertex
 colour sweep, as FFX last wrote each, except that the actor update's colour is taken as the actor's shade and alpha
-alone. The spot's light is lighting, so FFX Room Lights gives it (scaled by the player's spot) and the battle look
-never carries it. Still not followed: Ball,
+alone. The spot's light is lighting, so the battle look never carries it: on the field FFX Room Lights gives it (FFX's
+walkmesh shade, through a light function on its key lights, and its average on the sky and point lights), and in
+battle Room Lights applies no shade at all. Still not followed: Ball,
 clip plane, gradual fade, alpha test off, and per-part colour (`FUN_0063bc80`).
 
 Known gaps: a model hidden by whole-model alpha 0 shows again on UE5 at the next per-frame colour write, while FFX

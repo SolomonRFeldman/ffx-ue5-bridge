@@ -87,8 +87,8 @@ def make_material():
     mel.connect_material_expressions(patches, "", alpha, "")
     mel.connect_material_expressions(material_colour, "RGBA", tint, "")
 
-    # Bot: FFX's MaterialColour carries how lit the spot is, which the room's lights already scale by, so the weapon
-    # keeps only its hue: the colour over its brightest channel.
+    # Bot: FFX's MaterialColour carries how lit the spot is, which is lighting (on the field, the room's lights give it
+    # from the walkmesh shade), so the weapon keeps only its hue: the colour over its brightest channel.
     red = mask(material, "r", -300, 400)
     green = mask(material, "g", -300, 470)
     blue = mask(material, "b", -300, 540)

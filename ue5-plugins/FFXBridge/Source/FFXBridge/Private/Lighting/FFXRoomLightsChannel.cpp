@@ -11,8 +11,7 @@ namespace
     constexpr int32 RigLightSize = 24;
     constexpr int32 OffAmbient   = OffRig + 3 * RigLightSize;
     constexpr int32 OffFog       = OffAmbient + 12;
-    constexpr int32 OffSpotLight = 128;
-    constexpr int32 OffLights    = 144;
+    constexpr int32 OffLights    = 128;
     constexpr int32 LightStride  = 32;
     constexpr int32 SectionSize  = OffLights + Capacity * LightStride;
 
@@ -48,7 +47,6 @@ bool FFXRoomLightsChannel::TryReadChanged(FFFXRoomLighting& Out)
         Out.Fog.Far = Channel.ReadFloat(OffFog + 16);
         Out.Fog.Curve = Channel.ReadFloat(OffFog + 20);
         Out.Fog.Limit = Channel.ReadFloat(OffFog + 24);
-        Out.SpotLight = Channel.ReadFloat(OffSpotLight);
 
         const int32 Count = static_cast<int32>(FMath::Min<uint32>(Channel.ReadUInt32(OffCount), Capacity));
         Out.PointLights.SetNum(Count);

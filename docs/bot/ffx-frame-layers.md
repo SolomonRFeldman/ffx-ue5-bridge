@@ -237,7 +237,8 @@ meshes don't turn into world geometry.
 
 The base level, `/Game/FFX/Levels/RoomBase`, streams under every room and carries the default lighting, FFX Room Lights (FFX's own
 character lighting as real light: its room rig as three directional key lights and a sky light carrying the rest, its
-script point lights, its character fog and a post process with no filmic tone curve); a room level replaces it by claiming Lighting in its FFX Replacement. Anything atmospheric acts on the mirrored pixels
+script point lights, the walkmesh's shade as a light function on the keys with its average on the sky and point
+lights, its character fog and a post process with no filmic tone curve); a room level replaces it by claiming Lighting in its FFX Replacement. Anything atmospheric acts on the mirrored pixels
 too: height fog covered the title's art, which the scene mirror places at the far plane, and the default bloom
 lifted the mirror's shadows (measured 2026-11-26). The base project's levels claim no FFX shapes, so FFX's own sky
 and sea come through the scene mirror until a mod replaces them.

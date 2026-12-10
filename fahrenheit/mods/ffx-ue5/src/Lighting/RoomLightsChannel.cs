@@ -8,7 +8,7 @@ using Fahrenheit;
 namespace FfxUe5;
 
 // Bot: Publishes the room's character lighting to the plugin's FFXRoomLightsChannel whenever it changes: FFX's rig,
-// its character fog, how lit the player's spot is and the point lights its scripts place. The serial brackets the record; odd means mid-write.
+// its character fog and the point lights its scripts place. The serial brackets the record; odd means mid-write.
 internal sealed class RoomLightsChannel
 {
     public const string MmfName  = "FFX_UE5_RoomLights";
@@ -20,8 +20,7 @@ internal sealed class RoomLightsChannel
     private const int RigLightSize = 24;
     private const int OffAmbient   = OffRig + 3 * RigLightSize;
     private const int OffFog       = OffAmbient + 12;
-    private const int OffSpotLight = 128;
-    private const int OffLights    = 144;
+    private const int OffLights    = 128;
     private const int LightStride  = 32;
     private const int MmfSize      = OffLights + Capacity * LightStride;
 
@@ -35,7 +34,6 @@ internal sealed class RoomLightsChannel
     private readonly List<FfxRoomLight>  _published = new();
     private FfxRoomRig _publishedRig;
     private FfxRoomFog _publishedFog;
-    private float _publishedSpotLight;
     private uint _serial;
     private bool _warnedOverCapacity;
 
@@ -45,10 +43,10 @@ internal sealed class RoomLightsChannel
         _channel.Open(MmfName, MmfSize, MemoryMappedFileAccess.ReadWrite, logger);
     }
 
-    public void Publish(FfxRoomRig rig, FfxRoomFog fog, float spotLight, IReadOnlyList<FfxRoomLight> lights)
+    public void Publish(FfxRoomRig rig, FfxRoomFog fog, IReadOnlyList<FfxRoomLight> lights)
     {
         if (!_channel.IsOpen) return;
-        if (rig == _publishedRig && fog == _publishedFog && spotLight == _publishedSpotLight && lights.SequenceEqual(_published)) return;
+        if (rig == _publishedRig && fog == _publishedFog && lights.SequenceEqual(_published)) return;
 
         if (lights.Count > Capacity && !_warnedOverCapacity)
         {
@@ -59,7 +57,6 @@ internal sealed class RoomLightsChannel
 
         _publishedRig = rig;
         _publishedFog = fog;
-        _publishedSpotLight = spotLight;
         _published.Clear();
         _published.AddRange(lights);
 
@@ -70,7 +67,6 @@ internal sealed class RoomLightsChannel
         var ambient = rig.Ambient;
         _channel.WriteStruct(OffAmbient, ref ambient);
         WriteFog(fog);
-        _channel.WriteSingle(OffSpotLight, spotLight);
 
         _channel.WriteUInt32(OffCount, (uint)count);
         for (int index = 0; index < count; ++index)
