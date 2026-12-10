@@ -2,7 +2,6 @@
 #include "FFXDisplayInverseShaders.h"
 #include "FFXScreenCoverShaders.h"
 #include "FFXEffectShaders.h"
-#include "FFXExposureMaskShaders.h"
 #include "FFXLayerCompositeShaders.h"
 
 #include "Interfaces/IPluginManager.h"
@@ -12,7 +11,6 @@
 
 IMPLEMENT_GLOBAL_SHADER(FFFXEffectVS, "/FFXBridge/FFXEffect.usf", "MainVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FFFXEffectPS, "/FFXBridge/FFXEffect.usf", "MainPS", SF_Pixel);
-IMPLEMENT_GLOBAL_SHADER(FFFXExposureMaskPS, "/FFXBridge/FFXExposureMask.usf", "MainPS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FFFXBlendFramePS, "/FFXBridge/FFXBlendFrame.usf", "MainPS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FFFXScreenCoverPS, "/FFXBridge/FFXScreenCover.usf", "MainPS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FFFXLayerCompositePS, "/FFXBridge/FFXLayerComposite.usf", "MainPS", SF_Pixel);

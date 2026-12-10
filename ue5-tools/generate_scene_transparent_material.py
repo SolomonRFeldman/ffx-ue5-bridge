@@ -1,8 +1,8 @@
 # Generates /Game/Materials/M_FFXSceneTransparent, the material UFFXSceneTransparentQuad lays FFX's blended draws and
 # refraction water over UE5's own surfaces with: translucent, unlit, premultiplied (alpha composite). It shows them only
 # where UE5 shows its own surface between them and FFX's opaque one (M_FFXSceneMirror already holds them as FFX drew them
-# everywhere else), and turns FFX's display-ready colours back into the light UE5's post processing shows as them, as
-# M_FFXSceneMirror does.
+# everywhere else), and turns FFX's display-ready colours back into the light UE5's post processing shows as them at
+# exposure EV 0, as M_FFXSceneOpaque does, so exposure shows on them as on UE5's own pixels.
 # Run headless against the project:
 #   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
 import os
@@ -141,18 +141,8 @@ def make_material():
     inverse = ffx_display_inverse_node.make_node(material, -200, -100)
     connect(colour, "", inverse, "Colour")
 
-    # Bot: The base pass multiplies emissive by the view's pre-exposure and post processing undoes it before the
-    # tonemapper, so dividing out the eye adaptation leaves the inverse's light for the tonemapper to map back.
-    eye_adaptation = mel.create_material_expression(material, unreal.MaterialExpressionEyeAdaptation, -200, 100)
-    floor = mel.create_material_expression(material, unreal.MaterialExpressionMax, 0, 100)
-    floor.set_editor_property("const_b", 1e-4)
-    connect(eye_adaptation, "", floor, "A")
-    unexposed = mel.create_material_expression(material, unreal.MaterialExpressionDivide, 200, -100)
-    connect(inverse, "", unexposed, "A")
-    connect(floor, "", unexposed, "B")
-
     premultiplied = mel.create_material_expression(material, unreal.MaterialExpressionMultiply, 400, -100)
-    connect(unexposed, "", premultiplied, "A")
+    connect(inverse, "", premultiplied, "A")
     connect(coverage, "", premultiplied, "B")
 
     mel.connect_material_property(premultiplied, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)

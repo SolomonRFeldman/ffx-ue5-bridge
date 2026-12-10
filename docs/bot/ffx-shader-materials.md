@@ -121,7 +121,8 @@ Notes that matter:
 - **Three directional lights, half-lambert squared, no specular** in this variant. That soft,
   wrapped terminator is the FFX character look; UE's Lambert will read harsher.
 - **Fog is in the material**, with a hand-tuned piecewise curve on the fog colour and a per-material
-  strength (`fgEff`). UE5 owns fog, so none of it is ported.
+  strength (`fgEff`). FFX Room Lights applies the same fog, curve included, to UE5's own pixels through its
+  post process (`PP_FFXRoomFog`, from `ue5-tools/generate_room_fog_material.py`), without `fgEff`.
 - `ALPHA_ENABLED` variants clip alpha below `AlphaThreshold`. Variants without it never clip.
 - Only three per-material knobs are read: `MaterialColour`, `fgEff`, `GrayScaleParam`
   (plus `AlphaThreshold` where present). The rest of the 1.5 KB constant buffer is `[unused]`.
@@ -534,8 +535,8 @@ Roughness    = 0.85
 ```
 
 Both use the same parameter names - `baseColorTexture`, `MaterialColour`, `AlphaThreshold`,
-`TranslucentOpacity`, `roughness` - so the component binds them without per-material C++. FFX's fog
-and tone curve are dropped in both: UE5 owns fog and tonemapping.
+`TranslucentOpacity`, `roughness` - so the component binds them without per-material C++. Neither
+carries FFX's fog: FFX Room Lights' post process fogs every UE5 pixel, these included. Tonemapping is UE5's.
 
 `COLOR0` is kept deliberately. It carries FFX's baked lighting, so terrain is lit twice under the
 UE5 rig, but it darkens an otherwise blown-out scene and that is the preferred trade for now.

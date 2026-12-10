@@ -9,7 +9,6 @@
 #include "Materials/MaterialInterface.h"
 #include "SceneCapture/FFXCameraLockedQuad.h"
 #include "SceneCapture/FFXDisplayInverse.h"
-#include "SceneCapture/FFXExposureMask.h"
 #include "SceneCapture/FFXSceneTransparentQuad.h"
 #include "SceneViewExtension.h"
 #include "StaticMeshSceneProxy.h"
@@ -102,17 +101,8 @@ bool UFFXSceneMirrorQuad::EnsureMaterial()
     return MirrorMaterial != nullptr;
 }
 
-FFXExposureMask* UFFXSceneMirrorQuad::ResolveExposureMask() const
-{
-    UFFXSceneMirrorSubsystem* Subsystem =
-        GetWorld() ? GetWorld()->GetSubsystem<UFFXSceneMirrorSubsystem>() : nullptr;
-
-    return Subsystem ? Subsystem->GetExposureMask().Get() : nullptr;
-}
-
 void UFFXSceneMirrorQuad::Hide()
 {
-    if (FFXExposureMask* Mask = ResolveExposureMask()) Mask->ClearMirror();
     SetVisibility(false);
 }
 
@@ -163,11 +153,6 @@ void UFFXSceneMirrorQuad::TickComponent(
     MirrorMaterial->SetScalarParameterValue(TEXT("DistanceScale"), DistanceScale);
     MirrorMaterial->SetScalarParameterValue(TEXT("ColourScale"), Brightness);
 
-    if (FFXExposureMask* Mask = ResolveExposureMask())
-    {
-        Mask->SetMirror(Scene.Depth, Scene.TransparentDepth, DepthMapping, DistanceScale);
-    }
-
     SetVisibility(true);
     FFXCameraLockedQuad::FaceCamera(*this);
 }
@@ -196,11 +181,6 @@ void UFFXSceneMirrorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     TransparentQuad->SetupAttachment(Quad);
     TransparentQuad->RegisterComponent();
 
-    if (!ExposureMask.IsValid())
-    {
-        ExposureMask = FSceneViewExtensions::NewExtension<FFXExposureMask>();
-    }
-
     if (!DisplayInverse.IsValid())
     {
         DisplayInverse = FSceneViewExtensions::NewExtension<FFXDisplayInverse>(&InWorld);
@@ -209,7 +189,6 @@ void UFFXSceneMirrorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 void UFFXSceneMirrorSubsystem::Deinitialize()
 {
-    ExposureMask.Reset();
     DisplayInverse.Reset();
 
     Super::Deinitialize();

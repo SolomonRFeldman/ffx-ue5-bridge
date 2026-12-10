@@ -182,12 +182,16 @@ The vertex colour sweep, from the ChrLit vertex program: `t = saturate((worldY -
 with `MaterialColour`.
 
 `MaterialColour` has two writers and the last call in a frame wins: the actor update (`FUN_0082ed50`) writes
-shade times transparency every frame, and a whole-model alpha (`FUN_0063b810`, writing (1, 1, 1, a)) shows only
-because spells call it after. `FUN_0063b810` with a = 0 writes no colour; it unlinks the model's meshes
-(`FUN_0066d910`), and its flag check means a later call with a > 0 doesn't relink them.
+the actor's shade colour (`chr_shade_r/g/b`) times how lit FFX finds the actor's spot (0.15 + 0.85 x actor+0x36C,
+which FFX eases as the actor moves), with the actor's transparency as alpha, every frame, in the field too; and a
+whole-model alpha (`FUN_0063b810`, writing (1, 1, 1, a)) shows only because spells call it after. `FUN_0063b810`
+with a = 0 writes no colour; it unlinks the model's meshes (`FUN_0066d910`), and its flag check means a later call
+with a > 0 doesn't relink them.
 
-The mod takes the battle look from those writers (`ActorModelLooks`), not from the actor's shade fields:
-`MaterialColour`, `hsv_scale` and the vertex colour sweep, as FFX last wrote each. Still not followed: Ball,
+The mod takes the battle look from those writers (`ActorModelLooks`): `MaterialColour`, `hsv_scale` and the vertex
+colour sweep, as FFX last wrote each, except that the actor update's colour is taken as the actor's shade and alpha
+alone. The spot's light is lighting, so FFX Room Lights gives it (scaled by the player's spot) and the battle look
+never carries it. Still not followed: Ball,
 clip plane, gradual fade, alpha test off, and per-part colour (`FUN_0063bc80`).
 
 Known gaps: a model hidden by whole-model alpha 0 shows again on UE5 at the next per-frame colour write, while FFX

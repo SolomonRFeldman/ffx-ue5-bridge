@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using Fahrenheit;
+using Fahrenheit.FFX;
 
 namespace FfxUe5;
 
@@ -36,8 +37,9 @@ internal struct ActorModelLook
 
 // Bot: Remembers each character model's look by hooking every function FFX writes it through, as FFX keeps it nowhere
 // but the material constants. MaterialColour has two writers, and the last call wins: the actor update's per-frame
-// colour for every part (FUN_0063bb30, shade times transparency) and a whole-model alpha (FUN_0063b810) spells write
-// after it. Model addresses recycle, so a slot's replaced model is forgotten.
+// colour for every part (FUN_0063bb30) and a whole-model alpha (FUN_0063b810) spells write after it. The actor update
+// writes the actor's shade colour times how lit FFX finds its spot; the look keeps only the shade, as the spot's light is
+// FFX Room Lights' to give. Model addresses recycle, so a slot's replaced model is forgotten.
 internal sealed unsafe class ActorModelLooks
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -94,9 +96,12 @@ internal sealed unsafe class ActorModelLooks
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
     private void h_set_part_colour(nint model, nint actor, float red, float green, float blue, float alpha)
     {
-        lock (_gate) LookOf(model).Colour = new Vector4(red, green, blue, alpha);
+        lock (_gate) LookOf(model).Colour = ActorArray.Holds(actor) ? ShadeOf((Actor*)actor, alpha) : new Vector4(red, green, blue, alpha);
         _setPartColour.Next(model, actor, red, green, blue, alpha);
     }
+
+    private static Vector4 ShadeOf(Actor* actor, float alpha) =>
+        new(actor->chr_shade_r_vec.current, actor->chr_shade_g_vec.current, actor->chr_shade_b_vec.current, alpha);
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
     private void h_set_model_alpha(nint model, int unused, float alpha)

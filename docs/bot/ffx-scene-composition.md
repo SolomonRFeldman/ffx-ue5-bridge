@@ -85,7 +85,9 @@ them against a literal.
 - **No lights.** No `PLight` in any of the 62 clusters surveyed (`phyre-clusters.md`). Room lighting
   is baked into vertex colour; characters are lit by `Phyre::CharacterLighting::setShadeColor` /
   `calcShadeCoeffWithConfidence` / `graphicCharacterLightingSetLightDir`, fed per actor from
-  `Actor.chr_shade_r/g/b_vec` at `+0x330`. There is nothing importable as a UE5 light.
+  `Actor.chr_shade_r/g/b_vec` at `+0x330`. There is nothing importable as a UE5 light in the scene files;
+  the room's character lighting is read live instead, from the renderer's rig and the room script's point lights
+  (mod `src/Lighting/`, plugin `FFX Room Lights`).
 - **No animation clips** in mesh clusters.
 - **No collision or navigation** — that is the VPA, an entirely separate file lineage.
 - **No actor placement.** Characters load as their own clusters and draw through per-actor *clones*

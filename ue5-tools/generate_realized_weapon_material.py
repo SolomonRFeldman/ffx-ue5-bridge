@@ -1,6 +1,6 @@
 # Generates /Game/Materials/M_FFXRealizedWeapon, the material AFFXRealizedWeapon shows FFX's own weapons with: FFX's
 # base texture with its six CHR_TEXTURE_ANIMATION patches stamped on top (PatchnTexture / PatchnRect / PatchnWeight),
-# tinted by MaterialColour, unlit, discarding below AlphaThreshold as FFX does.
+# tinted by MaterialColour's hue, lit by the room's lights, discarding below AlphaThreshold as FFX does.
 # Run headless against the project:
 #   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
 import unreal
@@ -34,7 +34,6 @@ def make_material():
     if lib.does_asset_exist(path):
         lib.delete_asset(path)
     material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
-    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     material.set_editor_property("used_with_skeletal_mesh", True)
     material.set_editor_property("opacity_mask_clip_value", 0.5)
@@ -88,10 +87,33 @@ def make_material():
     mel.connect_material_expressions(patches, "", alpha, "")
     mel.connect_material_expressions(material_colour, "RGBA", tint, "")
 
-    emissive = mel.create_material_expression(material, unreal.MaterialExpressionMultiply, -100, 0)
-    mel.connect_material_expressions(colour, "", emissive, "A")
-    mel.connect_material_expressions(tint, "", emissive, "B")
-    mel.connect_material_property(emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    # Bot: FFX's MaterialColour carries how lit the spot is, which the room's lights already scale by, so the weapon
+    # keeps only its hue: the colour over its brightest channel.
+    red = mask(material, "r", -300, 400)
+    green = mask(material, "g", -300, 470)
+    blue = mask(material, "b", -300, 540)
+    for channel in (red, green, blue):
+        mel.connect_material_expressions(material_colour, "RGBA", channel, "")
+    red_green = mel.create_material_expression(material, unreal.MaterialExpressionMax, -200, 430)
+    mel.connect_material_expressions(red, "", red_green, "A")
+    mel.connect_material_expressions(green, "", red_green, "B")
+    brightest = mel.create_material_expression(material, unreal.MaterialExpressionMax, -150, 480)
+    mel.connect_material_expressions(red_green, "", brightest, "A")
+    mel.connect_material_expressions(blue, "", brightest, "B")
+    above_zero = mel.create_material_expression(material, unreal.MaterialExpressionMax, -125, 530)
+    above_zero.set_editor_property("const_b", 0.0001)
+    mel.connect_material_expressions(brightest, "", above_zero, "A")
+    hue = mel.create_material_expression(material, unreal.MaterialExpressionDivide, -100, 300)
+    mel.connect_material_expressions(tint, "", hue, "A")
+    mel.connect_material_expressions(above_zero, "", hue, "B")
+
+    albedo = mel.create_material_expression(material, unreal.MaterialExpressionMultiply, -100, 0)
+    mel.connect_material_expressions(colour, "", albedo, "A")
+    mel.connect_material_expressions(hue, "", albedo, "B")
+    mel.connect_material_property(albedo, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # Bot: FFX's character shader has no highlights.
+    no_specular = mel.create_material_expression(material, unreal.MaterialExpressionConstant, -100, 650)
+    mel.connect_material_property(no_specular, "", unreal.MaterialProperty.MP_SPECULAR)
 
     # Clips where alpha - AlphaThreshold < 0, FFX's own discard test, against the 0.5 clip value.
     threshold = mel.create_material_expression(material, unreal.MaterialExpressionScalarParameter, -500, 500)

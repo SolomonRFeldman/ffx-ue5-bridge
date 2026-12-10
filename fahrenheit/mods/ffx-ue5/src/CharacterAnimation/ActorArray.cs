@@ -27,4 +27,10 @@ internal static unsafe class ActorArray
     }
 
     public static int SlotOf(nint actor) => (int)((actor - Base) / Stride);
+
+    public static bool Holds(nint address)
+    {
+        nint offset = address - Base;
+        return offset >= 0 && offset < (nint)Count * Stride && offset % Stride == 0;
+    }
 }

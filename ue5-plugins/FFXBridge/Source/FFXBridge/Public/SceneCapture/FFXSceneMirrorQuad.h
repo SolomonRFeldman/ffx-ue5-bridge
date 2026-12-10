@@ -7,7 +7,6 @@
 #include "FFXSceneMirrorQuad.generated.h"
 
 class FFXDisplayInverse;
-class FFXExposureMask;
 class UFFXMirrorTexture;
 class UMaterialInstanceDynamic;
 
@@ -36,8 +35,6 @@ public:
 private:
     bool EnsureMaterial();
 
-    class FFXExposureMask* ResolveExposureMask() const;
-
     void Hide();
 
     UPROPERTY(Transient)
@@ -48,7 +45,7 @@ private:
     bool bWarnedMaterialMissing = false;
 };
 
-// Bot: Owns the mirror layer's plugin machinery - its opaque and transparent quads, the exposure mask and the display
+// Bot: Owns the mirror layer's plugin machinery - its opaque and transparent quads and the display
 // inverse - so that a level cannot forget it.
 UCLASS()
 class FFXBRIDGE_API UFFXSceneMirrorSubsystem : public UWorldSubsystem
@@ -64,13 +61,11 @@ public:
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
     virtual void Deinitialize() override;
 
-    TSharedPtr<FFXExposureMask, ESPMode::ThreadSafe> GetExposureMask() const { return ExposureMask; }
     TSharedPtr<FFXDisplayInverse, ESPMode::ThreadSafe> GetDisplayInverse() const { return DisplayInverse; }
 
 private:
     UPROPERTY(Transient)
     TObjectPtr<AActor> QuadActor;
 
-    TSharedPtr<FFXExposureMask, ESPMode::ThreadSafe> ExposureMask;
     TSharedPtr<FFXDisplayInverse, ESPMode::ThreadSafe> DisplayInverse;
 };
