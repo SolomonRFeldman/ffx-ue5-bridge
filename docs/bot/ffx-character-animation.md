@@ -560,8 +560,8 @@ fail.
 - Arms = clavicle, upper, fore, hand chains; the hand continues the arm's direction (props branch at an
   angle). Robed NPC arms end at the forearm.
 - NPC hands end in one tip chain (`ffx_mitten_*`, the whole hand's curl). Party fingers: of three roots
-  the thumb is the most forward (-z); of five, the root farthest from its nearest neighbour. A finger's
-  segments are every joint down its line.
+  the thumb is the most forward (-z); of five, the root farthest from its nearest neighbour. A finger is
+  labelled at its first joint (`_01`) and its last (`_02`), a third between them `_mid`.
 - Legs = two-bone chains a foot chain or tip hangs from (skirts and coat panels are leaf chains).
 - Left is +x for a body facing -z; every real foot points -z, and the toe is checked.
 
@@ -579,6 +579,8 @@ chain one-to-one with the MetaHuman's).
   forward.
 - **Mitten fingers** start at the knuckle line: `ffx_index_01`/`ffx_middle_01` follow the mitten at the
   hand's end, `_02` its effector, resting straight with only the mitten's twist.
+- **Ring and pinky** on a hand without them (party hands, NPC mittens) copy the middle finger's bones, so every
+  hand fits the rig's five finger chains.
 - **Pose taste is not the profile's job** (settled): joint lines are not the visible pose, and
   straightening NPC elbows and wrists by them bent the MetaHuman's wrists. Hand flare and mitten curl belong
   in a per-family retargeter (`IK_FFX_NPC_Retargeter`).

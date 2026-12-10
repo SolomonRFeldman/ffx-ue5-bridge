@@ -32,6 +32,9 @@ public:
     // Bot: A pad follows no joint and holds its parent's pose.
     int32 AddPad(FName Name, int32 Parent);
 
+    // Bot: A copy rests and moves as Bone does, under a parent of its own.
+    int32 AddCopy(FName Name, int32 Parent, int32 Bone);
+
     int32 Find(FName Name) const;
 
     // Bot: Joint's bind (or normalized rest) pose in the Unreal basis.

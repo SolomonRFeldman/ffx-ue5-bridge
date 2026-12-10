@@ -79,7 +79,10 @@ bool FFFXHumanoidLabelWriter::Fingers(TArray<int32> Roots, const TCHAR* Side)
         const TArray<int32> Joints = Shape.JointsDownFrom(Roots[Finger]);
         if (Shape.ChildrenOf(Joints.Last()).Num() > 1) return Fail(FString::Printf(TEXT("%s%s branches"), Names[Finger], Side));
         if (Joints.Num() > MaxFingerJoints) return Fail(FString::Printf(TEXT("%s%s: %d segments"), Names[Finger], Side, Joints.Num()));
-        AddNumbered(Names[Finger], Joints, Side);
+        const auto Label = [&](const TCHAR* Segment, int32 Joint) { Add(FString::Printf(TEXT("%s_%s%s"), Names[Finger], Segment, Side), Joint); };
+        Label(TEXT("01"), Joints[0]);
+        if (Joints.Num() > 2) Label(TEXT("mid"), Joints[1]);
+        if (Joints.Num() > 1) Label(TEXT("02"), Joints.Last());
     }
     return true;
 }

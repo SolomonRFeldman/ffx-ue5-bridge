@@ -87,6 +87,13 @@ int32 FFFXLabelledSkeletonBuilder::AddPad(FName Name, int32 Parent)
     return Out.Bones.Num() - 1;
 }
 
+int32 FFFXLabelledSkeletonBuilder::AddCopy(FName Name, int32 Parent, int32 Bone)
+{
+    const FTransform Pose = ComponentPoses[Bone];
+    Add(Name, Parent, Out.Bones[Bone].Joint, Pose);
+    return Out.Bones.Num() - 1;
+}
+
 int32 FFFXLabelledSkeletonBuilder::Find(FName Name) const
 {
     return Out.FindBone(Name);

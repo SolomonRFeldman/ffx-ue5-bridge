@@ -2,7 +2,6 @@
 
 namespace
 {
-    // Bot: Ring and pinky ride the middle finger bones, which party and NPC hands share.
     FFFXRigChains BuildHumanoidChains()
     {
         FFFXRigChains Rig;
@@ -24,11 +23,11 @@ namespace
             Chain(TEXT("Clavicle"), TEXT("ffx_clavicle"),  TEXT("ffx_clavicle"));
             Chain(TEXT("Arm"),      TEXT("ffx_upperarm"),  TEXT("ffx_hand"));
             Chain(TEXT("Leg"),      TEXT("ffx_thigh"),     TEXT("ffx_ball"));
-            Chain(TEXT("Thumb"),    TEXT("ffx_thumb_01"),  TEXT("ffx_thumb_01"));
+            Chain(TEXT("Thumb"),    TEXT("ffx_thumb_01"),  TEXT("ffx_thumb_02"));
             Chain(TEXT("Index"),    TEXT("ffx_index_01"),  TEXT("ffx_index_02"));
             Chain(TEXT("Middle"),   TEXT("ffx_middle_01"), TEXT("ffx_middle_02"));
-            Chain(TEXT("Ring"),     TEXT("ffx_middle_01"), TEXT("ffx_middle_02"));
-            Chain(TEXT("Pinky"),    TEXT("ffx_middle_01"), TEXT("ffx_middle_02"));
+            Chain(TEXT("Ring"),     TEXT("ffx_ring_01"),   TEXT("ffx_ring_02"));
+            Chain(TEXT("Pinky"),    TEXT("ffx_pinky_01"),  TEXT("ffx_pinky_02"));
         }
         return Rig;
     }

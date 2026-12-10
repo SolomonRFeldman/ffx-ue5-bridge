@@ -51,7 +51,13 @@ namespace
     };
 
     // Bot: The finger and toe bones IK_FFX_Humanoid's chains name, padded on a doll's mitten hands and feet.
-    const TCHAR* const HandPadChains[][2] = { { TEXT("ffx_thumb_01"), nullptr }, { TEXT("ffx_index_01"), TEXT("ffx_index_02") }, { TEXT("ffx_middle_01"), TEXT("ffx_middle_02") } };
+    const TCHAR* const HandPadChains[][2] = {
+        { TEXT("ffx_thumb_01"),  TEXT("ffx_thumb_02") },
+        { TEXT("ffx_index_01"),  TEXT("ffx_index_02") },
+        { TEXT("ffx_middle_01"), TEXT("ffx_middle_02") },
+        { TEXT("ffx_ring_01"),   TEXT("ffx_ring_02") },
+        { TEXT("ffx_pinky_01"),  TEXT("ffx_pinky_02") },
+    };
 
     TArray<FName> DollPadsAbove(FName Bone)
     {
@@ -111,7 +117,7 @@ namespace
             for (const auto& Chain : HandPadChains)
             {
                 int32 Parent = Skeleton.Find(Named(TEXT("ffx_hand")));
-                for (const TCHAR* Bone : Chain) if (Bone) Parent = Skeleton.AddPad(Named(Bone), Parent);
+                for (const TCHAR* Bone : Chain) Parent = Skeleton.AddPad(Named(Bone), Parent);
             }
             Skeleton.AddPad(Named(TEXT("ffx_ball")), Skeleton.Find(Named(TEXT("ffx_foot"))));
         }

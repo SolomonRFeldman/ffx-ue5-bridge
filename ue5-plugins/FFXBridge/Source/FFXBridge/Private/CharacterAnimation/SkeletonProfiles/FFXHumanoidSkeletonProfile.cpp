@@ -18,15 +18,16 @@ namespace
     // ffx_pelvis sits at the leg split and turns with the hips.
     const FFFXLabelledSkeletonBuilder::FFusedBone FusedBoneTable[] = { { TEXT("ffx_pelvis"), TEXT("ffx_leg_split"), TEXT("ffx_hips") } };
 
-    // Bot: The finger segments IK_FFX_Humanoid's chains name; a hand that lacks one gets it padded, or
-    // driven by its mitten.
+    // Bot: The fingers IK_FFX_Humanoid's chains name, two segments each; a hand that lacks one gets it
+    // padded, driven by its mitten, or copied off its middle finger, which then stands for the outer ones.
     struct FRigFinger
     {
         const TCHAR* Name;
-        int32 Segments;
         bool bMittenDriven;
     };
-    const FRigFinger RigFingers[] = { { TEXT("ffx_thumb"), 1, false }, { TEXT("ffx_index"), 2, true }, { TEXT("ffx_middle"), 2, true } };
+    const FRigFinger RigFingers[] = { { TEXT("ffx_thumb"), false }, { TEXT("ffx_index"), true }, { TEXT("ffx_middle"), true } };
+    const TCHAR* const OuterFingers[] = { TEXT("ffx_ring"), TEXT("ffx_pinky") };
+    constexpr int32 FingerSegments = 2;
 
     // Bot: Identity bones inserted above a canonical bone so its chain maps one-to-one onto the
     // MetaHuman's; and the neck bones a rig lacks, above the head.
@@ -51,7 +52,7 @@ namespace
     }
 
     // Bot: The rig bones a humanoid lacks: a robed arm's hand, finger segments and toes, padded where the
-    // rig expects them; an NPC's index and middle are driven by its mitten and its thumb holds still.
+    // rig expects them; an NPC's fingers are driven by its mitten and its thumb holds still.
     void PadMissingRigBones(FFFXLabelledSkeletonBuilder& Skeleton, const TArray<FFFXSkeletonJoint>& FfxJoints, const TMap<FName, int32>& JointByLabel, const TArray<FMatrix>& World)
     {
         for (const TCHAR* Side : { TEXT("_l"), TEXT("_r") })
@@ -67,7 +68,7 @@ namespace
             for (const FRigFinger& Finger : RigFingers)
             {
                 int32 Parent = Hand;
-                for (int32 Segment = 1; Segment <= Finger.Segments; ++Segment)
+                for (int32 Segment = 1; Segment <= FingerSegments; ++Segment)
                 {
                     const FName Name(FString::Printf(TEXT("%s_%02d%s"), Finger.Name, Segment, Side));
                     int32 Bone = Skeleton.Find(Name);
@@ -78,6 +79,21 @@ namespace
                         Bone = Skeleton.Find(Name);
                     }
                     if (Bone == INDEX_NONE) Bone = Skeleton.AddPad(Name, Parent);
+                    Parent = Bone;
+                }
+            }
+
+            for (const TCHAR* Finger : OuterFingers)
+            {
+                const auto Segmented = [Side](const TCHAR* Bone, int32 Segment) { return FName(FString::Printf(TEXT("%s_%02d%s"), Bone, Segment, Side)); };
+                const bool bCopied = Skeleton.Find(Segmented(Finger, 1)) == INDEX_NONE;
+
+                int32 Parent = Hand;
+                for (int32 Segment = 1; Segment <= FingerSegments; ++Segment)
+                {
+                    const FName Name = Segmented(Finger, Segment);
+                    int32 Bone = Skeleton.Find(Name);
+                    if (Bone == INDEX_NONE) Bone = bCopied ? Skeleton.AddCopy(Name, Parent, Skeleton.Find(Segmented(TEXT("ffx_middle"), Segment))) : Skeleton.AddPad(Name, Parent);
                     Parent = Bone;
                 }
             }
