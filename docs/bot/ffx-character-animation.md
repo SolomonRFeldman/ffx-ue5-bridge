@@ -606,11 +606,12 @@ and goal bones against it. Retargeting never reads a source rig's copy.
 The **Dump FFX** toolbar button asks the running game over `FFX_UE5_DevDump` (layout 1, `FFXSourceDumpClient` ↔
 `DevDumpChannel`):
 
-- Every model-owned bank of every model, read from disk into `motion/` with `motion_names.tsv`.
+- Every motion bank on disk into `motion/` with `motion_names.tsv`: each model's own banks, every room's event groups
+  (`m<owner>_room<r>_emg<n>`) and the resident `regmot` (`m<owner>_regmot`).
 - Every model's cluster loaded with the vertex capture armed (`ModelSkeletonDump`, one model per update) into
   `skeletons/chr_<kind>_<model>.fxsk` (FXSK v5: model id, CHRDATA from disk with its point table, meshes with each segment's
   `m_modeIndex`; skinned meshes first).
 - `loadPCluster` returns null for a cluster FFX already holds, so its geometry is read back from the GPU
   (`GpuBufferReadback`): the game thread AddRefs the buffers, and the copies run inside FFX's next
   `DrawIndexed`, where FFX already owns the immediate context.
-- Each half writes `<folder>.partial/`, then replaces the folder. Room event groups and `regmot` aren't dumped.
+- Each half writes `<folder>.partial/`, then replaces the folder.

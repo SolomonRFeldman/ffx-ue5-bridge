@@ -8,9 +8,9 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Dumps every model-owned motion bank in the game straight from disk, a time budget per game
-// update, into a staging folder that replaces extract/motion when done; so the folder only ever
-// holds a complete dump. Layout per clip: {bank key}/c{index}.fxmc, plus motion_names.tsv.
+// Bot: Dumps every motion bank in the game straight from disk, whatever scene FFX is in: models' own, rooms' event
+// groups and regmot. A time budget per game update, into a staging folder that replaces extract/motion when done; so the
+// folder only ever holds a complete dump. Layout per clip: {bank key}/c{index}.fxmc, plus motion_names.tsv.
 internal sealed class MotionBankDump
 {
     private const string StagingSuffix   = ".partial";
@@ -20,7 +20,7 @@ internal sealed class MotionBankDump
     private readonly string   _motionDirectory;
     private readonly string   _stagingDirectory;
 
-    private readonly Queue<(ushort ModelId, int Group)> _pending = new();
+    private readonly Queue<MotionBankFile> _pending = new();
 
     public MotionBankDump(FhLogger logger, string motionDirectory)
     {
@@ -41,13 +41,7 @@ internal sealed class MotionBankDump
     public bool Start()
     {
         _pending.Clear();
-        for (int kind = 0; kind < ModelFileTable.KindCount; kind++)
-        {
-            foreach (ushort modelId in ModelFileTable.ModelIds(kind))
-            {
-                for (int group = 0; group < ModelFileTable.GroupCount; group++) _pending.Enqueue((modelId, group));
-            }
-        }
+        foreach (MotionBankFile file in MotionBankFiles.All()) _pending.Enqueue(file);
 
         if (_pending.Count == 0) return false;
 
@@ -58,7 +52,7 @@ internal sealed class MotionBankDump
         Total     = _pending.Count;
         Banks     = Clips = Missing = Errors = 0;
         IsRunning = true;
-        _logger.Info($"[motion-dump] started: {Total} bank files across {ModelFileTable.KindCount} model kinds");
+        _logger.Info($"[motion-dump] started: {Total} bank files");
         return true;
     }
 
@@ -68,8 +62,7 @@ internal sealed class MotionBankDump
         Stopwatch clock = Stopwatch.StartNew();
         while (_pending.Count > 0 && clock.Elapsed.TotalMilliseconds < budgetMilliseconds)
         {
-            (ushort modelId, int group) = _pending.Dequeue();
-            DumpFile(modelId, group);
+            DumpFile(_pending.Dequeue());
         }
 
         if (_pending.Count > 0) return false;
@@ -89,24 +82,22 @@ internal sealed class MotionBankDump
         if (Directory.Exists(_stagingDirectory)) Directory.Delete(_stagingDirectory, recursive: true);
     }
 
-    private void DumpFile(ushort modelId, int group)
+    private void DumpFile(MotionBankFile bankFile)
     {
-        (int module, int index) = ModelFileTable.MotionFileOf(modelId, group);
-
-        using MotionFile? file = MotionFile.Read(module, index);
+        using MotionFile? file = MotionFile.Read(bankFile.Module, bankFile.Index);
         if (file == null)
         {
             Missing++;
             return;
         }
 
-        foreach (MotionBank bank in file.Banks) DumpBank(bank, group);
+        foreach (MotionBank bank in file.Banks) DumpBank(bank, bankFile.Identity);
     }
 
     // Bot: Clips are named after the first motion that plays them, as the clip start names them live.
-    private void DumpBank(MotionBank bank, int group)
+    private void DumpBank(MotionBank bank, MotionBankIdentity identity)
     {
-        string key = new MotionBankIdentity(MotionBankKind.ModelOwned, (short)group, bank.ModelId, 0).KeyFor(bank.ModelId);
+        string key = identity.KeyFor(bank.ModelId);
 
         foreach (string error in bank.Errors)
         {

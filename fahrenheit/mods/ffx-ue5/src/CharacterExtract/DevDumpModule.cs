@@ -7,7 +7,7 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Bot: Serves the UE5 editor's "dump the whole game" request: every model's motion banks (a time budget per
+// Bot: Serves the UE5 editor's "dump the whole game" request: every motion bank on disk (a time budget per
 // update), then every model's skeleton and geometry (one cluster load per update), then the battle effect, field
 // effect and spell catalogs. Idle cost is one MMF poll per update.
 [FhLoad(FhGameId.FFX)]

@@ -36,11 +36,12 @@ internal static unsafe class CdFiles
     private static FhCallHandle<d_FileSize> FileSize => new(new FhCallLocation("FFX.exe", FileSizeRva));
     private static FhCallHandle<d_FileRead> FileRead => new(new FhCallLocation("FFX.exe", FileReadRva));
 
-    public static string Path(int module, int index)
-    {
-        short* bases = (short*)*FhUtil.ptr_at<nint>(ModuleBasesRva);
-        return Marshal.PtrToStringAnsi((nint)FileName.fnptr!(bases[module] + index))!;
-    }
+    public static string Path(int module, int index) => Marshal.PtrToStringAnsi((nint)FileName.fnptr!(ModuleBases[module] + index))!;
+
+    // Bot: Modules number their files consecutively, each starting where the one before ends.
+    public static int FileCount(int module) => ModuleBases[module + 1] - ModuleBases[module];
+
+    private static short* ModuleBases => (short*)*FhUtil.ptr_at<nint>(ModuleBasesRva);
 
     // Bot: Null for FFX's empty-slot file or no file at all, as CDfileSize_PC treats both. The caller
     // frees the data with NativeMemory.AlignedFree.
