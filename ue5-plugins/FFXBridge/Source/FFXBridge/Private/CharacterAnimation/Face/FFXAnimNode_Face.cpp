@@ -8,6 +8,7 @@
 #include "CharacterAnimation/Face/FFXFacePreviewClip.h"
 #include "CharacterAnimation/Face/FFXFaceSolver.h"
 #include "CharacterAnimation/Face/FFXMetaHumanFace.h"
+#include "CharacterAnimation/Face/FFXRandomBlink.h"
 #include "CharacterAnimation/Motion/FFXActorClipPlayer.h"
 #include "CharacterAnimation/Motion/FFXMotionClipLibrary.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -17,8 +18,8 @@
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXAnimNode_Face)
 
 // Bot: The solver measured from the mesh's rig. PreUpdate, on the game thread, only notes where the bound FFX actor's clip
-// is this frame and whether it is talking; Update samples the clip there (or the preview clip, unbound), solves Curves and
-// flaps the jaw over them; Evaluate reads them.
+// is this frame and whether it is talking; Update samples the clip there (or the preview clip, unbound) and solves Curves,
+// or blinks for a model with no face, then flaps the jaw over them; Evaluate reads them.
 struct FFFXAnimNode_Face::FRuntime
 {
     FFFXFaceCurves Reader;
@@ -29,6 +30,7 @@ struct FFFXAnimNode_Face::FRuntime
     bool bBound = false;
     TSharedPtr<const FFFXMotionClipLibrary> BoundMotion;
     FFFXActorClipPose BoundPose;
+    FFFXRandomBlink Blink;
     FFFXBabbleFlap Flap;
     bool bTalking = false;
 #if WITH_EDITOR
@@ -88,6 +90,10 @@ void FFFXAnimNode_Face::Update_AnyThread(const FAnimationUpdateContext& Context)
             Runtime->BoundPose.SampleJointPose(Runtime->JointPose);
             Model = &Runtime->BoundMotion->GetModel();
         }
+        else if (const float Shut = Runtime->Blink.Advance(Context.GetDeltaTime()); Shut > UE_KINDA_SMALL_NUMBER)
+        {
+            FFFXFaceCurves::ShutEyes(Shut, Runtime->Curves);
+        }
     }
 #if WITH_EDITOR
     else
@@ -132,6 +138,6 @@ void FFFXAnimNode_Face::Evaluate_AnyThread(FPoseContext& Output)
 
 void FFFXAnimNode_Face::GatherDebugData(FNodeDebugData& DebugData)
 {
-    const TCHAR* Playing = !Runtime || Runtime->Curves.IsEmpty() ? TEXT("ref pose") : Runtime->bBound ? TEXT("playing FFX's face") : TEXT("previewing a clip");
+    const TCHAR* Playing = !Runtime || Runtime->Curves.IsEmpty() ? TEXT("ref pose") : Runtime->bBound ? TEXT("following the FFX actor") : TEXT("previewing a clip");
     DebugData.AddDebugItem(FString::Printf(TEXT("%s (%s)"), *DebugData.GetNodeName(this), Playing));
 }

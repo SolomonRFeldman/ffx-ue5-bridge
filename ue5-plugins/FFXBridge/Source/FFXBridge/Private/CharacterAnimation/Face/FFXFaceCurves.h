@@ -19,6 +19,9 @@ public:
     // Bot: Opens the jaw in Curves to Open, 0 to 1, where they leave it less open.
     static void OpenJaw(float Open, TArray<TPair<FName, float>>& InOutCurves);
 
+    // Bot: Adds both eyes shut by Shut, 0 to 1, to Curves that don't move them yet.
+    static void ShutEyes(float Shut, TArray<TPair<FName, float>>& InOutCurves);
+
     // Bot: Model's face posed as JointPose, a component-space transform per FFX joint. Empty for a model with no face rig
     // or no measured face.
     void Convert(const FFFXModelSkeleton& Model, TConstArrayView<FTransform> JointPose, const FFFXFaceSolver& Solver,

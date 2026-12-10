@@ -127,6 +127,14 @@ void FFFXFaceCurves::OpenJaw(float Open, TArray<TPair<FName, float>>& InOutCurve
     Curve->Value = FMath::Max(Curve->Value, Open);
 }
 
+void FFFXFaceCurves::ShutEyes(float Shut, TArray<TPair<FName, float>>& InOutCurves)
+{
+    static const FName BlinkL = FFFXMetaHumanFace::ExpressionCurve(TEXT("eyeBlinkL"));
+    static const FName BlinkR = FFFXMetaHumanFace::ExpressionCurve(TEXT("eyeBlinkR"));
+    InOutCurves.Emplace(BlinkL, Shut);
+    InOutCurves.Emplace(BlinkR, Shut);
+}
+
 const FFFXFaceRig& FFFXFaceCurves::RigOf(const FFFXModelSkeleton& Model)
 {
     if (const FFFXFaceRig* Known = RigByModel.Find(Model.ModelId)) return *Known;

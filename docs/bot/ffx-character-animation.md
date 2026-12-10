@@ -391,7 +391,14 @@ Built on that API:
   `ue5-tools/face-calibration`), and `FFFXFaceSolver` finds the curves that move the MetaHuman's face the same way,
   measured once from its RigLogic. Models with no calibration hold still. While the
   actor talks, `FFFXBabbleFlap` opens and shuts `jawOpen` at random, on every model; a close-up's clip keeps whatever
-  jaw it opens further. The lower-detail models have no other face motion. `PreviewClip` plays a dumped clip unbound.
+  jaw it opens further. A model with no face joints, which FFX blinks by swapping eye pictures, blinks by
+  `FFFXRandomBlink` instead; nothing else moves its face. `PreviewClip` plays a dumped clip unbound.
+
+  **FFX's blink** (227 models, none with face joints): CHRDATA's texture section (`+0x20`) holds picture layers, and each
+  actor with one (`actor+0x6FC`) has a slot (`actor+0x700`) in the 0x30-stride table at `0x2310000`: its data, its state
+  (layers from +0, 0x34 apart) and the picture set chosen. `FUN_0077F360` runs each layer every update. An eye layer plays
+  set 2 whatever set is chosen: a random 60 to 149 ticks open (picture 0), then 3 shut (picture 1). Sets 3 and 4 hold the
+  eyes shut or open and 0x11 to 0x14 are expressions, chosen by a script (`Ch_078`, `Btl_0E2`) or a clip's event.
 - `UFFXActorPlacementComponent`, on an actor the hub spawns: each FFX update, moves the root to the FFX actor in the
   shown frame, hidden while FFX doesn't draw it. An actor FFX attaches to another's model point (the mod's
   `ActorAttachments` hooks FFX's attach, placement channel layout v5) is attached by its `FFX_AttachPoint` socket, else

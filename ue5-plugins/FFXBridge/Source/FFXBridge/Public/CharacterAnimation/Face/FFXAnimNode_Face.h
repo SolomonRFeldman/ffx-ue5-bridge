@@ -7,7 +7,8 @@
 struct FFFXModelSkeleton;
 
 // Outputs a MetaHuman face's reference pose carrying the expression curves of the face FFX poses on the FFX actor this
-// mesh's actor stands in for. The face's post-process Anim Blueprint feeds them to RigLogic.
+// mesh's actor stands in for, or of random blinks for a model with no face. Either way the jaw flaps while the FFX actor
+// talks. The face's post-process Anim Blueprint feeds the curves to RigLogic.
 USTRUCT(BlueprintInternalUseOnly)
 struct FFXBRIDGE_API FFFXAnimNode_Face : public FAnimNode_Base
 {
