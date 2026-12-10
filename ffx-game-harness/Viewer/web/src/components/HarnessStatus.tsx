@@ -17,7 +17,7 @@ export function HarnessStatus({ harness, agent }: { harness: HarnessState; agent
                </>}
       {harness.processes.filter(p => p.name !== "fhstage0").map(p => <ProcessField key={p.pid} process={p} lease={lease} />)}
       {harness.user_holds_harness && (
-        <div className="basis-full text-warning">
+        <div className="basis-full text-warning wrap-anywhere">
           <span className="mr-2 font-semibold">{handover ? "asks you" : "yours"}</span>
           {handover ? handover.question : harness.user_reason}
         </div>
@@ -29,9 +29,9 @@ export function HarnessStatus({ harness, agent }: { harness: HarnessState; agent
 function LeaseFields({ lease, agent }: { lease: Lease; agent: AgentView | null }) {
   return (
     <>
-      {agent?.holder === lease.client ? <AgentFields agent={agent} /> : <Field label="agent">{lease.client}</Field>}
+      {agent?.holder === lease.client ? <AgentFields agent={agent} /> : <Field prose label="agent">{lease.client}</Field>}
       {lease.idle_seconds == null ? <span>busy</span> : <Field label="idle">{Math.floor(lease.idle_seconds / 60)}m</Field>}
-      <Field label="for">{lease.reason}</Field>
+      <Field detail prose label="for">{lease.reason}</Field>
     </>
   );
 }
@@ -39,13 +39,13 @@ function LeaseFields({ lease, agent }: { lease: Lease; agent: AgentView | null }
 // Bot: The agent by the worktree it tests, its pid and its Claude Code session.
 function AgentFields({ agent }: { agent: AgentView }) {
   const client = parseClient(agent.holder);
-  if (!client) return <Field label="agent">{agent.holder}</Field>;
+  if (!client) return <Field prose label="agent">{agent.holder}</Field>;
   return (
     <>
       <Field label="worktree">{agent.checkout ? place(agent.checkout) : "?"}</Field>
-      <Field label="pid">{client.pid}</Field>
+      <Field detail label="pid">{client.pid}</Field>
       {agent.session && (
-        <Field label="claude session" hover={`${agent.session.id} in ${place(client.sessionFolder)}`}>
+        <Field detail prose label="claude session" hover={`${agent.session.id} in ${place(client.sessionFolder)}`}>
           {agent.session.name ?? agent.session.id.slice(0, 8)}
         </Field>
       )}

@@ -1,7 +1,9 @@
 import { memo, useEffect, useMemo, useState } from "react";
+import { useElementSize } from "../useElementSize";
 import type { Exit, Player, Point, Room, Walkmesh } from "../state";
 
 const TRAIL_LENGTH = 2000;
+const MIN_MARKER_UNIT_PX = 5;
 const colors = {
   reach: "#2f5d4a", reachEdge: "#3f7a61", cut: "#2a3340", blocked: "#3a2326",
   player: "#ffd34d", stick: "#7fb4ff", trail: "#ffd34d66", exit: "#ff7a59", exitOff: "#6b7380",
@@ -15,10 +17,8 @@ function frame(mesh: Walkmesh) {
   const xs = mesh.vertices.map(v => v[0]), zs = mesh.vertices.map(v => v[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
   const span = Math.max(maxX - minX, maxZ - minZ), pad = span * 0.04;
-  return {
-    viewBox: `${minX - pad} ${-maxZ - pad} ${maxX - minX + 2 * pad} ${maxZ - minZ + 2 * pad}`,
-    unit: span / 100,
-  };
+  const width = maxX - minX + 2 * pad, height = maxZ - minZ + 2 * pad;
+  return { viewBox: `${minX - pad} ${-maxZ - pad} ${width} ${height}`, width, height, unit: span / 100 };
 }
 
 function reachableFrom(mesh: Walkmesh, start: number) {
@@ -46,19 +46,22 @@ export function RoomMap({ room, mesh, meshKey, player, ffxRunning }: {
 
 // Bot: Keyed by the walkmesh generation, so a new room starts a new trail.
 function MeshView({ mesh, exits, player }: { mesh: Walkmesh; exits: Exit[]; player: Player | null }) {
-  const { viewBox, unit } = useMemo(() => frame(mesh), [mesh]);
+  const { viewBox, width, height, unit } = useMemo(() => frame(mesh), [mesh]);
+  const [paneRef, pane] = useElementSize<HTMLDivElement>();
+  const pixelsPerUnit = Math.min(pane.width / width, pane.height / height) * unit;
+  const markerUnit = pixelsPerUnit > 0 ? unit * Math.max(1, MIN_MARKER_UNIT_PX / pixelsPerUnit) : unit;
   const triangle = player?.triangle ?? -1;
   const reached = useMemo(() => reachableFrom(mesh, triangle), [mesh, triangle]);
   const trail = useTrail(player, unit);
 
   return (
-    <div className="relative h-full">
+    <div ref={paneRef} className="relative h-full">
       <svg viewBox={viewBox} className="block h-full w-full">
         <Triangles mesh={mesh} reached={reached} />
         <polyline points={trail.map(p => p.join(",")).join(" ")} fill="none" stroke={colors.trail}
                   strokeWidth={2} vectorEffect="non-scaling-stroke" />
-        {exits.map(exit => <ExitMarker key={exit.index} exit={exit} unit={unit} />)}
-        {player && <PlayerMarker player={player} unit={unit} />}
+        {exits.map(exit => <ExitMarker key={exit.index} exit={exit} unit={markerUnit} />)}
+        {player && <PlayerMarker player={player} unit={markerUnit} />}
       </svg>
       <ExitLegend exits={exits} />
     </div>
@@ -124,7 +127,7 @@ function PlayerMarker({ player, unit }: { player: Player; unit: number }) {
 
 function ExitLegend({ exits }: { exits: Exit[] }) {
   return (
-    <div className="absolute bottom-3 left-3 rounded-md border border-base-300 bg-base-200/90 px-2.5 py-1.5 font-mono text-xs">
+    <div className="absolute bottom-3 left-3 max-h-[40%] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-md border border-base-300 bg-base-200/90 px-2.5 py-1.5 font-mono text-xs">
       {exits.length === 0 ? <span className="text-base-content/50">no exits published</span>
         : exits.map(exit => (
             <div key={exit.index} style={{ color: exit.armed ? colors.exit : colors.exitOff }}>

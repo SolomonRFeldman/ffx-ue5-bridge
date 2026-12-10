@@ -8,8 +8,10 @@ import { TurnOrder } from "./TurnOrder";
 
 const NARROW = 640;
 const COMPACT = 520;
+const SHORT = 360;
 const TURN_COLUMN = 128;
 const MENU_INSET = 190;
+const MENU_HEIGHT = 152;
 const FACING_LENGTH = MARKER_RADIUS + 7;
 
 // Bot: The battle from above: everyone where FFX has them, their stats, the turn order and who is being targeted.
@@ -23,7 +25,7 @@ export function BattleMap({ battle, menu }: { battle: Battle; menu: Menu | null 
     <div ref={outerRef} className={`flex h-full ${narrow ? "flex-col" : ""}`}>
       {narrow && <TurnOrder battle={battle} strip />}
       <div ref={paneRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        <Arena battle={battle} homes={homes} pane={pane} compact={outer.width - TURN_COLUMN < COMPACT} menu={menu} narrow={narrow} />
+        <Arena battle={battle} homes={homes} pane={pane} compact={outer.width - TURN_COLUMN < COMPACT || outer.height < SHORT} menu={menu} narrow={narrow} />
         {menu && <MenuPanel menu={menu} inBattle />}
       </div>
       {!narrow && <TurnOrder battle={battle} strip={false} />}
@@ -34,7 +36,7 @@ export function BattleMap({ battle, menu }: { battle: Battle; menu: Menu | null 
 function Arena({ battle, homes, pane, compact, menu, narrow }: {
   battle: Battle; homes: Homes; pane: Size; compact: boolean; menu: Menu | null; narrow: boolean;
 }) {
-  const frame = frameArena(battle.fighters, homes, pane, narrow ? 0 : MENU_INSET, compact);
+  const frame = frameArena(battle.fighters, homes, pane, narrow ? { left: 0, bottom: MENU_HEIGHT } : { left: MENU_INSET, bottom: 0 }, compact);
   if (!frame) return null;
 
   const spots = Object.fromEntries(battle.fighters.filter(f => homes[f.chr]).map(f => [f.chr, frame.toPane(homes[f.chr])]));

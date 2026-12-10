@@ -23,7 +23,7 @@ function Frames({ frames }: { frames: FrameRate }) {
     <span title="frames per second, and the shortest and longest frame time over the last second">
       <Fixed width="3ch">{frames.fps}</Fixed> fps
       {shortest != null && longest != null && (
-        <span className="ml-2 text-base-content/70">
+        <span className="ml-2 hidden text-base-content/70 group-data-expanded/status:inline lg:inline">
           <Fixed width="4ch">{shortest.toFixed(1)}</Fixed>–<Fixed width="4ch">{longest.toFixed(1)}</Fixed> ms
         </span>
       )}

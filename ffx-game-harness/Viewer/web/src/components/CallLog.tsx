@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { captureUrl } from "../captures";
 import type { Call, CapturedImage, FrameStrip, RecordedVideo } from "../state";
 
@@ -21,7 +21,7 @@ export function CallLog({ shown, calls, daemonPid }: { shown: string | null; cal
   if (!calls) return null;
   const notice = !shown ? "no agent has held the harness" : calls.length ? null : "no harness calls kept for this agent";
   return (
-    <div ref={log} className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5"
+    <div ref={log} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2 lg:px-3.5 lg:py-2.5"
          onScroll={e => {
            const el = e.currentTarget;
            atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STUCK_TO_BOTTOM_PX;
@@ -42,9 +42,9 @@ function CallCard({ call, running }: { call: Call; running: boolean }) {
   const tone = !call.done ? (running ? "text-info" : "text-warning") : call.ok ? "" : "text-error";
   return (
     <div className="mb-2.5 rounded-md border border-base-300 bg-base-200">
-      <h3 className={`flex gap-2.5 border-b border-base-300 px-2.5 py-1.5 font-mono text-[13px] font-semibold ${tone}`}>
-        <span>{call.method}</span>
-        <span className="flex-1 truncate font-normal text-base-content/50">{JSON.stringify(call.params ?? {})}</span>
+      <h3 className={`flex flex-wrap gap-x-2.5 border-b border-base-300 px-2.5 py-1.5 font-mono text-[13px] font-semibold ${tone}`}>
+        <span className="min-w-0 flex-1 truncate lg:flex-none">{call.method}</span>
+        <span className="order-last line-clamp-2 basis-full font-normal break-all text-base-content/50 max-lg:empty:hidden lg:order-none lg:block lg:min-w-0 lg:flex-1 lg:basis-0 lg:truncate">{paramsText(call.params)}</span>
         {call.ms != null && <span className="font-normal text-base-content/50">{seconds(call.ms)}</span>}
         <span className="font-normal text-base-content/50">{new Date(call.time).toLocaleTimeString()}</span>
       </h3>
@@ -88,7 +88,7 @@ function Recordings({ result }: { result: unknown }) {
     if (!url) return null;
     return (
       <div key={video.path} className="px-2.5 py-2">
-        <video src={url} title={video.source} width={video.width} height={video.height} controls loop preload="metadata"
+        <video src={url} title={video.source} width={video.width} height={video.height} controls loop playsInline preload="metadata"
                className="block h-auto max-w-full bg-black" />
         <p className="mt-1 font-mono text-xs text-base-content/50">
           {video.source} · {video.seconds.toFixed(1)}s · {(video.bytes / 1e6).toFixed(1)} MB
@@ -105,8 +105,30 @@ function Strip({ strip }: { strip: FrameStrip }) {
   return url ? <img src={url} width={strip.width} height={strip.height} className="mt-1.5 block h-auto max-w-full" /> : null;
 }
 
+const FOLDED_LINES = 10;
+
+// Bot: A long reply folds on a narrow screen until tapped open.
 function Text({ children }: { children: string }) {
-  return <pre className="overflow-x-auto px-2.5 py-2 font-mono text-xs leading-tight">{children}</pre>;
+  const [open, setOpen] = useState(false);
+  const foldable = children.split("\n", FOLDED_LINES + 1).length > FOLDED_LINES;
+  return (
+    <>
+      <pre className={`overflow-x-auto overflow-y-hidden px-2.5 py-2 font-mono text-xs leading-tight ${foldable && !open ? "max-lg:max-h-40" : ""}`}>
+        {children}
+      </pre>
+      {foldable && (
+        <button onClick={() => setOpen(!open)} aria-expanded={open}
+                className="h-10 w-full border-t border-base-300 text-xs text-base-content/60 lg:hidden">
+          {open ? "show less" : "show all"}
+        </button>
+      )}
+    </>
+  );
+}
+
+function paramsText(params: unknown) {
+  const text = JSON.stringify(params ?? {});
+  return text === "{}" ? "" : text;
 }
 
 function seconds(ms: number) {

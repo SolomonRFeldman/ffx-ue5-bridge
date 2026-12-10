@@ -15,15 +15,15 @@ export function CaptureDialog({ capture, time, onClose }: { capture: CaptureResu
   const missing = [...capture.not_running.map(name => `${name} isn't running`),
                    ...capture.not_displayed.map(name => `${name} runs with no window shown`)];
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 lg:p-4" onClick={onClose}>
       <div className="max-h-full w-full max-w-[96vw] overflow-auto rounded-box border border-base-300 bg-base-200 p-3 text-[13px]"
            onClick={e => e.stopPropagation()}>
         <div className="mb-2 flex items-center gap-3">
           <span className="font-semibold">Capture</span>
           <span className="text-base-content/60">{new Date(time).toLocaleTimeString()}</span>
           {capture.ffx_tick != null && <span className="tabular-nums text-base-content/60">FFX tick {capture.ffx_tick}</span>}
-          <span className="flex-1 truncate font-mono text-xs text-base-content/40" title={capture.directory}>{capture.directory}</span>
-          <button className="btn btn-ghost btn-xs" onClick={onClose} aria-label="Close">✕</button>
+          <span className="hidden flex-1 truncate font-mono text-xs text-base-content/40 lg:inline" title={capture.directory}>{capture.directory}</span>
+          <button className="btn btn-square btn-ghost ml-auto lg:btn-xs" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {missing.length > 0 && <p className="mb-2 text-warning">{missing.join(" · ")}</p>}
         <div className={`grid gap-3 ${capture.images.length > 1 ? "lg:grid-cols-2" : ""}`}>

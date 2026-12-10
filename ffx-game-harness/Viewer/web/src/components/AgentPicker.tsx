@@ -28,11 +28,11 @@ export function AgentPicker({ agent, roster, picked, onPick, keptCalls }: Props)
 
   return (
     <div className="border-b border-base-300 bg-base-200 px-3 pt-2 pb-1.5">
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2 lg:flex-nowrap lg:justify-start">
         <FollowButton following={picked == null} onClick={() => onPick(null)} />
-        <div className="mt-0.5 h-5 w-px shrink-0 bg-base-300" />
+        <div className="mt-0.5 hidden h-5 w-px shrink-0 bg-base-300 lg:block" />
         {earlier.length > 0 && <EarlierMenu entries={earlier} labels={agentLabels(earlier)} now={now} onPick={onPick} />}
-        <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+        <div className="flex min-w-0 basis-full gap-1.5 overflow-x-auto lg:flex-1 lg:flex-wrap lg:overflow-visible">
           {recent.length === 0 && <span className="py-1 text-xs text-base-content/50">no agent has used the harness lately</span>}
           {recent.map(entry => (
             <AgentTab key={entry.client} entry={entry} label={labels.get(entry.client)!} now={now}
@@ -52,7 +52,7 @@ function FollowButton({ following, onClick }: { following: boolean; onClick: () 
   return (
     <button onClick={onClick} aria-pressed={following}
             title="Show whichever agent holds the harness, switching when the lease moves"
-            className={`btn btn-xs shrink-0 gap-1 ${following ? "btn-primary" : "btn-ghost border border-base-300"}`}>
+            className={`btn btn-sm shrink-0 gap-1 lg:btn-xs ${following ? "btn-primary" : "btn-ghost border border-base-300"}`}>
       <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6">
         <circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.8" fill="currentColor" />
       </svg>
@@ -75,11 +75,11 @@ function AgentTab({ entry, label, now, selected, holder, unseen, onClick }: TabP
   const ended = entry.session == null && parseClient(entry.client) != null;
   return (
     <button onClick={onClick} title={describe(entry, holder)} aria-pressed={selected}
-            className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors
+            className={`flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-sm transition-colors lg:px-2 lg:py-1 lg:text-xs
                         ${selected ? "border-primary bg-primary/15" : "border-base-300 hover:border-base-content/30 hover:bg-base-300/60"}
                         ${ended && !selected ? "text-base-content/50" : ""}`}>
       <StatusDot entry={entry} holder={holder} />
-      <span className="max-w-[30ch] truncate font-medium">{label}</span>
+      <span className="max-w-[24ch] truncate lg:max-w-[30ch] font-medium">{label}</span>
       {holder && <span className="badge badge-xs badge-success badge-outline">lease</span>}
       <span className={`tabular-nums ${entry.activity === "waiting" ? "text-warning" : "text-base-content/50"}`}>
         {entry.activity === "waiting" ? "waiting" : entry.activity === "running" ? "now" : ago(entry.last_time, now)}
@@ -110,17 +110,17 @@ function EarlierMenu({ entries, labels, now, onPick }:
                      { entries: RosterEntry[]; labels: Map<string, string>; now: number; onPick: (client: string) => void }) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    const close = (event: MouseEvent) => {
+    const close = (event: PointerEvent) => {
       if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false;
     };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
   }, []);
 
   return (
-    <details ref={menu} className="dropdown shrink-0">
-      <summary className="btn btn-xs btn-ghost border border-base-300 font-normal">{entries.length} earlier ▾</summary>
-      <ul className="dropdown-content menu menu-sm z-20 mt-1 max-h-96 w-80 flex-nowrap overflow-y-auto rounded-box border
+    <details ref={menu} className="dropdown dropdown-end shrink-0 lg:dropdown-start">
+      <summary className="btn btn-sm btn-ghost border lg:btn-xs border-base-300 font-normal">{entries.length} earlier ▾</summary>
+      <ul className="dropdown-content menu menu-md z-20 mt-1 max-h-[60dvh] w-80 max-w-[calc(100vw-1.5rem)] flex-nowrap lg:menu-sm lg:max-h-96 overflow-y-auto rounded-box border
                      border-base-300 bg-base-200 p-1 shadow-xl">
         {entries.map(entry => (
           <li key={entry.client}>
@@ -156,7 +156,7 @@ function ShownAgent({ entry, label, following, holderLabel, keptCalls, onFollow 
         <span className="text-base-content/50">{following ? "following " : "pinned to "}</span>
         <span className="font-semibold text-base-content">{label}</span>
       </span>
-      {client && <span>pid {client.pid}</span>}
+      {client && <span className="hidden lg:inline">pid {client.pid}</span>}
       {entry && client && (entry.session
         ? <span title={entry.session.id}>session {entry.session.name ?? entry.session.id.slice(0, 8)}</span>
         : <span>session ended</span>)}

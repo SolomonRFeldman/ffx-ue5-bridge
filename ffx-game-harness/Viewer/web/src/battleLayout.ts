@@ -22,6 +22,12 @@ export interface ArenaFrame {
   direction: (facing: number) => Point;
 }
 
+// Bot: Space the arena leaves clear for the menu.
+export interface Inset {
+  left: number;
+  bottom: number;
+}
+
 export type Homes = Record<number, Point>;
 
 export const MARKER_RADIUS = 9;
@@ -43,7 +49,7 @@ function sizeOf(enemy: boolean, compact: boolean, withStatuses: boolean): Size {
   return compact ? { width: 88, height: 40 } : { width: 136, height: 56 + statusRow };
 }
 
-export function frameArena(fighters: Fighter[], homes: Homes, pane: Size, insetLeft: number, compact: boolean): ArenaFrame | null {
+export function frameArena(fighters: Fighter[], homes: Homes, pane: Size, inset: Inset, compact: boolean): ArenaFrame | null {
   const placed = fighters.filter(f => homes[f.chr]);
   if (!placed.length || !pane.width || !pane.height) return null;
 
@@ -56,8 +62,8 @@ export function frameArena(fighters: Fighter[], homes: Homes, pane: Size, insetL
   // Bot: Room for the tallest cards whether or not they show statuses, so a status never moves the map.
   const party = sizeOf(false, compact, true), enemy = sizeOf(true, compact, true);
   const side = Math.max(party.width, enemy.width) / 2 + PANE_EDGE, reach = CARD_GAP + MARKER_RADIUS + PANE_EDGE;
-  const left = insetLeft + side, top = enemy.height + reach;
-  const width = Math.max(1, pane.width - side - left), height = Math.max(1, pane.height - party.height - reach - top);
+  const left = inset.left + side, top = enemy.height + reach;
+  const width = Math.max(1, pane.width - side - left), height = Math.max(1, pane.height - inset.bottom - party.height - reach - top);
   const scale = Math.min(width / Math.max(maxX - minX, MIN_SPAN), height / Math.max(maxY - minY, MIN_SPAN));
   const originX = left + width / 2 - scale * (minX + maxX) / 2;
   const originY = top + height / 2 - scale * (minY + maxY) / 2;

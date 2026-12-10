@@ -12,11 +12,11 @@ export function GameStatus({ snapshot, failure }: { snapshot: SnapshotState; fai
     <StatusRow>
       <span className="text-[15px] font-semibold">{snapshot.level || "(no level)"}</span>
       <Field label="room">{snapshot.room_id}</Field>
-      <Field label="tick"><Fixed width="7ch">{snapshot.tick}</Fixed></Field>
-      <Field label="encounters">{snapshot.encounters}</Field>
+      <Field detail label="tick"><Fixed width="7ch">{snapshot.tick}</Fixed></Field>
+      <Field detail label="encounters">{snapshot.encounters}</Field>
       {snapshot.in_battle && <span className="badge badge-sm badge-warning">battle</span>}
       {!["Idle", "NoPlayer"].includes(snapshot.steer) && <Field label="steer">{snapshot.steer}</Field>}
-      {player && <Field>x <Fixed width="5ch">{player.x.toFixed(0)}</Fixed> z <Fixed width="5ch">{player.z.toFixed(0)}</Fixed></Field>}
+      {player && <Field detail>x <Fixed width="5ch">{player.x.toFixed(0)}</Fixed> z <Fixed width="5ch">{player.z.toFixed(0)}</Fixed></Field>}
     </StatusRow>
   );
 }

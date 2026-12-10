@@ -21,7 +21,7 @@ const defaults: Settings = { checkout: null, nativeDisplay: false, mods: [], sta
 
 type Call = (method: string, params?: object) => void;
 
-// Bot: The user's own harness controls, in rows beside the header's: the lease for a checkout (waiting in line like any
+// Bot: The user's own harness controls, a touch-sized page on a narrow screen and compact rows on a wide one: the lease for a checkout (waiting in line like any
 // agent), then FFX and UE5, each started and stopped on it with its options, then capture, then the call running. A
 // call's outcome is in the call log. One call at a time, which can be cancelled, and a capture beside it. With no daemon
 // running (harness null) Take lease starts one.
@@ -40,8 +40,8 @@ export function UserToolbar({ user, harness }: { user: UserView | null; harness:
   const switching = holds && checkout != null && !sameFolder(checkout, lease!.checkout.root);
 
   return (
-    <div className="grid shrink-0 grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-1 border-l border-base-300 py-0.5 pl-4 text-xs">
-      <select className="select select-xs w-40" value={checkout ?? ""} onFocus={refresh} title={checkout ?? undefined}
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 p-3 lg:w-fit lg:grid-cols-[auto_auto_auto] lg:gap-y-1 lg:px-4 lg:py-2 lg:text-xs">
+      <select className="select h-11 w-full text-base lg:select-xs lg:h-6 lg:w-40 lg:text-xs" value={checkout ?? ""} onFocus={refresh} title={checkout ?? undefined}
               onChange={e => change({ checkout: e.target.value })}>
         {listed == null && <option value="">loading checkouts…</option>}
         {listed?.checkouts.map(c => (
@@ -51,11 +51,11 @@ export function UserToolbar({ user, harness }: { user: UserView | null; harness:
         ))}
       </select>
       {holds && !switching
-        ? <SmallButton disabled={busy} onClick={() => call("release_harness")}>Release</SmallButton>
-        : <SmallButton primary disabled={busy || checkout == null}
+        ? <ToolButton disabled={busy} onClick={() => call("release_harness")}>Release</ToolButton>
+        : <ToolButton primary disabled={busy || checkout == null}
                        onClick={() => call("wait_for_harness", { reason: REASON, checkout, timeout_seconds: WAIT_SECONDS })}>
             {switching ? "Switch" : "Take lease"}
-          </SmallButton>}
+          </ToolButton>}
       <LeaseState idle={lease?.idle_seconds ?? null} holds={holds} />
 
       <App name="FFX" process={owned(harness, "FFX")} enabled={enabled} switching={switching}
@@ -79,9 +79,13 @@ export function UserToolbar({ user, harness }: { user: UserView | null; harness:
 // Bot: Whether the lease is the user's and how long it has gone without a harness call; the status row names any other
 // holder.
 function LeaseState({ idle, holds }: { idle: number | null; holds: boolean }) {
-  if (!holds) return <span />;
+  if (!holds) return (
+    <span className="col-span-2 text-base-content/60 lg:col-span-1">
+      <span className="lg:hidden">Take the lease to start and stop FFX and UE5.</span>
+    </span>
+  );
   return (
-    <span className={idle != null && idle >= IDLE_WARN_SECONDS ? "text-warning" : "text-success"}
+    <span className={`col-span-2 lg:col-span-1 ${idle != null && idle >= IDLE_WARN_SECONDS ? "text-warning" : "text-success"}`}
           title="After 10 idle minutes a waiting agent may take the lease, after 30 it ends; any harness call, or playing the harness's UE5, keeps it active">
       yours{idle != null && idle >= 60 && ` · idle ${Math.floor(idle / 60)}m`}
     </span>
@@ -95,20 +99,20 @@ function App({ name, process, enabled, switching, onStart, onStop, children }:
                onStop: () => void; children: ReactNode }) {
   return (
     <>
-      <span className="flex w-40 min-w-0 items-center gap-1.5" title={process?.build?.checkout}>
+      <span className="flex min-w-0 items-center gap-1.5 lg:w-40" title={process?.build?.checkout}>
         <span className="w-8 font-semibold">{name}</span>
         <span className={`inline-block size-2 shrink-0 rounded-full ${process ? "bg-success" : "border border-base-content/40"}`} />
         <span className="truncate text-base-content/60">{process ? place(process.build?.checkout ?? "?") : "stopped"}</span>
       </span>
       <span className="flex gap-1">
-        <SmallButton disabled={!enabled || switching} onClick={onStart}
+        <ToolButton disabled={!enabled || switching} onClick={onStart}
                      title={switching ? "Switch the lease to the picked checkout first"
                             : process ? "Rebuild, and restart if the checkout's build or these options changed" : undefined}>
           {process ? "Restart" : "Start"}
-        </SmallButton>
-        <SmallButton disabled={!enabled || !process} onClick={onStop}>Stop</SmallButton>
+        </ToolButton>
+        <ToolButton disabled={!enabled || !process} onClick={onStop}>Stop</ToolButton>
       </span>
-      <span className="flex items-center gap-1">{children}</span>
+      <span className="col-span-2 flex items-center gap-2 border-b border-base-300 pb-3 lg:col-span-1 lg:gap-1 lg:border-0 lg:pb-0">{children}</span>
     </>
   );
 }
@@ -122,21 +126,21 @@ function CaptureRow({ user, anyRunning }: { user: UserView; anyRunning: boolean 
 
   return (
     <>
-      <span className="w-40 font-semibold">Capture</span>
+      <span className="font-semibold lg:w-40">Capture</span>
       <span className="flex gap-1">
-        <SmallButton disabled={user.capturing || !anyRunning} onClick={capture}
+        <ToolButton disabled={user.capturing || !anyRunning} onClick={capture}
                      title={anyRunning ? "Screenshot FFX's and UE5's windows" : "Neither FFX nor UE5 is running"}>
           {user.capturing ? <span className="loading loading-spinner loading-xs" /> : "Capture"}
-        </SmallButton>
+        </ToolButton>
       </span>
-      <span className="flex min-w-0 items-center gap-1">
+      <span className="col-span-2 flex min-w-0 items-center gap-1 lg:col-span-1">
         {last?.error && <span className="truncate text-error" title={last.error}>failed: {last.error}</span>}
         {last?.result && (
-          <button className="flex items-center gap-1 rounded hover:bg-base-300" onClick={() => setShown(last)}
+          <button className="flex flex-wrap items-center gap-2 rounded hover:bg-base-300 lg:flex-nowrap lg:gap-1" onClick={() => setShown(last)}
                   title="Open the latest capture">
             {last.result.images.map(image => {
               const url = captureUrl(image.path);
-              return url && <img key={image.path} src={url} alt={image.source} className="h-5 w-auto rounded-sm border border-base-300" />;
+              return url && <img key={image.path} src={url} alt={image.source} className="h-20 w-auto rounded-sm border border-base-300 lg:h-5" />;
             })}
             <span className="text-base-content/60">
               {last.result.images.length === 0 ? "no windows" : new Date(last.time).toLocaleTimeString()}
@@ -154,11 +158,11 @@ function Running({ user, inLine }: { user: UserView; inLine: number }) {
   const running = user.running!;
   const seconds = Math.max(0, Math.floor((now - Date.parse(running.since)) / 1000));
   return (
-    <span className="col-span-3 flex w-0 min-w-full items-center gap-2">
+    <span className="col-span-2 flex w-0 min-w-full lg:col-span-3 items-center gap-2">
       <span className="loading loading-spinner loading-xs" />
       <span>{running.method === "wait_for_harness" ? `waiting for the lease${inLine > 0 ? ` · #${inLine} in line` : ""}` : running.method}</span>
       <span className="tabular-nums text-base-content/50">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
-      <SmallButton onClick={() => post("/user/cancel", {})}>Cancel</SmallButton>
+      <ToolButton onClick={() => post("/user/cancel", {})}>Cancel</ToolButton>
     </span>
   );
 }
@@ -171,18 +175,18 @@ function ModMenu({ mods, picked, onChange }: { mods: string[]; picked: string[];
   return (
     <div ref={root} className="relative">
       <button onClick={() => setOpen(!open)} aria-expanded={open} title={kept.join(", ") || "no UE5 mods enabled"}
-              className={`flex h-5 w-20 items-center justify-between rounded border px-2 text-[11px]
+              className={`flex h-11 w-28 items-center justify-between rounded border px-3 lg:h-5 lg:w-20 lg:px-2 lg:text-[11px]
                           ${kept.length > 0 ? "border-primary bg-primary/15" : "border-base-300 text-base-content/60 hover:border-base-content/30"}`}>
         <span>mods <span className="tabular-nums">{kept.length}</span></span>
         <span className="text-base-content/50">▾</span>
       </button>
       {open && (
-        <ul className="absolute right-0 z-30 mt-1 max-h-80 w-56 overflow-auto rounded-box border border-base-300 bg-base-200 p-1 shadow-xl">
+        <ul className="fixed inset-x-3 bottom-15 z-30 max-h-[60dvh] overflow-auto lg:absolute lg:inset-x-auto lg:right-0 lg:bottom-auto lg:mt-1 lg:max-h-80 lg:w-56 rounded-box border border-base-300 bg-base-200 p-1 shadow-xl">
           {mods.length === 0 && <li className="px-2 py-1 text-base-content/50">the project has no mods</li>}
           {mods.map(mod => (
             <li key={mod}>
-              <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-base-300">
-                <input type="checkbox" className="checkbox checkbox-xs" checked={kept.includes(mod)}
+              <label className="flex cursor-pointer items-center gap-3 rounded px-2 py-2.5 lg:gap-2 lg:py-1 hover:bg-base-300">
+                <input type="checkbox" className="checkbox checkbox-sm lg:checkbox-xs" checked={kept.includes(mod)}
                        onChange={e => onChange(e.target.checked ? [...kept, mod] : kept.filter(m => m !== mod))} />
                 {mod}
               </label>
@@ -190,7 +194,7 @@ function ModMenu({ mods, picked, onChange }: { mods: string[]; picked: string[];
           ))}
           {kept.length > 0 && (
             <li className="border-t border-base-300 pt-1">
-              <button className="w-full rounded px-2 py-1 text-left text-base-content/60 hover:bg-base-300" onClick={() => onChange([])}>
+              <button className="w-full rounded px-2 py-2.5 text-left lg:py-1 text-base-content/60 hover:bg-base-300" onClick={() => onChange([])}>
                 clear
               </button>
             </li>
@@ -201,11 +205,11 @@ function ModMenu({ mods, picked, onChange }: { mods: string[]; picked: string[];
   );
 }
 
-function SmallButton({ primary, disabled, onClick, title, children }:
+function ToolButton({ primary, disabled, onClick, title, children }:
                      { primary?: boolean; disabled?: boolean; onClick: () => void; title?: string; children: ReactNode }) {
   return (
     <button disabled={disabled} onClick={onClick} title={title}
-            className={`btn h-5 min-h-0 px-2 text-[11px] font-normal ${primary ? "btn-primary" : "btn-ghost border border-base-300"}`}>
+            className={`btn h-11 min-h-0 px-4 text-sm font-normal lg:h-5 lg:px-2 lg:text-[11px] ${primary ? "btn-primary" : "btn-ghost border border-base-300"}`}>
       {children}
     </button>
   );
@@ -214,7 +218,7 @@ function SmallButton({ primary, disabled, onClick, title, children }:
 function Toggle({ on, onClick, title, children }: { on: boolean; onClick: () => void; title?: string; children: ReactNode }) {
   return (
     <button onClick={onClick} aria-pressed={on} title={title}
-            className={`h-5 whitespace-nowrap rounded-full border px-2 text-[11px] ${on ? "border-primary bg-primary/15" : "border-base-300 text-base-content/60 hover:border-base-content/30"}`}>
+            className={`h-11 whitespace-nowrap rounded-full border px-4 lg:h-5 lg:px-2 lg:text-[11px] ${on ? "border-primary bg-primary/15" : "border-base-300 text-base-content/60 hover:border-base-content/30"}`}>
       {children}
     </button>
   );
@@ -238,9 +242,9 @@ function useOutsideClose(open: boolean, close: () => void) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onDown = (event: MouseEvent) => { if (!root.current?.contains(event.target as Node)) close(); };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    const onDown = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) close(); };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
   }, [open, close]);
   return root;
 }

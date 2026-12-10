@@ -1,9 +1,18 @@
 import type { ReactNode } from "react";
 
-// Bot: A muted label and its value, as the header rows show facts.
-export function Field({ label, children, hover }: { label?: string; children: ReactNode; hover?: string }) {
+interface FieldProps {
+  label?: string;
+  children: ReactNode;
+  hover?: string;
+  detail?: boolean;
+  prose?: boolean;
+}
+
+// Bot: A muted label and its value, as the header rows show facts. A detail hides on a narrow screen until the header
+// expands; prose may wrap.
+export function Field({ label, children, hover, detail, prose }: FieldProps) {
   return (
-    <span title={hover} className="whitespace-nowrap">
+    <span title={hover} className={`${prose ? "wrap-anywhere" : "whitespace-nowrap"} ${detail ? "hidden group-data-expanded/status:inline lg:inline" : ""}`}>
       {label && <span className="mr-1 text-base-content/50">{label}</span>}
       {children}
     </span>

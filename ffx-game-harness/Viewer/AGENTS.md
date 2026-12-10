@@ -28,7 +28,9 @@ python .\ffx-game-harness\Viewer\harness_viewer.py [--tailscale] [--port N]   # 
   are limited to the toolbar's methods and the game folder's checkouts). It starts the daemon when none answers
 - `checkouts.py` lists the game folder's checkouts and the UE5 project's mods for `/checkouts`
 - `claude_sessions.py` names each agent's Claude Code session from `~/.claude/sessions/<pid>.json` while it runs
-- `web/` is React, TypeScript, Tailwind and daisyUI; `web/src/state.ts` types the `/state` payload
+- `web/` is React, TypeScript, Tailwind and daisyUI; `web/src/state.ts` types the `/state` payload. The page is designed
+  for a phone first, one view at a time behind a tab bar: unprefixed classes are the phone's, with touch-sized controls,
+  and `lg:` ones lay the views side by side
 
 ## Testing a harness change
 The daemon agents use is the game folder's build. To try this checkout's beside it, build it here with
