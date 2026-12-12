@@ -8,9 +8,9 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: One shared texture of an entry: its name base and format. An entry's texture T is named
-// {NameBase}{session}_{entry} for UE5 to open.
-internal readonly record struct MirrorPoolTexture(string NameBase, DXGI_FORMAT Format);
+// Bot: One shared texture of an entry: its name base, format and what it is bound as besides a target and a resource.
+// An entry's texture T is named {NameBase}{session}_{entry} for UE5 to open.
+internal readonly record struct MirrorPoolTexture(string NameBase, DXGI_FORMAT Format, D3D11_BIND_FLAG ExtraBinds = default);
 
 // Bot: Render thread. Shared render targets a frame's mirror layer draws into, taken per frame. An entry is reused once
 // UE5 can no longer read the frame it last held, and a new one is made while none is free, so the pool holds as many
@@ -70,6 +70,15 @@ internal sealed unsafe class MirrorTexturePool
 
         _entries[entry].FrameId = frameId;
         return entry;
+    }
+
+    // Bot: Makes the entry this frame took again at another size; false leaves it without textures.
+    public bool Resize(ID3D11Device* device, int entry, uint width, uint height)
+    {
+        uint frameId = _entries[entry].FrameId;
+        bool remade  = TryRemake(device, entry, width, height);
+        _entries[entry].FrameId = frameId;
+        return remade;
     }
 
     public void Clear(ID3D11DeviceContext* deviceContext, int entry, int texture, float* value)
@@ -140,7 +149,7 @@ internal sealed unsafe class MirrorTexturePool
 
         ID3D11Texture2D* created = GpuTexture.Create(
             _logger, device, sharedName, entry.Width, entry.Height, kind.Format,
-            D3D11_BIND_FLAG.D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE, shared: true);
+            D3D11_BIND_FLAG.D3D11_BIND_RENDER_TARGET | D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE | kind.ExtraBinds, shared: true);
         if (created == null) return false;
         entry.Textures[texture] = (nint)created;
 

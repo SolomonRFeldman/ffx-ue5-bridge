@@ -1,5 +1,6 @@
 #include "SceneCapture/FFXSceneMirrorQuad.h"
 
+#include "Effects/FFXEffectStreamSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Engine/StaticMesh.h"
@@ -21,12 +22,14 @@ namespace
     const TCHAR* MirrorMaterialPath   = TEXT("/Game/Materials/M_FFXSceneOpaque.M_FFXSceneOpaque");
     const TCHAR* QuadMeshPath         = TEXT("/Engine/BasicShapes/Plane.Plane");
 
-    // Removes the quad from velocity calculations for things like AA.
+    // Bot: Draws only while FFX's frame has a mirrored scene, which the render thread learns as the frame arrives, and
+    // leaves the quad out of velocity calculations for things like AA.
     class FFFXSceneMirrorQuadProxy final : public FStaticMeshSceneProxy
     {
     public:
-        explicit FFFXSceneMirrorQuadProxy(UStaticMeshComponent* Component)
+        FFFXSceneMirrorQuadProxy(UStaticMeshComponent* Component, TSharedRef<const FFXShownScene> InScene)
             : FStaticMeshSceneProxy(Component, false)
+            , Scene(InScene)
         {
         }
 
@@ -40,8 +43,12 @@ namespace
         {
             FPrimitiveViewRelevance Relevance = FStaticMeshSceneProxy::GetViewRelevance(View);
             Relevance.bVelocityRelevance = false;
+            Relevance.bDrawRelevance &= Scene->ShowsOpaque();
             return Relevance;
         }
+
+    private:
+        TSharedRef<const FFXShownScene> Scene;
     };
 }
 
@@ -72,7 +79,8 @@ FBoxSphereBounds UFFXSceneMirrorQuad::CalcBounds(const FTransform& LocalToWorld)
 FPrimitiveSceneProxy* UFFXSceneMirrorQuad::CreateStaticMeshSceneProxy(
     Nanite::FMaterialAudit& NaniteMaterials, bool bCreateNanite)
 {
-    return ::new FFFXSceneMirrorQuadProxy(this);
+    const UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>();
+    return Effects ? ::new FFFXSceneMirrorQuadProxy(this, Effects->GetShownScene()) : nullptr;
 }
 
 bool UFFXSceneMirrorQuad::EnsureMaterial()
@@ -118,8 +126,8 @@ void UFFXSceneMirrorQuad::TickComponent(
     }
 
     UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
-    const FFXShownScene Scene = BridgeComponent ? BridgeComponent->GetShownScene() : FFXShownScene();
-    if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !Scene.IsValid())
+    const UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>();
+    if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !Effects)
     {
         Hide();
         return;
@@ -141,8 +149,8 @@ void UFFXSceneMirrorQuad::TickComponent(
         return;
     }
 
-    MirrorMaterial->SetTextureParameterValue(TEXT("MirrorColour"), Scene.Colour);
-    MirrorMaterial->SetTextureParameterValue(TEXT("MirrorDepth"), Scene.Depth);
+    MirrorMaterial->SetTextureParameterValue(TEXT("MirrorColour"), Effects->GetSceneTexture(EFFXSceneTexture::Colour));
+    MirrorMaterial->SetTextureParameterValue(TEXT("MirrorDepth"), Effects->GetSceneTexture(EFFXSceneTexture::Depth));
 
     constexpr float DistanceScale = FFXWorldTransform::PositionScale < 0.0f
                                   ? -FFXWorldTransform::PositionScale

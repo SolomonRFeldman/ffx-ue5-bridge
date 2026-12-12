@@ -24,6 +24,9 @@ public:
 
     virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
 
+    virtual FPrimitiveSceneProxy* CreateStaticMeshSceneProxy(
+        Nanite::FMaterialAudit& NaniteMaterials, bool bCreateNanite) override;
+
 private:
     bool EnsureMaterial();
 

@@ -7,7 +7,6 @@
 #include "FFXSceneMirrorQuad.generated.h"
 
 class FFXDisplayInverse;
-class UFFXMirrorTexture;
 class UMaterialInstanceDynamic;
 
 // Bot: Carries the mirrored vanilla layer as ordinary base-pass geometry: a screen-covering quad whose

@@ -1,19 +1,21 @@
 #include "Sync/FFXMirrorReadTracker.h"
 
 #include "DynamicRHI.h"
-#include "RenderingThread.h"
+#include "Misc/ScopeLock.h"
 #include "RHICommandList.h"
 
-FFXMirrorReadTracker::FHeldFrames FFXMirrorReadTracker::BeginFrame(uint32 SelectedFrameId)
+void FFXMirrorReadTracker::Reads(FRHICommandListImmediate& RHICmdList, uint32 InSession, uint32 FrameId)
 {
-    if (InFlight.Num() > 0 && !InFlight.Last().Finished.IsValid())
+    if (InSession != Session)
     {
-        FGPUFenceRHIRef Fence = RHICreateGPUFence(TEXT("FFXMirrorRead"));
-        InFlight.Last().Finished = Fence;
-        ENQUEUE_RENDER_COMMAND(FFXMirrorReadFinished)([Fence](FRHICommandListImmediate& RHICmdList)
-        {
-            RHICmdList.WriteGPUFence(Fence);
-        });
+        InFlight.Reset();
+        Session = InSession;
+    }
+
+    if (InFlight.Num() > 0)
+    {
+        InFlight.Last().Finished = RHICreateGPUFence(TEXT("FFXMirrorRead"));
+        RHICmdList.WriteGPUFence(InFlight.Last().Finished);
     }
 
     int32 Finished = 0;
@@ -22,30 +24,15 @@ FFXMirrorReadTracker::FHeldFrames FFXMirrorReadTracker::BeginFrame(uint32 Select
         ++Finished;
     }
     InFlight.RemoveAt(0, Finished, EAllowShrinking::No);
-
-    FHeldFrames Held;
-    Held.Add(SelectedFrameId);
-    if (bHaveRead) Held.AddUnique(LastRead);
-    for (const FRead& Read : InFlight) Held.AddUnique(Read.FrameId);
-    return Held;
-}
-
-void FFXMirrorReadTracker::Reads(uint32 InSession, uint32 FrameId)
-{
-    if (InSession != Session)
-    {
-        InFlight.Reset();
-        Session = InSession;
-    }
-
-    LastRead = FrameId;
-    bHaveRead = true;
     InFlight.Add({ FrameId, nullptr });
+
+    FScopeLock ScopeLock(&HeldLock);
+    Held.Reset();
+    for (const FRead& Read : InFlight) Held.AddUnique(Read.FrameId);
 }
 
-void FFXMirrorReadTracker::Reset()
+void FFXMirrorReadTracker::AddHeld(FHeldFrames& Frames) const
 {
-    InFlight.Reset();
-    Session = 0;
-    bHaveRead = false;
+    FScopeLock ScopeLock(&HeldLock);
+    for (uint32 FrameId : Held) Frames.AddUnique(FrameId);
 }

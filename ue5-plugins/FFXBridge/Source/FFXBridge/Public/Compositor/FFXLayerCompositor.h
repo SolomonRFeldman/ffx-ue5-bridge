@@ -2,26 +2,39 @@
 
 #include "CoreMinimal.h"
 #include "Compositor/FFXFrameComposition.h"
+#include "Compositor/FFXFrameLayerSource.h"
+#include "Compositor/FFXFrameWait.h"
 #include "Compositor/FFXHeldFrames.h"
 #include "Effects/FFXEffectRenderer.h"
+#include "Effects/FFXEffectSource.h"
 #include "SceneViewExtension.h"
+#include "Sync/FFXMirrorReadTracker.h"
 #include "ScreenPass.h"
+
+#include <atomic>
 
 // Bot: Builds FFX's frame on the render thread, after UE5's world is tonemapped: each layer goes over everything
 // beneath it in FFX's order, FFX's screen filters hold and blend frames as FFX does, and the effects of each layer
-// UE5 draws itself go on in its slot.
+// UE5 draws itself go on in its slot. It waits for the FFX frame's layers and effects as UE5 starts rendering, so FFX
+// draws its frame while UE5's game thread works.
 class FFXBRIDGE_API FFXLayerCompositor : public FSceneViewExtensionBase
 {
 public:
-    FFXLayerCompositor(const FAutoRegister& AutoRegister);
+    FFXLayerCompositor(const FAutoRegister& AutoRegister, TSharedRef<FFXShownScene> InScene);
 
-    // Bot: Game thread, once per UE5 frame: the FFX frame's layers, and its effects when it is a new FFX frame. Both
-    // go to the render thread in one handoff, so a frame never draws one FFX frame's effects under another's layers.
-    void SetFrame(FFXFrameComposition&& Composition, TOptional<FFXEffectRenderer::FFrameData>&& Effects);
+    // Bot: Once per UE5 frame, before it renders: the FFX frame it shows, and UE5's time since the last.
+    void BeginFrame_RenderThread(uint32 InFrameId, float InDeltaSeconds);
+
+    // Bot: Any thread: the FFX session last drawn; 0 before any.
+    uint32 GetShownSession() const { return ShownSession; }
+
+    // Bot: Any thread: adds the FFX frames the GPU may still read.
+    void AddHeldMirrorFrames(FFXMirrorReadTracker::FHeldFrames& Frames) const { MirrorReads.AddHeld(Frames); }
 
     virtual void SetupViewFamily(FSceneViewFamily& InViewFamily) override {}
     virtual void SetupView(FSceneViewFamily& InViewFamily, FSceneView& InView) override {}
     virtual void BeginRenderViewFamily(FSceneViewFamily& InViewFamily) override {}
+    virtual void PreRenderViewFamily_RenderThread(FRDGBuilder& GraphBuilder, FSceneViewFamily& InViewFamily) override;
     virtual void SubscribeToPostProcessingPass(
         EPostProcessingPass Pass, const FSceneView& View, FAfterPassCallbackDelegateArray& InOutPassCallbacks,
         bool bIsPassEnabled) override;
@@ -29,7 +42,8 @@ public:
 private:
     FScreenPassTexture AfterTonemap_RenderThread(
         FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs);
-    void TakeLatestFrame_RenderThread();
+    void ShowFrame_RenderThread(FRHICommandListImmediate& RHICmdList);
+    void TakeEffects_RenderThread();
 
     void Compose(FRDGBuilder& GraphBuilder, const FFXEffectRenderer::FTarget& Target);
     // Bot: The frame being composed, or a frame FFX holds as this FFX frame has it so far; invalid while FFX hasn't
@@ -56,12 +70,17 @@ private:
     FFXEffectRenderer Effects;
     FFXFrameComposition Composition;
 
-    struct FHandoff
-    {
-        FFXFrameComposition Composition;
-        TOptional<FFXEffectRenderer::FFrameData> Effects;
-        bool bNew = false;
-    };
-    FHandoff Handoff;
-    FCriticalSection HandoffLock;
+    FFXFrameLayerSource LayerSource;
+    FFXEffectSource EffectSource;
+    FFXFrameWait LayerWait;
+    FFXFrameWait EffectWait;
+    TSharedRef<FFXShownScene> Scene;
+    FFXMirrorReadTracker MirrorReads;
+
+    uint32 FrameId = 0;
+    float DeltaSeconds = 0.0f;
+    bool bFrameDue = false;
+
+    uint32 ShownFrameId = 0;
+    std::atomic<uint32> ShownSession = 0;
 };

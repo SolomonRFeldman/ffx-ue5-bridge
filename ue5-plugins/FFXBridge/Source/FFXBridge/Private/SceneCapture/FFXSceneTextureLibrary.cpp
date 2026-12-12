@@ -46,6 +46,9 @@ namespace
         case DXGI_FORMAT_R32_FLOAT:
             return PF_R32_FLOAT;
 
+        case DXGI_FORMAT_R32G32B32A32_FLOAT:
+            return PF_A32B32G32R32F;
+
         default:
             return PF_Unknown;
         }
@@ -72,16 +75,13 @@ namespace
 #endif
 }
 
-namespace
+FString FFXSceneTextureLibrary::SharedTextureName(uint32 Session, int32 TextureId)
 {
+    return FString::Printf(TEXT("FFX_GPU_Texture_%u_%d"), Session, TextureId);
+}
 
-FTextureRHIRef OpenSharedTextureRHI(
-    const FString& SharedName, FFXSceneTextureLibrary::EColourSpace ColourSpace,
-    uint32& OutSizeX, uint32& OutSizeY)
+FTextureRHIRef FFXSceneTextureLibrary::OpenSharedTextureRHI(const FString& SharedName, EColourSpace ColourSpace)
 {
-    OutSizeX = 0;
-    OutSizeY = 0;
-
 #if PLATFORM_WINDOWS
     if (!IsRHID3D12())
     {
@@ -127,7 +127,7 @@ FTextureRHIRef OpenSharedTextureRHI(
         return FTextureRHIRef();
     }
 
-    const bool bDecodeToLinear = ColourSpace == FFXSceneTextureLibrary::EColourSpace::Linear
+    const bool bDecodeToLinear = ColourSpace == EColourSpace::Linear
                               && IsGammaEncodedColor(PixelFormat);
 
     const ETextureCreateFlags ColorSpaceFlag = bDecodeToLinear ? TexCreate_SRGB : TexCreate_None;
@@ -141,15 +141,10 @@ FTextureRHIRef OpenSharedTextureRHI(
         return FTextureRHIRef();
     }
 
-    OutSizeX = static_cast<uint32>(Desc.Width);
-    OutSizeY = static_cast<uint32>(Desc.Height);
-
     return WrappedRHI;
 #else
     return FTextureRHIRef();
 #endif
-}
-
 }
 
 UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(
@@ -159,16 +154,8 @@ UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTexture(
     {
         return nullptr;
     }
-    return OpenSharedTextureByName(
-        FString::Printf(TEXT("FFX_GPU_Texture_%u_%d"), Session, TextureId), Outer, ColourSpace);
-}
 
-UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTextureByName(
-    const FString& SharedName, UObject* Outer, EColourSpace ColourSpace)
-{
-    uint32 SizeX = 0;
-    uint32 SizeY = 0;
-    FTextureRHIRef WrappedRHI = OpenSharedTextureRHI(SharedName, ColourSpace, SizeX, SizeY);
+    FTextureRHIRef WrappedRHI = OpenSharedTextureRHI(SharedTextureName(Session, TextureId), ColourSpace);
     if (!WrappedRHI.IsValid())
     {
         return nullptr;
@@ -176,7 +163,8 @@ UFFXMirrorTexture* FFXSceneTextureLibrary::OpenSharedTextureByName(
 
     UFFXMirrorTexture* Texture = NewObject<UFFXMirrorTexture>(Outer);
     Texture->SetWrapAddressing(true);
-    Texture->SetExternalTextureRHI(WrappedRHI, SizeX, SizeY);
+    const FIntPoint Size = WrappedRHI->GetSizeXY();
+    Texture->SetExternalTextureRHI(WrappedRHI, Size.X, Size.Y);
 
     return Texture;
 }

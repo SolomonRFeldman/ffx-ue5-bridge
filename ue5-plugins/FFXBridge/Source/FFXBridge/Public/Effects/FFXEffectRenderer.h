@@ -10,20 +10,10 @@
 
 class FSceneView;
 
-// Bot: Positions are absolute FFX-mapped world; the vertex shader adds UE's pre-view translation.
-struct FFFXEffectVertex
-{
-    FVector3f    Position;
-    FVector2f    Uv;
-    FLinearColor Tint;
-
-    // Bot: FFX's clip x, y and w, for frame-copy batches only; zero for the rest.
-    FVector3f    FfxClip;
-};
-
 // Bot: Render thread. Draws FFX's effects with our own shaders rather than through a UE5 material, whose blend
 // modes cannot express FFX's subtractive blends and whose single shading model cannot serve the family's two. Blend
-// state comes straight from the captured D3D11_BLEND_DESC. The compositor asks for each layer's effects in FFX's order.
+// state comes straight from the captured D3D11_BLEND_DESC. The vertices never leave the GPU: UE5's vertex shader reads
+// them from the texture FFX's frame captured them into. The compositor asks for each layer's effects in FFX's order.
 class FFXBRIDGE_API FFXEffectRenderer
 {
 public:
@@ -48,8 +38,8 @@ public:
         // Bot: Samples the battle swirl's snapshot rather than FFX artwork; skipped until one is held.
         bool bFrozenFrame = false;
 
-        // Bot: Samples UE5's copy of the frame FFX held for it; Uv then addresses FFX's screen, and the
-        // vertices carry FFX's clip position to offset it by.
+        // Bot: Samples UE5's copy of the frame FFX held for it; Uv then addresses FFX's screen, and FFX's clip position
+        // offsets it.
         EFFXHeldFrame FrameCopySource = EFFXHeldFrame::None;
 
         // Bot: Which run of its layer kind's draws this frame; drawn at the layer of the same run.
@@ -68,7 +58,11 @@ public:
 
     struct FFrameData
     {
-        TArray<FFFXEffectVertex> Vertices;
+        // Bot: The frame's captured vertices, in FFX's clip space; null when it has none.
+        FTextureRHIRef           Vertices;
+        // Bot: FFX's clip space to UE5's world; unset while FFX's camera isn't known, and then only screen-space batches show.
+        TOptional<FMatrix>       FfxClipToWorld;
+
         TArray<FBatch>           Batches;
 
         // Bot: The battle swirl's glass: its own frame layer, drawn in the transition layer's slot, not the world.
@@ -85,7 +79,7 @@ public:
         {
             return (Batches.IsEmpty() && TransitionBatches.IsEmpty() && DistortionBatches.IsEmpty()
                     && TransparentPassBatches.IsEmpty())
-                || Vertices.Num() < 3;
+                || !Vertices.IsValid();
         }
     };
 
@@ -102,7 +96,7 @@ public:
 
     // Bot: Render thread, like everything here.
     void SetFrame(FFrameData&& Frame);
-    bool HasEffects() const { return Vertices.IsValid(); }
+    bool HasEffects() const { return !Data.IsEmpty(); }
 
     // Bot: Views that don't show FFX's frame hold none of its frames: the scene's and the transparent pass's effects
     // draw over UE5's world as they are, without the frame copies.
@@ -131,6 +125,4 @@ private:
         FRDGBuilder& GraphBuilder, const FScreenPassRenderTarget& Output, TConstArrayView<FBatch> Batches);
 
     FFrameData Data;
-    // Bot: Shared with the passes, which run after this frame's data may have moved on.
-    TSharedPtr<const TArray<FFFXEffectVertex>, ESPMode::ThreadSafe> Vertices;
 };

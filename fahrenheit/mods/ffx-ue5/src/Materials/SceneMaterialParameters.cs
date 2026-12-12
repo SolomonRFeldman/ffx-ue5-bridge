@@ -19,7 +19,6 @@ internal sealed class SceneMaterialParameters
     private const int NotPresent = -1;
 
     private readonly Dictionary<nint, int> _materialColourOffsetByPixelShader = new();
-    private readonly Dictionary<nint, int> _alphaThresholdOffsetByPixelShader = new();
     private readonly Dictionary<nint, int> _discardThresholdOffsetByPixelShader = new();
     private readonly Dictionary<nint, int> _softParticleOffsetByPixelShader = new();
     private readonly Dictionary<nint, uint[]> _effectConstantOffsetsByPixelShader = new();
@@ -29,7 +28,6 @@ internal sealed class SceneMaterialParameters
         if (e.PixelShader == 0 || e.Bytecode.IsEmpty) return;
 
         _materialColourOffsetByPixelShader[e.PixelShader] = FindOffset(e.Bytecode, MaterialColourName);
-        _alphaThresholdOffsetByPixelShader[e.PixelShader]  = FindOffset(e.Bytecode, AlphaThresholdName);
         _discardThresholdOffsetByPixelShader[e.PixelShader] = FindUsedOffset(e.Bytecode, AlphaThresholdName);
         _softParticleOffsetByPixelShader[e.PixelShader]     = FindSoftParticleOffset(e.Bytecode);
 
@@ -89,9 +87,6 @@ internal sealed class SceneMaterialParameters
 
     public bool TryGetMaterialColourOffset(nint pixelShader, out uint byteOffset) =>
         TryGetOffset(_materialColourOffsetByPixelShader, pixelShader, out byteOffset);
-
-    public bool TryGetAlphaThresholdOffset(nint pixelShader, out uint byteOffset) =>
-        TryGetOffset(_alphaThresholdOffsetByPixelShader, pixelShader, out byteOffset);
 
     // Bot: AlphaThreshold only where the shader reads it, so only where it discards below it.
     public bool TryGetDiscardThresholdOffset(nint pixelShader, out uint byteOffset) =>

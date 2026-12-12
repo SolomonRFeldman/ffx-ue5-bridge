@@ -1,5 +1,6 @@
 #include "SceneCapture/FFXSceneTransparentQuad.h"
 
+#include "Effects/FFXEffectStreamSubsystem.h"
 #include "Engine/StaticMesh.h"
 #include "FFXBridgeComponent.h"
 #include "FFXMirrorTexture.h"
@@ -10,6 +11,7 @@
 #include "SceneCapture/FFXSceneMirrorQuad.h"
 #include "SceneCapture/FFXStreamCamera.h"
 #include "SceneCapture/FFXWorldTransform.h"
+#include "StaticMeshSceneProxy.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -19,6 +21,33 @@ namespace
 
     // Bot: UE5 sorts translucency per primitive, back to front, lowest priority first.
     constexpr int32 BehindUE5Translucency = -32768;
+
+    // Bot: Draws only while FFX's frame has transparent draws, which the render thread learns as the frame arrives.
+    class FFFXSceneTransparentQuadProxy final : public FStaticMeshSceneProxy
+    {
+    public:
+        FFFXSceneTransparentQuadProxy(UStaticMeshComponent* Component, TSharedRef<const FFXShownScene> InScene)
+            : FStaticMeshSceneProxy(Component, false)
+            , Scene(InScene)
+        {
+        }
+
+        virtual SIZE_T GetTypeHash() const override
+        {
+            static SIZE_T UniquePointer;
+            return reinterpret_cast<SIZE_T>(&UniquePointer);
+        }
+
+        virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View) const override
+        {
+            FPrimitiveViewRelevance Relevance = FStaticMeshSceneProxy::GetViewRelevance(View);
+            Relevance.bDrawRelevance &= Scene->ShowsTransparent();
+            return Relevance;
+        }
+
+    private:
+        TSharedRef<const FFXShownScene> Scene;
+    };
 }
 
 UFFXSceneTransparentQuad::UFFXSceneTransparentQuad()
@@ -45,6 +74,13 @@ FBoxSphereBounds UFFXSceneTransparentQuad::CalcBounds(const FTransform& LocalToW
     return FFXCameraLockedQuad::UnboundedBounds(LocalToWorld);
 }
 
+FPrimitiveSceneProxy* UFFXSceneTransparentQuad::CreateStaticMeshSceneProxy(
+    Nanite::FMaterialAudit& NaniteMaterials, bool bCreateNanite)
+{
+    const UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>();
+    return Effects ? ::new FFFXSceneTransparentQuadProxy(this, Effects->GetShownScene()) : nullptr;
+}
+
 void UFFXSceneTransparentQuad::TickComponent(
     float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
@@ -57,10 +93,8 @@ void UFFXSceneTransparentQuad::TickComponent(
     }
 
     UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
-    const FFXShownScene Scene = BridgeComponent ? BridgeComponent->GetShownScene() : FFXShownScene();
-    const bool bHasLayer = Scene.IsValid() && Scene.TransparentColour && Scene.TransparentDepth
-                        && Scene.WaterOverBlack && Scene.WaterOverWhite;
-    if (!bHasLayer || !BridgeComponent->HasFrameCamera())
+    const UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>();
+    if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !Effects)
     {
         SetVisibility(false);
         return;
@@ -81,12 +115,12 @@ void UFFXSceneTransparentQuad::TickComponent(
         return;
     }
 
-    LayerMaterial->SetTextureParameterValue(TEXT("PlateColour"), Scene.Colour);
-    LayerMaterial->SetTextureParameterValue(TEXT("PlateDepth"), Scene.Depth);
-    LayerMaterial->SetTextureParameterValue(TEXT("LayerColour"), Scene.TransparentColour);
-    LayerMaterial->SetTextureParameterValue(TEXT("LayerDepth"), Scene.TransparentDepth);
-    LayerMaterial->SetTextureParameterValue(TEXT("WaterOverBlack"), Scene.WaterOverBlack);
-    LayerMaterial->SetTextureParameterValue(TEXT("WaterOverWhite"), Scene.WaterOverWhite);
+    LayerMaterial->SetTextureParameterValue(TEXT("PlateColour"), Effects->GetSceneTexture(EFFXSceneTexture::Colour));
+    LayerMaterial->SetTextureParameterValue(TEXT("PlateDepth"), Effects->GetSceneTexture(EFFXSceneTexture::Depth));
+    LayerMaterial->SetTextureParameterValue(TEXT("LayerColour"), Effects->GetSceneTexture(EFFXSceneTexture::TransparentColour));
+    LayerMaterial->SetTextureParameterValue(TEXT("LayerDepth"), Effects->GetSceneTexture(EFFXSceneTexture::TransparentDepth));
+    LayerMaterial->SetTextureParameterValue(TEXT("WaterOverBlack"), Effects->GetSceneTexture(EFFXSceneTexture::WaterOverBlack));
+    LayerMaterial->SetTextureParameterValue(TEXT("WaterOverWhite"), Effects->GetSceneTexture(EFFXSceneTexture::WaterOverWhite));
     LayerMaterial->SetScalarParameterValue(TEXT("DepthMappingA"), DepthMapping.X);
     LayerMaterial->SetScalarParameterValue(TEXT("DepthMappingB"), DepthMapping.Y);
     LayerMaterial->SetScalarParameterValue(TEXT("DistanceScale"), FMath::Abs(FFXWorldTransform::PositionScale));

@@ -12,7 +12,7 @@ internal sealed unsafe class SceneDrawRecordBuilder
     private readonly PipelineStateShadow _pipeline;
     private readonly MainShaderResolver _mainResolver;
     private readonly SceneMaterialParameters _materialParameters;
-    private readonly SceneMaterialSlotCapture _materialSlots;
+    private readonly EffectConstantsCapture _effectConstants;
     private readonly SceneMaterialProbe _materialProbe;
     private readonly SceneTextureShare _textureShare;
     private int _unheldFrameCopies;
@@ -22,7 +22,7 @@ internal sealed unsafe class SceneDrawRecordBuilder
         PipelineStateShadow pipeline,
         MainShaderResolver mainResolver,
         SceneMaterialParameters materialParameters,
-        SceneMaterialSlotCapture materialSlots,
+        EffectConstantsCapture effectConstants,
         SceneMaterialProbe materialProbe,
         SceneTextureShare textureShare)
     {
@@ -30,7 +30,7 @@ internal sealed unsafe class SceneDrawRecordBuilder
         _pipeline           = pipeline;
         _mainResolver       = mainResolver;
         _materialParameters = materialParameters;
-        _materialSlots      = materialSlots;
+        _effectConstants    = effectConstants;
         _materialProbe      = materialProbe;
         _textureShare       = textureShare;
     }
@@ -41,20 +41,9 @@ internal sealed unsafe class SceneDrawRecordBuilder
         SceneDrawState state,
         SceneEffectDraw effect,
         uint vertexCount,
-        uint byteOffset,
-        int slot)
+        uint byteOffset)
     {
         FfxMainShader mainShader = _mainResolver.Resolve(state.PixelShader);
-        bool hasMaterialColour =
-            _materialParameters.TryGetMaterialColourOffset(state.PixelShader, out uint materialColourOffset);
-        bool hasAlphaThreshold =
-            _materialParameters.TryGetAlphaThresholdOffset(state.PixelShader, out uint alphaThresholdOffset);
-        bool hasSoftParticleConstants =
-            _materialParameters.TryGetSoftParticleOffset(state.PixelShader, out uint softParticleOffset);
-
-        // Bot: MaterialColour wins the one material slot a draw gets, so a blob carrying both
-        // would publish the colour block and have it read as soft-particle constants.
-        bool hasSoftParticle = effect.IsEffect && hasSoftParticleConstants && !hasMaterialColour;
 
         // Bot: An effect's artwork register comes from its own blob's RDEF: permutations that sample
         // depth bind ZBufferSampler at t0 and artwork at t1, the rest bind artwork at t0, and
@@ -77,17 +66,14 @@ internal sealed unsafe class SceneDrawRecordBuilder
                       _pipeline.PixelShaderResource(effect.ArtworkRegister), device, deviceContext, _textureShare)
                 : -1;
 
-        // Per draw, not per group: materials sharing a texture atlas differ only in cb0.
-        int materialSlot = hasMaterialColour
-            ? _materialSlots.CaptureMaterial(device, slot, materialColourOffset,
-                                             hasAlphaThreshold ? (int)alphaThresholdOffset : -1)
-            : hasSoftParticle
-                ? _materialSlots.CaptureSoftParticleBlock(device, slot, softParticleOffset)
-                : -1;
+        float[]? softParticle = effect.IsEffect
+            && _materialParameters.TryGetSoftParticleOffset(state.PixelShader, out uint softParticleOffset)
+            ? _effectConstants.Read(softParticleOffset)
+            : null;
 
         float[]? effectConstants = effect.IsEffect
             && _materialParameters.TryGetEffectConstantOffsets(state.PixelShader, out uint[] effectConstantOffsets)
-            ? _materialSlots.CaptureEffectConstants(effectConstantOffsets)
+            ? _effectConstants.Read(effectConstantOffsets)
             : null;
 
         return new SceneDrawRecord
@@ -95,23 +81,15 @@ internal sealed unsafe class SceneDrawRecordBuilder
             VertexCount  = vertexCount,
             ByteOffset   = byteOffset,
             TextureId    = textureId,
-            MainShader   = mainShader,
             Effect       = effect,
-            BlendEquation = state.IsBlending
-                ? FfxEffectBlendTable.Classify(
-                    state.Blend.SrcBlend, state.Blend.DestBlend, state.Blend.BlendOp)
-                : FfxEffectBlend.None,
             EffectConstants = effectConstants,
-            MaterialSlot = materialSlot,
-            HasAlphaThreshold = hasAlphaThreshold,
-            HasSoftParticle = hasSoftParticle && materialSlot >= 0,
+            SoftParticle = softParticle,
             SamplesFrozenFrame = samplesFrozenFrame,
             FrameCopySource = frameCopySource,
             IsTransitionLayer = isTransitionLayer,
             IsDistortionLayer = isDistortionLayer,
             IsTransparentLayer = isTransparentLayer,
             LayerRun = FrameLayerMarkers.CurrentRun,
-            AlphaThresholdComponent = (int)(alphaThresholdOffset & 15u) / 4,
             RenderTarget = _pipeline.RenderTargetView,
         };
     }

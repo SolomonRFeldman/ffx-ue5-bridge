@@ -1,7 +1,5 @@
 #include "Compositor/FFXFrameLayerSource.h"
 
-#include "FFXMirrorTexture.h"
-
 namespace
 {
     constexpr float FfxFramesPerSecond = 30.0f;
@@ -50,66 +48,41 @@ namespace
     }
 }
 
-void FFXFrameLayerSource::Close()
-{
-    LayerChannel.Close();
-    LayerTextures.Empty();
-    SceneColours.Empty();
-    SceneDepths.Empty();
-    SceneTransparents.Empty();
-    SceneTransparentDepths.Empty();
-    SceneWaterOverBlacks.Empty();
-    SceneWaterOverWhites.Empty();
-    bHaveShown = false;
-    Session = 0;
-}
-
 const FFXFrameLayerList* FFXFrameLayerSource::GetShown() const
 {
     return bHaveShown ? &Shown : nullptr;
 }
 
-FFXShownScene FFXFrameLayerSource::GetShownScene()
+FFXMirroredScene FFXFrameLayerSource::GetShownScene()
 {
-    if (!bHaveShown) return FFXShownScene();
+    FFXMirroredScene Scene;
+    if (!bHaveShown) return Scene;
 
-    FFXShownScene Scene;
-    Scene.Colour = SceneColours.Find(Shown, Shown.SceneEntry);
-    Scene.Depth  = SceneDepths.Find(Shown, Shown.SceneEntry);
+    Scene[EFFXSceneTexture::Colour] = SceneColours.Find(Shown, Shown.SceneEntry);
+    Scene[EFFXSceneTexture::Depth]  = SceneDepths.Find(Shown, Shown.SceneEntry);
     if (Shown.bSceneTransparentDrawn)
     {
-        Scene.TransparentColour = SceneTransparents.Find(Shown, Shown.SceneEntry);
-        Scene.TransparentDepth  = SceneTransparentDepths.Find(Shown, Shown.SceneEntry);
-        Scene.WaterOverBlack    = SceneWaterOverBlacks.Find(Shown, Shown.SceneEntry);
-        Scene.WaterOverWhite    = SceneWaterOverWhites.Find(Shown, Shown.SceneEntry);
+        Scene[EFFXSceneTexture::TransparentColour] = SceneTransparents.Find(Shown, Shown.SceneEntry);
+        Scene[EFFXSceneTexture::TransparentDepth]  = SceneTransparentDepths.Find(Shown, Shown.SceneEntry);
+        Scene[EFFXSceneTexture::WaterOverBlack]    = SceneWaterOverBlacks.Find(Shown, Shown.SceneEntry);
+        Scene[EFFXSceneTexture::WaterOverWhite]    = SceneWaterOverWhites.Find(Shown, Shown.SceneEntry);
     }
     return Scene;
 }
 
-EFFXFrameTake FFXFrameLayerSource::TryTake(uint32 FrameId)
+EFFXFrameTake FFXFrameLayerSource::TryShow(uint32 FrameId)
 {
-    if (!LayerChannel.IsOpen() || (bHaveShown && Shown.FrameId == FrameId) || (bHaveTaken && Taken.FrameId == FrameId))
-    {
-        return EFFXFrameTake::Taken;
-    }
+    if (!LayerChannel.IsOpen() || (bHaveShown && Shown.FrameId == FrameId)) return EFFXFrameTake::Taken;
 
-    bHaveTaken = LayerChannel.TryGet(FrameId, Taken);
-    if (!bHaveTaken) return LayerChannel.HasPassed(FrameId) ? EFFXFrameTake::Lost : EFFXFrameTake::Pending;
+    FFXFrameLayerList Arrived;
+    if (!LayerChannel.TryGet(FrameId, Arrived)) return LayerChannel.HasPassed(FrameId) ? EFFXFrameTake::Lost : EFFXFrameTake::Pending;
 
-    Session = Taken.Session;
-    return EFFXFrameTake::Taken;
-}
+    if (!LayerChannel.TryGet(FrameId - 1, ShownBefore)) ShownBefore = FFXFrameLayerList();
 
-void FFXFrameLayerSource::ShowTaken()
-{
-    if (!bHaveTaken) return;
-
-    if (!LayerChannel.TryGet(Taken.FrameId - 1, ShownBefore)) ShownBefore = FFXFrameLayerList();
-
-    Shown = MoveTemp(Taken);
-    bHaveTaken = false;
+    Shown = MoveTemp(Arrived);
     bHaveShown = true;
     bShownFresh = true;
+    return EFFXFrameTake::Taken;
 }
 
 FFXFrameComposition FFXFrameLayerSource::Compose(float DeltaSeconds, double NowSeconds)
@@ -186,8 +159,7 @@ bool FFXFrameLayerSource::ShowsWorld(const FFXFrameLayerList& List)
 
 FTextureRHIRef FFXFrameLayerSource::LayerTexture(int32 Entry)
 {
-    UFFXMirrorTexture* Texture = LayerTextures.Find(Shown, Entry);
-    return Texture ? Texture->GetExternalTextureRHI() : nullptr;
+    return LayerTextures.Find(Shown, Entry);
 }
 
 void FFXFrameLayerSource::RetryOpen(double NowSeconds)

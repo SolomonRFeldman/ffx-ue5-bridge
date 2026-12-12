@@ -1,25 +1,25 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "HAL/CriticalSection.h"
 #include "RHIResources.h"
 
-// Bot: Game thread. Follows which FFX frames UE5 may still read mirror pixels of: each UE5 frame reads the FFX frame it
-// shows, and a GPU fence queued at the start of the next UE5 frame marks when that read has finished. The mod reuses a
-// frame's textures once it is none of these (Ue5MirrorReads in the mod).
+class FRHICommandListImmediate;
+
+// Bot: Render thread. Follows which FFX frames UE5 may still read mirror pixels of: each UE5 frame reads the FFX frame
+// it shows, and a GPU fence written as the next UE5 frame starts rendering marks when that read has finished. The mod
+// reuses a frame's textures once it is none of these (Ue5MirrorReads in the mod).
 class FFXBRIDGE_API FFXMirrorReadTracker
 {
 public:
     using FHeldFrames = TArray<uint32, TInlineAllocator<8>>;
 
-    // Bot: At the start of each UE5 frame, before FFX is released: the last frame's rendering is all queued by now.
-    // Returns the frames the GPU is still drawing with, the one shown and SelectedFrameId, the one picked to show next.
-    FHeldFrames BeginFrame(uint32 SelectedFrameId);
+    // Bot: Once per UE5 frame as it starts rendering, with the FFX frame it shows: the last frame's rendering is all
+    // queued by now. Frames of an earlier FFX session read that session's textures, so they hold none of this one's.
+    void Reads(FRHICommandListImmediate& RHICmdList, uint32 Session, uint32 FrameId);
 
-    // Bot: After UE5 picks the FFX frame it shows this frame. Frames of an earlier FFX session read that session's
-    // textures, so they hold none of this one's.
-    void Reads(uint32 Session, uint32 FrameId);
-
-    void Reset();
+    // Bot: Any thread: adds the frames the GPU may still read, the one shown included.
+    void AddHeld(FHeldFrames& Frames) const;
 
 private:
     struct FRead
@@ -30,6 +30,7 @@ private:
 
     TArray<FRead> InFlight;
     uint32 Session = 0;
-    uint32 LastRead = 0;
-    bool bHaveRead = false;
+
+    mutable FCriticalSection HeldLock;
+    FHeldFrames Held;
 };

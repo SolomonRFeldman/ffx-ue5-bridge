@@ -7,7 +7,6 @@
 #include "PipelineStateCache.h"
 #include "RHIStaticStates.h"
 #include "RHIResources.h"
-#include "RHIResourceUtils.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "SceneTexturesConfig.h"
@@ -19,29 +18,6 @@
 
 namespace
 {
-    class FFFXEffectVertexDeclaration : public FRenderResource
-    {
-    public:
-        FVertexDeclarationRHIRef VertexDeclarationRHI;
-
-        virtual void InitRHI(FRHICommandListBase& RHICmdList) override
-        {
-            FVertexDeclarationElementList Elements;
-            const uint16 Stride = sizeof(FFFXEffectVertex);
-
-            Elements.Add(FVertexElement(0, STRUCT_OFFSET(FFFXEffectVertex, Position), VET_Float3, 0, Stride));
-            Elements.Add(FVertexElement(0, STRUCT_OFFSET(FFFXEffectVertex, Uv),       VET_Float2, 1, Stride));
-            Elements.Add(FVertexElement(0, STRUCT_OFFSET(FFFXEffectVertex, Tint),     VET_Float4, 2, Stride));
-            Elements.Add(FVertexElement(0, STRUCT_OFFSET(FFFXEffectVertex, FfxClip),  VET_Float3, 3, Stride));
-
-            VertexDeclarationRHI = PipelineStateCache::GetOrCreateVertexDeclaration(Elements);
-        }
-
-        virtual void ReleaseRHI() override { VertexDeclarationRHI.SafeRelease(); }
-    };
-
-    TGlobalResource<FFFXEffectVertexDeclaration> GFFXEffectVertexDeclaration;
-
     // Bot: A layer kind's batches are in FFX's draw order, so each run's are contiguous.
     TConstArrayView<FFXEffectRenderer::FBatch> BatchesOfRun(const TArray<FFXEffectRenderer::FBatch>& Batches, uint8 Run)
     {
@@ -61,16 +37,6 @@ namespace
         });
     }
 
-    // Bot: Created, bound and drawn in one scope. A volatile buffer is a per-frame ring allocation,
-    // so filling one at pass-setup and drawing it later leaves a window where the allocation is
-    // reused and the draw reads whatever took its place.
-    FBufferRHIRef CreateBatchVertexBuffer(
-        FRHICommandList& RHICmdList, const TCHAR* Name, const TArray<FFFXEffectVertex>& Vertices)
-    {
-        return UE::RHIResourceUtils::CreateVertexBufferFromArray(
-            RHICmdList, Name, EBufferUsageFlags::Volatile, MakeConstArrayView(Vertices));
-    }
-
     // Bot: Culling off, matching FFX's CULL_NONE; depth state and shaders are per batch.
     FGraphicsPipelineStateInitializer MakeBatchPipelineInitializer(FRHICommandList& RHICmdList)
     {
@@ -79,30 +45,22 @@ namespace
 
         Initializer.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
         Initializer.PrimitiveType   = PT_TriangleList;
-        Initializer.BoundShaderState.VertexDeclarationRHI = GFFXEffectVertexDeclaration.VertexDeclarationRHI;
+        Initializer.BoundShaderState.VertexDeclarationRHI = GEmptyVertexDeclaration.VertexDeclarationRHI;
 
         return Initializer;
     }
 
-    struct FFFXEffectSpaces
-    {
-        FMatrix44f WorldToClip;
-        FMatrix44f ScreenToClip;
-        FVector3f  PreViewTranslation;
-    };
-
     void DrawEffectBatch(
         FRHICommandList& RHICmdList,
         const TShaderMapRef<FFFXEffectVS>& VertexShader, const TShaderMapRef<FFFXEffectPS>& PixelShader,
-        FFFXEffectParameters& BatchParameters, const FFFXEffectSpaces& Spaces,
+        FFFXEffectParameters& BatchParameters,
         const FFXEffectRenderer::FBatch& Batch)
     {
         BatchParameters.FFXSamplesHeldFrame = Batch.bFrozenFrame ? 2.0f : Batch.SamplesHeldFrame() ? 1.0f : 0.0f;
 
-        BatchParameters.FFXViewProjection     = Batch.bScreenSpace ? Spaces.ScreenToClip : Spaces.WorldToClip;
-        BatchParameters.FFXPreViewTranslation = Batch.bScreenSpace ? FVector3f::ZeroVector
-                                                                   : Spaces.PreViewTranslation;
-        BatchParameters.FFXDepthTestEnabled   = Batch.bScreenSpace || Batch.bIgnoresDepth ? 0.0f : 1.0f;
+        BatchParameters.FFXFirstVertex      = static_cast<uint32>(Batch.FirstVertex);
+        BatchParameters.FFXScreenSpace      = Batch.bScreenSpace ? 1.0f : 0.0f;
+        BatchParameters.FFXDepthTestEnabled = Batch.bScreenSpace || Batch.bIgnoresDepth ? 0.0f : 1.0f;
 
         // Bot: An unresolved texture reads white, which the tint-only models want anyway.
         BatchParameters.FFXEffectVariant = static_cast<uint32>(Batch.Variant);
@@ -128,16 +86,12 @@ namespace
         SetShaderParameters(RHICmdList, VertexShader, VertexShader.GetVertexShader(), BatchParameters);
         SetShaderParameters(RHICmdList, PixelShader, PixelShader.GetPixelShader(), BatchParameters);
 
-        // Bot: BaseVertexIndex counts vertices, not primitives - dividing it by 3 makes every batch
-        // after the first read a third of the way into the wrong place.
-        RHICmdList.DrawPrimitive(Batch.FirstVertex, Batch.VertexCount / 3, 1);
+        RHICmdList.DrawPrimitive(0, Batch.VertexCount / 3, 1);
     }
 }
 
 void FFXEffectRenderer::SetFrame(FFrameData&& Frame)
 {
-    Vertices.Reset();
-    if (!Frame.IsEmpty()) Vertices = MakeShared<TArray<FFFXEffectVertex>, ESPMode::ThreadSafe>(MoveTemp(Frame.Vertices));
     Data = MoveTemp(Frame);
 }
 
@@ -241,19 +195,15 @@ void FFXEffectRenderer::DrawBatches(
     const FSceneView& View = Target.View;
     const FIntRect TargetRect = Target.Output.ViewRect;
 
-    FFFXEffectSpaces Spaces;
-    Spaces.WorldToClip = FMatrix44f(
-        View.ViewMatrices.GetTranslatedViewMatrix() * View.ViewMatrices.GetViewToClipNoAA());
-    Spaces.ScreenToClip = FMatrix44f(
-        FPlane4f(1.0f, 0.0f, 0.0f, 0.0f),
-        FPlane4f(0.0f, 1.0f, 0.0f, 0.0f),
-        FPlane4f(0.0f, 0.0f, 0.0f, 0.0f),
-        FPlane4f(0.0f, 0.0f, 1.0f, 1.0f));
-    Spaces.PreViewTranslation = FVector3f(View.ViewMatrices.GetPreViewTranslation());
-
     FFFXEffectParameters* Parameters = GraphBuilder.AllocParameters<FFFXEffectParameters>();
-    Parameters->FFXViewProjection       = Spaces.ScreenToClip;
-    Parameters->FFXPreViewTranslation   = FVector3f::ZeroVector;
+    Parameters->FFXEffectVertices       = Data.Vertices;
+    Parameters->FFXFirstVertex          = 0;
+    Parameters->FFXScreenSpace          = 0.0f;
+    // Bot: Zero without FFX's camera, which leaves the world's triangles without area.
+    Parameters->FFXClipToViewClip       = Data.FfxClipToWorld.IsSet()
+        ? FMatrix44f(Data.FfxClipToWorld.GetValue() * FTranslationMatrix(View.ViewMatrices.GetPreViewTranslation())
+                     * View.ViewMatrices.GetTranslatedViewMatrix() * View.ViewMatrices.GetViewToClipNoAA())
+        : FMatrix44f(ForceInit);
     Parameters->FFXSoftParticleScale    = 0.0f;
     Parameters->FFXSoftParticleContrast = 1.0f;
     Parameters->FFXSoftParticleEnabled  = 0.0f;
@@ -278,17 +228,13 @@ void FFXEffectRenderer::DrawBatches(
     const bool bHasSceneBeforeEffects = SceneBeforeEffects != nullptr;
 
     GraphBuilder.AddPass(
-        RDG_EVENT_NAME("FFXEffects(%d batches, %d verts)", Batches.Num(), Vertices->Num()),
+        RDG_EVENT_NAME("FFXEffects(%d batches)", Batches.Num()),
         Parameters,
         ERDGPassFlags::Raster,
-        [Batches = TArray<FBatch>(Batches), Vertices = Vertices, Parameters, Spaces, FeatureLevel, TargetRect, bHasHeldFrame,
+        [Batches = TArray<FBatch>(Batches), Vertices = Data.Vertices, Parameters, FeatureLevel, TargetRect, bHasHeldFrame,
          bHasSceneBeforeEffects]
         (FRHICommandList& RHICmdList)
         {
-            FBufferRHIRef VertexBufferRHI =
-                CreateBatchVertexBuffer(RHICmdList, TEXT("FFXEffectVertices"), *Vertices);
-            if (!VertexBufferRHI.IsValid()) return;
-
             RHICmdList.SetViewport(
                 TargetRect.Min.X, TargetRect.Min.Y, 0.0f, TargetRect.Max.X, TargetRect.Max.Y, 1.0f);
 
@@ -316,11 +262,9 @@ void FFXEffectRenderer::DrawBatches(
                     Initializer.BlendState = Blend;
                     SetGraphicsPipelineState(RHICmdList, Initializer, 0);
                     CurrentBlend = Blend;
-
-                    RHICmdList.SetStreamSource(0, VertexBufferRHI, 0);
                 }
 
-                DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Spaces, Batch);
+                DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Batch);
             }
         });
 }

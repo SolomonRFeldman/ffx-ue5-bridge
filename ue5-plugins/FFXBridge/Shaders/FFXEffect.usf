@@ -9,8 +9,10 @@
 #include "/FFXBridge/FFXEffectVariant.ush"
 #include "/FFXBridge/FFXEffect.ush"
 
-float4x4 FFXViewProjection;   // Bot: UE5's, not FFX's - this is what makes effects survive the camera moving
-float3   FFXPreViewTranslation;
+Texture2D<float4> FFXEffectVertices;
+uint     FFXFirstVertex;
+float4x4 FFXClipToViewClip;   // Bot: FFX's clip space through UE5's world to UE5's camera, so effects survive it moving
+float    FFXScreenSpace;
 uint     FFXEffectVariant;
 float    FFXSoftParticleScale;
 float    FFXSoftParticleContrast;
@@ -63,22 +65,92 @@ struct FFXEffectInterpolants
     float4 Tint     : TEXCOORD1;
     float2 Uv       : TEXCOORD0;
     float3 FfxClip  : TEXCOORD2;
+    nointerpolation float ScreenSpace : TEXCOORD3;
 };
 
-// Bot: Positions arrive in absolute FFX-mapped world, already unprojected from the captured clip
-// position. UE renders in translated world, so the camera offset is added here. Screen-space batches
-// pass a zero translation; their positions are already NDC.
-void MainVS(
-    in  float3 InPosition : ATTRIBUTE0,
-    in  float2 InUv       : ATTRIBUTE1,
-    in  float4 InTint     : ATTRIBUTE2,
-    in  float3 InFfxClip  : ATTRIBUTE3,
-    out FFXEffectInterpolants Output)
+// Bot: A vertex as FFX's vertex shader left it, packed by the mod (EffectFramePack.hlsl): clip w rides in the first
+// component of the colour, the tint's rgb packed in the second and its alpha in the third.
+struct FFXCapturedVertex
 {
-    Output.Position = mul(float4(InPosition + FFXPreViewTranslation, 1.0f), FFXViewProjection);
-    Output.Uv       = InUv;
-    Output.Tint     = InTint;
-    Output.FfxClip  = InFfxClip;
+    float4 Clip;
+    float2 Uv;
+    float2 PackedTint;
+};
+
+FFXCapturedVertex LoadCapturedVertex(uint Index)
+{
+    uint Width, Height;
+    FFXEffectVertices.GetDimensions(Width, Height);
+
+    const uint Texel = Index * 2;
+    const float4 A = FFXEffectVertices.Load(int3(Texel % Width, Texel / Width, 0));
+    const float4 B = FFXEffectVertices.Load(int3((Texel + 1) % Width, (Texel + 1) / Width, 0));
+
+    FFXCapturedVertex Vertex;
+    Vertex.Clip       = float4(A.xyz, B.y);
+    Vertex.Uv         = float2(A.w, B.x);
+    Vertex.PackedTint = B.zw;
+    return Vertex;
+}
+
+// Bot: 8-bit channels as r + g*256 + b*65536, halved on the way in so COLOR0's overbright range survives; alpha is whole.
+float4 UnpackTint(float2 PackedTint)
+{
+    const uint Packed = (uint)PackedTint.x;
+    const float3 Rgb = float3(Packed & 0xFF, (Packed >> 8) & 0xFF, (Packed >> 16) & 0xFF);
+    return float4(Rgb * (2.0f / 255.0f), PackedTint.y);
+}
+
+// Bot: These permutations sample with V flipped; the flip is in their vertex-to-pixel path, not in their shading.
+bool SamplesWithFlippedV(uint Variant)
+{
+    return Variant == EFFECT_VARIANT_MODULATE_FLIP_V
+        || Variant == EFFECT_VARIANT_MODULATE_OPAQUE_TEXTURE_FLIP_V
+        || Variant == EFFECT_VARIANT_DTT_SPECIAL_LOWER
+        || Variant == EFFECT_VARIANT_DTT_SPECIAL_UPPER;
+}
+
+// Bot: A triangle's three corners decide together. The capture drops whole triangles, which arrive as w = 0. A vertex
+// shader emitting NDC writes a literal w of 1, so a triangle whose corners all carry it never had a projection to undo.
+void MainVS(in uint VertexId : SV_VertexID, out FFXEffectInterpolants Output)
+{
+    const uint Corner      = VertexId % 3;
+    const uint FirstCorner = FFXFirstVertex + VertexId - Corner;
+
+    FFXCapturedVertex Corners[3];
+    bool bDropped = false;
+    bool bEmitsNdc = true;
+
+    UNROLL
+    for (uint Index = 0; Index < 3; ++Index)
+    {
+        Corners[Index] = LoadCapturedVertex(FirstCorner + Index);
+
+        const float ClipW = Corners[Index].Clip.w;
+        bDropped  = bDropped || !(abs(ClipW) > 0.0f);
+        bEmitsNdc = bEmitsNdc && abs(ClipW - 1.0f) <= 1.0e-4f;
+    }
+
+    const FFXCapturedVertex Vertex = Corners[Corner];
+    const bool bScreenSpace = FFXScreenSpace != 0.0f || bEmitsNdc;
+
+    if (bScreenSpace)
+    {
+        Output.Position = float4(Vertex.Clip.xy, 1.0f, 1.0f);
+    }
+    else if (bDropped)
+    {
+        Output.Position = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+    else
+    {
+        Output.Position = mul(Vertex.Clip, FFXClipToViewClip);
+    }
+
+    Output.Uv          = SamplesWithFlippedV(FFXEffectVariant) ? float2(Vertex.Uv.x, 1.0f - Vertex.Uv.y) : Vertex.Uv;
+    Output.Tint        = UnpackTint(Vertex.PackedTint);
+    Output.FfxClip     = Vertex.Clip.xyw;
+    Output.ScreenSpace = bScreenSpace ? 1.0f : 0.0f;
 }
 
 // Bot: The camera-fade permutations shade as their base model: doCameraFadeout reads 0 off cb0 for every
@@ -176,19 +248,22 @@ float4 MainPS(FFXEffectInterpolants Input) : SV_Target0
 {
     float SceneDeviceZ = 0.0f;
 
-    if (FFXDepthTestEnabled != 0.0f || FFXSoftParticleEnabled != 0.0f)
+    const bool bDepthTest    = FFXDepthTestEnabled != 0.0f && Input.ScreenSpace == 0.0f;
+    const bool bSoftParticle = FFXSoftParticleEnabled != 0.0f && Input.ScreenSpace == 0.0f;
+
+    if (bDepthTest || bSoftParticle)
     {
         SceneDeviceZ = FFXSceneDepth.Load(int3(FFXSceneDepthTexel(Input.Position.xy), 0)).x;
     }
 
-    if (FFXDepthTestEnabled != 0.0f)
+    if (bDepthTest)
     {
         clip(Input.Position.z - SceneDeviceZ);
     }
 
     float Fade = 1.0f;
 
-    if (FFXSoftParticleEnabled != 0.0f)
+    if (bSoftParticle)
     {
         const float SceneLinear = FFXLinearDepth(SceneDeviceZ)     * FFXDepthUnitScale;
         const float PixelLinear = FFXLinearDepth(Input.Position.z) * FFXDepthUnitScale;

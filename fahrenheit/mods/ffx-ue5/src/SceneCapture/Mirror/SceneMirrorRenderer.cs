@@ -259,7 +259,7 @@ internal sealed unsafe class SceneMirrorRenderer
         return device;
     }
 
-    public bool Publish(ID3D11DeviceContext* deviceContext, uint frameId, bool stepped)
+    public void Publish(ID3D11DeviceContext* deviceContext, uint frameId, bool stepped)
     {
         MirrorFrameEnd end = MirrorFrame.Close(deviceContext, frameId, stepped);
         if (end == MirrorFrameEnd.DrawnForAnotherFrame && ++_framesDrawnForAnother % 30 == 1)
@@ -267,7 +267,6 @@ internal sealed unsafe class SceneMirrorRenderer
             _logger.Warning(
                 $"[scene-mirror] frame {frameId} was drawn under another frame's number; not published ({_framesDrawnForAnother} so far)");
         }
-        return end == MirrorFrameEnd.Published;
     }
 
     private static void SetDepthStencilState(ID3D11DeviceContext* deviceContext, nint depthStencilState, uint stencilRef) =>

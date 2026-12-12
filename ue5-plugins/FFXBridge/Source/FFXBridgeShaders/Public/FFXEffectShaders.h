@@ -11,8 +11,11 @@
 // system starts; the pass that uses them lives in FFXBridge.
 
 BEGIN_SHADER_PARAMETER_STRUCT(FFFXEffectParameters, FFXBRIDGESHADERS_API)
-    SHADER_PARAMETER(FMatrix44f, FFXViewProjection)
-    SHADER_PARAMETER(FVector3f, FFXPreViewTranslation)
+    // Bot: The frame's captured vertices, and the batch's first.
+    SHADER_PARAMETER_TEXTURE(Texture2D, FFXEffectVertices)
+    SHADER_PARAMETER(uint32, FFXFirstVertex)
+    SHADER_PARAMETER(FMatrix44f, FFXClipToViewClip)
+    SHADER_PARAMETER(float, FFXScreenSpace)
     // Bot: Which of FFX's shading models this batch runs, from the pixel shader's own hash.
     SHADER_PARAMETER(uint32, FFXEffectVariant)
     SHADER_PARAMETER(float, FFXSoftParticleScale)

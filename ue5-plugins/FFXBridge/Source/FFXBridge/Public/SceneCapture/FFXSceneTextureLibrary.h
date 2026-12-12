@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "RHIResources.h"
 
 class UFFXMirrorTexture;
 
@@ -17,9 +18,12 @@ namespace FFXSceneTextureLibrary
         Gamma,
     };
 
+    // Bot: Any thread: the texture itself, for consumers that bind it rather than sample it through a material.
+    FFXBRIDGE_API FTextureRHIRef OpenSharedTextureRHI(const FString& SharedName, EColourSpace ColourSpace = EColourSpace::Linear);
+
+    // Bot: The name of an FFX session's shared material texture.
+    FFXBRIDGE_API FString SharedTextureName(uint32 Session, int32 TextureId);
+
     FFXBRIDGE_API UFFXMirrorTexture* OpenSharedTexture(
         uint32 Session, int32 TextureId, UObject* Outer, EColourSpace ColourSpace = EColourSpace::Linear);
-
-    FFXBRIDGE_API UFFXMirrorTexture* OpenSharedTextureByName(
-        const FString& SharedName, UObject* Outer, EColourSpace ColourSpace = EColourSpace::Linear);
 }

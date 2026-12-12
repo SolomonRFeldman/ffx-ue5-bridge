@@ -3,19 +3,19 @@
 #include "CoreMinimal.h"
 
 #include "Effects/FFXEffectRenderer.h"
-#include "SceneCapture/FFXEffectFrameStream.h"
+#include "Effects/FFXEffectFrameChannel.h"
 
 class FFXStreamCamera;
-class UFFXEffectTextureCache;
+class FFXEffectTextureCache;
 
-// Bot: Turns the effect draws in a streamed frame into what FFXEffectRenderer draws. Effect vertices
-// arrive in clip space, because their FFX shaders emit no world position at all - only SV_POSITION -
-// so each is unprojected with the camera that rendered it and then mapped into UE's world.
+// Bot: Turns an FFX frame's effect draws into the batches FFXEffectRenderer draws from the frame's vertex texture.
+// Effect vertices are in FFX's clip space, because their FFX shaders emit no world position at all - only SV_POSITION -
+// so they are unprojected with the camera that rendered them and then mapped into UE's world.
 class FFXBRIDGE_API FFXEffectDrawCollector
 {
 public:
     static FFXEffectRenderer::FFrameData Collect(
-        const FFXEffectFrameStream::FFrame& Frame,
+        const FFXEffectFrame& Frame,
         const FFXStreamCamera& Camera,
-        UFFXEffectTextureCache* TextureCache);
+        FFXEffectTextureCache& TextureCache);
 };

@@ -11,7 +11,7 @@ namespace FfxUe5;
 internal sealed unsafe class SceneCaptureBuffers
 {
     private static uint StreamOutBufferBytes =>
-        EffectFrameSharedBuffer.MaxVertices * CanonicalVertex.StrideBytes;
+        EffectFrame.MaxVertices * CanonicalVertex.StrideBytes;
 
     private const uint ZeroBufferBytes = 1 << 20;
 

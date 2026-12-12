@@ -4,9 +4,9 @@
 
 enum class EFFXFrameTake : uint8 { Taken, Pending, Lost };
 
-// Bot: Waits, up to a cap, for what FFX publishes with the frame UE5 shows (its layer list and effects) to arrive. FFX
-// publishes them at the Present that ends the frame UE5 picked, so the cap only covers FFX dropping it; a frame given
-// up on is only checked again, never waited on twice. A frame its sources report Lost is given up on at once.
+// Bot: Render thread. Waits, up to a cap, for what FFX publishes with the frame UE5 shows (its layer list and effects)
+// to arrive. FFX publishes them at the Present that ends the frame UE5 picked, so the cap only covers FFX dropping it; a
+// frame given up on is only checked again, never waited on twice. A frame its sources report Lost is given up on at once.
 class FFXBRIDGE_API FFXFrameWait
 {
 public:

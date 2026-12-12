@@ -7,7 +7,7 @@ namespace FfxUe5;
 // write. Render thread only; cleared at each Present.
 internal sealed unsafe class DrawnCameraBlock
 {
-    private const uint BlockBytes = 48 * 4;
+    public const uint BlockBytes = 48 * 4;
 
     private readonly ConstantBufferShadow _shadow;
     private readonly byte[] _block = new byte[BlockBytes];

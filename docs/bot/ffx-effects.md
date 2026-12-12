@@ -43,17 +43,15 @@ sends in the pack texture's row 1 (`EffectShadingConstants`). The models still d
    copies to `TEXCOORD4`/`TEXCOORD5`; with the plain capture GS FFX's own subtract shader was
    mislinked while captured.
 4. Per draw we record texture id (from **t1**), blend equation, vertex range.
-5. At Present a compute shader packs the SO buffer into the shared RGBA32F texture. The effect blend
-   rides in a side table in row 0's slack (4 draws per texel) because the flags word is full.
-6. Soft-particle constants ride the draw's existing **scalar texel**: no vfx blob carries
-   `MaterialColour` or `AlphaThreshold`, so effect draws take a material slot for
-   `softParticleScale`/`Contrast`/`Enabled` alone. Measured across all 25 blobs that have them, the
-   three are contiguous from offset 32, so one 16-byte block copy carries all three; the mod rejects
-   any layout where they are not, rather than reading garbage.
-7. Shading models with constants of their own (Clut's `colBs`/`colSs`/`lv`, SubtractTarget's
-   `UvScaleBias`) send them as up to three 16-byte blocks in **row 1**, at the draw's three
-   draw-table texels, with effect bit 18 set. Vertex rows start at row 2. UE5 skips, and warns once
-   for, a Clut or SubtractTarget draw that arrives without them.
+5. At Present a compute shader packs the SO buffer's vertices into that frame's own shared RGBA32F texture
+   (`FFX_GPU_EffectVertices_*`, two texels a vertex, pooled like the scene mirror). The draws and the camera that drew
+   them go through the `FFX_UE5_EffectFrames` section, one record per frame. Nothing is read back to the CPU.
+6. Soft-particle constants (`softParticleScale`/`Contrast`/`Enabled`) ride the draw's record, from the mod's shadow of
+   cb0. Measured across all 25 blobs that have them, the three are contiguous from offset 32; the mod rejects any layout
+   where they are not.
+7. Shading models with constants of their own (Clut's `colBs`/`colSs`/`lv`, SubtractTarget's `UvScaleBias`) send up to
+   three 16-byte blocks in the same record, with effect bit 18 set. UE5 skips, and warns once for, a Clut or
+   SubtractTarget draw that arrives without them.
 8. SubtractTarget's `TargetTexture` is t1, a frame-sized render target (RGBA8). UE5 stands in a copy
    of its frame taken before any effect draws; when FFX fills its own is not established. The intro's
    F/F/X letters are SubtractTarget draws, and in FFX they are see-through, a lighter version of the
@@ -65,9 +63,9 @@ sends in the pack texture's row 1 (`EffectShadingConstants`). The models still d
 
 **UE5 (`ue5-plugins/FFXBridge`)**
 
-7. `FFXEffectDrawCollector` takes clip xyz (position slot) + clip w (colour slot .x), unprojects with
-   `inverse(ViewProj)` from `FFXStreamCamera` — the camera that rendered those very vertices — then
-   applies the FFX→UE world transform. Tint is unpacked from colour slot .y.
+7. `FFXEffectSource` takes the shown frame's record and texture on the render thread, and `FFXEffect.usf` pulls the
+   vertices by `SV_VertexID`: clip xyz + w go through one matrix, the inverse of the FFX camera that rendered those very
+   vertices, the FFX->UE world transform, then UE5's camera. Tint is unpacked in the same shader.
 8. Batched by blend + texture into `FFXEffectRenderer::FFrameData`.
 9. `FFXEffectRenderer` draws them for `FFXLayerCompositor` (an `FSceneViewExtension` after the
    tonemapper), layer by layer in FFX's order, depth-tested against UE5's scene depth. A volatile

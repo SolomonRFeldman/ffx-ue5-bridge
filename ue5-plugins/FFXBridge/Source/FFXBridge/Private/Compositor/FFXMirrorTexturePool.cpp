@@ -1,36 +1,33 @@
 #include "Compositor/FFXMirrorTexturePool.h"
 
-#include "FFXMirrorTexture.h"
 #include "SceneCapture/FFXSceneTextureLibrary.h"
 #include "UiCapture/FFXFrameLayers.h"
 
-UFFXMirrorTexture* FFXMirrorTexturePool::Find(const FFXFrameLayerList& Frame, int32 Entry)
+FRHITexture* FFXMirrorTexturePool::Find(const FFXFrameLayerList& Frame, int32 Entry)
+{
+    return Find(Frame.Session, Frame.Size, Frame.ScreenGeneration, Entry);
+}
+
+FRHITexture* FFXMirrorTexturePool::Find(uint32 InSession, const FIntPoint& Size, uint16 Generation, int32 Entry)
 {
     if (Entry < 0) return nullptr;
 
-    if (Frame.Session != Session)
+    if (InSession != Session)
     {
         Entries.Empty();
-        Session = Frame.Session;
+        Session = InSession;
     }
 
-    if (Entries.IsValidIndex(Entry) && Entries[Entry].Texture.IsValid() && Entries[Entry].ScreenGeneration == Frame.ScreenGeneration)
+    if (Entries.IsValidIndex(Entry) && Entries[Entry].Texture.IsValid() && Entries[Entry].Generation == Generation)
     {
-        return Entries[Entry].Texture.Get();
+        return Entries[Entry].Texture;
     }
 
-    UFFXMirrorTexture* Opened = FFXSceneTextureLibrary::OpenSharedTextureByName(
-        FString::Printf(TEXT("%s%u_%d"), NameBase, Session, Entry), GetTransientPackage());
-    if (!Opened || Opened->SizeX != Frame.Size.X || Opened->SizeY != Frame.Size.Y) return nullptr;
+    FTextureRHIRef Opened = FFXSceneTextureLibrary::OpenSharedTextureRHI(FString::Printf(TEXT("%s%u_%d"), NameBase, Session, Entry));
+    if (!Opened.IsValid() || Opened->GetSizeXY() != Size) return nullptr;
 
     if (Entries.Num() <= Entry) Entries.SetNum(Entry + 1);
-    Entries[Entry].Texture.Reset(Opened);
-    Entries[Entry].ScreenGeneration = Frame.ScreenGeneration;
-    return Opened;
-}
-
-void FFXMirrorTexturePool::Empty()
-{
-    Entries.Empty();
-    Session = 0;
+    Entries[Entry].Texture = Opened;
+    Entries[Entry].Generation = Generation;
+    return Entries[Entry].Texture;
 }

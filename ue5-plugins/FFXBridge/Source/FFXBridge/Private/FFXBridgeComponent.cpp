@@ -15,9 +15,6 @@ UFFXBridgeComponent::UFFXBridgeComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.bStartWithTickEnabled = true;
-    // Bot: Late in the frame, giving the selected frame's filters, which FFX sends with its Present, the most time to arrive.
-    PrimaryComponentTick.TickGroup = TG_PostPhysics;
-    // Bot: FFX keeps presenting through a pause, so the mirror keeps composing and freeing its textures.
     PrimaryComponentTick.bTickEvenWhenPaused = true;
 }
 
@@ -39,41 +36,24 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
     if (bDriveCamera) EnsureCamera();
 
-    ComposeFrameLayers(DeltaTime);
     FollowViewportSize();
 }
 
 void UFFXBridgeComponent::FollowViewportSize()
 {
     const UGameViewportClient* GameViewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
-    if (!GameViewport || !GameViewport->Viewport) return;
+    const UFFXEffectStreamSubsystem* Effects = GetWorld() ? GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>() : nullptr;
+    if (!GameViewport || !GameViewport->Viewport || !Effects) return;
 
-    WindowSizeFollower.Follow(LayerSource.GetSession(), FFXScreenAspect::FitInside(GameViewport->Viewport->GetSizeXY()));
+    WindowSizeFollower.Follow(Effects->GetShownSession(), FFXScreenAspect::FitInside(GameViewport->Viewport->GetSizeXY()));
 }
 
-void UFFXBridgeComponent::ComposeFrameLayers(float DeltaTime)
+void UFFXBridgeComponent::ShowFrame(float DeltaSeconds)
 {
-    UWorld* World = GetWorld();
-    UFFXEffectStreamSubsystem* Effects = World ? World->GetSubsystem<UFFXEffectStreamSubsystem>() : nullptr;
+    UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>();
     if (!Effects) return;
 
-    // Bot: UE5's world shows the frame it picked, so its layers and effects wait for that frame's own; at a transition
-    // UE5 picks it before FFX has presented it, and the previous frame's layers over the new world flash a wrong frame.
-    // Layers show only with their own frame's effects, which they place; when either misses, both stay the last frame's.
-    const uint32 FrameId = GetFrameId();
-    const auto TryTakeFrame = [&]
-    {
-        const EFFXFrameTake Layers = LayerSource.TryTake(FrameId);
-        if (Layers != EFFXFrameTake::Taken) return Layers;
-        return Effects->TryTakeEffects(LayerSource.GetSession(), FrameId) ? EFFXFrameTake::Taken : EFFXFrameTake::Pending;
-    };
-    if (FrameWait.Take(FrameId, TryTakeFrame))
-    {
-        LayerSource.ShowTaken();
-    }
-
-    Effects->SetFrameComposition(LayerSource.Compose(DeltaTime, FPlatformTime::Seconds()));
-    if (const FFXFrameLayerList* Shown = LayerSource.GetShown()) MirrorReads.Reads(Shown->Session, Shown->FrameId);
+    Effects->ShowFrame(SelectedFrameId, DeltaSeconds);
 }
 
 void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -81,8 +61,6 @@ void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     FWorldDelegates::OnWorldTickStart.Remove(WorldTickStartHandle);
     FrameClock.Close();
     InputForwarder.Close();
-    LayerSource.Close();
-    MirrorReads.Reset();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -104,13 +82,22 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
         InputForwarder.Update(PlayerController, PauseKeys);
     }
 
-    // Bot: Before the release, so FFX draws the released frame knowing which textures UE5 may still read.
-    FrameClock.HoldMirrorFrames(MirrorReads.BeginFrame(SelectedFrameId));
+    // Bot: Before the release, so FFX draws the released frame knowing which textures UE5 may still read: the frame
+    // picked last, which the render thread may not have shown yet, and those it has.
+    FFXMirrorReadTracker::FHeldFrames HeldFrames;
+    HeldFrames.Add(SelectedFrameId);
+    if (const UFFXEffectStreamSubsystem* Effects = World->GetSubsystem<UFFXEffectStreamSubsystem>())
+    {
+        Effects->AddHeldMirrorFrames(HeldFrames);
+    }
+    FrameClock.HoldMirrorFrames(HeldFrames);
     if (FrameClock.TakeTickDue()) FrameClock.Release();
 
     // Bot: Waiting here, before anything ticks, means everything UE5 does this frame sees the FFX frame it shows.
     FFFXEarlyFrame Frame;
     if (FrameClock.AwaitReleasedFrame(EarlyFrames, Frame)) SelectReleasedFrame(Frame);
+
+    ShowFrame(DeltaSeconds);
 }
 
 void UFFXBridgeComponent::EnsureCamera()

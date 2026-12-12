@@ -7,12 +7,10 @@ internal sealed record SceneDrawRecord
     public required uint             VertexCount  { get; init; }
     public required uint             ByteOffset   { get; init; }
     public required int              TextureId    { get; init; }
-    public required FfxMainShader    MainShader   { get; init; }
     public required SceneEffectDraw  Effect       { get; init; }
 
-    // Bot: The draw's own D3D blend equation; Effect.Blend is meaningless without a shading model.
-    public required FfxEffectBlend   BlendEquation { get; init; }
-    public required bool             HasSoftParticle { get; init; }
+    // Bot: Its soft-particle block (scale, contrast, enabled), or null when it has none.
+    public required float[]?         SoftParticle { get; init; }
 
     // Bot: Samples UE5's snapshot of the frame in place of FFX's own frozen backbuffer.
     public required bool             SamplesFrozenFrame { get; init; }
@@ -35,10 +33,6 @@ internal sealed record SceneDrawRecord
 
     // Bot: The shading model's own cb0 blocks (EffectShadingConstants), or null when it needs none.
     public required float[]?         EffectConstants { get; init; }
-
-    public required int              MaterialSlot { get; init; }
-    public required bool             HasAlphaThreshold { get; init; }
-    public required int              AlphaThresholdComponent { get; init; }
 
     public required nint             RenderTarget { get; init; } // pointer identity only
 

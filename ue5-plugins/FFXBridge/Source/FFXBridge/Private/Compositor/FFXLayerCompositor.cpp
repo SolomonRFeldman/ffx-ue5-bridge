@@ -42,31 +42,52 @@ namespace
     }
 }
 
-FFXLayerCompositor::FFXLayerCompositor(const FAutoRegister& AutoRegister)
+FFXLayerCompositor::FFXLayerCompositor(const FAutoRegister& AutoRegister, TSharedRef<FFXShownScene> InScene)
     : FSceneViewExtensionBase(AutoRegister)
+    , Scene(InScene)
 {
 }
 
-void FFXLayerCompositor::SetFrame(FFXFrameComposition&& InComposition, TOptional<FFXEffectRenderer::FFrameData>&& InEffects)
+void FFXLayerCompositor::BeginFrame_RenderThread(uint32 InFrameId, float InDeltaSeconds)
 {
-    FScopeLock ScopeLock(&HandoffLock);
-    Handoff.Composition = MoveTemp(InComposition);
-    if (InEffects.IsSet()) Handoff.Effects = MoveTemp(InEffects);
-    Handoff.bNew = true;
+    // Bot: A UE5 frame that wasn't rendered leaves its time to the next.
+    DeltaSeconds = bFrameDue ? DeltaSeconds + InDeltaSeconds : InDeltaSeconds;
+    FrameId = InFrameId;
+    bFrameDue = true;
 }
 
-void FFXLayerCompositor::TakeLatestFrame_RenderThread()
+void FFXLayerCompositor::PreRenderViewFamily_RenderThread(FRDGBuilder& GraphBuilder, FSceneViewFamily& InViewFamily)
 {
-    FScopeLock ScopeLock(&HandoffLock);
-    if (!Handoff.bNew) return;
+    ShowFrame_RenderThread(GraphBuilder.RHICmdList);
+}
 
-    Composition = MoveTemp(Handoff.Composition);
-    if (Handoff.Effects.IsSet())
+// Bot: UE5's world shows the frame it picked, so it waits for that frame's own layers; at a transition UE5 picks it before
+// FFX has presented it, and the previous frame's layers over the new world flash a wrong frame.
+void FFXLayerCompositor::ShowFrame_RenderThread(FRHICommandListImmediate& RHICmdList)
+{
+    if (!bFrameDue) return;
+    bFrameDue = false;
+
+    LayerWait.Take(FrameId, [this] { return LayerSource.TryShow(FrameId); });
+    Composition = LayerSource.Compose(DeltaSeconds, FPlatformTime::Seconds());
+    Scene->Show_RenderThread(RHICmdList, LayerSource.GetShownScene());
+
+    if (const FFXFrameLayerList* Shown = LayerSource.GetShown())
     {
-        Effects.SetFrame(MoveTemp(Handoff.Effects.GetValue()));
-        Handoff.Effects.Reset();
+        ShownSession = Shown->Session;
+        ShownFrameId = Shown->FrameId;
+        MirrorReads.Reads(RHICmdList, Shown->Session, Shown->FrameId);
     }
-    Handoff.bNew = false;
+    TakeEffects_RenderThread();
+}
+
+// Bot: The shown layers place the effects, so they are always the shown frame's own.
+void FFXLayerCompositor::TakeEffects_RenderThread()
+{
+    TOptional<FFXEffectRenderer::FFrameData> Taken;
+    const bool bTaken = EffectWait.Take(ShownFrameId, [&] { return EffectSource.TryTake(ShownFrameId, Taken); });
+    if (!bTaken) Taken = FFXEffectRenderer::FFrameData();
+    if (Taken.IsSet()) Effects.SetFrame(MoveTemp(Taken.GetValue()));
 }
 
 void FFXLayerCompositor::SubscribeToPostProcessingPass(
@@ -80,8 +101,6 @@ void FFXLayerCompositor::SubscribeToPostProcessingPass(
 FScreenPassTexture FFXLayerCompositor::AfterTonemap_RenderThread(
     FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs)
 {
-    TakeLatestFrame_RenderThread();
-
     // Bot: FFX's frame is the player's view; editor viewports and scene captures show UE5's world alone.
     const bool bComposesFfxFrame = View.bIsGameView && !View.bIsSceneCapture && !Composition.IsWorldAlone();
 

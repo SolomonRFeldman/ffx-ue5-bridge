@@ -3,8 +3,6 @@
 #include "CoreMinimal.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ActorComponent.h"
-#include "Compositor/FFXFrameLayerSource.h"
-#include "Compositor/FFXFrameWait.h"
 #include "Display/FFXWindowSizeFollower.h"
 #include "Input/FFXInputForwarder.h"
 #include "Pause/FFXPauseKey.h"
@@ -12,7 +10,6 @@
 #include "SceneCapture/FFXStreamCamera.h"
 #include "Sync/FFXFrameClock.h"
 #include "Sync/FFXEarlyFrameChannel.h"
-#include "Sync/FFXMirrorReadTracker.h"
 #include "FFXBridgeComponent.generated.h"
 
 struct FFXCameraPose;
@@ -47,9 +44,6 @@ public:
     const FFXStreamCamera& GetFrameCamera() const { return SelectedCamera; }
     uint32 GetFrameId() const { return SelectedFrameId; }
 
-    // Bot: The mirrored scene of the FFX frame whose layers UE5 shows, for components ticking after this one.
-    FFXShownScene GetShownScene() { return LayerSource.GetShownScene(); }
-
     // Bot: True on the UE5 frame that selected a new FFX update: FFX waits at the gate for the rest of it, so its
     // channels hold that update and are read in place. Readers keep what they read on every other frame.
     bool IsFrameFresh() const { return FreshOnFrame == GFrameCounter; }
@@ -79,11 +73,8 @@ private:
 
     void ApplyCameraSample(const FFXCameraPose& Sample);
 
-    void ComposeFrameLayers(float DeltaTime);
+    void ShowFrame(float DeltaSeconds);
     void FollowViewportSize();
-    FFXFrameLayerSource LayerSource;
-    FFXFrameWait FrameWait;
-    FFXMirrorReadTracker MirrorReads;
 
     FFXEarlyFrameChannel EarlyFrames;
     FFXMirrorFence MirrorFence;

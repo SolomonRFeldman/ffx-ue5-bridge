@@ -1,9 +1,8 @@
 #include "Effects/FFXEffectTextureCache.h"
 
-#include "FFXMirrorTexture.h"
 #include "SceneCapture/FFXSceneTextureLibrary.h"
 
-void UFFXEffectTextureCache::Follow(uint32 InSession)
+void FFXEffectTextureCache::Follow(uint32 InSession)
 {
     if (InSession == Session) return;
 
@@ -12,39 +11,24 @@ void UFFXEffectTextureCache::Follow(uint32 InSession)
     Session = InSession;
 }
 
-void UFFXEffectTextureCache::PruneUnreferenced()
+void FFXEffectTextureCache::PruneUnreferenced()
 {
-    TSet<int32> Live = MoveTemp(LiveTextureIds);
+    for (auto Held = TexturesByTextureId.CreateIterator(); Held; ++Held)
+    {
+        if (!LiveTextureIds.Contains(Held.Key())) Held.RemoveCurrent();
+    }
     LiveTextureIds.Reset();
-
-    TArray<int32> StaleTextureIds;
-    for (const TPair<int32, TObjectPtr<UFFXMirrorTexture>>& Held : TexturesByTextureId)
-    {
-        if (!Live.Contains(Held.Key))
-        {
-            StaleTextureIds.Add(Held.Key);
-        }
-    }
-    for (int32 TextureId : StaleTextureIds)
-    {
-        TexturesByTextureId.Remove(TextureId);
-    }
 }
 
-UFFXMirrorTexture* UFFXEffectTextureCache::Resolve(int32 TextureId)
+FTextureRHIRef FFXEffectTextureCache::Touch(int32 TextureId)
 {
-    if (TextureId == INDEX_NONE) return nullptr;
+    if (TextureId < 0) return nullptr;
 
-    if (TObjectPtr<UFFXMirrorTexture>* Held = TexturesByTextureId.Find(TextureId))
-    {
-        return Held->Get();
-    }
+    LiveTextureIds.Add(TextureId);
+    if (const FTextureRHIRef* Held = TexturesByTextureId.Find(TextureId)) return *Held;
 
-    UFFXMirrorTexture* Opened = FFXSceneTextureLibrary::OpenSharedTexture(
-        Session, TextureId, this, FFXSceneTextureLibrary::EColourSpace::Gamma);
-    if (Opened)
-    {
-        TexturesByTextureId.Add(TextureId, Opened);
-    }
+    FTextureRHIRef Opened = FFXSceneTextureLibrary::OpenSharedTextureRHI(
+        FFXSceneTextureLibrary::SharedTextureName(Session, TextureId), FFXSceneTextureLibrary::EColourSpace::Gamma);
+    if (Opened.IsValid()) TexturesByTextureId.Add(TextureId, Opened);
     return Opened;
 }

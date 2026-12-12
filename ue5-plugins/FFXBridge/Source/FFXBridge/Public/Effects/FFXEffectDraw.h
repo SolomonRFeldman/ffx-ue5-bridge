@@ -44,13 +44,12 @@ struct FFXEffectDraw
 
     bool IsEffect() const { return Blend != EFFXEffectBlend::None; }
 
-    // Bot: One float per draw in the effect table: blend bits 0-2, shading model 3-8, screen-space 9,
+    // Bot: The draw's bits (EffectFrameChannel.EffectBits in the mod): blend bits 0-2, shading model 3-8, screen-space 9,
     // soft-particle present 10, frozen-frame source 14, transition layer 15, depth ignored 17,
     // effect constants present 18, distortion layer 19, the held frame a frame copy samples 20-22,
     // transparent layer 23.
-    // One of blend/model without the other is a torn entry, and stays not-an-effect. Soft-particle
-    // constants ride the draw's material scalars; effect constants are the draw's three texels in row 1.
-    static FFXEffectDraw FromWireBits(uint32 Bits, const FLinearColor& Scalars, const FLinearColor* Constants)
+    // One of blend/model without the other stays not-an-effect. SoftParticle is scale, contrast, enabled.
+    static FFXEffectDraw FromWireBits(uint32 Bits, const float* SoftParticle, const FLinearColor* Constants)
     {
         const uint32 Blend   = Bits & 0x7u;
         const uint32 Variant = (Bits >> 3) & 0x3Fu;
@@ -82,9 +81,9 @@ struct FFXEffectDraw
 
         if ((Bits & (1u << 10)) != 0)
         {
-            Draw.SoftParticleScale    = Scalars.R;
-            Draw.SoftParticleContrast = Scalars.G;
-            Draw.bSoftParticleEnabled = Scalars.B != 0.0f;
+            Draw.SoftParticleScale    = SoftParticle[0];
+            Draw.SoftParticleContrast = SoftParticle[1];
+            Draw.bSoftParticleEnabled = SoftParticle[2] != 0.0f;
         }
 
         return Draw;

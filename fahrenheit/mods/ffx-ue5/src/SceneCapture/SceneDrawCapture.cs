@@ -20,19 +20,15 @@ internal sealed unsafe class SceneDrawCapture
 
     private readonly FhLogger _logger;
     private readonly SoGeometryShaderCache _shaderCache;
-    private readonly EffectFrameSharedBuffer _sharedBuffer;
     private readonly SceneMaterialProbe _materialProbe;
     private readonly SceneTextureShare _textureShare;
     private readonly SceneEffectClassifier _effectClassifier;
     private readonly MainShaderResolver _mainResolver;
     private readonly SceneMaterialParameters _materialParameters;
-    private readonly SceneMaterialColourCapture _materialColourCapture;
-    private readonly SceneMaterialSlotCapture _materialSlots;
     private readonly ConstantBufferShadow _shadow;
     private readonly PipelineStateShadow _pipeline;
     private readonly GameClearColours _clearColours;
     private readonly GameScreen _screen;
-    private readonly SceneCaptureBuffers _buffers;
     private readonly MeshGeometryIdentity _geometryIdentity;
     private readonly MeshDrawScope _drawScope;
     private readonly SceneGeneration _sceneGeneration;
@@ -42,7 +38,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly BackdropDepthCapture _backdropDepth;
     private readonly BackdropCamera _backdropCamera;
     private readonly SceneMirrorRenderer _mirror;
-    private readonly SceneFramePublisher _publisher;
+    private readonly EffectFrame _effects;
     private readonly DrawnCameraBlock _drawnCamera;
     private readonly ActorPlacementChannel _actorPlacement;
     private readonly NativeDrawGate _nativeDraws;
@@ -52,16 +48,11 @@ internal sealed unsafe class SceneDrawCapture
 
     private readonly Dictionary<nint, byte[]> _bytecodeByVertexShader = new();
 
-    private readonly List<SceneDrawRecord> _records = new();
-
     private ID3D11DeviceContext* _captureContext;
 
     // Bot: The context's device never changes, and asking for it costs an addref and a release on
     // every captured draw. Held for the process; the device outlives the capture either way.
     private ID3D11Device* _device;
-
-    private uint _appendOffset;
-
 
     private readonly EarlyCamera _earlyCamera = new();
     private readonly EarlyFrameChannel _earlyFrame;
@@ -72,7 +63,6 @@ internal sealed unsafe class SceneDrawCapture
         _logger       = logger;
         _earlyFrame = new EarlyFrameChannel(logger);
         _shaderCache   = new SoGeometryShaderCache(logger);
-        _sharedBuffer  = new EffectFrameSharedBuffer(logger);
         _materialProbe = new SceneMaterialProbe();
         _pipeline = new PipelineStateShadow(logger);
         _clearColours = new GameClearColours(logger);
@@ -83,24 +73,21 @@ internal sealed unsafe class SceneDrawCapture
         _effectClassifier = new SceneEffectClassifier();
         _mainResolver  = new MainShaderResolver();
         _materialParameters = new SceneMaterialParameters();
-        _materialColourCapture = new SceneMaterialColourCapture(EffectFrameSharedBuffer.MaxDraws);
         _shadow = new ConstantBufferShadow(logger);
-        _camera = new SceneCameraCapture(_shadow);
-        _buffers = new SceneCaptureBuffers(logger);
+        _drawnCamera = new DrawnCameraBlock(_shadow);
+        _camera = new SceneCameraCapture(_shadow, _drawnCamera);
         BoundPixelConstants pixelConstants = new(_pipeline, _shadow);
-        _materialSlots = new SceneMaterialSlotCapture(pixelConstants, _materialColourCapture);
         _geometryIdentity = new MeshGeometryIdentity(logger);
         _drawScope = new MeshDrawScope(logger);
         _sceneGeneration = new SceneGeneration(ClusterSourceMap.Shared);
         _identity = new MeshIdentityTracker(logger, _geometryIdentity);
         _recordBuilder = new SceneDrawRecordBuilder(
-            logger, _pipeline, _mainResolver, _materialParameters, _materialSlots, _materialProbe, _textureShare);
+            logger, _pipeline, _mainResolver, _materialParameters, new EffectConstantsCapture(pixelConstants),
+            _materialProbe, _textureShare);
         _backdropDepth = new BackdropDepthCapture(_shadow);
         _backdropCamera = new BackdropCamera();
         _mirror = new SceneMirrorRenderer(logger, _clearColours);
-        _publisher = new SceneFramePublisher(
-            _sharedBuffer, _buffers, _materialColourCapture, _camera);
-        _drawnCamera = new DrawnCameraBlock(_shadow);
+        _effects = new EffectFrame(logger, _drawnCamera);
         _effectReplacement = new EffectReplacement(logger);
         _actorPlacement = new ActorPlacementChannel(logger);
         _actorPlacement.Open(logger);
@@ -193,9 +180,6 @@ internal sealed unsafe class SceneDrawCapture
     private void BeginFrame()
     {
         _textureShare.BeginFrame();
-        _records.Clear();
-        _appendOffset  = 0;
-        _buffers.BeginFrame();
         _camera.BeginFrame();
         _backdropDepth.BeginFrame();
     }
@@ -249,7 +233,7 @@ internal sealed unsafe class SceneDrawCapture
 
             // Bot: Suppressed draws still supply the camera: the few draws left in a replaced room can
             // carry a cb0 of another layout that passes for a camera.
-            CaptureCamera(deviceContext);
+            _camera.CaptureFrom(deviceContext);
 
             if (!_geometryIdentity.IsSuppressed(_drawScope.CurrentSegment))
             {
@@ -314,19 +298,9 @@ internal sealed unsafe class SceneDrawCapture
                     out SoCaptureLayout layout))
                 return false;
 
-            if (!_buffers.EnsureStreamOutBuffer(device)) return false;
-            if (!_buffers.EnsureZeroBuffer(device)) return false;
+            if (!_effects.TryReserve(device, deviceContext, vertexCount, out uint appendAt)) return false;
 
-            uint requiredBytes = vertexCount * CanonicalVertex.StrideBytes;
-            const uint regionEnd = EffectFrameSharedBuffer.MaxVertices * CanonicalVertex.StrideBytes;
-
-            uint appendAt = _appendOffset;
-            if (appendAt + requiredBytes > regionEnd) return false;
-
-            // Bot: The capture shader drops whole triangles, so its reserved tail goes unwritten.
-            _buffers.ZeroFillStreamRegion(deviceContext, appendAt, requiredBytes);
-
-            CaptureCamera(deviceContext);
+            _camera.CaptureFrom(deviceContext);
 
             // Bot: The shadow knows what is bound, and a run of captured draws shares one capture
             // shader; only the stream-output offset has to move between them.
@@ -336,15 +310,12 @@ internal sealed unsafe class SceneDrawCapture
                     .fnptr!(deviceContext, layout.GeometryShader, 0, 0);
             }
 
-            nint soTarget = (nint)_buffers.StreamOut;
+            nint soTarget = (nint)_effects.StreamOut;
             uint soOffset = appendAt;
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext)
                 .fnptr!(deviceContext, 1, &soTarget, &soOffset);
 
-            _records.Add(_recordBuilder.Build(
-                device, deviceContext, state, effect, vertexCount, appendAt, _records.Count));
-
-            _appendOffset += requiredBytes;
+            _effects.Add(_recordBuilder.Build(device, deviceContext, state, effect, vertexCount, appendAt));
 
             return true;
         }
@@ -382,25 +353,16 @@ internal sealed unsafe class SceneDrawCapture
         _backdropDepth.CaptureFrom(_pipeline.PixelConstantBuffer, bytecode);
     }
 
-    private void CaptureCamera(ID3D11DeviceContext* deviceContext)
-    {
-        if (_camera.CaptureFrom(deviceContext))
-        {
-            _drawnCamera.CaptureFromShadow(_camera.ConstantBuffer, _camera.ConstantBufferByteWidth);
-        }
-    }
-
     private void FinalizeCapture(ID3D11DeviceContext* deviceContext)
     {
         ClearOwnStreamOutBindings(deviceContext);
 
         uint frameId = FrameSequence.TakeForPresent(out bool stepped);
-        NoteDrawnCamera(frameId, CaptureBackdropCamera());
 
         // Bot: A frame with no step behind it isn't published: under the last frame's number it would replace the
         // pixels UE5 may be showing.
-        // Bot: UE5 takes each frame's effects with its layer list and mirror, so they go out together or not at all.
-        if (_mirror.Publish(deviceContext, frameId, stepped)) _publisher.Publish(deviceContext, frameId, _records, _appendOffset);
+        _mirror.Publish(deviceContext, frameId, stepped);
+        NoteDrawnCamera(frameId, CaptureBackdropCamera());
     }
 
     private void NoteDrawnCamera(uint frameId, bool backdropCamera)
