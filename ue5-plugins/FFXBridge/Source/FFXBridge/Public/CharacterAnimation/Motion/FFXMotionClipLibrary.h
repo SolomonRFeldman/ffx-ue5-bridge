@@ -6,7 +6,7 @@
 class FFFXMotionClipSampler;
 class FFXMotionBankMirror;
 
-// Bot: Decodes the clips one FFX model plays, its own and its related models', from FFX's mirrored
+// Bot: Reads the clips one FFX model plays, its own and its related models', from FFX's mirrored
 // motion banks as samplers of its joints, caching each by bank and clip until its bank unloads.
 // A clip that fails to load is logged once and stays absent while its bank stays loaded. Game thread only.
 class FFXBRIDGE_API FFFXMotionClipLibrary

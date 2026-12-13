@@ -3,7 +3,7 @@
 #include "CharacterAnimation/Motion/FFXMotionClip.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 
-// Bot: Samples a decoded clip as FFX poses its model: a component-space transform per FFX joint, Unreal
+// Bot: Samples a clip as FFX poses its model: a component-space transform per FFX joint, Unreal
 // basis. Joints the clip doesn't drive keep their rest or the given held pose. Immutable, any thread.
 class FFXBRIDGE_API FFFXMotionClipSampler
 {

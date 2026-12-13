@@ -41,7 +41,7 @@ TSharedPtr<const FFFXMotionClipSampler> FFFXMotionClipLibrary::Load(const FStrin
     }
 
     FFFXMotionClip Clip;
-    FFFXMotionClip::Decode(Record, Clip);
+    FFFXMotionClip::Read(Record, Clip);
     TArray<int32> ClipBoneByJoint = Model.BindClip(FFXMotionBankKey::Owner(BankKey), Clip.BoneCount);
     return MakeShared<FFFXMotionClipSampler>(MoveTemp(Clip), MoveTemp(ClipBoneByJoint), Model);
 }
