@@ -60,7 +60,7 @@ bool UFFXActorHub::ReadFrame()
     if (!BridgeComponent || !BridgeComponent->IsFrameFresh() || !EnsureChannels()) return false;
 
     RefreshReplacementIndex();
-    Motion->ForgetUnloaded();
+    Motion->Sync();
     FollowChannels();
 
     const uint32 FrameId = BridgeComponent->GetFrameId();
@@ -345,7 +345,7 @@ bool UFFXActorHub::TryGetClipPose(const FFFXActorHandle& FfxActor, FFFXActorClip
     if (!Library) return false;
 
     OutPose = EnsureClipFeed(FfxActor, Library.ToSharedRef()).CurrentPose();
-    return OutPose.IsValid();
+    return true;
 }
 
 FFFXActorClipFeed& UFFXActorHub::EnsureClipFeed(const FFFXActorHandle& FfxActor, TSharedRef<FFFXMotionClipLibrary> Library)

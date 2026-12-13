@@ -125,7 +125,7 @@ void FFFXSourceCharacter::RefreshAnimations(const FFFXMotionNameTable& Names, FF
         }
 
         const FReferenceSkeleton& MeshSkeleton = Mesh->GetRefSkeleton();
-        const FFFXMotionClipSampler Sampler(MoveTemp(Clip), MoveTemp(ClipBoneByJoint), Skeleton);
+        const FFFXMotionClipSampler Sampler(MakeShared<const FFFXMotionClip>(MoveTemp(Clip)), MoveTemp(ClipBoneByJoint), Skeleton);
 
         FFXSourceAssets::WriteAnimation(*Generated.Anim, Sampler, *PoseMapper, MeshSkeleton);
         Generated.Checksum = Checksum;

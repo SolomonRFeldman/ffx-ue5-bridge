@@ -6,15 +6,15 @@
 class FFFXMotionClipSampler;
 class FFXMotionBankMirror;
 
-// Bot: Reads the clips one FFX model plays, its own and its related models', from FFX's mirrored
-// motion banks as samplers of its joints, caching each by bank and clip until its bank unloads.
-// A clip that fails to load is logged once and stays absent while its bank stays loaded. Game thread only.
+// Bot: The clips one FFX model plays, its own and its related models', from FFX's mirrored motion banks as samplers
+// of its joints, caching each by bank and clip until its bank unloads. Game thread only.
 class FFXBRIDGE_API FFFXMotionClipLibrary
 {
 public:
     FFFXMotionClipLibrary(TSharedRef<FFXMotionBankMirror> InBanks, FFFXModelSkeleton InModel);
 
-    TSharedPtr<const FFFXMotionClipSampler> Find(const FString& BankKey, int32 ClipIndex);
+    // Bot: Null, with the reason, while the clip isn't ready (FFXMotionBankMirror::FindClip).
+    TSharedPtr<const FFFXMotionClipSampler> Find(const FString& BankKey, int32 ClipIndex, FString& Error);
 
     void ForgetBank(const FString& BankKey) { ClipsByBank.Remove(BankKey); }
 
@@ -30,12 +30,11 @@ public:
 
 private:
     static TSharedRef<const FFFXMotionClipSampler> MakeRestSampler(const FFFXModelSkeleton& Model);
-    TSharedPtr<const FFFXMotionClipSampler> Load(const FString& BankKey, int32 ClipIndex) const;
 
     TSharedRef<FFXMotionBankMirror> Banks;
     FFFXModelSkeleton         Model;
     TArray<FMatrix>           RestLocals;
     TSharedRef<const FFFXMotionClipSampler> RestSampler;
 
-    TMap<FString, TMap<int32, TSharedPtr<const FFFXMotionClipSampler>>> ClipsByBank;
+    TMap<FString, TMap<int32, TSharedRef<const FFFXMotionClipSampler>>> ClipsByBank;
 };

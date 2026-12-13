@@ -61,9 +61,9 @@ TSharedPtr<const FFFXCharacterSource> FFFXActorMotionCache::GetCharacterSource(u
     return Source;
 }
 
-void FFFXActorMotionCache::ForgetUnloaded()
+void FFFXActorMotionCache::Sync()
 {
-    for (const FString& BankKey : Banks->TakeUnloaded())
+    for (const FString& BankKey : Banks->Sync())
     {
         for (const auto& Cached : MotionLibraries)
         {

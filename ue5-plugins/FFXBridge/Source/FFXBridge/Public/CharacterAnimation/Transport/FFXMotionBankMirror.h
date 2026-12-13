@@ -2,31 +2,36 @@
 
 #include "CoreMinimal.h"
 #include "CharacterAnimation/Transport/FFXMirrorStore.h"
+#include "Tasks/Task.h"
 
-// Bot: FFX's loaded motion banks as the mod's MotionBankMirror.cs mirrors them ('FXMB' v1), keyed by
-// bank key. A bank is copied out on first use and dropped once FFX unloads it. Game thread only.
+struct FFFXMotionClip;
+
+// Bot: FFX's loaded motion banks as the mod's MotionBankMirror.cs mirrors them ('FXMB' v1), keyed by bank key. A
+// bank's clips are read on a worker as soon as FFX lists it, and dropped once FFX unloads it. Game thread only.
 class FFXBRIDGE_API FFXMotionBankMirror
 {
 public:
     FFXMotionBankMirror();
 
-    bool Open() { return Store.Open(); }
+    bool Open();
 
-    // Bot: The clip's record exactly as FFX holds it.
-    bool FindClipRecord(const FString& BankKey, int32 ClipIndex, TConstArrayView<uint8>& OutRecord, FString& Error);
+    // Bot: Starts reading the banks FFX loaded since the last call, and returns those it unloaded.
+    TArray<FString> Sync();
 
-    // Bot: Banks FFX has unloaded since the last call.
-    TArray<FString> TakeUnloaded();
+    // Bot: Null, with the reason, while the clip's bank is still being read, or when FFX hasn't loaded the bank or
+    // the bank holds no such clip.
+    TSharedPtr<const FFFXMotionClip> FindClip(const FString& BankKey, int32 ClipIndex, FString& Error);
 
 private:
     struct FBank
     {
-        TArray<uint8> Payload;
-        TMap<int32, TPair<int32, int32>> RecordByClip;
+        TMap<int32, TSharedRef<const FFFXMotionClip>> Clips;
+        FString Error;
     };
 
-    bool Load(const FString& BankKey, FBank& Out, FString& Error);
+    void ReadArrivedBanks();
+    static TSharedPtr<const FBank> ReadBank(const FString& BankKey, const FString& SectionName, int32 Length);
 
     FFXMirrorStore Store;
-    TMap<FString, FBank> Banks;
+    TMap<FString, UE::Tasks::TTask<TSharedPtr<const FBank>>> Banks;
 };

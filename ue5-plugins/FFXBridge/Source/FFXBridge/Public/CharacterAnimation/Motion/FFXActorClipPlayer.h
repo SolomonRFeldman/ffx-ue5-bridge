@@ -38,7 +38,7 @@ public:
     const FFFXActorClipPose& GetPose() const { return Pose; }
 
 private:
-    void StartClip(const FFFXActorClipStart& Start, uint32 FirstShownTick);
+    bool StartClip(const FFFXActorClipStart& Start, uint32 FirstShownTick);
     TSharedRef<const TArray<FTransform>> ShownLocalPose() const;
     void PlaceFrame(float Frame);
     void Fail(const FString& Reason);

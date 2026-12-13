@@ -19,8 +19,9 @@ class FFFXActorMotionCache : public FGCObject
 public:
     bool Open();
 
-    // Bot: Drops cached clips of banks FFX unloaded and the motion of models it released.
-    void ForgetUnloaded();
+    // Bot: Starts reading the banks FFX loaded, and drops cached clips of banks it unloaded and the motion of models it
+    // released.
+    void Sync();
 
     TSharedPtr<FFFXMotionClipLibrary> GetMotionLibrary(uint16 ModelId);
     TSharedPtr<const FFFXCharacterSource> GetCharacterSource(uint16 ModelId, const UFFXSkeletonProfile& Profile, const FFFXReferenceStance& Reference);

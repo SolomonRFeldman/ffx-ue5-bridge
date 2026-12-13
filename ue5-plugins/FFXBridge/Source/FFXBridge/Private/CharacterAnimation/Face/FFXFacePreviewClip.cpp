@@ -39,7 +39,7 @@ TSharedPtr<const FFFXFacePreviewClip> FFFXFacePreviewClip::Load(const FString& C
     }
 
     TArray<int32> ClipBoneByJoint = Model.BindClip(Model.ModelId, Clip.BoneCount);
-    FFFXMotionClipSampler Sampler(MoveTemp(Clip), MoveTemp(ClipBoneByJoint), Model);
+    FFFXMotionClipSampler Sampler(MakeShared<const FFFXMotionClip>(MoveTemp(Clip)), MoveTemp(ClipBoneByJoint), Model);
     return MakeShareable(new FFFXFacePreviewClip(MoveTemp(Model), MoveTemp(Sampler)));
 }
 

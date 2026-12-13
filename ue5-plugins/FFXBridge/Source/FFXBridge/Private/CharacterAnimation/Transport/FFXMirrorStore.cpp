@@ -29,10 +29,10 @@ bool FFXMirrorStore::Open()
     return true;
 }
 
-void FFXMirrorStore::Refresh()
+bool FFXMirrorStore::Refresh()
 {
     const FFXGenerationalSection::EChange Change = Directory.Refresh();
-    if (Change == FFXGenerationalSection::EChange::None) return;
+    if (Change == FFXGenerationalSection::EChange::None) return false;
 
     // Bot: A published directory is never written again, so it reads without a seqlock.
     const FFXSharedMemoryChannel& Listing = Directory.Current();
@@ -60,6 +60,24 @@ void FFXMirrorStore::Refresh()
         if (bRestarted || !Now || Now->Id != Known.Value.Id) Left.Add(Known.Key);
     }
     Payloads = MoveTemp(Listed);
+    return true;
+}
+
+TArray<FString> FFXMirrorStore::GetKeys() const
+{
+    TArray<FString> Keys;
+    Payloads.GetKeys(Keys);
+    return Keys;
+}
+
+bool FFXMirrorStore::Locate(const FString& Key, FString& OutSectionName, int32& OutLength) const
+{
+    const FPayload* Payload = Payloads.Find(Key);
+    if (!Payload) return false;
+
+    OutSectionName = FString::Printf(TEXT("%s_%u_p%u"), Name, Directory.GetSession(), Payload->Id);
+    OutLength      = static_cast<int32>(Payload->Length);
+    return true;
 }
 
 TArray<FString> FFXMirrorStore::TakeLeft()
@@ -71,15 +89,17 @@ bool FFXMirrorStore::Copy(const FString& Key, TArray<uint8>& Out)
 {
     if (!Payloads.Contains(Key)) Refresh();
 
-    const FPayload* Payload = Payloads.Find(Key);
-    if (!Payload) return false;
+    FString SectionName;
+    int32   Length = 0;
+    return Locate(Key, SectionName, Length) && ReadSection(SectionName, Length, Out);
+}
 
-    const FString SectionName = FString::Printf(TEXT("%s_%u_p%u"), Name, Directory.GetSession(), Payload->Id);
-
+bool FFXMirrorStore::ReadSection(const FString& SectionName, int32 Length, TArray<uint8>& Out)
+{
     FFXSharedMemoryChannel Section;
-    if (!Section.OpenExisting(*SectionName, static_cast<int32>(Payload->Length))) return false;
+    if (!Section.OpenExisting(*SectionName, Length)) return false;
 
-    Out.SetNumUninitialized(static_cast<int32>(Payload->Length));
-    Section.ReadBytes(0, Out.GetData(), static_cast<int32>(Payload->Length));
+    Out.SetNumUninitialized(Length);
+    Section.ReadBytes(0, Out.GetData(), Length);
     return true;
 }

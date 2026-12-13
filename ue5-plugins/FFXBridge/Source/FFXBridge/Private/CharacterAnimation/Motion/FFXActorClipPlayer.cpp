@@ -31,8 +31,8 @@ void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActo
 
     if (!Clip) return;
 
-    if (Clip->Start.Version != Current.Version) StartClip(Clip->Start, Clip->Shown.Tick);
-    if (Current.Version == 0 || !Pose.Sampler.IsValid()) return;
+    if (Clip->Start.Version != Current.Version && !StartClip(Clip->Start, Clip->Shown.Tick)) return;
+    if (Current.Version == 0) return;
 
     CurrentShown = Clip->Shown;
 
@@ -46,37 +46,35 @@ void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActo
     Pose.BlendWeight = Current.BlendFrames <= 1 ? 1.0f : FMath::Min((TicksShown + 1.0f) / Current.BlendFrames, 1.0f);
 }
 
-void FFFXActorClipPlayer::StartClip(const FFFXActorClipStart& Start, uint32 FirstShownTick)
+// Bot: Until the clip is ready the actor holds the pose it shows, and each update asks for the clip again.
+bool FFFXActorClipPlayer::StartClip(const FFFXActorClipStart& Start, uint32 FirstShownTick)
 {
-    // Bot: The rest pose held before the first clip was never FFX's, so nothing blends from it.
-    TSharedPtr<const TArray<FTransform>> BlendFrom;
-    if (Pose.Sampler.IsValid() && Current.Version != 0) BlendFrom = ShownLocalPose();
-    Pose.BlendFrom = MoveTemp(BlendFrom);
-
-    if (Pose.Sampler.IsValid())
+    FString Error;
+    const TSharedPtr<const FFFXMotionClipSampler> Sampler = Library->Find(Start.BankKey, Start.ClipIndex, Error);
+    if (!Sampler.IsValid())
     {
-        const TSharedRef<TArray<FMatrix>> Next = MakeShared<TArray<FMatrix>>(*Held);
-        Pose.Sampler->WriteDriven(Pose.FrameA, *Next);
-        Held = Next;
+        Fail(FString::Printf(TEXT("clip %s not loaded: %s"), *Start.ClipKey(), *Error));
+        return false;
     }
+
+    // Bot: The rest pose held before the first clip was never FFX's, so nothing blends from it.
+    Pose.BlendFrom = Current.Version != 0 ? ShownLocalPose() : TSharedPtr<const TArray<FTransform>>();
+
+    const TSharedRef<TArray<FMatrix>> Next = MakeShared<TArray<FMatrix>>(*Held);
+    Pose.Sampler->WriteDriven(Pose.FrameA, *Next);
+    Held = Next;
 
     Current = Start;
     CurrentFirstShownTick = FirstShownTick;
-    Pose.Sampler.Reset();
+    Pose.Sampler = Sampler;
     Pose.Held = Held;
-
-    Pose.Sampler = Library->Find(Start.BankKey, Start.ClipIndex);
-    if (!Pose.Sampler.IsValid())
-    {
-        Fail(FString::Printf(TEXT("clip %s not loaded"), *Start.ClipKey()));
-        return;
-    }
 
     // Bot: Scripts can end a clip past its data (c101 in Zanarkand: 940-1526 of 1525); FFX's unbounded
     // decoder (FUN_008393c0) then reads past the stream. We hold the last frame instead.
-    Current.EndFrame = FMath::Min(Current.EndFrame, Pose.Sampler->GetFrameCount());
+    Current.EndFrame = FMath::Min(Current.EndFrame, Sampler->GetFrameCount());
 
     LastFailure.Reset();
+    return true;
 }
 
 TSharedRef<const TArray<FTransform>> FFFXActorClipPlayer::ShownLocalPose() const

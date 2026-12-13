@@ -8,9 +8,9 @@
 class FFXBRIDGE_API FFFXMotionClipSampler
 {
 public:
-    FFFXMotionClipSampler(FFFXMotionClip InClip, TArray<int32> InClipBoneByJoint, const FFFXModelSkeleton& Model);
+    FFFXMotionClipSampler(TSharedRef<const FFFXMotionClip> InClip, TArray<int32> InClipBoneByJoint, const FFFXModelSkeleton& Model);
 
-    int32 GetFrameCount() const { return Clip.FrameCount; }
+    int32 GetFrameCount() const { return Clip->FrameCount; }
 
     // Bot: Blends two clip frames by Alpha, each joint relative to its FFX parent; callers choose the wrap.
     // Held is, per FFX joint, the parent-local matrix each joint the clip leaves alone keeps; null keeps rest.
@@ -28,7 +28,7 @@ public:
 private:
     void JointPoseAtFrame(int32 Frame, const TArray<FMatrix>& Held, TArray<FTransform>& OutComponentPose) const;
 
-    FFFXMotionClip Clip;
+    TSharedRef<const FFFXMotionClip> Clip;
     double TranslationFactor;
 
     TArray<int32>   FfxParents;

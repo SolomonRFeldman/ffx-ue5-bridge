@@ -20,28 +20,19 @@ TSharedRef<const FFFXMotionClipSampler> FFFXMotionClipLibrary::MakeRestSampler(c
 
     TArray<int32> NoClipBones;
     NoClipBones.Init(INDEX_NONE, Model.Joints.Num());
-    return MakeShared<FFFXMotionClipSampler>(MoveTemp(NoMotion), MoveTemp(NoClipBones), Model);
+    return MakeShared<FFFXMotionClipSampler>(MakeShared<const FFFXMotionClip>(MoveTemp(NoMotion)), MoveTemp(NoClipBones), Model);
 }
 
-TSharedPtr<const FFFXMotionClipSampler> FFFXMotionClipLibrary::Find(const FString& BankKey, int32 ClipIndex)
+TSharedPtr<const FFFXMotionClipSampler> FFFXMotionClipLibrary::Find(const FString& BankKey, int32 ClipIndex, FString& Error)
 {
-    TMap<int32, TSharedPtr<const FFFXMotionClipSampler>>& Clips = ClipsByBank.FindOrAdd(BankKey);
-    if (const TSharedPtr<const FFFXMotionClipSampler>* Cached = Clips.Find(ClipIndex)) return *Cached;
-    return Clips.Add(ClipIndex, Load(BankKey, ClipIndex));
-}
-
-TSharedPtr<const FFFXMotionClipSampler> FFFXMotionClipLibrary::Load(const FString& BankKey, int32 ClipIndex) const
-{
-    FString Error;
-    TConstArrayView<uint8> Record;
-    if (!Banks->FindClipRecord(BankKey, ClipIndex, Record, Error))
+    if (const TMap<int32, TSharedRef<const FFFXMotionClipSampler>>* Clips = ClipsByBank.Find(BankKey))
     {
-        UE_LOG(LogTemp, Error, TEXT("[actor-animation] clip %s/c%d unavailable: %s"), *BankKey, ClipIndex, *Error);
-        return nullptr;
+        if (const TSharedRef<const FFFXMotionClipSampler>* Cached = Clips->Find(ClipIndex)) return *Cached;
     }
 
-    FFFXMotionClip Clip;
-    FFFXMotionClip::Read(Record, Clip);
-    TArray<int32> ClipBoneByJoint = Model.BindClip(FFXMotionBankKey::Owner(BankKey), Clip.BoneCount);
-    return MakeShared<FFFXMotionClipSampler>(MoveTemp(Clip), MoveTemp(ClipBoneByJoint), Model);
+    const TSharedPtr<const FFFXMotionClip> Clip = Banks->FindClip(BankKey, ClipIndex, Error);
+    if (!Clip) return nullptr;
+
+    TArray<int32> ClipBoneByJoint = Model.BindClip(FFXMotionBankKey::Owner(BankKey), Clip->BoneCount);
+    return ClipsByBank.FindOrAdd(BankKey).Add(ClipIndex, MakeShared<FFFXMotionClipSampler>(Clip.ToSharedRef(), MoveTemp(ClipBoneByJoint), Model));
 }

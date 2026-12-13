@@ -1,5 +1,7 @@
 #include "CharacterAnimation/Transport/FFXMotionBankMirror.h"
 
+#include "CharacterAnimation/Motion/FFXMotionClip.h"
+
 namespace
 {
     // Bot: The mod's MotionBankMirror.StoreName.
@@ -16,63 +18,102 @@ FFXMotionBankMirror::FFXMotionBankMirror()
 {
 }
 
-bool FFXMotionBankMirror::FindClipRecord(const FString& BankKey, int32 ClipIndex, TConstArrayView<uint8>& OutRecord, FString& Error)
+bool FFXMotionBankMirror::Open()
 {
-    FBank* Bank = Banks.Find(BankKey);
-    if (!Bank)
-    {
-        FBank Loaded;
-        if (!Load(BankKey, Loaded, Error)) return false;
-        Bank = &Banks.Add(BankKey, MoveTemp(Loaded));
-    }
+    if (!Store.Open()) return false;
 
-    const TPair<int32, int32>* Record = Bank->RecordByClip.Find(ClipIndex);
-    if (!Record)
-    {
-        Error = FString::Printf(TEXT("bank %s holds no clip %d"), *BankKey, ClipIndex);
-        return false;
-    }
-
-    OutRecord = TConstArrayView<uint8>(Bank->Payload.GetData() + Record->Key, Record->Value);
+    ReadArrivedBanks();
     return true;
 }
 
-TArray<FString> FFXMotionBankMirror::TakeUnloaded()
+TArray<FString> FFXMotionBankMirror::Sync()
 {
-    Store.Refresh();
+    if (!Store.Refresh()) return {};
 
     TArray<FString> Unloaded = Store.TakeLeft();
     for (const FString& BankKey : Unloaded) Banks.Remove(BankKey);
+
+    ReadArrivedBanks();
     return Unloaded;
 }
 
-bool FFXMotionBankMirror::Load(const FString& BankKey, FBank& Out, FString& Error)
+void FFXMotionBankMirror::ReadArrivedBanks()
 {
-    if (!Store.Copy(BankKey, Out.Payload))
+    for (const FString& BankKey : Store.GetKeys())
+    {
+        if (Banks.Contains(BankKey)) continue;
+
+        FString SectionName;
+        int32   Length = 0;
+        Store.Locate(BankKey, SectionName, Length);
+
+        Banks.Add(BankKey, UE::Tasks::Launch(UE_SOURCE_LOCATION,
+            [BankKey, SectionName, Length] { return ReadBank(BankKey, SectionName, Length); }));
+    }
+}
+
+TSharedPtr<const FFFXMotionClip> FFXMotionBankMirror::FindClip(const FString& BankKey, int32 ClipIndex, FString& Error)
+{
+    UE::Tasks::TTask<TSharedPtr<const FBank>>* Reading = Banks.Find(BankKey);
+    if (!Reading)
     {
         Error = FString::Printf(TEXT("bank %s is not loaded in FFX (not in %s)"), *BankKey, Store.GetName());
-        return false;
+        return nullptr;
     }
 
-    const TArray<uint8>& Bytes = Out.Payload;
-    auto Read = [&Bytes](int64 Offset) { int32 Value = 0; FMemory::Memcpy(&Value, Bytes.GetData() + Offset, sizeof(Value)); return Value; };
-
-    if (uint32(Read(0)) != FxmbMagic || uint32(Read(4)) != FxmbVersion)
+    if (!Reading->IsCompleted())
     {
-        Error = FString::Printf(TEXT("bank %s is not an FXMB v%u payload"), *BankKey, FxmbVersion);
-        return false;
+        Error = FString::Printf(TEXT("bank %s is still being read"), *BankKey);
+        return nullptr;
     }
 
-    const int32 ClipCount = Read(12);
+    const FBank& Bank = *Reading->GetResult();
+    if (!Bank.Error.IsEmpty())
+    {
+        Error = Bank.Error;
+        return nullptr;
+    }
+
+    const TSharedRef<const FFFXMotionClip>* Clip = Bank.Clips.Find(ClipIndex);
+    if (!Clip)
+    {
+        Error = FString::Printf(TEXT("bank %s holds no clip %d"), *BankKey, ClipIndex);
+        return nullptr;
+    }
+    return *Clip;
+}
+
+TSharedPtr<const FFXMotionBankMirror::FBank> FFXMotionBankMirror::ReadBank(const FString& BankKey, const FString& SectionName, int32 Length)
+{
+    const TSharedRef<FBank> Bank = MakeShared<FBank>();
+
+    TArray<uint8> Bytes;
+    if (!FFXMirrorStore::ReadSection(SectionName, Length, Bytes))
+    {
+        Bank->Error = FString::Printf(TEXT("bank %s left FFX before it could be read"), *BankKey);
+        return Bank;
+    }
+
+    auto ReadInt = [&Bytes](int64 Offset) { int32 Value = 0; FMemory::Memcpy(&Value, Bytes.GetData() + Offset, sizeof(Value)); return Value; };
+
+    if (uint32(ReadInt(0)) != FxmbMagic || uint32(ReadInt(4)) != FxmbVersion)
+    {
+        Bank->Error = FString::Printf(TEXT("bank %s is not an FXMB v%u payload"), *BankKey, FxmbVersion);
+        return Bank;
+    }
+
+    const int32 ClipCount = ReadInt(12);
     int64 Cursor = FxmbHeaderSize;
-    for (int32 Clip = 0; Clip < ClipCount; ++Clip)
+    for (int32 Entry = 0; Entry < ClipCount; ++Entry)
     {
-        const int32 Index  = Read(Cursor);
-        const int32 Length = Read(Cursor + 4);
+        const int32 Index        = ReadInt(Cursor);
+        const int32 RecordLength = ReadInt(Cursor + 4);
         Cursor += FxmbClipHeaderSize;
 
-        Out.RecordByClip.Add(Index, TPair<int32, int32>(int32(Cursor), Length));
-        Cursor += Length;
+        const TSharedRef<FFFXMotionClip> Clip = MakeShared<FFFXMotionClip>();
+        FFFXMotionClip::Read(TConstArrayView<uint8>(Bytes.GetData() + Cursor, RecordLength), *Clip);
+        Bank->Clips.Add(Index, Clip);
+        Cursor += RecordLength;
     }
-    return true;
+    return Bank;
 }

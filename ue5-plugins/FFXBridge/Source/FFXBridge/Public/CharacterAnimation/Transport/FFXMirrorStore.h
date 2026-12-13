@@ -15,8 +15,15 @@ public:
     bool Open();
     const TCHAR* GetName() const { return Name; }
 
-    // Bot: Re-reads the directory if the mod has replaced it.
-    void Refresh();
+    // Bot: Re-reads the directory if the mod has replaced it; true when it had.
+    bool Refresh();
+
+    // Bot: Every key mirrored as of the last refresh.
+    TArray<FString> GetKeys() const;
+
+    // Bot: The shared memory section holding Key's payload, for reading off the game thread; false when Key is not
+    // mirrored.
+    bool Locate(const FString& Key, FString& OutSectionName, int32& OutLength) const;
 
     // Bot: Every key that left since the last call.
     TArray<FString> TakeLeft();
@@ -24,6 +31,9 @@ public:
     // Bot: Refreshes first when Key is not yet known. False when Key is not mirrored, or its payload was
     // withdrawn before it could be opened.
     bool Copy(const FString& Key, TArray<uint8>& Out);
+
+    // Bot: Copies a payload Locate found, on any thread. False when its key left before it could be opened.
+    static bool ReadSection(const FString& SectionName, int32 Length, TArray<uint8>& Out);
 
 private:
     struct FPayload

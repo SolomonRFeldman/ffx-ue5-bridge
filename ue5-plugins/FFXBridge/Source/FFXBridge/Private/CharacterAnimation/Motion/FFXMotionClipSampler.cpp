@@ -7,7 +7,7 @@ namespace
     using FMatrixScratch = TArray<FMatrix, TInlineAllocator<128>>;
 }
 
-FFFXMotionClipSampler::FFFXMotionClipSampler(FFFXMotionClip InClip, TArray<int32> InClipBoneByJoint, const FFFXModelSkeleton& Model)
+FFFXMotionClipSampler::FFFXMotionClipSampler(TSharedRef<const FFFXMotionClip> InClip, TArray<int32> InClipBoneByJoint, const FFFXModelSkeleton& Model)
     : Clip(MoveTemp(InClip))
     , TranslationFactor(Model.TranslationFactor)
     , ClipBoneByFfxJoint(MoveTemp(InClipBoneByJoint))
@@ -26,7 +26,7 @@ void FFFXMotionClipSampler::JointPoseAtFrame(int32 Frame, const TArray<FMatrix>&
     for (int32 Joint = 0; Joint < FfxParents.Num(); ++Joint)
     {
         const int32 ClipBone = ClipBoneByFfxJoint[Joint];
-        const FMatrix Local  = ClipBone != INDEX_NONE ? Clip.LocalMatrix(Frame, ClipBone, TranslationFactor) : Held[Joint];
+        const FMatrix Local  = ClipBone != INDEX_NONE ? Clip->LocalMatrix(Frame, ClipBone, TranslationFactor) : Held[Joint];
 
         FfxWorld[Joint] = FfxParents[Joint] != INDEX_NONE ? Local * FfxWorld[FfxParents[Joint]] : Local;
         OutComponentPose[Joint] = FFXModelBasis::ToUnreal(FfxWorld[Joint]);
@@ -35,7 +35,7 @@ void FFFXMotionClipSampler::JointPoseAtFrame(int32 Frame, const TArray<FMatrix>&
 
 void FFFXMotionClipSampler::SampleJointPose(int32 FrameA, int32 FrameB, float Alpha, TArray<FTransform>& OutComponentPose, const TArray<FMatrix>* Held) const
 {
-    check(FrameA >= 0 && FrameA < Clip.FrameCount && FrameB >= 0 && FrameB < Clip.FrameCount);
+    check(FrameA >= 0 && FrameA < Clip->FrameCount && FrameB >= 0 && FrameB < Clip->FrameCount);
     const TArray<FMatrix>& HeldLocal = Held ? *Held : RestLocal;
     check(HeldLocal.Num() == FfxParents.Num());
 
@@ -78,10 +78,10 @@ void FFFXMotionClipSampler::BlendFrom(const TArray<FTransform>& FromLocal, float
 
 void FFFXMotionClipSampler::WriteDriven(int32 Frame, TArray<FMatrix>& Held) const
 {
-    check(Frame >= 0 && Frame < Clip.FrameCount && Held.Num() == ClipBoneByFfxJoint.Num());
+    check(Frame >= 0 && Frame < Clip->FrameCount && Held.Num() == ClipBoneByFfxJoint.Num());
 
     for (int32 Joint = 0; Joint < ClipBoneByFfxJoint.Num(); ++Joint)
     {
-        if (ClipBoneByFfxJoint[Joint] != INDEX_NONE) Held[Joint] = Clip.LocalMatrix(Frame, ClipBoneByFfxJoint[Joint], TranslationFactor);
+        if (ClipBoneByFfxJoint[Joint] != INDEX_NONE) Held[Joint] = Clip->LocalMatrix(Frame, ClipBoneByFfxJoint[Joint], TranslationFactor);
     }
 }
