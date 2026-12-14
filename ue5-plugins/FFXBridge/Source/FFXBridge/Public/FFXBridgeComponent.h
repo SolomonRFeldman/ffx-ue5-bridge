@@ -74,7 +74,7 @@ private:
     void ApplyCameraSample(const FFXCameraPose& Sample);
 
     void ShowFrame(float DeltaSeconds);
-    void FollowViewportSize();
+    void FitFfxScreenToViewport();
 
     FFXEarlyFrameChannel EarlyFrames;
     FFXMirrorFence MirrorFence;

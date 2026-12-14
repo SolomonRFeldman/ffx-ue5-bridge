@@ -7,6 +7,7 @@
 #include "SceneCapture/FFXCameraPose.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "GameFramework/PlayerController.h"
 #include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
@@ -36,16 +37,34 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
     if (bDriveCamera) EnsureCamera();
 
-    FollowViewportSize();
+    FitFfxScreenToViewport();
 }
 
-void UFFXBridgeComponent::FollowViewportSize()
+namespace
+{
+    // Bot: UE truncates Origin and Size times the viewport's size to whole pixels; aiming half a pixel in keeps float
+    // error from losing one.
+    void PlaceView(ULocalPlayer& Player, const FIntRect& Screen, FIntPoint Viewport)
+    {
+        const FVector2D ViewportSize(Viewport);
+        Player.Origin = (FVector2D(Screen.Min) + 0.5) / ViewportSize;
+        Player.Size = (FVector2D(Screen.Size()) + 0.5) / ViewportSize;
+    }
+}
+
+void UFFXBridgeComponent::FitFfxScreenToViewport()
 {
     const UGameViewportClient* GameViewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
-    const UFFXEffectStreamSubsystem* Effects = GetWorld() ? GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>() : nullptr;
-    if (!GameViewport || !GameViewport->Viewport || !Effects) return;
+    if (!GameViewport || !GameViewport->Viewport) return;
 
-    WindowSizeFollower.Follow(Effects->GetShownSession(), FFXScreenAspect::FitInside(GameViewport->Viewport->GetSizeXY()));
+    const FIntPoint Viewport = GameViewport->Viewport->GetSizeXY();
+    const FIntRect Screen = FFXScreenAspect::FitInside(Viewport);
+    if (Screen.IsEmpty()) return;
+
+    if (ULocalPlayer* Player = GetWorld()->GetFirstLocalPlayerFromController()) PlaceView(*Player, Screen, Viewport);
+
+    if (const UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>())
+        WindowSizeFollower.Follow(Effects->GetShownSession(), Screen.Size());
 }
 
 void UFFXBridgeComponent::ShowFrame(float DeltaSeconds)

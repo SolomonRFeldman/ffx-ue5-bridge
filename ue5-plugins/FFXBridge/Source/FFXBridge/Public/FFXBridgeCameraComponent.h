@@ -7,7 +7,7 @@
 
 // Bot: FFX pans partly by shifting the projection centre, which UCameraComponent cannot express -
 // the field exists only on FMinimalViewInfo. Dropping it skews the 3D scene against the backdrop. The view keeps FFX's
-// aspect, letterboxed in any other viewport as FFX's own window is.
+// aspect.
 UCLASS()
 class FFXBRIDGE_API UFFXBridgeCameraComponent : public UCameraComponent
 {

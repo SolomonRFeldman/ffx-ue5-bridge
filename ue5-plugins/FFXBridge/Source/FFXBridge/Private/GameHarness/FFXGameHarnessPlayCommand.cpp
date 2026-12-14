@@ -11,8 +11,8 @@
 #include "Widgets/SWindow.h"
 
 // Bot: The console command ffx-game-harness starts its play session with, so every run renders the same size however
-// the editor's panels are laid out. The window is our own because the one PIE makes for itself draws a title bar taller
-// than it reserves at some DPI scales, leaving a viewport a few pixels off; an OS border makes the client area exact.
+// the editor's panels are laid out. The window is our own and borderless: PIE's own draws a title bar taller than it
+// reserves at some DPI scales, and Slate would shrink the window to the work area above the taskbar.
 namespace FFXGameHarnessPlayCommand
 {
     static constexpr int32 ViewportWidth  = 2560;
@@ -28,9 +28,14 @@ namespace FFXGameHarnessPlayCommand
             // Bot: ffx-game-harness's capture finds the window by this title's " Preview [NetMode: ", which PIE's own windows have too.
             .Title(FText::FromString(TEXT("FinalFantasyX Preview [NetMode: Standalone]")))
             .ClientSize(FVector2D(ViewportWidth, ViewportHeight))
-            .AutoCenter(EAutoCenter::PrimaryWorkArea)
-            .UseOSWindowBorder(true)
+            .ScreenPosition(FVector2D::ZeroVector)
+            .AutoCenter(EAutoCenter::None)
+            .SaneWindowPlacement(false)
+            .CreateTitleBar(false)
+            .LayoutBorder(FMargin(0))
+            .UserResizeBorder(FMargin(0))
             .SupportsMaximize(false)
+            .SupportsMinimize(false)
             .SizingRule(ESizingRule::FixedSize)
             .AdjustInitialSizeAndPositionForDPIScale(false);
         FSlateApplication::Get().AddWindow(Window);
