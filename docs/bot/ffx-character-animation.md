@@ -488,13 +488,18 @@ Then:
 - Rikku's worn claws are skipped; they follow the bone their stand-in wears them on;
 - the left arm reaches the weapon by two-bone IK while FFX's left hand is on it (`FFFXPalmFit` on FFX's left palm,
   turned by the left hands' retargeter turn, its place along the shaft sized by arm length, or the weapon's
-  `FFX_OffHandGrip`). Off a socket it first slides along the shaft to the point as far from the shoulder as the
-  retargeted hand, so the elbow keeps the retargeter's (FFX's) bend: a two-bone arm's bend follows from its reach alone.
+  `FFX_OffHandGrip`). Off a socket it first slides along the shaft to the point nearest the retargeted hand that is no
+  farther from the shoulder than that hand, so the elbow keeps at least the retargeter's (FFX's) bend: a two-bone arm's
+  bend follows from its reach alone. That point moves only as the hand does, so it never jumps between two spots on the
+  shaft; the side of the weapon hand it stays on still switches as FFX's knuckles cross that hand's grip.
   The slide stays on the weapon, half a palm in from its ends, and a palm clear of the weapon hand's grip on its own side
   of it (Kimahri's left elbow went from 32° against FFX's 59° to 58° against 58°). Out of reach it slides to the nearest
   spot in reach. Past 90% of the arm's length the reach eases
   toward full extension (soft IK), as a plain two-bone solve snaps a nearly straight arm fully straight for a few
-  centimetres more.
+  centimetres more. The elbow bends to the side the animation bends it, swung with the arm onto the target, since on a
+  nearly straight arm the animated elbow's side of the new shoulder-to-hand line flips with the slightest move. The hand
+  eases on as FFX's knuckles come from 30 cm to 5 cm of the weapon, never faster than a full fade in an eighth of a
+  second, its target moving straight from the animated hand to the weapon and the arm solved fully at every step.
 
 `FFXPartyHolds` keeps each party member's hold style and the axes FFX builds that member's weapon models on (every model
 of one member shares them), so nothing waits on a clip bank. A stand-in weapon's `FFX_AttachPoint` goes where FFX's

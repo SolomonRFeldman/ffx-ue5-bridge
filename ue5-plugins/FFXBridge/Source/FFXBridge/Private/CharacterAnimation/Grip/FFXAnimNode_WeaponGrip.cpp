@@ -81,12 +81,14 @@ void FFFXAnimNode_WeaponGrip::EvaluateSkeletalControl_AnyThread(FComponentSpaceP
     FTransform OffHand = Targets.OffHandInWeaponHand * Holding;
     const double Slide = FMath::Clamp(KeepingBend(OffHand.GetLocation(), Shaft, Shoulder, Wrist), Targets.OffHandSlideBack, Targets.OffHandSlideAhead);
     OffHand.AddToTranslation(Shaft * Slide);
-    const FVector Spot      = Softened(WithinReach(OffHand.GetLocation(), Shaft, Shoulder, ArmLength), Shoulder, ArmLength);
-    Reach(Output, OffArm, Spot, OffHand.GetRotation(), Targets.OffHandAlpha, OutBoneTransforms);
+    const FVector OnWeapon  = Softened(WithinReach(OffHand.GetLocation(), Shaft, Shoulder, ArmLength), Shoulder, ArmLength);
+    const FQuat   Animated  = Output.Pose.GetComponentSpaceTransform(OffArm.Hand.GetCompactPoseIndex(Bones)).GetRotation();
+    const double  OnShare   = Targets.OffHandAlpha;
+    Reach(Output, OffArm, FMath::Lerp(Wrist, OnWeapon, OnShare), FQuat::Slerp(Animated, OffHand.GetRotation(), float(OnShare)), OutBoneTransforms);
     OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
 
-void FFFXAnimNode_WeaponGrip::Reach(FComponentSpacePoseContext& Output, const FArmBones& Arm, const FVector& Spot, const FQuat& Rotation, float Alpha,
+void FFFXAnimNode_WeaponGrip::Reach(FComponentSpacePoseContext& Output, const FArmBones& Arm, const FVector& Spot, const FQuat& Rotation,
                                     TArray<FBoneTransform>& OutBoneTransforms)
 {
     const FBoneContainer& Bones = Output.Pose.GetPose().GetBoneContainer();
@@ -99,18 +101,18 @@ void FFFXAnimNode_WeaponGrip::Reach(FComponentSpacePoseContext& Output, const FA
     const FTransform HandBefore  = Output.Pose.GetComponentSpaceTransform(Hand);
     FTransform UpperPose = UpperBefore, LowerPose = LowerBefore, HandPose = HandBefore;
 
-    AnimationCore::SolveTwoBoneIK(UpperPose, LowerPose, HandPose, LowerPose.GetLocation(), Spot, false, 1.0, 1.0);
+    // Bot: The elbow swings with the arm from the animated hand onto Spot, so the bend keeps the animated side. On a
+    // nearly straight arm the animated elbow sits almost on the shoulder-to-Spot line, and its side of that line flips
+    // with the slightest move of the hand.
+    const FVector Shoulder = UpperBefore.GetLocation();
+    const FQuat   Swing    = FQuat::FindBetweenVectors(HandBefore.GetLocation() - Shoulder, Spot - Shoulder);
+    const FVector Bend     = Shoulder + Swing.RotateVector(LowerBefore.GetLocation() - Shoulder);
+    AnimationCore::SolveTwoBoneIK(UpperPose, LowerPose, HandPose, Bend, Spot, false, 1.0, 1.0);
     HandPose.SetRotation(Rotation);
 
-    const auto Blend = [Alpha](const FTransform& Before, const FTransform& After)
-    {
-        FTransform Blended;
-        Blended.Blend(Before, After, Alpha);
-        return Blended;
-    };
-    OutBoneTransforms.Add(FBoneTransform(Upper, Blend(UpperBefore, UpperPose)));
-    OutBoneTransforms.Add(FBoneTransform(Lower, Blend(LowerBefore, LowerPose)));
-    OutBoneTransforms.Add(FBoneTransform(Hand, Blend(HandBefore, HandPose)));
+    OutBoneTransforms.Add(FBoneTransform(Upper, UpperPose));
+    OutBoneTransforms.Add(FBoneTransform(Lower, LowerPose));
+    OutBoneTransforms.Add(FBoneTransform(Hand, HandPose));
 }
 
 FVector FFFXAnimNode_WeaponGrip::Softened(const FVector& Spot, const FVector& Shoulder, double ArmLength)
@@ -127,16 +129,16 @@ FVector FFFXAnimNode_WeaponGrip::Softened(const FVector& Spot, const FVector& Sh
 
 double FFFXAnimNode_WeaponGrip::KeepingBend(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, const FVector& Wrist)
 {
-    // Bot: A two-bone arm's bend follows from its reach alone, so of the shaft's points as far from the shoulder as the
-    // retargeted wrist, the one nearer that wrist; the shaft's point nearest the shoulder when the shaft passes beyond.
+    // Bot: A two-bone arm's bend follows from its reach alone, so of the shaft's points no farther from the shoulder than
+    // the retargeted wrist, the one nearest that wrist; the shaft's point nearest the shoulder when the shaft passes
+    // beyond. It moves only as the wrist does, never jumping between two points on the shaft.
     const FVector FromShoulder = Spot - Shoulder;
     const double Nearest  = -(FromShoulder | Shaft);
     const double Spare    = Nearest * Nearest - (FromShoulder.SizeSquared() - FVector::DistSquared(Wrist, Shoulder));
     if (Spare < 0.0) return Nearest;
 
     const double TowardWrist = (Wrist - Spot) | Shaft;
-    const double Back = Nearest - FMath::Sqrt(Spare), Ahead = Nearest + FMath::Sqrt(Spare);
-    return FMath::Abs(Back - TowardWrist) < FMath::Abs(Ahead - TowardWrist) ? Back : Ahead;
+    return FMath::Clamp(TowardWrist, Nearest - FMath::Sqrt(Spare), Nearest + FMath::Sqrt(Spare));
 }
 
 FVector FFFXAnimNode_WeaponGrip::WithinReach(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, double Reach)

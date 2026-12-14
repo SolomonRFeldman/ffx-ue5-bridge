@@ -36,8 +36,8 @@ private:
 
     virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
 
-    // Bot: Reaches the arm's hand to Spot by two-bone IK, weighted by Alpha, adding its bones.
-    static void Reach(FComponentSpacePoseContext& Output, const FArmBones& Arm, const FVector& Spot, const FQuat& Rotation, float Alpha,
+    // Bot: Reaches the arm's hand to Spot by two-bone IK, turned to Rotation, adding its bones.
+    static void Reach(FComponentSpacePoseContext& Output, const FArmBones& Arm, const FVector& Spot, const FQuat& Rotation,
                       TArray<FBoneTransform>& OutBoneTransforms);
 
     TSharedPtr<FFFXHandsOnWeapon> Grip;
@@ -51,7 +51,7 @@ private:
     // Bot: Past this share of the arm's length a reach eases toward full extension, so the elbow keeps a bend.
     static constexpr double SoftReachStart = 0.9;
 
-    // Bot: How far along Shaft from Spot the off hand keeps the bend the retargeter gave its arm.
+    // Bot: How far along Shaft from Spot the off hand keeps at least the bend the retargeter gave its arm.
     static double KeepingBend(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, const FVector& Wrist);
     static FVector WithinReach(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, double Reach);
     static FVector Softened(const FVector& Spot, const FVector& Shoulder, double ArmLength);

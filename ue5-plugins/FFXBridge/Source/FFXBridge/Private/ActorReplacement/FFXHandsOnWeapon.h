@@ -21,13 +21,15 @@ struct FFFXPartyHold;
 // and in the fist as FFX's, on the hand where the retargeter puts it. The off hand goes where FFX's is on
 // FFX's weapon, turned as the retargeter turns it and its spacing along the shaft sized to the mesh's arm, or on the
 // weapon's FFX_OffHandGrip socket; off a socket it may slide along the shaft, on the weapon and clear of the weapon hand,
-// so the arm keeps its retargeted bend. It fades in at BlendRate within GripDistance of the weapon and out by ReleaseDistance.
+// so the arm keeps its retargeted bend. It eases in as FFX's off hand nears the weapon, from FreeDistance to GripDistance,
+// so the hand comes and goes as FFX's does, never faster than BlendRate, which also fades it out with the weapon gone.
 class FFFXHandsOnWeapon
 {
 public:
-    static constexpr float GripDistance    = 12.0f;
-    static constexpr float ReleaseDistance = 20.0f;
-    static constexpr float BlendRate       = 8.0f;
+    // Bot: From FFX's off-hand knuckles to the weapon's bounds, in centimetres; FFX's hand holding it stays within 5.
+    static constexpr float GripDistance = 5.0f;
+    static constexpr float FreeDistance = 30.0f;
+    static constexpr float BlendRate    = 8.0f;
 
     const FFFXGripTargets& Update(const UAnimInstance& AnimInstance, USkeletalMeshComponent& Mesh, float DeltaSeconds);
 

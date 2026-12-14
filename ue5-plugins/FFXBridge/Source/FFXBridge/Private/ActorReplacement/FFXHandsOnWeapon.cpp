@@ -19,11 +19,6 @@ namespace
         return FTransform(Transform.GetRotation(), Transform.GetLocation());
     }
 
-    float Fading(double Distance, double Full, double None)
-    {
-        return 1.0f - FMath::Clamp(float((Distance - Full) / (None - Full)), 0.0f, 1.0f);
-    }
-
     // Bot: The longest side of the bounds; FFX holds a weapon by its grip, so the shaft runs through that, whatever a
     // curved blade does to the bounds' centre.
     FVector LongestSide(const FBox& Bounds)
@@ -188,7 +183,8 @@ void FFFXHandsOnWeapon::Hold(const UAnimInstance& AnimInstance, USkeletalMeshCom
         const FTransform OffHandTransform = LeftInWeapon * GripInHand;
         Targets.OffHandInWeaponHand = FTransform(OffHandTransform.GetRotation(), OffHandTransform.GetLocation() / MeshScale);
         Targets.ShaftInWeaponHand   = GripInHand.GetRotation().RotateVector(Shaft);
-        OffHandHold = Fading(FMath::Sqrt(Bounds.ComputeSquaredDistanceToPoint(FfxLeft.Knuckles())), GripDistance, ReleaseDistance);
+        const double FromWeapon = FMath::Sqrt(Bounds.ComputeSquaredDistanceToPoint(FfxLeft.Knuckles()));
+        OffHandHold = 1.0f - float(FMath::SmoothStep(double(GripDistance), double(FreeDistance), FromWeapon));
     }
     Targets.OffHandAlpha = FMath::FInterpConstantTo(Targets.OffHandAlpha, OffHandHold, DeltaSeconds, BlendRate);
 }
