@@ -7,7 +7,6 @@
 #include "SceneCapture/FFXCameraPose.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
-#include "Engine/LocalPlayer.h"
 #include "GameFramework/PlayerController.h"
 #include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
@@ -42,26 +41,29 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 namespace
 {
-    // Bot: UE truncates Origin and Size times the viewport's size to whole pixels; aiming half a pixel in keeps float
-    // error from losing one.
-    void PlaceView(ULocalPlayer& Player, const FIntRect& Screen, FIntPoint Viewport)
+    // Bot: The viewport client lays its players out from its split-screen table before every draw, so the view goes there.
+    // UE truncates the sizes times the viewport's to whole pixels; the margin keeps float error from losing one, and is
+    // too small to push the view past a viewport that has just grown.
+    void PlaceView(UGameViewportClient& GameViewport, const FIntRect& Screen, FIntPoint Viewport)
     {
-        const FVector2D ViewportSize(Viewport);
-        Player.Origin = (FVector2D(Screen.Min) + 0.5) / ViewportSize;
-        Player.Size = (FVector2D(Screen.Size()) + 0.5) / ViewportSize;
+        constexpr float Margin = 1.0f / 64.0f;
+        const FVector2f ViewportSize(Viewport);
+        const FVector2f Origin = (FVector2f(Screen.Min) + Margin) / ViewportSize;
+        const FVector2f Size = (FVector2f(Screen.Size()) + Margin) / ViewportSize;
+        GameViewport.SplitscreenInfo[ESplitScreenType::None].PlayerData[0] = FPerPlayerSplitscreenData(Size.X, Size.Y, Origin.X, Origin.Y);
     }
 }
 
 void UFFXBridgeComponent::FitFfxScreenToViewport()
 {
-    const UGameViewportClient* GameViewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+    UGameViewportClient* GameViewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
     if (!GameViewport || !GameViewport->Viewport) return;
 
     const FIntPoint Viewport = GameViewport->Viewport->GetSizeXY();
     const FIntRect Screen = FFXScreenAspect::FitInside(Viewport);
     if (Screen.IsEmpty()) return;
 
-    if (ULocalPlayer* Player = GetWorld()->GetFirstLocalPlayerFromController()) PlaceView(*Player, Screen, Viewport);
+    PlaceView(*GameViewport, Screen, Viewport);
 
     if (const UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>())
         WindowSizeFollower.Follow(Effects->GetShownSession(), Screen.Size());

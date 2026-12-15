@@ -68,7 +68,8 @@ const float SurfaceDistance = Ffx.Distance(LayerDepth.Load(Texel).r, DepthMappin
 const bool bShowsPlate = PlateDistance > 0.0f && abs(SceneDistance - PlateDistance) <= Tolerance * PlateDistance;
 if (bShowsPlate || (SurfaceDistance > 0.0f && SceneDistance < SurfaceDistance * (1.0f - Tolerance))) return 0.0f;
 
-if (SurfaceDistance > 0.0f && PlateDistance <= 0.0f) return float4(PlateColour.Load(Texel).rgb, 1.0f);
+// Bot: A painted room is blended throughout, so this is its whole picture: filtered, for the upscaler's jitter to resolve.
+if (SurfaceDistance > 0.0f && PlateDistance <= 0.0f) return float4(Texture2DSample(PlateColour, PlateColourSampler, UV).rgb, 1.0f);
 
 const float3 WaterColour = bWater ? Black.rgb : 0.0f;
 const float Transmittance = bWater ? saturate(dot(Ffx.Encode(WaterOverWhite.Load(Texel).rgb) - Black.rgb, 1.0f / 3.0f)) : 1.0f;
@@ -113,6 +114,8 @@ def make_material():
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)
     material.set_editor_property("two_sided", True)
     material.set_editor_property("disable_depth_test", True)
+    # Bot: The project draws translucency after DOF at half resolution; before DOF it keeps the scene's.
+    material.set_editor_property("translucency_pass", unreal.MaterialTranslucencyPass.MTP_BEFORE_DOF)
 
     sample_uv = custom(material, "FFX Sample UV", SAMPLE_UV, (), unreal.CustomMaterialOutputType.CMOT_FLOAT2, -1400, -400)
     layer = custom(material, "FFX Transparent Layer", LAYER, ("UV", "SceneDistance") + TEXTURES + SCALARS,
