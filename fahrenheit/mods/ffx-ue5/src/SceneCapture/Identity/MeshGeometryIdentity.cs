@@ -95,12 +95,13 @@ internal sealed unsafe class MeshGeometryIdentity
     // empty entry shape matches every shape under its path.
     private bool MatchesSuppression(string clusterPath, string shapeName)
     {
+        string path = TravelMapLanguages.RoomPathOf($"/{clusterPath}");
         foreach ((string level, string shape) in _suppressionEntries)
         {
             bool wholePath = shape.Length == 0;
             if (!wholePath && shape != shapeName && (shape.Length < 2 || shape[1..] != shapeName)) continue;
 
-            if (($"/{clusterPath}").Contains($"/{level}/", StringComparison.OrdinalIgnoreCase))
+            if (path.Contains($"/{level}/", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
