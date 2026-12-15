@@ -4,6 +4,7 @@
 
 class ULevel;
 struct FAssetData;
+enum class EFFXRoomPart : uint8;
 
 // Bot: Everything one actor claims through its FFX Replacement components, as its level's summary keeps it.
 struct FFXRoomActorClaims
@@ -37,6 +38,8 @@ public:
 
     // Bot: Unset when the level was saved before it had a summary.
     static TOptional<TArray<FFXRoomActorClaims>> Read(const FAssetData& Asset);
+
+    static FString PartName(EFFXRoomPart Part);
 
     static FString Write(const TArray<FFXRoomActorClaims>& Claims);
 

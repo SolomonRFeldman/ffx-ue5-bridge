@@ -2,6 +2,7 @@
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/World.h"
+#include "Internationalization/Regex.h"
 #include "Misc/PackageName.h"
 #include "Mods/FFXModLoadOrder.h"
 
@@ -58,6 +59,18 @@ bool FFXRoomLevelDiscovery::IsLevelOfRoom(const FString& PackageName, const FStr
     int32 Slash = INDEX_NONE;
     const FString RoomFolder = FFXLevelName.FindLastChar(TEXT('/'), Slash) ? FFXLevelName.RightChop(Slash + 1) : FFXLevelName;
     return FPackageName::GetShortName(PackageName).EndsWith(TEXT("_") + RoomFolder);
+}
+
+FString FFXRoomLevelDiscovery::FFXLevelNameOf(const FString& PackageName)
+{
+    // Bot: Folders are <area(4)><nn> with an optional battle-arena suffix: bsil05, bsil05_a.
+    const FRegexPattern FolderPattern(TEXT("_([a-z]{4}[0-9]{2}(?:_[a-z0-9]+)?)$"));
+    FRegexMatcher Matcher(FolderPattern, FPackageName::GetShortName(PackageName).ToLower());
+    if (!Matcher.FindNext()) return FString();
+
+    const FString Folder = Matcher.GetCaptureGroup(1);
+    const TCHAR* Kind = Folder.Contains(TEXT("_")) ? TEXT("btlmap") : TEXT("map");
+    return FString::Printf(TEXT("%s/%s/%s"), Kind, *Folder.Left(4), *Folder);
 }
 
 FString FFXRoomLevelDiscovery::LevelsFolderOf(const FString& MountRoot)

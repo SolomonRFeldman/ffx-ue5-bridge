@@ -10,8 +10,7 @@
 #include "Editor.h"
 #include "Engine/Level.h"
 #include "Engine/World.h"
-#include "Internationalization/Regex.h"
-#include "Misc/PackageName.h"
+#include "Levels/FFXRoomLevelDiscovery.h"
 #include "Misc/Paths.h"
 
 void FFXLevelProxyImport::RequestAndImport(FFXLevelExtractClient& Client, const FString& Room)
@@ -59,21 +58,14 @@ FString FFXLevelProxyImport::RoomFromEditorWorld(UWorld* World)
     TArray<FString, TInlineAllocator<2>> Candidates;
     if (const ULevel* Current = World->GetCurrentLevel())
     {
-        Candidates.Add(FPackageName::GetShortName(Current->GetOutermost()->GetName()));
+        Candidates.Add(Current->GetOutermost()->GetName());
     }
-    Candidates.Add(FPackageName::GetShortName(World->GetOutermost()->GetName()));
-
-    // Bot: Folders are <area(4)><nn> with an optional battle-arena suffix: bsil05, bsil05_a.
-    const FRegexPattern FolderPattern(TEXT("_([a-z]{4}[0-9]{2}(?:_[a-z0-9]+)?)$"));
+    Candidates.Add(World->GetOutermost()->GetName());
 
     for (const FString& Candidate : Candidates)
     {
-        FRegexMatcher Matcher(FolderPattern, Candidate.ToLower());
-        if (!Matcher.FindNext()) continue;
-
-        const FString FolderName = Matcher.GetCaptureGroup(1);
-        const TCHAR* Kind = FolderName.Contains(TEXT("_")) ? TEXT("btlmap") : TEXT("map");
-        return FString::Printf(TEXT("%s/%s/%s"), Kind, *FolderName.Left(4), *FolderName);
+        const FString Room = FFXRoomLevelDiscovery::FFXLevelNameOf(Candidate);
+        if (!Room.IsEmpty()) return Room;
     }
 
     return FString();

@@ -17,7 +17,8 @@ public:
     // Bot: As Resolve, without logging who gives what to whom, for the editor's room preview, which settles on every edit.
     static TArray<TSet<FName>> Leaving(const TArray<FFXRoomLevelAsset>& Levels);
 
-    // Bot: Every room's (level, shape) pairs its kept claims hide: what UE5 stops drawing.
+    // Bot: Every room's (level, shape) pairs its kept claims hide: what UE5 stops drawing. A kept
+    // backdrop is one pair with no shape name.
     static TArray<TPair<FString, FString>> KeptShapes(const TArray<FFXRoomLevelAsset>& RoomLevels);
 
     static void RemoveLeaving(ULevel& Level, const TSet<FName>& Leaving);

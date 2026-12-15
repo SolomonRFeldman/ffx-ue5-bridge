@@ -71,10 +71,7 @@ TArray<FFXRoomActorClaims> FFXRoomReplacementSummary::Of(const ULevel& Level)
         Claim.bClaimsOnly = HasNothingToShow(*Actor);
         for (const UFFXRoomReplacementComponent* Component : Components)
         {
-            for (const EFFXRoomPart Part : Component->RoomParts)
-            {
-                Claim.RoomParts.AddUnique(StaticEnum<EFFXRoomPart>()->GetNameStringByValue(static_cast<int64>(Part)));
-            }
+            for (const EFFXRoomPart Part : Component->RoomParts) Claim.RoomParts.AddUnique(PartName(Part));
             if (!Component->LevelName.IsEmpty()) Claim.LevelName = Component->LevelName;
             for (const FString& Shape : Component->ShapeNames) Claim.ShapeNames.AddUnique(Shape);
             for (const TSoftObjectPtr<AActor>& Replaced : Component->ReplacedActors)
@@ -90,6 +87,11 @@ TArray<FFXRoomActorClaims> FFXRoomReplacementSummary::Of(const ULevel& Level)
     }
     Claims.Sort([](const FFXRoomActorClaims& A, const FFXRoomActorClaims& B) { return A.Actor.LexicalLess(B.Actor); });
     return Claims;
+}
+
+FString FFXRoomReplacementSummary::PartName(EFFXRoomPart Part)
+{
+    return StaticEnum<EFFXRoomPart>()->GetNameStringByValue(static_cast<int64>(Part));
 }
 
 FString FFXRoomReplacementSummary::Write(const TArray<FFXRoomActorClaims>& Claims)

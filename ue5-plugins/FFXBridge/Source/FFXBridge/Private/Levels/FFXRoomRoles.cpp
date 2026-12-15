@@ -2,6 +2,7 @@
 
 #include "Engine/Level.h"
 #include "GameFramework/Actor.h"
+#include "Levels/FFXRoomReplacementComponent.h"
 #include "Mods/FFXModLoadOrder.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -10,6 +11,15 @@ namespace
     FString ShapeKey(const FString& LevelName, const FString& Shape) { return TEXT("shape ") + LevelName / Shape; }
     FString PartKey(const FString& Part) { return TEXT("part ") + Part; }
     FString ActorKey(const FString& Path) { return TEXT("actor ") + Path; }
+
+    bool ClaimsBackdrop(const FFXRoomActorClaims& Claims)
+    {
+        return Claims.RoomParts.Contains(FFXRoomReplacementSummary::PartName(EFFXRoomPart::Backdrop));
+    }
+
+    // Bot: FFX keeps a room's painted layers in their own cluster under the room's "2d" folder; an empty shape name tells
+    // the mod to match everything in it.
+    TPair<FString, FString> BackdropOf(const FString& LevelName) { return { LevelName / TEXT("2d"), FString() }; }
 
     // Bot: One actor and what it claims. Claims is null for an actor with no FFX Replacement that another mod replaces.
     struct FClaimant
@@ -155,6 +165,12 @@ namespace
                     Settlement.Hidden.AddUnique({ Claimant.Claims->LevelName, Shape });
                 }
             }
+
+            const FString Room = FFXRoomLevelDiscovery::FFXLevelNameOf(Levels[Claimant.LevelIndex].PackageName);
+            if (!Room.IsEmpty() && ClaimsBackdrop(*Claimant.Claims) && !Lost.Contains(PartKey(FFXRoomReplacementSummary::PartName(EFFXRoomPart::Backdrop))))
+            {
+                Settlement.Hidden.AddUnique(BackdropOf(Room));
+            }
         }
     };
 }
@@ -180,8 +196,11 @@ TArray<TPair<FString, FString>> FFXRoomRoles::KeptShapes(const TArray<FFXRoomLev
         for (const FFXRoomActorClaims& Claims : *Level.Claims)
         {
             if (!Claims.ShapeNames.IsEmpty()) Rooms.Add(Claims.LevelName);
+            if (ClaimsBackdrop(Claims)) Rooms.Add(FFXRoomLevelDiscovery::FFXLevelNameOf(Level.PackageName));
         }
     }
+
+    Rooms.Remove(FString());
 
     TArray<TPair<FString, FString>> Shapes;
     for (const FString& Room : Rooms)

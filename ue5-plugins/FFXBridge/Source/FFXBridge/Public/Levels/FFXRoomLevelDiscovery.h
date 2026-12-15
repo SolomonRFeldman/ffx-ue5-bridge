@@ -33,5 +33,9 @@ public:
     // Bot: Whether a room level stands in for the FFX room named like "map/bsil/bsil05": its name ends with "_bsil05".
     static bool IsLevelOfRoom(const FString& PackageName, const FString& FFXLevelName);
 
+    // Bot: The FFX room a level is named for: "Besaid_bsil05" is "map/bsil/bsil05", "Besaid_bsil05_a" is
+    // "btlmap/bsil/bsil05_a". Empty when the name ends with no room.
+    static FString FFXLevelNameOf(const FString& PackageName);
+
     static FString LevelsFolderOf(const FString& MountRoot);
 };
