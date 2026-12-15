@@ -202,7 +202,7 @@ intro logo's gold-lit "F F X" samples `rt+0xa8`, the ring's held copy.
 | Kind | Recognised by | UE5 side |
 |------|---------------|----------|
 | Movie | recorder call `FUN_00653960` | mirrored |
-| Scene | every other recorder call | UE5 world (mirrored backdrop in UI rooms) |
+| Scene | every other recorder call | UE5 world; in UI rooms painted layers are mirrored and only 3D models show UE5's world |
 | Fade | `FUN_00697490` on the stack | UE5 cover from the quad's own colour |
 | Snapshot | recorder call `FUN_006d4e20` (draws only on the swirl's first frame) | UE5 holds its frame as composed so far, as one more held frame, until the next swirl |
 | Transition | recorder call `FUN_006d5680`; carries the veil's alpha (`[+8]`) | UE5 black veil, then the effect renderer's transition batches sampling the snapshot |
@@ -218,7 +218,7 @@ A kind's draws come in several runs in one frame: the scene's recorder calls bef
 it are separate Scene runs. After the intro logo fades out, a scene effect drawn after the transparent pass is a black
 quad over the whole frame, so the logo's glows stay under it until "Executive Producer". Each marker that changes the
 kind starts a run; the layer and every draw in it carry the run's number, and UE5 draws each run's effects at its own
-layer, over UE5's world or, in title-like rooms, over the mirrored backdrop. A Scene run without a layer draws its
+layer, over UE5's world or, in UI rooms, over the mirrored painted layers. A Scene run without a layer draws its
 effects under all of FFX's layers.
 
 UE5 takes a frame's effects with its layer list, mirror and camera, by FFX's frame number: the mod publishes every

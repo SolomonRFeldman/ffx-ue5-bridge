@@ -18,8 +18,18 @@ internal sealed unsafe class MirroredDrawRule
         // Bot: Iggy builds masks and cached surfaces offscreen and composites them; only its main-target draws show.
         FrameLayerKind.Interface => IggyDrawProbe.Classify(deviceContext) != IggyDraw.Offscreen,
         FrameLayerKind.Overlay   => IggyDrawProbe.Classify(deviceContext) == IggyDraw.MainTarget,
-        // Bot: Title-like rooms have no UE5 world; their backdrop is FFX's.
+        // Bot: A UI room's painted layers are interface.
         FrameLayerKind.Scene     => FfxUiRooms.UiScreenActive && _mains.Resolve(pixelShader) == FfxMainShader.Prerendered,
         _                        => false,
+    };
+
+    // Bot: Asked of the draws the mirror leaves. UE5 draws the effects of the transparent pass and the distortions in
+    // their layers' places, and its world shows where the scene is. In a UI room only a 3D model, such as the airship
+    // map's land, brings the world in; screen filters don't.
+    public bool IsDrawnByUe5(FrameLayerKind kind, nint pixelShader) => kind switch
+    {
+        FrameLayerKind.Snapshot or FrameLayerKind.Transparent or FrameLayerKind.Distortion => true,
+        FrameLayerKind.Scene => !FfxUiRooms.UiScreenActive || SceneMirrorRenderer.ShouldMirror(_mains.Resolve(pixelShader)),
+        _                    => false,
     };
 }

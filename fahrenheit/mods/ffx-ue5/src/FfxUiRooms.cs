@@ -4,8 +4,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Rooms drawn wholly as interface, so their painted layers reach UE5 as 2D layers, at full resolution: the New Game /
-// Load Game menu (23) and the airship map (382).
+// Bot: Rooms whose painted layers are interface, so they reach UE5 as 2D layers, at full resolution: the New Game /
+// Load Game menu (23) and the airship map (382), whose 3D map stays in UE5's world.
 internal static class FfxUiRooms
 {
     private const nint SaveDataAddress = 0xD2CA90;

@@ -56,7 +56,7 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
 
         if (_inImGuiOverlay || _rule.Mirrors(kind, deviceContext, pixelShader)) return MirroredTextureFor(deviceContext, kind);
 
-        if (IsDrawnByUe5(kind)) OpenLayer(kind);
+        if (_rule.IsDrawnByUe5(kind, pixelShader)) OpenLayer(kind);
         return NoTexture;
     }
 
@@ -68,13 +68,6 @@ internal sealed unsafe class FrameLayerTrack : IMirrorFrameLayer
     }
 
     public void Abandon() => Reset();
-
-    // Bot: An unmirrored scene layer is where UE5's world shows. Title-like rooms have none: their unmirrored scene
-    // draws (screen filters over the backdrop) stay FFX's. UE5 draws the effects of the transparent pass and the
-    // distortions in their layers' places.
-    private static bool IsDrawnByUe5(FrameLayerKind kind) =>
-        kind is FrameLayerKind.Snapshot or FrameLayerKind.Transparent or FrameLayerKind.Distortion
-        || (kind == FrameLayerKind.Scene && !FfxUiRooms.UiScreenActive);
 
     private void OpenLayer(FrameLayerKind kind)
     {
