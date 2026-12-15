@@ -9,13 +9,14 @@ namespace FfxUe5;
 // Bot: Colour and depth for the mirrored vanilla layer, sized to whatever target FFX is drawing into: a frame's first
 // replay takes a pool entry, replays draw colour into it and depth into a private buffer, copied into the entry when the
 // frame ends. Depth is a plain R32_FLOAT copy, so UE5 never opens a depth-stencil texture. A frame with no replays takes
-// no entry. Blended draws, which FFX makes after its opaque ones, and the transparent pass go into the colour as FFX
+// no entry. Blended draws, mostly made after the opaque ones, and the transparent pass go into the colour as FFX
 // draws them, for where UE5 shows FFX's own surfaces, and into the entry's transparent textures, for where they lie over
 // UE5's: premultiplied colour with its coverage in alpha, and the nearest transparent surface's depth, which starts as
 // the opaque depth. Refraction water goes into the water textures instead of the transparent colour: its colour over
-// black and over white. The opaque depth goes to the entry as the first of them begins, as they go on testing against
-// and writing into it as FFX's own do. The layers' replays test and write a copy of it of their own, the same way, so
-// each draw's replay into the colour can hide its own far side from itself as FFX's does.
+// black and over white. The opaque depth is set aside as the first of them begins, as they go on testing against and
+// writing into it as FFX's own do; opaque draws that come after them (a painted room's characters) are added to it. The
+// layers' replays test and write a copy of it of their own, the same way, so each draw's replay into the colour can hide
+// its own far side from itself as FFX's does.
 internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 {
     private const int Colour            = 0;
@@ -34,6 +35,8 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     private ID3D11Device*           _device;
     private ID3D11Texture2D*        _depthTexture;
     private ID3D11DepthStencilView* _depthStencilView;
+    private ID3D11Texture2D*        _opaqueDepthTexture;
+    private ID3D11DepthStencilView* _opaqueDepthStencilView;
     private ID3D11Texture2D*        _transparentDepthTexture;
     private ID3D11DepthStencilView* _transparentDepthStencilView;
     private ID3D11Texture2D*        _layerDepthTexture;
@@ -62,6 +65,7 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     public ID3D11RenderTargetView* WaterOverBlackRenderTargetView => _pool.View(_entry, WaterOverBlack);
     public ID3D11RenderTargetView* WaterOverWhiteRenderTargetView => _pool.View(_entry, WaterOverWhite);
     public ID3D11DepthStencilView* DepthStencilView => _depthStencilView;
+    public ID3D11DepthStencilView* OpaqueDepthStencilView => _opaqueDepthStencilView;
     public ID3D11RenderTargetView* TransparentRenderTargetView => _pool.View(_entry, TransparentColour);
     public ID3D11DepthStencilView* TransparentDepthStencilView => _transparentDepthStencilView;
     public ID3D11DepthStencilView* LayerDepthStencilView => _layerDepthStencilView;
@@ -76,7 +80,8 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 
         ReleaseDepth();
         if (!TryCreateDepth(_device, width, height, out _depthTexture, out _depthStencilView)) return false;
-        if (!TryCreateDepth(_device, width, height, out _transparentDepthTexture, out _transparentDepthStencilView)
+        if (!TryCreateDepth(_device, width, height, out _opaqueDepthTexture, out _opaqueDepthStencilView)
+            || !TryCreateDepth(_device, width, height, out _transparentDepthTexture, out _transparentDepthStencilView)
             || !TryCreateDepth(_device, width, height, out _layerDepthTexture, out _layerDepthStencilView))
         {
             ReleaseDepth();
@@ -108,12 +113,16 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     {
         GpuTexture.Release((nint)_depthStencilView);
         GpuTexture.Release((nint)_depthTexture);
+        GpuTexture.Release((nint)_opaqueDepthStencilView);
+        GpuTexture.Release((nint)_opaqueDepthTexture);
         GpuTexture.Release((nint)_transparentDepthStencilView);
         GpuTexture.Release((nint)_transparentDepthTexture);
         GpuTexture.Release((nint)_layerDepthStencilView);
         GpuTexture.Release((nint)_layerDepthTexture);
         _depthStencilView            = null;
         _depthTexture                = null;
+        _opaqueDepthStencilView      = null;
+        _opaqueDepthTexture          = null;
         _transparentDepthStencilView = null;
         _transparentDepthTexture     = null;
         _layerDepthStencilView       = null;
@@ -154,7 +163,8 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         _transparentBegun = true;
         MirrorFrame.MarkSceneTransparentDrawn();
 
-        CopyOpaqueDepth(deviceContext);
+        FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
+            .fnptr!(deviceContext, (ID3D11Resource*)_opaqueDepthTexture, (ID3D11Resource*)_depthTexture);
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
             .fnptr!(deviceContext, (ID3D11Resource*)_transparentDepthTexture, (ID3D11Resource*)_depthTexture);
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
@@ -165,22 +175,19 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     {
         if (_entry != MirrorTexturePool.NoEntry)
         {
+            PublishOpaqueDepth(deviceContext, _transparentBegun ? _opaqueDepthTexture : _depthTexture);
             if (_transparentBegun)
             {
                 FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
                     .fnptr!(deviceContext, _pool.Texture(_entry, TransparentDepth), (ID3D11Resource*)_transparentDepthTexture);
             }
-            else
-            {
-                CopyOpaqueDepth(deviceContext);
-            }
         }
         _entry = MirrorTexturePool.NoEntry;
     }
 
-    private void CopyOpaqueDepth(ID3D11DeviceContext* deviceContext) =>
+    private void PublishOpaqueDepth(ID3D11DeviceContext* deviceContext, ID3D11Texture2D* opaqueDepth) =>
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
-            .fnptr!(deviceContext, _pool.Texture(_entry, Depth), (ID3D11Resource*)_depthTexture);
+            .fnptr!(deviceContext, _pool.Texture(_entry, Depth), (ID3D11Resource*)opaqueDepth);
 
     public void Abandon() => _entry = MirrorTexturePool.NoEntry;
 

@@ -26,7 +26,6 @@ internal sealed unsafe class SceneMirrorRenderer
 
     private bool _isReplaying;
     private int _framesDrawnForAnother;
-    private int _opaqueAfterBlended;
 
     public SceneMirrorRenderer(FhLogger logger, GameClearColours clearColours)
     {
@@ -90,7 +89,8 @@ internal sealed unsafe class SceneMirrorRenderer
         }
     }
 
-    // Bot: FFX draws its scene's opaque draws first and its blended ones after them, then its transparent pass.
+    // Bot: FFX draws its scene's opaque draws first and its blended ones after them, then its transparent pass; a painted
+    // room's blended layers come before its opaque characters.
     private bool IsTransparent(ID3D11BlendState* gameBlendState) =>
         FrameLayerMarkers.CurrentKind == FrameLayerKind.Transparent || Blends(gameBlendState);
 
@@ -114,15 +114,13 @@ internal sealed unsafe class SceneMirrorRenderer
         ID3D11DeviceContext* deviceContext, in MirrorDrawScope borrowed, nint gameDepthStencilState, uint stencilRef,
         bool drawsOwnSurface, in MirroredDraw draw)
     {
-        if (_target.TransparentBegun && _opaqueAfterBlended++ % 300 == 0)
-        {
-            _logger.Warning(
-                $"[scene-mirror] an opaque draw came after the frame's first blended one; its depth isn't published ({_opaqueAfterBlended} so far)");
-        }
-
         borrowed.BindMirror(_target.RenderTargetView, _target.DepthStencilView, null);
         nint depthState = drawsOwnSurface ? _depthWrites.ReplayStateFor(deviceContext, gameDepthStencilState) : gameDepthStencilState;
         SetDepthStencilState(deviceContext, depthState, stencilRef);
+        Issue(deviceContext, draw);
+
+        if (!_target.TransparentBegun) return;
+        borrowed.BindMirror(null, _target.OpaqueDepthStencilView, null);
         Issue(deviceContext, draw);
     }
 
