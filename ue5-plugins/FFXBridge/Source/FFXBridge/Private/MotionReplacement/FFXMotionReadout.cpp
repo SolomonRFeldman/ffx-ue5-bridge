@@ -59,7 +59,6 @@ void UFFXMotionReadout::Draw(UCanvas* Canvas, APlayerController* PlayerControlle
 
         FString Line = FString::Printf(TEXT("%s %s  part %d  frame %d"), *FFXMotionKey::Of(Clip.Start.MotionId), *NameOf(Clip.Start.MotionId), Clip.Start.Part,
                                        FMath::FloorToInt32(Clip.Shown.Frame));
-        if (const int32 Room = FFXMotionKey::RoomOf(Clip.Start.BankKey)) Line += FString::Printf(TEXT("  room %d"), Room);
         const UAnimSequence* Animation = ReplacingAnimation(*Hub, Actor);
         if (Animation) Line += TEXT("  ") + Animation->GetName();
 

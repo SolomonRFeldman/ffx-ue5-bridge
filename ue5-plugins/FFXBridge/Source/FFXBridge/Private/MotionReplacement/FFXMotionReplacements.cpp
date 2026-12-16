@@ -40,7 +40,7 @@ namespace
 
 void FFXMotionReplacements::Gather()
 {
-    const TMap<FMotionInRoom, TSoftObjectPtr<UAnimSequence>> Previous = MoveTemp(AnimationByMotion);
+    const TMap<int32, TSoftObjectPtr<UAnimSequence>> Previous = MoveTemp(AnimationByMotion);
     AnimationByMotion.Reset();
 
     for (const FRankedSet& Ranked : FindSets())
@@ -66,20 +66,13 @@ void FFXMotionReplacements::Gather()
                 UE_LOG(LogTemp, Error, TEXT("[motions] %s: %s's animation '%s' doesn't exist"), *SetName, *Row.Motion, *Row.Animation.ToString());
                 continue;
             }
-            const FMotionInRoom Motion(MotionId, Row.Room);
-            if (AnimationByMotion.Contains(Motion)) continue;
+            if (AnimationByMotion.Contains(MotionId)) continue;
 
-            AnimationByMotion.Add(Motion, Row.Animation);
-            if (Previous.FindRef(Motion) != Row.Animation)
+            AnimationByMotion.Add(MotionId, Row.Animation);
+            if (Previous.FindRef(MotionId) != Row.Animation)
             {
-                UE_LOG(LogTemp, Display, TEXT("[motions] %s plays %s (%s)"), *Row.Describe(), *Row.Animation.ToString(), *SetName);
+                UE_LOG(LogTemp, Display, TEXT("[motions] %s plays %s (%s)"), *Row.Motion, *Row.Animation.ToString(), *SetName);
             }
         }
     }
-}
-
-TSoftObjectPtr<UAnimSequence> FFXMotionReplacements::Find(int32 MotionId, const FString& BankKey) const
-{
-    const TSoftObjectPtr<UAnimSequence>* InRoom = AnimationByMotion.Find(FMotionInRoom(MotionId, FFXMotionKey::RoomOf(BankKey)));
-    return InRoom ? *InRoom : AnimationByMotion.FindRef(FMotionInRoom(MotionId, FFXMotionKey::NoRoom));
 }

@@ -389,9 +389,10 @@ Built on that API:
   `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).
 - **Motion replacement**: a mod's *FFX Motion Set* (`UFFXMotionSet`) lists rows of a motion key (`c001_1093`: the
   motion's model and sequence number) and the `UAnimSequence` FFX Pose plays in its place. `FFXMotionReplacements`
-  merges the sets, the mod listed last in `loadorder` winning each motion. A row may name a room: cutscene motions come
-  from a room's own event banks (`m0001_room240_emg0`), which often share a motion and in 163 of 6111 give one id
-  different clips (2026-12-09 dump); a row for the room wins over one for every room. `FFXMotionAnimationPreloader` loads the
+  merges the sets, the mod listed last in `loadorder` winning each motion, in every bank holding it. A room's own
+  event banks (`m0001_room240_emg0`) often carry copies of a shared motion. 163 of 6111 ids have different clips in
+  different banks, 87 of them by more than 1°, mostly blitzball moves (2026-12-09 dump); one row replaces all versions.
+  `FFXMotionAnimationPreloader` loads the
   animations a motion bank needs in the background when FFX loads the bank, and lets them go with it.
   `FFFXMotionAnimationPlayer`, one per FFX Pose node, picks the animation as FFX's clip starts (part 1 only) and
   samples it at FFX's frame, f/30 s. Nothing loads on the game thread: an animation still loading, as a character's
@@ -406,7 +407,7 @@ Built on that API:
   performance: FFX Pose's `FFXMotionReplaced` curve, 1 while it plays and fading with the pose, has FFX Weapon Grip leave
   `weapon_r` and the off hand as animated, and FFX Face add only the face curves it lacks. An animation sharing no bone name with the mesh is refused and FFX's clip
   plays; one following FFX's frame at another length is logged and holds its last frame. `ffx.ShowMotions 1` writes
-  each actor's motion, part, frame and room over it, with the animation its body plays.
+  each actor's motion, part and frame over it, with the animation its body plays.
 - `FFFXAnimNode_Face` (FFX Face, editor side `UAnimGraphNode_FFXFace`): its Source pose, or a MetaHuman face's reference
   pose with none, carrying the expression curves of the bound actor's close-up face. A Copy Pose From Mesh of the body, Copy
   Curves on, as Source brings a replacing animation's face curves. `FFFXFaceRig` finds the face joints by their rest

@@ -16,20 +16,12 @@ struct FFXBRIDGE_API FFFXMotionSetRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
     FString Motion;
 
-    // The FFX room whose scenes to replace it in, such as 240, for a motion ffx.ShowMotions shows with a room. Two rooms can use one
-    // motion key for different acting. Leave 0 for every room; a row for the room wins over one for every room.
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX", meta = (ClampMin = "0"))
-    int32 Room = 0;
-
     // Plays in its place on every body that follows FFX Pose, at FFX's speed: the whole performance, with the weapon (weapon_r), both
     // hands and any face curves as animated. FFX's expressions fill in the face curves it lacks. It can be on any skeleton whose bones are named like the
     // body's. Make it in place. Where FFX loops a motion endlessly, such as a run or a stand, it loops at its own length. Any other
     // follows FFX's frames, at 30 a second, so make it as long as FFX's clip.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
     TSoftObjectPtr<UAnimSequence> Animation;
-
-    // Bot: The motion as people name it, with its room when it has one.
-    FString Describe() const { return Room ? FString::Printf(TEXT("%s in room %d"), *Motion, Room) : Motion; }
 };
 
 // The FFX motions a mod replaces with its own animations. It applies wherever it sits in the mod's content; where two mods replace

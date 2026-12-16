@@ -31,7 +31,7 @@ namespace
     {
         constexpr int32 ReplacedPart = 1;
         if (Clip.Part != ReplacedPart) return nullptr;
-        return UFFXReplacementSubsystem::Get().GetMotionReplacements().Find(Clip.MotionId, Clip.BankKey);
+        return UFFXReplacementSubsystem::Get().GetMotionReplacements().Find(Clip.MotionId);
     }
 
     // Bot: A body waits on it, so it goes ahead of the rest of its bank.

@@ -12,7 +12,7 @@ void FFXMotionAnimationPreloader::LoadBank(const FString& BankKey, const TArray<
     TArray<FSoftObjectPath> Animations;
     for (const int32 MotionId : MotionIds)
     {
-        const TSoftObjectPtr<UAnimSequence> Animation = Replacements.GetMotionReplacements().Find(MotionId, BankKey);
+        const TSoftObjectPtr<UAnimSequence> Animation = Replacements.GetMotionReplacements().Find(MotionId);
         if (!Animation.IsNull()) Animations.AddUnique(Animation.ToSoftObjectPath());
     }
 

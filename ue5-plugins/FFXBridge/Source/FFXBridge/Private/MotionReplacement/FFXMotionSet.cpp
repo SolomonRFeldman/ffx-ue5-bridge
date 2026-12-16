@@ -10,7 +10,7 @@
 EDataValidationResult UFFXMotionSet::IsDataValid(FDataValidationContext& Context) const
 {
     TArray<FString> Problems;
-    TSet<TPair<int32, int32>> Listed;
+    TSet<int32> Listed;
     for (const FFFXMotionSetRow& Row : Rows)
     {
         int32 MotionId = 0;
@@ -21,9 +21,9 @@ EDataValidationResult UFFXMotionSet::IsDataValid(FDataValidationContext& Context
         }
 
         bool bListedTwice = false;
-        Listed.Add({ MotionId, Row.Room }, &bListedTwice);
-        if (bListedTwice) Problems.Add(FString::Printf(TEXT("%s is listed twice"), *Row.Describe()));
-        if (Row.Animation.IsNull()) Problems.Add(FString::Printf(TEXT("%s has no animation"), *Row.Describe()));
+        Listed.Add(MotionId, &bListedTwice);
+        if (bListedTwice) Problems.Add(FString::Printf(TEXT("%s is listed twice"), *Row.Motion));
+        if (Row.Animation.IsNull()) Problems.Add(FString::Printf(TEXT("%s has no animation"), *Row.Motion));
     }
 
     for (const FString& Problem : Problems) Context.AddError(FText::FromString(Problem));
