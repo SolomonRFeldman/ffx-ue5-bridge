@@ -3,7 +3,6 @@
 #include "Components/SkinnedMeshComponent.h"
 #include "GameFramework/Actor.h"
 
-const FName FFXPointSockets::AttachPoint(TEXT("FFX_AttachPoint"));
 const FName FFXPointSockets::OffHandGrip(TEXT("FFX_OffHandGrip"));
 const FName FFXPointSockets::TrailStart(TEXT("FFX_TrailStart"));
 const FName FFXPointSockets::TrailEnd(TEXT("FFX_TrailEnd"));
@@ -60,15 +59,6 @@ bool FFXPointSockets::FindPoint(TConstArrayView<AActor*> Actors, FName Name, FFF
 bool FFXPointSockets::Find(TConstArrayView<AActor*> Actors, EFFXModelPoint Point, FFFXPointSocket& Out)
 {
     return FindPoint(Actors, ForPoint(Point), Out);
-}
-
-FTransform FFXPointSockets::AttachPointOf(const AActor& Actor, const FVector& ActorScale)
-{
-    FFFXPointSocket Found;
-    if (!FindPoint({ const_cast<AActor*>(&Actor) }, AttachPoint, Found)) return FTransform::Identity;
-
-    const FTransform Unscaled = Found.GetWorldTransform().GetRelativeTransform(Actor.GetActorTransform());
-    return FTransform(Unscaled.GetRotation(), Unscaled.GetLocation() * ActorScale);
 }
 
 void FFXPointSockets::PlaceAtSockets(TConstArrayView<AActor*> Actors, TArray<FVector>& Points)

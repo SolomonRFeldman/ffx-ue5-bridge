@@ -401,9 +401,10 @@ Built on that API:
   eyes shut or open and 0x11 to 0x14 are expressions, chosen by a script (`Ch_078`, `Btl_0E2`) or a clip's event.
 - `UFFXActorPlacementComponent`, on an actor the hub spawns: each FFX update, moves the root to the FFX actor in the
   shown frame, hidden while FFX doesn't draw it. An actor FFX attaches to another's model point (the mod's
-  `ActorAttachments` hooks FFX's attach, placement channel layout v5) is attached by its `FFX_AttachPoint` socket, else
-  its origin, to the holder's stand-in where `FFXPointSockets::Find` puts that point (authored, or from FFX Meta Human Points below);
-  a holder without it logs once and the actor stays where FFX puts it. An actor FFX detaches (a thrown weapon) stands where FFX puts it again.
+  `ActorAttachments` hooks FFX's attach, placement channel layout v5) is attached by its origin, as FFX attaches its
+  model's, to the holder's stand-in where `FFXPointSockets::Find` puts that point (authored, or from FFX Meta Human Points
+  below); to sit otherwise it offsets its own components, in its Blueprint or as it plays. A holder without it logs
+  once and the actor stays where FFX puts it. An actor FFX detaches (a thrown weapon) stands where FFX puts it again.
   Placement knows nothing of weapons: a weapon, Lulu's doll and a prop FFX puts in a hand all attach the same way.
 - `FFXPointSockets::Find`: point N on a stand-in is its `FFX_<Point>` socket or bone, or a component of that name
   (named from `EFFXModelPoint`, so point 14 is `FFX_WeaponHand`); a follower mesh's shared socket resolves to its
@@ -507,8 +508,8 @@ Then:
   second, its target moving straight from the animated hand to the weapon and the arm solved fully at every step.
 
 `FFXPartyHolds` keeps each party member's hold style and the axes FFX builds that member's weapon models on (every model
-of one member shares them), so nothing waits on a clip bank. A stand-in weapon's `FFX_AttachPoint` goes where FFX's
-weapon has its origin, with the standard's axes: the middle of a sword's or staff's grip, the centre of Wakka's ball, the
+of one member shares them), so nothing waits on a clip bank. A stand-in weapon's origin goes where FFX's weapon
+has its own, with the standard's axes: the middle of a sword's or staff's grip, the centre of Wakka's ball, the
 middle of Lulu's doll. A realized weapon (`AFFXRealizedWeapon`) keeps FFX's origin and turns its mesh to those axes.
 
 #### Worn armor

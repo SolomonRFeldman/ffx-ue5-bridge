@@ -65,7 +65,7 @@ private:
     // Bot: The mesh's Arm hand fitted to FFX's; null, logged once, when it doesn't fit.
     const FFFXPalmFit* PrepareHand(FHandFit& Hand, const FHeld& Held, const UAnimInstance& AnimInstance, const USkeletalMeshComponent& Mesh,
                                    const FFXGripBones::FArm& Arm);
-    void MeasureShape(const AActor& Weapon, const FTransform& AttachPoint);
+    void MeasureShape(const AActor& Weapon);
 
     FFFXFfxHold FfxHold;
     FFFXGripTargets Targets;
@@ -74,7 +74,7 @@ private:
     TSet<uint16> ReportedHolders;
     FString WeaponBoneFailure;
 
-    // Bot: The weapon's bounds in its attach point's space, and its longest side through it.
+    // Bot: The weapon's bounds about its origin, at its scale, and its longest side through it.
     FBox Bounds;
     FVector Shaft = FVector::ForwardVector;
 };

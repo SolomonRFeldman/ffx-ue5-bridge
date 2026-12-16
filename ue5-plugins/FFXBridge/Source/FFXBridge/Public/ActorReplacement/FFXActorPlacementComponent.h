@@ -8,8 +8,8 @@
 class UFFXActorHub;
 
 // Puts this actor where FFX places its FFX actor, each FFX update before anything on it ticks, and hides it while FFX
-// doesn't draw it. One FFX attaches to another actor's model point (a weapon in a hand) is attached by its
-// FFX_AttachPoint socket (else its origin) to the holder's stand-in at that point's FFX_<Point> socket.
+// doesn't draw it. One FFX attaches to another actor's model point (a weapon in a hand) is attached by its origin to
+// the holder's stand-in at that point's FFX_<Point> socket; it offsets its own components to sit otherwise.
 UCLASS(ClassGroup=(FFX), meta=(BlueprintSpawnableComponent))
 class FFXBRIDGE_API UFFXActorPlacementComponent : public UActorComponent
 {

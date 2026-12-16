@@ -121,8 +121,7 @@ void FFFXHandsOnWeapon::Hold(const UAnimInstance& AnimInstance, USkeletalMeshCom
     const double MeshScale = MeshThisFrame.GetScale3D().X;
 
     const AActor& Weapon = *Held.Weapon;
-    const FTransform AttachPoint = FFXPointSockets::AttachPointOf(Weapon, Weapon.GetActorScale3D());
-    MeasureShape(Weapon, AttachPoint);
+    MeasureShape(Weapon);
 
     // Bot: FFX's weapon as it sits off FFX's grip, the spot on FFX's palm the retargeter carries onto the standard grip on
     // the mesh's. In a fist that spot is where FFX's weapon origin rests on its palm, so the origin lands on that grip
@@ -163,7 +162,7 @@ void FFFXHandsOnWeapon::Hold(const UAnimInstance& AnimInstance, USkeletalMeshCom
         Targets.OffHandSlideBack = Targets.OffHandSlideAhead = 0.0;
         if (FFXPointSockets::FindPoint({ Held.Weapon }, FFXPointSockets::OffHandGrip, Marked))
         {
-            const FTransform Grip = AttachPoint * Unscaled(Weapon.GetActorTransform());
+            const FTransform Grip = Unscaled(Weapon.GetActorTransform());
             const FVector Spot = Marked.GetWorldTransform().GetRelativeTransform(Grip).GetLocation();
             LeftInWeapon.AddToTranslation(Spot - Left->MeshKnuckles(LeftInWeapon, MeshScale));
         }
@@ -226,10 +225,10 @@ const FFFXPalmFit* FFFXHandsOnWeapon::PrepareHand(FHandFit& Hand, const FHeld& H
     return Hand.Fit.GetPtrOrNull();
 }
 
-void FFFXHandsOnWeapon::MeasureShape(const AActor& Weapon, const FTransform& AttachPoint)
+void FFFXHandsOnWeapon::MeasureShape(const AActor& Weapon)
 {
     const FBox Local = Weapon.CalculateComponentsBoundingBoxInLocalSpace(true);
     const FVector Scale = Weapon.GetActorScale3D();
-    Bounds = FBox(Local.Min * Scale, Local.Max * Scale).InverseTransformBy(AttachPoint);
+    Bounds = FBox(Local.Min * Scale, Local.Max * Scale);
     Shaft  = LongestSide(Bounds);
 }

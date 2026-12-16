@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-// Bot: The one grip every weapon's FFX_AttachPoint and every hand's weapon_r rest on, so any weapon sits right in any hand:
+// Bot: The one grip every weapon's origin and every hand's weapon_r rest on, so any weapon sits right in any hand:
 // a weapon lying in the hand as Tidus's sword does in the grip placed by hand on BP_Tidus's MetaHuman. FFX's own hands are
 // measured from it too, on FFX's palm, so a hand holds a weapon off it just as FFX's does.
 namespace FFXGripStandard

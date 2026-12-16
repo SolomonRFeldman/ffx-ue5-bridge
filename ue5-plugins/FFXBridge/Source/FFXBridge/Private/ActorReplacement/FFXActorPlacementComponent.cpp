@@ -73,11 +73,9 @@ bool UFFXActorPlacementComponent::TryAttach(const UFFXActorHub& Hub, const FFFXA
         Owner->AttachToComponent(Target.Parent, FAttachmentTransformRules::KeepWorldTransform, Target.Socket);
     }
 
-    // Bot: The actor sits so its attach point lands on the point, at FFX's scale, in the point's units.
+    // Bot: The actor's origin sits on the point, as FFX's model origin does, at FFX's scale in the point's units.
     const FVector ScaleOnPoint = Placement.Transform.GetScale3D() / Target.Parent->GetSocketTransform(Target.Socket).GetScale3D();
-    FTransform Relative = FFXPointSockets::AttachPointOf(*Owner, ScaleOnPoint).Inverse();
-    Relative.SetScale3D(ScaleOnPoint);
-    Root->SetRelativeTransform(Relative, false, nullptr, ETeleportType::TeleportPhysics);
+    Root->SetRelativeTransform(FTransform(FQuat::Identity, FVector::ZeroVector, ScaleOnPoint), false, nullptr, ETeleportType::TeleportPhysics);
     return true;
 }
 
