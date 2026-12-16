@@ -14,15 +14,10 @@ namespace FFXBoneLocal
         FMath::SinCos(&SinY, &CosY, Radians.Y);
         FMath::SinCos(&SinZ, &CosZ, Radians.Z);
 
-        const FMatrix RotationX(FPlane(1, 0, 0, 0), FPlane(0, CosX, SinX, 0), FPlane(0, -SinX, CosX, 0), FPlane(0, 0, 0, 1));
-        const FMatrix RotationY(FPlane(CosY, 0, -SinY, 0), FPlane(0, 1, 0, 0), FPlane(SinY, 0, CosY, 0), FPlane(0, 0, 0, 1));
-        const FMatrix RotationZ(FPlane(CosZ, SinZ, 0, 0), FPlane(-SinZ, CosZ, 0, 0), FPlane(0, 0, 1, 0), FPlane(0, 0, 0, 1));
-        const FMatrix ScaleMatrix(FPlane(Scale.X, 0, 0, 0), FPlane(0, Scale.Y, 0, 0), FPlane(0, 0, Scale.Z, 0), FPlane(0, 0, 0, 1));
-
-        FMatrix Local = ScaleMatrix * RotationX * RotationY * RotationZ;
-        Local.M[3][0] = Translation.X;
-        Local.M[3][1] = Translation.Y;
-        Local.M[3][2] = Translation.Z;
-        return Local;
+        return FMatrix(
+            FPlane(FVector(CosY * CosZ, CosY * SinZ, -SinY) * Scale.X, 0.0),
+            FPlane(FVector(SinX * SinY * CosZ - CosX * SinZ, SinX * SinY * SinZ + CosX * CosZ, SinX * CosY) * Scale.Y, 0.0),
+            FPlane(FVector(CosX * SinY * CosZ + SinX * SinZ, CosX * SinY * SinZ - SinX * CosZ, CosX * CosY) * Scale.Z, 0.0),
+            FPlane(Translation, 1.0));
     }
 }

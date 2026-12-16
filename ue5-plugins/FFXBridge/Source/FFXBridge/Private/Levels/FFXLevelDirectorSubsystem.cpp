@@ -30,6 +30,8 @@ void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
     if (!IdentityReader.Poll(Identity) || Identity.LevelName.IsEmpty())
         return;
 
+    bScriptTakeover = Identity.bScriptTakeover;
+
     if (Identity.LevelName == ActiveLevelName)
         return;
 

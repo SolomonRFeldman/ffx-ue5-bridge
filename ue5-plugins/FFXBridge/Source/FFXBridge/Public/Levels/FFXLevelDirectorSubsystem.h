@@ -22,6 +22,9 @@ public:
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override;
 
+    // Bot: Whether a field script holds the player: a scene, a talk or a chest. Never in battle.
+    bool IsScriptTakeover() const { return bScriptTakeover; }
+
 private:
     struct FSceneKey
     {
@@ -57,6 +60,7 @@ private:
     FFXHiddenLevelUnloader HiddenLevelUnloader;
 
     FString ActiveLevelName;
+    bool bScriptTakeover = false;
 
     FResidentRoom ResidentField;
     FResidentRoom ResidentBattle;

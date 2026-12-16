@@ -91,7 +91,7 @@ gives the scene it installed, read from the level object at `*(*(u32*)0x8CB9D8 +
 - It persists between installs and is written on the game-loop thread, so a `PostUpdate` poll can
   never observe it half-swapped. No hook is needed to consume it.
 
-The channel carries the level name and display name and nothing else. Gameplay state was on it
+The channel carries the level name, the display name and whether a field script holds the player. Other gameplay state was on it
 briefly with no consumer and was removed; it is free to lead or lag the key whenever something
 needs it, and the values are `SaveData.current_room_id` (u16, +0x0 of save data at `0xD2CA90`),
 `current_spawnpoint` (+0xC), and `Btl.battle_state` (+0x10 of `0xD2A8D0`). Battle vs field needs

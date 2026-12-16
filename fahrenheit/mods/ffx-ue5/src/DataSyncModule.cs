@@ -5,7 +5,7 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Publishes the scene FFX has installed to UE5, every frame.
+// Publishes the scene FFX has installed to UE5, and whether a field script holds the player, every frame.
 [FhLoad(FhGameId.FFX)]
 public sealed class DataSyncModule : FhModule
 {

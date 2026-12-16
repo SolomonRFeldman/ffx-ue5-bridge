@@ -1,17 +1,33 @@
 #include "CharacterAnimation/Motion/FFXActorClipPlayer.h"
 
+#include "CharacterAnimation/Motion/FFXMotionBankKey.h"
 #include "CharacterAnimation/Motion/FFXMotionClipLibrary.h"
 #include "CharacterAnimation/Motion/FFXMotionClipSampler.h"
 
-void FFFXActorClipPose::SampleJointPose(TArray<FTransform>& OutComponentPose) const
+void FFFXActorClipPose::SampleJointPose(TArray<FTransform>& OutComponentPose, const TArray<int32>* Joints) const
 {
-    Sampler->SampleJointPose(FrameA, FrameB, FrameAlpha, OutComponentPose, Held.Get());
-    if (BlendWeight < 1.0f && BlendFrom) Sampler->BlendFrom(*BlendFrom, BlendWeight, OutComponentPose);
+    Sampler->SampleJointPose(FrameA, FrameB, FrameAlpha, OutComponentPose, Held.Get(), Joints);
+    if (BlendWeight < 1.0f && BlendFrom) Sampler->BlendFrom(*BlendFrom, BlendWeight, OutComponentPose, Joints);
 }
 
 bool FFFXActorClipPose::LoopsEndlessly() const
 {
     return Clip.LoopMode == 0 && Clip.StartFrame == 0 && Clip.EndFrame == Sampler->GetFrameCount();
+}
+
+// Bot: A crossfade can turn a joint far, so it is blended along its arc, as SampleJointPose does.
+void FFFXActorClipPose::SampleJointPositions(TArray<FVector>& OutPositions, const TArray<int32>& Joints) const
+{
+    if (BlendWeight >= 1.0f || !BlendFrom)
+    {
+        Sampler->SampleJointPositions(FrameA, FrameB, FrameAlpha, OutPositions, *Held, Joints);
+        return;
+    }
+
+    TArray<FTransform> Pose;
+    SampleJointPose(Pose, &Joints);
+    OutPositions.SetNumUninitialized(Pose.Num());
+    for (const int32 Joint : Joints) OutPositions[Joint] = Pose[Joint].GetLocation();
 }
 
 FFFXActorClipPlayer::FFFXActorClipPlayer(TSharedRef<FFFXMotionClipLibrary> InLibrary)
@@ -64,6 +80,7 @@ void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActo
     // first shows the clip, so that update already shows 1/n.
     const float TicksShown = float(FMath::Max<int64>(0, int64(Tick) - int64(CurrentFirstShownTick))) + SubTick;
     Pose.BlendWeight = Pose.Clip.BlendFrames <= 1 ? 1.0f : FMath::Min((TicksShown + 1.0f) / Pose.Clip.BlendFrames, 1.0f);
+    Pose.RoomMotionWeight = FMath::Lerp(BlendFromRoomMotionWeight, FFXMotionBankKey::IsRoomOwned(Pose.Clip.BankKey) ? 1.0f : 0.0f, Pose.BlendFrom ? Pose.BlendWeight : 1.0f);
 }
 
 // Bot: Until the clip is ready the actor holds the pose it shows, and each update asks for the clip again.
@@ -85,6 +102,7 @@ bool FFFXActorClipPlayer::StartClip(const FFFXActorClipStart& Start, uint32 Firs
     Held = Next;
 
     Pose.Clip = Start;
+    BlendFromRoomMotionWeight = Pose.RoomMotionWeight;
     CurrentFirstShownTick = FirstShownTick;
     Pose.Sampler = Sampler;
     Pose.Held = Held;

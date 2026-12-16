@@ -6,7 +6,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Gathers the FFX scene identity data.
+// Gathers the FFX scene identity data, and whether a field script holds the player.
 internal sealed unsafe class SceneIdentitySource
 {
     private const nint ADDR_SAVE_DATA             = 0xD2CA90;
@@ -44,7 +44,7 @@ internal sealed unsafe class SceneIdentitySource
             _logger.Info($"[FFX-UE5] SCENE: {_level_name} '{_display_name}'");
         }
 
-        return new SceneIdentity(_level_name, _display_name);
+        return new SceneIdentity(_level_name, _display_name, ScriptTakeover.IsActive());
     }
 
     private static ushort SaveDictionaryIndex(byte* save_data)

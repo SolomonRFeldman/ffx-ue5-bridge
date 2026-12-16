@@ -22,13 +22,18 @@ struct FFFXActorClipPose
     float  UnloopedFrame = 0.0f;
     TSharedPtr<const TArray<FTransform>> BlendFrom;
     float  BlendWeight = 1.0f;
+    // Bot: How much of the pose is a room's motion rather than one of the model's own, from 0 to 1.
+    float  RoomMotionWeight = 0.0f;
 
     bool IsValid() const { return Sampler.IsValid(); }
     float Frame() const { return FrameA + FrameAlpha; }
     // Bot: Whether FFX repeats the whole clip until it plays another, so nothing in FFX waits on its length.
     bool LoopsEndlessly() const;
-    // Bot: A component-space transform per FFX joint, Unreal basis, crossfaded.
-    void SampleJointPose(TArray<FTransform>& OutComponentPose) const;
+    // Bot: A component-space transform per FFX joint, Unreal basis, crossfaded. Joints, parents first, are the only ones
+    // posed and the rest left unset; null poses all.
+    void SampleJointPose(TArray<FTransform>& OutComponentPose, const TArray<int32>* Joints = nullptr) const;
+    // Bot: Only where Joints are, parents first, for much less work; the rest left unset.
+    void SampleJointPositions(TArray<FVector>& OutPositions, const TArray<int32>& Joints) const;
 };
 
 // Bot: Plays the clip FFX shows on one actor slot: the frame FFX showed this tick, carried on by its step times the
@@ -57,6 +62,7 @@ private:
     FFFXActorClipShown CurrentShown;
     uint32             CurrentFirstShownTick = 0;
     float              UnloopedFrameAtTick = 0.0f;
+    float              BlendFromRoomMotionWeight = 0.0f;
     FFFXActorClipPose  Pose;
     TSharedRef<const TArray<FMatrix>> Held;
 

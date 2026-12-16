@@ -15,11 +15,14 @@ namespace FFXGripBones
         FName Hand;
         FName Index;
         FName Pinky;
+        // Bot: The last joints of the index, middle and little fingers.
+        FName Fingertips[3];
     };
 
     inline const FArm& WeaponArm()
     {
-        static const FArm Arm{ TEXT("r"), TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), TEXT("index_01_r"), TEXT("pinky_01_r") };
+        static const FArm Arm{ TEXT("r"), TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), TEXT("index_01_r"), TEXT("pinky_01_r"),
+                                { TEXT("index_03_r"), TEXT("middle_03_r"), TEXT("pinky_03_r") } };
         return Arm;
     }
 
@@ -32,7 +35,8 @@ namespace FFXGripBones
 
     inline const FArm& OffArm()
     {
-        static const FArm Arm{ TEXT("l"), TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), TEXT("index_01_l"), TEXT("pinky_01_l") };
+        static const FArm Arm{ TEXT("l"), TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), TEXT("index_01_l"), TEXT("pinky_01_l"),
+                                { TEXT("index_03_l"), TEXT("middle_03_l"), TEXT("pinky_03_l") } };
         return Arm;
     }
 }

@@ -16,6 +16,10 @@ namespace FFXMotionBankKey
     inline FString Battle(uint16 Owner) { return OwnerPrefix(Owner) + TEXT("g1"); }
     inline constexpr int32 BattleIdleClip = 0;
 
+    // Bot: Whether a bank holds one room's motions, m0002_room19_emg0, rather than the model's own standing, walking and
+    // battle ones.
+    inline bool IsRoomOwned(const FString& BankKey) { return BankKey.Mid(OwnerPrefixLength).StartsWith(TEXT("room")); }
+
     inline uint16 Owner(const FString& BankKey)
     {
         return static_cast<uint16>(FParse::HexNumber(*BankKey.Mid(1, OwnerPrefixLength - 2)));

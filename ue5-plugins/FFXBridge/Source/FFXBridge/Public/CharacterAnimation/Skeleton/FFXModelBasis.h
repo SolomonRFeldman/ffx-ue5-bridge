@@ -20,6 +20,11 @@ namespace FFXModelBasis
         return Result;
     }
 
+    inline FVector PointToUnreal(const FVector& Ffx)
+    {
+        return FVector(AxisSign[0] * Ffx[AxisSource[0]], AxisSign[1] * Ffx[AxisSource[1]], AxisSign[2] * Ffx[AxisSource[2]]) * UnitsToCentimetres;
+    }
+
     // Bot: An FFX model-space joint matrix as a component-space transform: basis conjugated by the
     // axis map, translation mapped and scaled.
     inline FTransform ToUnreal(const FMatrix& FfxMatrix)

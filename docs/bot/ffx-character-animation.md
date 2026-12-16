@@ -547,6 +547,25 @@ of one member shares them), so nothing waits on a clip bank. A stand-in weapon's
 has its own, with the standard's axes: the middle of a sword's or staff's grip, the centre of Wakka's ball, the
 middle of Lulu's doll. A realized weapon (`AFFXRealizedWeapon`) keeps FFX's origin and turns its mesh to those axes.
 
+#### Hands on other characters
+
+`FFFXAnimNode_HandsOnHumanoid` (FFX Hands On Humanoid IK), after FFX Pose and before FFX Weapon Grip, lands the hands on
+the bodies FFX's hands touch. It is a nudge of 10 cm at most (`FFFXTouchTarget::MaxNudge`), for stand-ins of about their
+FFX character's height and arm proportions; a body built otherwise needs its own motion. Before each anim update, on the
+game thread, its `FFFXHandsOnBodies` works out where the palms go:
+
+- It only looks while a field script holds the player and the actor plays a room's motion (an `_roomNN_` bank), never in
+  battle, and steps aside while a mod's own animation plays instead. The mod reads the first from the field's script
+  controller (`0x1325BA3` bit `0x10`, set by `FUN_00871f30` while the player lacks control or a message is open) and sends
+  it with the scene on `FFX_UE5_Scene` (`UFFXLevelDirectorSubsystem::IsScriptTakeover`).
+- FFX's palm is measured off 14 limb segments of each body near it. It touches a limb within that limb's own distance
+  (8 cm for a hand, 18 for the spine) if it faces it, and the touch fades over the 10 cm past that.
+- The mesh's palm goes as far off the same limbs of that character's stand-in, then out of the stand-in's physics asset's
+  shapes, fingertips too. A body FFX draws itself has no stand-in to measure, so the palm goes where FFX's is.
+- Two hands on each other each go half the way.
+
+On the anim worker the node turns that into an offset of the hand that changes at 60 cm and 120 degrees a second at most.
+
 #### Worn armor
 
 FFX shows the equipped armor as a model of its own (its chr/wep models w066-w098, five or four per party member,

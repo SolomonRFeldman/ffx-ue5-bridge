@@ -29,6 +29,7 @@ void FFXSceneIdentityReader::ReadSample()
         if (FFXSceneIdentityOffsets::Text + LevelLength + NameLength > FFX_SCENE_IDENTITY_MEMORY_SIZE)
             continue;
 
+        const bool bScriptTakeover = Channel.ReadByte(FFXSceneIdentityOffsets::ScriptTakeover) != 0;
         TArray<uint8, TInlineAllocator<256>> TextBytes;
         TextBytes.SetNumUninitialized(LevelLength + NameLength);
         Channel.ReadBytes(FFXSceneIdentityOffsets::Text, TextBytes.GetData(), LevelLength + NameLength);
@@ -45,6 +46,7 @@ void FFXSceneIdentityReader::ReadSample()
         SampleVersion      = VersionBefore;
         Sample.LevelName   = LevelLength > 0 ? ToString(TextBytes.GetData(), LevelLength) : FString();
         Sample.DisplayName = NameLength > 0 ? ToString(TextBytes.GetData() + LevelLength, NameLength) : FString();
+        Sample.bScriptTakeover = bScriptTakeover;
         return;
     }
 }
