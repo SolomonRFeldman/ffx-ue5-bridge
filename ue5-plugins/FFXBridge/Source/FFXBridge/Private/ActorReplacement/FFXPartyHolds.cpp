@@ -29,6 +29,13 @@ const FFFXPartyHold* FFXPartyHolds::Find(uint16 HolderModelId)
         { 0x0005, Hold(EFFXHoldStyle::Palm,    -FVector::XAxisVector,   FVector::YAxisVector)  },
         { 0x0006, Hold(EFFXHoldStyle::Carried, -FVector::YAxisVector,   -FVector::XAxisVector) },
         { 0x0007, Hold(EFFXHoldStyle::Worn,    FVector::XAxisVector,    FVector::YAxisVector)  },
+        // Bot: Wakka's close-up alone has its weapon joint a quarter turn off his field model's.
+        { 0x0069, Hold(EFFXHoldStyle::Palm,    -FVector::YAxisVector,   -FVector::XAxisVector) },
     };
-    return Holds.Find(HolderModelId);
+    if (const FFFXPartyHold* Own = Holds.Find(HolderModelId)) return Own;
+
+    // Bot: Cutscenes show the members as close-up models, c101 to c107, whose hands and weapon joints are c001 to c007's.
+    constexpr uint16 FirstCloseUp = 101, LastCloseUp = 107;
+    const bool bCloseUp = HolderModelId >= FirstCloseUp && HolderModelId <= LastCloseUp;
+    return bCloseUp ? Holds.Find(static_cast<uint16>(HolderModelId - FirstCloseUp + 1)) : nullptr;
 }

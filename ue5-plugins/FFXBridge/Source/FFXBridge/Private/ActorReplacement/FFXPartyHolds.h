@@ -32,7 +32,7 @@ struct FFFXPartyHold
     FTransform GetGripOnWeapon() const { return FTransform(GripInWeaponJoint); }
 };
 
-// Bot: The holds of FFX's seven party members, by model id; null for any other model.
+// Bot: The holds of FFX's seven party members, by the model id of their field or close-up model; null for any other model.
 namespace FFXPartyHolds
 {
     const FFFXPartyHold* Find(uint16 HolderModelId);

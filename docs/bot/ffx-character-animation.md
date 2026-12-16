@@ -539,7 +539,9 @@ Then:
   eases on as FFX's knuckles come from 30 cm to 5 cm of the weapon, never faster than a full fade in an eighth of a
   second, its target moving straight from the animated hand to the weapon and the arm solved fully at every step.
 
-`FFXPartyHolds` keeps each party member's hold style and the axes FFX builds that member's weapon models on (every model
+`FFXPartyHolds` covers the cutscene close-up models too: c101 to c107 share c001 to c007's hands and weapon joints, but
+for Wakka's, a quarter turn off. Their fists close on the same spot (Tidus's and Auron's measured over their cutscene
+clips; taking a real little finger for the palm's side shifts it about 0.7 cm along Tidus's handle). It keeps each party member's hold style and the axes FFX builds that member's weapon models on (every model
 of one member shares them), so nothing waits on a clip bank. A stand-in weapon's origin goes where FFX's weapon
 has its own, with the standard's axes: the middle of a sword's or staff's grip, the centre of Wakka's ball, the
 middle of Lulu's doll. A realized weapon (`AFFXRealizedWeapon`) keeps FFX's origin and turns its mesh to those axes.
