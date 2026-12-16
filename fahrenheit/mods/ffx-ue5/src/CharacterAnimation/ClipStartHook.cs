@@ -7,17 +7,18 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-internal readonly record struct ActorClipStart(int Slot, ushort ModelId, int MotionId, string BankKey, int ClipIndex,
+internal readonly record struct ActorClipStart(int Slot, ushort ModelId, int MotionId, string BankKey, int ClipIndex, int Part,
                                                int StartFrame, int EndFrame, short LoopMode, short BlendFrames);
 
-// Bot: The motion set-motion (FUN_00837ac0) recorded on an actor, read from actor+0x710.
-[StructLayout(LayoutKind.Explicit, Size = 0x20)]
+// Bot: The motion set-motion (FUN_00837ac0) recorded on an actor, read from actor+0x70C.
+[StructLayout(LayoutKind.Explicit, Size = 0x24)]
 internal readonly struct ActorMotionState
 {
-    public const int ActorOffset = 0x710;
+    public const int ActorOffset = 0x70C;
 
-    [FieldOffset(0x00)] public readonly nint Mseq;     // actor+0x710
-    [FieldOffset(0x1C)] public readonly int  MotionId; // actor+0x72C, model << 16 | sequence id
+    [FieldOffset(0x00)] public readonly nint Sequence; // actor+0x70C, the motion's sequence entry
+    [FieldOffset(0x04)] public readonly nint Mseq;     // actor+0x710
+    [FieldOffset(0x20)] public readonly int  MotionId; // actor+0x72C, model << 16 | sequence id
 }
 
 // Bot: The per-actor clip state FUN_00839b80 leaves behind, read from actor+0x718. Frames are << 8.
@@ -83,9 +84,13 @@ internal sealed unsafe class ClipStartHook
 
         RegisteredMseq bank = MotionBankReader.ReadRegistry().First(entry => entry.Mseq == motion.Mseq);
 
+        string bankKey = MotionBankIdentities.Get(bank.Mgrp).KeyFor(bank.ModelId);
+        int    clipIndex = MotionBankReader.FindClipIndex(motion.Mseq, record);
+        int    part      = MotionSequenceParts.PartOf(MotionBankReader.ReadSequence(motion.Sequence), clipIndex);
+        if (part == MotionSequenceParts.None) _logger.Warning($"[clip-start] {bankKey}/c{clipIndex} isn't a clip of motion 0x{motion.MotionId:X8}");
+
         _onClipStart(new ActorClipStart(ActorArray.SlotOf(actor), modelId, motion.MotionId,
-                                        MotionBankIdentities.Get(bank.Mgrp).KeyFor(bank.ModelId),
-                                        MotionBankReader.FindClipIndex(motion.Mseq, record),
+                                        bankKey, clipIndex, part,
                                         clip.Start >> 8, (clip.LastFrame + 1) >> 8, clip.LoopMode, clip.BlendCountdown));
     }
 }

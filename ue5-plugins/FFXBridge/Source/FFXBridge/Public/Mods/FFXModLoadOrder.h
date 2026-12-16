@@ -29,6 +29,9 @@ public:
     TOptional<int32> PriorityOfMod(const FString& Mod) const;
     TOptional<int32> PriorityOfPackage(const FString& PackageName) const;
 
+    // Bot: Warns, once per mod and kind, that an unlisted mod's content is ignored. Kind reads as "stand-ins".
+    static void ReportUnlisted(const FString& PackageName, const FString& Kind);
+
     static FString MountRootOf(const FString& PackageName);
     static FString MountRootOf(const FSoftObjectPath& Path);
     static bool IsInRoot(const FSoftObjectPath& Path, const FString& Root);

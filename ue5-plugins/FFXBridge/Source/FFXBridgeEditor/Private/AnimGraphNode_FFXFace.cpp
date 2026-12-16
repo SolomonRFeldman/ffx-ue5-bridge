@@ -11,7 +11,7 @@ FText UAnimGraphNode_FFXFace::GetNodeTitle(ENodeTitleType::Type TitleType) const
 
 FText UAnimGraphNode_FFXFace::GetTooltipText() const
 {
-    return LOCTEXT("FFXFaceTooltip", "The expressions FFX's face makes on the FFX actor this actor stands in for, as MetaHuman expression curves on the ref pose. Use it as the face mesh's Anim Blueprint; its post-process Anim Blueprint feeds the curves to RigLogic. Only FFX's close-up models have a face to play; on the others it blinks at random. On all of them it flaps the jaw while the FFX actor talks.");
+    return LOCTEXT("FFXFaceTooltip", "The expressions FFX's face makes on the FFX actor this actor stands in for, as MetaHuman expression curves on Source, or on the ref pose with none. Use it in the face mesh's Anim Blueprint, after a Copy Pose From Mesh of the body with Copy Curves on, so an animation replacing FFX's motion plays its own expressions; its post-process Anim Blueprint feeds the curves to RigLogic. Only FFX's close-up models have a face to play; on the others it blinks at random. On all of them it flaps the jaw while the FFX actor talks.");
 }
 
 FString UAnimGraphNode_FFXFace::GetNodeCategory() const

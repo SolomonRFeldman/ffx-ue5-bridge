@@ -46,6 +46,8 @@ public:
     // Bot: The FFX actor in Slot of FFX's actor array; unset for a slot out of range or with no model.
     FFFXActorHandle GetActorInSlot(int32 Slot) const { return OccupantHandle(Slot); }
 
+    TArray<FFFXActorHandle> GetActors() const;
+
     // Bot: Whether an actor the hub spawned replaces the FFX actor in Slot of FFX's actor array.
     bool IsReplaced(int32 Slot) const;
 

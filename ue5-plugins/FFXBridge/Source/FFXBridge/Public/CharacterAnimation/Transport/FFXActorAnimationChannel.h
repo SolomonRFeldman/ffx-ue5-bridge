@@ -16,6 +16,8 @@ struct FFFXActorClipStart
     int16   LoopMode = 0;
     int16   BlendFrames = 0;
     int32   MotionId = 0;
+    // Bot: Which of the motion's clips this is, from 1 in the order its script plays them; 0 is a clip of another motion.
+    int32   Part = 0;
     FString BankKey;
 
     // Bot: Loop mode 1 plays once and holds its last frame; 0 loops forever, and N > 1 loops N times.

@@ -69,7 +69,10 @@ void FFFXActorMotionCache::Sync()
         {
             if (Cached.Value) Cached.Value->ForgetBank(BankKey);
         }
+        ReplacingAnimations.ForgetBank(BankKey);
     }
+
+    Banks->ForEachReadBank([this](const FString& BankKey, const TArray<int32>& MotionIds) { ReplacingAnimations.LoadBank(BankKey, MotionIds); });
 
     for (const uint16 ModelId : Skeletons->TakeUnloaded())
     {

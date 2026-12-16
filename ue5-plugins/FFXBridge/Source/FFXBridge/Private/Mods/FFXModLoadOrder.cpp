@@ -49,6 +49,18 @@ TOptional<int32> FFXModLoadOrder::PriorityOfPackage(const FString& PackageName) 
     return PriorityOfMod(Root);
 }
 
+void FFXModLoadOrder::ReportUnlisted(const FString& PackageName, const FString& Kind)
+{
+    static TSet<FString> Reported;
+
+    const FString Mod = MountRootOf(PackageName);
+    bool bReported = false;
+    Reported.Add(Mod / Kind, &bReported);
+    if (bReported) return;
+
+    UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [mods] '%s' ships %s (%s) but is not listed in %s; they are ignored."), *Mod, *Kind, *PackageName, *FilePath());
+}
+
 FString FFXModLoadOrder::MountRootOf(const FString& PackageName)
 {
     FString Root = PackageName.RightChop(1);

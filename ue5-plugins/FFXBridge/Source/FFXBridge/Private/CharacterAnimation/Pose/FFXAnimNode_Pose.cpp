@@ -15,6 +15,8 @@
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXAnimNode_Pose)
 
+const FName FFFXAnimNode_Pose::ReplacedCurve(TEXT("FFXMotionReplaced"));
+
 FFFXAnimNode_Pose::FFFXAnimNode_Pose()
     : SourceSkeleton(UFFXVanillaSkeletonProfile::StaticClass())
 {
@@ -48,7 +50,30 @@ void FFFXAnimNode_Pose::PreUpdate(const UAnimInstance* InAnimInstance)
         State.Writer.ResetWarnings();
     }
     if (!State.Source && !State.bFailed) EnsureSource(*InAnimInstance, State);
-    if (State.Source) State.Source->PreUpdate();
+    if (!State.Source) return;
+
+    State.Source->PreUpdate();
+    const USkeletalMesh* Mesh = InAnimInstance->GetSkelMeshComponent()->GetSkeletalMeshAsset();
+    if (Mesh) FollowMotion(*Mesh, State);
+}
+
+void FFFXAnimNode_Pose::FollowMotion(const USkeletalMesh& Mesh, FRuntime& State)
+{
+    const FFFXActorClipPose& FfxPose = State.Source->GetActorPose();
+
+    // Bot: FFX's clips blend among themselves; a switch from or to an animation, from one still fading out, or from a pose held for
+    // one, is ours to blend.
+    const bool bShowedOurs = State.Animation.IsPlaying() || State.Animation.IsLoading() || State.Crossfade.IsFading();
+    if (State.Animation.Follow(FfxPose, Mesh))
+    {
+        const bool bOurs = bShowedOurs || State.Animation.IsPlaying();
+        if (bOurs && FfxPose.BlendFrom.IsValid()) State.Crossfade.Begin();
+        else State.Crossfade.End();
+    }
+    if (State.Animation.IsLoading()) return;
+
+    State.Crossfade.SetWeight(FfxPose.BlendWeight);
+    if (State.Crossfade.IsFading()) State.Source->DropCrossfade();
 }
 
 void FFFXAnimNode_Pose::EnsureSource(const UAnimInstance& AnimInstance, FRuntime& State) const
@@ -94,7 +119,8 @@ void FFFXAnimNode_Pose::Update_AnyThread(const FAnimationUpdateContext& Context)
     GetEvaluateGraphExposedInputs().Execute(Context);
     if (!Runtime) return;
 
-    Runtime->Writer.Advance(Context.GetDeltaTime());
+    const bool bRetargeting = !Runtime->Animation.IsPlaying() && !Runtime->Animation.IsLoading();
+    if (bRetargeting) Runtime->Writer.Advance(Context.GetDeltaTime());
     if (Runtime->Source) Runtime->Source->Update(Context.GetDeltaTime());
 }
 
@@ -107,6 +133,21 @@ void FFFXAnimNode_Pose::Evaluate_AnyThread(FPoseContext& Output)
     }
 
     FRuntime& State = *Runtime;
+    if (State.Animation.IsLoading())
+    {
+        State.Crossfade.Hold(Output);
+        return;
+    }
+
+    if (State.Animation.IsPlaying()) State.Animation.Evaluate(Output);
+    else EvaluateFfxClip(State, Output);
+    Output.Curve.Set(ReplacedCurve, State.Animation.IsPlaying() ? 1.0f : 0.0f);
+
+    State.Crossfade.Apply(Output);
+}
+
+void FFFXAnimNode_Pose::EvaluateFfxClip(FRuntime& State, FPoseContext& Output)
+{
     const USkeletalMesh* TargetMesh = Output.AnimInstanceProxy->GetSkelMeshComponent()->GetSkeletalMeshAsset();
     if (!State.Writer.EnsureReady(State.Source->GetMesh(), TargetMesh, State.SourceRetargeter) || !State.Source->Evaluate(State.SourceLocalPose))
     {
@@ -119,6 +160,10 @@ void FFFXAnimNode_Pose::Evaluate_AnyThread(FPoseContext& Output)
 
 void FFFXAnimNode_Pose::GatherDebugData(FNodeDebugData& DebugData)
 {
-    const bool bPlaying = Runtime && Runtime->Source;
-    DebugData.AddDebugItem(FString::Printf(TEXT("%s (%s)"), *DebugData.GetNodeName(this), bPlaying ? TEXT("playing FFX") : TEXT("ref pose")));
+    const TCHAR* Playing = TEXT("playing FFX");
+    if (!Runtime || !Runtime->Source) Playing = TEXT("ref pose");
+    else if (Runtime->Animation.IsLoading()) Playing = TEXT("holding for a mod's animation");
+    else if (Runtime->Animation.IsPlaying()) Playing = TEXT("playing a mod's animation");
+
+    DebugData.AddDebugItem(FString::Printf(TEXT("%s (%s)"), *DebugData.GetNodeName(this), Playing));
 }

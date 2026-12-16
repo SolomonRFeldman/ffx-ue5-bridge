@@ -24,11 +24,8 @@ struct FFXStandInAsset
 class FFXStandInDiscovery
 {
 public:
-    TArray<FFXStandInAsset> Gather();
+    static TArray<FFXStandInAsset> Gather();
 
     // Bot: The class a Blueprint's registry entry says it generates; invalid for one that has none.
     static FSoftObjectPath GeneratedClassOf(const FAssetData& Blueprint);
-
-private:
-    TSet<FString> ReportedUnlisted;
 };

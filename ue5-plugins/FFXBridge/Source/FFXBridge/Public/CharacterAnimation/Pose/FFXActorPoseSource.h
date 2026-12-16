@@ -21,6 +21,11 @@ public:
     virtual void Update(float DeltaSeconds) override {}
     virtual bool Evaluate(TArray<FTransform>& OutLocalPose) override;
 
+    // Bot: The pose PreUpdate took, until the next one.
+    const FFFXActorClipPose& GetActorPose() const { return ActorPose; }
+    // Bot: Evaluates the clip on its own until the next PreUpdate, for a consumer crossfading into it itself.
+    void DropCrossfade() { ActorPose.BlendFrom.Reset(); }
+
     virtual void AddReferencedObjects(FReferenceCollector& Collector) override;
     virtual FString GetReferencerName() const override { return TEXT("FFFXActorPoseSource"); }
 

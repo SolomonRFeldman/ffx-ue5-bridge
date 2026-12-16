@@ -29,23 +29,29 @@ namespace FFXModelPath
 
     inline constexpr uint16 KindOf(uint16 ModelId) { return ModelId >> 12; }
 
-    inline bool ToModelId(const FString& Path, uint16& OutModelId)
+    // Bot: From the last part of its path, such as c001.
+    inline const FKind* FromName(const FString& Name, uint16& OutModelId)
     {
-        TArray<FString> Parts;
-        if (Path.ParseIntoArray(Parts, TEXT("/")) != 3 || Parts[0] != TEXT("chr") || Parts[2].Len() != 4) return false;
-
-        const FString Digits = Parts[2].RightChop(1);
-        if (!Digits.IsNumeric()) return false;
+        const FString Digits = Name.RightChop(1);
+        if (Name.Len() != 4 || !Digits.IsNumeric()) return nullptr;
 
         for (const FKind& Kind : Kinds)
         {
-            if (Parts[1] == Kind.Folder && Parts[2][0] == Kind.Letter)
-            {
-                OutModelId = static_cast<uint16>(Kind.Id << 12 | FCString::Atoi(*Digits));
-                return true;
-            }
+            if (Name[0] != Kind.Letter) continue;
+
+            OutModelId = static_cast<uint16>(Kind.Id << 12 | FCString::Atoi(*Digits));
+            return &Kind;
         }
-        return false;
+        return nullptr;
+    }
+
+    inline bool ToModelId(const FString& Path, uint16& OutModelId)
+    {
+        TArray<FString> Parts;
+        if (Path.ParseIntoArray(Parts, TEXT("/")) != 3 || Parts[0] != TEXT("chr")) return false;
+
+        const FKind* Kind = FromName(Parts[2], OutModelId);
+        return Kind && Parts[1] == Kind->Folder;
     }
 
     inline bool ToPath(uint16 ModelId, FString& OutPath)

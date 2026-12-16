@@ -8,7 +8,8 @@ internal readonly record struct RegisteredMseq(nint Mseq, short ModelId, nint Mg
 
 internal sealed record MotionBank(nint Mseq, short ModelId, List<MotionClip> Clips, List<string> Errors);
 
-internal sealed record MotionSequence(ushort MotionId, nint Script);
+// Bot: Jump names one of Labels, each an offset into Script.
+internal sealed record MotionSequence(ushort MotionId, nint Labels, nint Script);
 
 // Bot: Walks FFX's registry of loaded motion files, read-only and hook-free. SG:AddMseq (0x836D30)
 // fills the MSEQ table (100 slots, stride 0x14: MSEQ, model id, ..., owning MGRP at +0x10).
@@ -27,6 +28,7 @@ internal static unsafe class MotionBankReader
     private const int MseqClips         = 0x10;
 
     private const int SequenceMotionId = 0x00;
+    private const int SequenceLabels   = 0x08;
     private const int SequenceScript   = 0x0C;
 
     private const int EntryStride = 0x10;
@@ -70,12 +72,14 @@ internal static unsafe class MotionBankReader
         nint  entries = *(nint*)(mseq + MseqSequences);
         for (int index = 0; index < count; ++index)
         {
-            nint entry = entries + index * EntryStride;
-            sequences.Add(new MotionSequence(*(ushort*)(entry + SequenceMotionId), *(nint*)(entry + SequenceScript)));
+            sequences.Add(ReadSequence(entries + index * EntryStride));
         }
 
         return sequences;
     }
+
+    public static MotionSequence ReadSequence(nint entry)
+        => new(*(ushort*)(entry + SequenceMotionId), *(nint*)(entry + SequenceLabels), *(nint*)(entry + SequenceScript));
 
     public static int FindClipIndex(nint mseq, nint record)
     {

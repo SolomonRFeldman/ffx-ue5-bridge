@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Animation/AnimNodeBase.h"
+#include "CharacterAnimation/Pose/FFXMotionAnimationPlayer.h"
+#include "CharacterAnimation/Pose/FFXPoseCrossfade.h"
 #include "CharacterAnimation/Pose/FFXTargetPoseWriter.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXReferenceStance.h"
 #include "Templates/SubclassOf.h"
@@ -11,7 +13,8 @@ class FFFXActorPoseSource;
 class UFFXSkeletonProfile;
 class UIKRetargeter;
 
-// Outputs the FFX animation of the FFX actor this mesh's actor stands in for, retargeted onto the mesh.
+// Outputs the FFX animation of the FFX actor this mesh's actor stands in for, retargeted onto the mesh, or the animation a mod's
+// motion set plays in its place.
 USTRUCT(BlueprintInternalUseOnly)
 struct FFXBRIDGE_API FFFXAnimNode_Pose : public FAnimNode_Base
 {
@@ -39,6 +42,13 @@ struct FFXBRIDGE_API FFFXAnimNode_Pose : public FAnimNode_Base
     // Bot: The first FFX Pose node of AnimInstance's Animation Blueprint, or null.
     static const FFFXAnimNode_Pose* FindIn(const UAnimInstance& AnimInstance);
 
+    // Bot: The curve FFX Pose puts on its pose: 1 while an animation plays in place of FFX's clip, 0 on FFX's clip, between
+    // them as one fades to the other. Nodes that add what FFX's clip does to weapon and face leave an animation's own alone.
+    static const FName ReplacedCurve;
+
+    // Bot: Game thread. The animation playing in place of FFX's clip, or null.
+    const UAnimSequence* GetReplacingAnimation() const { return Runtime ? Runtime->Animation.GetAnimation() : nullptr; }
+
     virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override;
     virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override;
     virtual void Evaluate_AnyThread(FPoseContext& Output) override;
@@ -53,12 +63,17 @@ private:
         TSharedPtr<FFFXActorPoseSource> Source;
         FFFXTargetPoseWriter Writer;
         TArray<FTransform> SourceLocalPose;
+        FFFXMotionAnimationPlayer Animation;
+        FFFXPoseCrossfade Crossfade;
         const UIKRetargeter* SourceRetargeter = nullptr;
         bool bFailed = false;
     };
 
     // Bot: Game thread. Logs once and stays failed when the actor's model can't play on this node's settings.
     void EnsureSource(const UAnimInstance& AnimInstance, FRuntime& State) const;
+    // Bot: Game thread: whether an animation or FFX's clip shows this frame, and the crossfade between them.
+    static void FollowMotion(const USkeletalMesh& Mesh, FRuntime& State);
+    static void EvaluateFfxClip(FRuntime& State, FPoseContext& Output);
 
     TSharedPtr<FRuntime> Runtime;
 };

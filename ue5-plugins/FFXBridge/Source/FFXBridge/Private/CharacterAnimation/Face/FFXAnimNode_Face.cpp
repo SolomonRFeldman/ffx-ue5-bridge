@@ -11,6 +11,7 @@
 #include "CharacterAnimation/Face/FFXRandomBlink.h"
 #include "CharacterAnimation/Motion/FFXActorClipPlayer.h"
 #include "CharacterAnimation/Motion/FFXMotionClipLibrary.h"
+#include "CharacterAnimation/Pose/FFXAnimNode_Pose.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -43,6 +44,7 @@ struct FFFXAnimNode_Face::FRuntime
 void FFFXAnimNode_Face::Initialize_AnyThread(const FAnimationInitializeContext& Context)
 {
     FAnimNode_Base::Initialize_AnyThread(Context);
+    Source.Initialize(Context);
     if (!Runtime) Runtime = MakeShared<FRuntime>();
 
     const USkeletalMeshComponent* Component = Context.AnimInstanceProxy->GetSkelMeshComponent();
@@ -57,6 +59,11 @@ void FFFXAnimNode_Face::Initialize_AnyThread(const FAnimationInitializeContext& 
     if (Face) Runtime->Solver = FFFXFaceSolver::Measure(*Face, Error);
     else Error = TEXT("it carries no MetaHuman DNA");
     if (!Runtime->Solver) UE_LOG(LogTemp, Error, TEXT("[ffx-face] %s can't play FFX's face: %s"), *Mesh->GetPathName(), *Error);
+}
+
+void FFFXAnimNode_Face::CacheBones_AnyThread(const FAnimationCacheBonesContext& Context)
+{
+    Source.CacheBones(Context);
 }
 
 void FFFXAnimNode_Face::PreUpdate(const UAnimInstance* InAnimInstance)
@@ -79,6 +86,7 @@ void FFFXAnimNode_Face::PreUpdate(const UAnimInstance* InAnimInstance)
 
 void FFFXAnimNode_Face::Update_AnyThread(const FAnimationUpdateContext& Context)
 {
+    Source.Update(Context);
     if (!Runtime || !Runtime->Solver) return;
     Runtime->Curves.Reset();
 
@@ -131,13 +139,25 @@ const FFFXModelSkeleton* FFFXAnimNode_Face::SamplePreview(float DeltaSeconds)
 
 void FFFXAnimNode_Face::Evaluate_AnyThread(FPoseContext& Output)
 {
-    Output.ResetToRefPose();
+    if (Source.GetLinkNode()) Source.Evaluate(Output);
+    else Output.ResetToRefPose();
     if (!Runtime) return;
-    for (const TPair<FName, float>& Curve : Runtime->Curves) Output.Curve.Set(Curve.Key, Curve.Value);
+
+    // Bot: A curve Source carries has faded by its own share already, so FFX's only makes up the rest. A Source without
+    // FFX Pose keeps every curve it carries.
+    bool bHasFfxPose = false;
+    const float FfxShare = 1.0f - Output.Curve.Get(FFFXAnimNode_Pose::ReplacedCurve, bHasFfxPose, 1.0f);
+    for (const auto& [Name, FfxValue] : Runtime->Curves)
+    {
+        bool bCarried = false;
+        const float Carried = Output.Curve.Get(Name, bCarried);
+        Output.Curve.Set(Name, bCarried ? Carried + FfxShare * FfxValue : FfxValue);
+    }
 }
 
 void FFFXAnimNode_Face::GatherDebugData(FNodeDebugData& DebugData)
 {
     const TCHAR* Playing = !Runtime || Runtime->Curves.IsEmpty() ? TEXT("ref pose") : Runtime->bBound ? TEXT("following the FFX actor") : TEXT("previewing a clip");
     DebugData.AddDebugItem(FString::Printf(TEXT("%s (%s)"), *DebugData.GetNodeName(this), Playing));
+    Source.GatherDebugData(DebugData);
 }

@@ -30,8 +30,7 @@ namespace
             const TOptional<int32> Priority = LoadOrder.PriorityOfPackage(PackageName);
             if (!Priority)
             {
-                UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [mods] '%s' ships a menu (%s) but is not listed in %s; it is ignored."),
-                       *FFXModLoadOrder::MountRootOf(PackageName), *PackageName, *FFXModLoadOrder::FilePath());
+                FFXModLoadOrder::ReportUnlisted(PackageName, TEXT("menus"));
                 continue;
             }
             ByPriority.FindOrAdd(*Priority).Add(Class);

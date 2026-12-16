@@ -11,15 +11,22 @@ class FFFXMotionClipSampler;
 // the same pose from it, on any thread.
 struct FFFXActorClipPose
 {
+    // Bot: The clip sampled; version 0 is the rest held before FFX's first.
+    FFFXActorClipStart Clip;
     TSharedPtr<const FFFXMotionClipSampler> Sampler;
     TSharedPtr<const TArray<FMatrix>> Held;
     int32  FrameA = 0;
     int32  FrameB = 0;
     float  FrameAlpha = 0.0f;
+    // Bot: FFX's frame as if its clip never looped back: where it started plus every step since.
+    float  UnloopedFrame = 0.0f;
     TSharedPtr<const TArray<FTransform>> BlendFrom;
     float  BlendWeight = 1.0f;
 
     bool IsValid() const { return Sampler.IsValid(); }
+    float Frame() const { return FrameA + FrameAlpha; }
+    // Bot: Whether FFX repeats the whole clip until it plays another, so nothing in FFX waits on its length.
+    bool LoopsEndlessly() const;
     // Bot: A component-space transform per FFX joint, Unreal basis, crossfaded.
     void SampleJointPose(TArray<FTransform>& OutComponentPose) const;
 };
@@ -39,15 +46,17 @@ public:
 
 private:
     bool StartClip(const FFFXActorClipStart& Start, uint32 FirstShownTick);
+    // Bot: The frames FFX moved in ticks we never saw, told from where its loop has got to; past half a loop it can't tell.
+    float StepsMissedBefore(const FFFXActorClipShown& Next) const;
     TSharedRef<const TArray<FTransform>> ShownLocalPose() const;
     void PlaceFrame(float Frame);
     void Fail(const FString& Reason);
 
     TSharedRef<FFFXMotionClipLibrary> Library;
 
-    FFFXActorClipStart Current;
     FFFXActorClipShown CurrentShown;
     uint32             CurrentFirstShownTick = 0;
+    float              UnloopedFrameAtTick = 0.0f;
     FFFXActorClipPose  Pose;
     TSharedRef<const TArray<FMatrix>> Held;
 

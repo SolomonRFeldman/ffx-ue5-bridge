@@ -233,6 +233,17 @@ TArray<FFFXActorHandle> UFFXActorHub::GetActorsWithModel(const FString& Model)
     return Handles;
 }
 
+TArray<FFFXActorHandle> UFFXActorHub::GetActors() const
+{
+    TArray<FFFXActorHandle> Handles;
+    for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+    {
+        const FFFXActorHandle Occupant = OccupantHandle(Slot);
+        if (Occupant.IsSet()) Handles.Add(Occupant);
+    }
+    return Handles;
+}
+
 bool UFFXActorHub::IsActorValid(const FFFXActorHandle& FfxActor) const
 {
     if (!Slots.IsValidIndex(FfxActor.Slot)) return false;

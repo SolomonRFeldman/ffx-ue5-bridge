@@ -4,6 +4,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "CharacterAnimation/Grip/FFXGripBones.h"
+#include "CharacterAnimation/Pose/FFXAnimNode_Pose.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "TwoBoneIK.h"
@@ -59,11 +60,17 @@ bool FFFXAnimNode_WeaponGrip::IsValidToEvaluate(const USkeleton* Skeleton, const
 
 void FFFXAnimNode_WeaponGrip::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
 {
+    const float FfxShare = 1.0f - Output.Curve.Get(FFFXAnimNode_Pose::ReplacedCurve);
+    if (FfxShare <= 0.0f) return;
+
     const FBoneContainer& Bones = Output.Pose.GetPose().GetBoneContainer();
     const FTransform Holding = Output.Pose.GetComponentSpaceTransform(WeaponHand.GetCompactPoseIndex(Bones));
     if (Targets.WeaponInWeaponHand && Weapon.IsValidToEvaluate(Bones))
     {
-        OutBoneTransforms.Add(FBoneTransform(Weapon.GetCompactPoseIndex(Bones), *Targets.WeaponInWeaponHand * Holding));
+        const FCompactPoseBoneIndex WeaponIndex = Weapon.GetCompactPoseIndex(Bones);
+        FTransform InHand = Output.Pose.GetComponentSpaceTransform(WeaponIndex).GetRelativeTransform(Holding);
+        InHand.BlendWith(*Targets.WeaponInWeaponHand, FfxShare);
+        OutBoneTransforms.Add(FBoneTransform(WeaponIndex, InHand * Holding));
     }
     if (Targets.OffHandAlpha <= 0.0f)
     {
@@ -83,7 +90,7 @@ void FFFXAnimNode_WeaponGrip::EvaluateSkeletalControl_AnyThread(FComponentSpaceP
     OffHand.AddToTranslation(Shaft * Slide);
     const FVector OnWeapon  = Softened(WithinReach(OffHand.GetLocation(), Shaft, Shoulder, ArmLength), Shoulder, ArmLength);
     const FQuat   Animated  = Output.Pose.GetComponentSpaceTransform(OffArm.Hand.GetCompactPoseIndex(Bones)).GetRotation();
-    const double  OnShare   = Targets.OffHandAlpha;
+    const double  OnShare   = Targets.OffHandAlpha * FfxShare;
     Reach(Output, OffArm, FMath::Lerp(Wrist, OnWeapon, OnShare), FQuat::Slerp(Animated, OffHand.GetRotation(), float(OnShare)), OutBoneTransforms);
     OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }

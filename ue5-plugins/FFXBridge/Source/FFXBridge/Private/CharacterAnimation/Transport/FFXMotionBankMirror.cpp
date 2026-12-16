@@ -8,8 +8,8 @@ namespace
     const TCHAR* BankStoreName = TEXT("FFX_UE5_MotionBanks");
 
     constexpr uint32 FxmbMagic          = 0x424D5846; // 'FXMB'
-    constexpr uint32 FxmbVersion        = 1;
-    constexpr int32  FxmbHeaderSize     = 16;
+    constexpr uint32 FxmbVersion        = 2;
+    constexpr int32  FxmbHeaderSize     = 20;
     constexpr int32  FxmbClipHeaderSize = 8;
 }
 
@@ -83,6 +83,14 @@ TSharedPtr<const FFFXMotionClip> FFXMotionBankMirror::FindClip(const FString& Ba
     return *Clip;
 }
 
+void FFXMotionBankMirror::ForEachReadBank(TFunctionRef<void(const FString& BankKey, const TArray<int32>& MotionIds)> Visit)
+{
+    for (auto& [BankKey, Reading] : Banks)
+    {
+        if (Reading.IsCompleted()) Visit(BankKey, Reading.GetResult()->MotionIds);
+    }
+}
+
 TSharedPtr<const FFXMotionBankMirror::FBank> FFXMotionBankMirror::ReadBank(const FString& BankKey, const FString& SectionName, int32 Length)
 {
     const TSharedRef<FBank> Bank = MakeShared<FBank>();
@@ -102,8 +110,11 @@ TSharedPtr<const FFXMotionBankMirror::FBank> FFXMotionBankMirror::ReadBank(const
         return Bank;
     }
 
-    const int32 ClipCount = ReadInt(12);
-    int64 Cursor = FxmbHeaderSize;
+    const int32 ClipCount   = ReadInt(12);
+    const int32 MotionCount = ReadInt(16);
+    Bank->MotionIds.Append(reinterpret_cast<const int32*>(Bytes.GetData() + FxmbHeaderSize), MotionCount);
+
+    int64 Cursor = FxmbHeaderSize + MotionCount * sizeof(int32);
     for (int32 Entry = 0; Entry < ClipCount; ++Entry)
     {
         const int32 Index        = ReadInt(Cursor);

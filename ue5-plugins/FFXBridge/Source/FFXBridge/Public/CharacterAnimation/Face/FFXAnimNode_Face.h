@@ -6,13 +6,19 @@
 
 struct FFFXModelSkeleton;
 
-// Outputs a MetaHuman face's reference pose carrying the expression curves of the face FFX poses on the FFX actor this
+// Adds to Source, or to a MetaHuman face's reference pose with none, the expression curves of the face FFX poses on the FFX actor this
 // mesh's actor stands in for, or of random blinks for a model with no face. Either way the jaw flaps while the FFX actor
 // talks. The face's post-process Anim Blueprint feeds the curves to RigLogic.
+// With the body's pose and curves copied into Source, an animation replacing FFX's motion plays its own expressions, and
+// FFX's fill in only the curves it lacks.
 USTRUCT(BlueprintInternalUseOnly)
 struct FFXBRIDGE_API FFFXAnimNode_Face : public FAnimNode_Base
 {
     GENERATED_BODY()
+
+    // The pose and curves FFX's expressions go on, such as a Copy Pose From Mesh of the body. Leave empty for the reference pose.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Links)
+    FPoseLink Source;
 
 #if WITH_EDITORONLY_DATA
     // A clip from Dump FFX's motion folder, e.g. m0066_g2/c0.fxmc, that the face plays, looping, on the model whose bank
@@ -22,6 +28,7 @@ struct FFXBRIDGE_API FFFXAnimNode_Face : public FAnimNode_Base
 #endif
 
     virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override;
+    virtual void CacheBones_AnyThread(const FAnimationCacheBonesContext& Context) override;
     virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override;
     virtual void Evaluate_AnyThread(FPoseContext& Output) override;
     virtual void GatherDebugData(FNodeDebugData& DebugData) override;

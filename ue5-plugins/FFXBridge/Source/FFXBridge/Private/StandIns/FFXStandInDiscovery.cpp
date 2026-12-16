@@ -21,13 +21,7 @@ TArray<FFXStandInAsset> FFXStandInDiscovery::Gather()
         const TOptional<int32> Priority = LoadOrder.PriorityOfPackage(PackageName);
         if (!Priority)
         {
-            const FString Mod = FFXModLoadOrder::MountRootOf(PackageName);
-            if (!ReportedUnlisted.Contains(Mod))
-            {
-                ReportedUnlisted.Add(Mod);
-                UE_LOG(LogTemp, Warning, TEXT("FFXBridge: [mods] '%s' ships stand-ins (%s) but is not listed in %s; they are ignored."),
-                       *Mod, *PackageName, *FFXModLoadOrder::FilePath());
-            }
+            FFXModLoadOrder::ReportUnlisted(PackageName, TEXT("stand-ins"));
             continue;
         }
 

@@ -6,14 +6,14 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Mirrors the banks in FFX's MSEQ table into the bank store, keyed by bank key, each bank's clip
-// records exactly as FFX holds them ('FXMB' v1). Read by the plugin's FFXMotionBankMirror.h.
+// Bot: Mirrors the banks in FFX's MSEQ table into the bank store, keyed by bank key, each bank's motion
+// ids, and its clip records exactly as FFX holds them ('FXMB' v2). Read by the plugin's FFXMotionBankMirror.h.
 internal sealed class MotionBankMirror
 {
     public const string StoreName = "FFX_UE5_MotionBanks";
 
     private const uint Magic   = 0x424D5846; // 'FXMB'
-    private const uint Version = 1;
+    private const uint Version = 2;
 
     private readonly FhLogger         _logger;
     private readonly MirrorStore      _store = new(StoreName);
@@ -71,6 +71,10 @@ internal sealed class MotionBankMirror
         writer.Write(Version);
         writer.Write((int)bank.ModelId);
         writer.Write(bank.Clips.Count);
+
+        List<MotionSequence> motions = MotionBankReader.ReadSequences(bank.Mseq);
+        writer.Write(motions.Count);
+        foreach (MotionSequence motion in motions) writer.Write(CharacterMotionNames.GlobalId(bank.ModelId, motion.MotionId));
 
         foreach (MotionClip clip in bank.Clips)
         {

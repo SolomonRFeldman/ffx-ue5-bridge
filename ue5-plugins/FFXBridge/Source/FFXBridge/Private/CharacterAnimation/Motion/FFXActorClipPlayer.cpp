@@ -9,12 +9,23 @@ void FFFXActorClipPose::SampleJointPose(TArray<FTransform>& OutComponentPose) co
     if (BlendWeight < 1.0f && BlendFrom) Sampler->BlendFrom(*BlendFrom, BlendWeight, OutComponentPose);
 }
 
+bool FFFXActorClipPose::LoopsEndlessly() const
+{
+    return Clip.LoopMode == 0 && Clip.StartFrame == 0 && Clip.EndFrame == Sampler->GetFrameCount();
+}
+
 FFFXActorClipPlayer::FFFXActorClipPlayer(TSharedRef<FFFXMotionClipLibrary> InLibrary)
     : Library(MoveTemp(InLibrary))
     , Held(MakeShared<TArray<FMatrix>>(Library->GetRestLocals()))
 {
     Pose.Sampler = Library->GetRestSampler();
     Pose.Held    = Held;
+}
+
+float FFFXActorClipPlayer::StepsMissedBefore(const FFFXActorClipShown& Next) const
+{
+    const float HalfLoop = 0.5f * (Pose.Clip.EndFrame - Pose.Clip.StartFrame);
+    return FMath::Wrap(Next.Frame - CurrentShown.Frame - CurrentShown.Step, -HalfLoop, HalfLoop);
 }
 
 void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActorClipRecord* Clip)
@@ -31,19 +42,28 @@ void FFFXActorClipPlayer::Update(float DeltaSeconds, uint32 Tick, const FFFXActo
 
     if (!Clip) return;
 
-    if (Clip->Start.Version != Current.Version && !StartClip(Clip->Start, Clip->Shown.Tick)) return;
-    if (Current.Version == 0) return;
+    if (Clip->Start.Version != Pose.Clip.Version)
+    {
+        if (!StartClip(Clip->Start, Clip->Shown.Tick)) return;
+        UnloopedFrameAtTick = Clip->Shown.Frame;
+    }
+    else if (Clip->Shown.Tick != CurrentShown.Tick)
+    {
+        UnloopedFrameAtTick += CurrentShown.Step + StepsMissedBefore(Clip->Shown);
+    }
+    if (Pose.Clip.Version == 0) return;
 
     CurrentShown = Clip->Shown;
 
     const float SubTick       = FMath::Clamp(SecondsSinceTick * FFFXMotionClip::FramesPerSecond, 0.0f, 1.0f);
     const float StepSinceTick = CurrentShown.Tick == Tick ? CurrentShown.Step * SubTick : 0.0f;
     PlaceFrame(CurrentShown.Frame + StepSinceTick);
+    Pose.UnloopedFrame = UnloopedFrameAtTick + StepSinceTick;
 
     // Bot: FFX steps its blend (FUN_008395b0) once per update whatever the actor's speed, starting in the update that
     // first shows the clip, so that update already shows 1/n.
     const float TicksShown = float(FMath::Max<int64>(0, int64(Tick) - int64(CurrentFirstShownTick))) + SubTick;
-    Pose.BlendWeight = Current.BlendFrames <= 1 ? 1.0f : FMath::Min((TicksShown + 1.0f) / Current.BlendFrames, 1.0f);
+    Pose.BlendWeight = Pose.Clip.BlendFrames <= 1 ? 1.0f : FMath::Min((TicksShown + 1.0f) / Pose.Clip.BlendFrames, 1.0f);
 }
 
 // Bot: Until the clip is ready the actor holds the pose it shows, and each update asks for the clip again.
@@ -58,20 +78,20 @@ bool FFFXActorClipPlayer::StartClip(const FFFXActorClipStart& Start, uint32 Firs
     }
 
     // Bot: The rest pose held before the first clip was never FFX's, so nothing blends from it.
-    Pose.BlendFrom = Current.Version != 0 ? ShownLocalPose() : TSharedPtr<const TArray<FTransform>>();
+    Pose.BlendFrom = Pose.Clip.Version != 0 ? ShownLocalPose() : TSharedPtr<const TArray<FTransform>>();
 
     const TSharedRef<TArray<FMatrix>> Next = MakeShared<TArray<FMatrix>>(*Held);
     Pose.Sampler->WriteDriven(Pose.FrameA, *Next);
     Held = Next;
 
-    Current = Start;
+    Pose.Clip = Start;
     CurrentFirstShownTick = FirstShownTick;
     Pose.Sampler = Sampler;
     Pose.Held = Held;
 
     // Bot: Scripts can end a clip past its data (c101 in Zanarkand: 940-1526 of 1525); FFX's unbounded
     // decoder (FUN_008393c0) then reads past the stream. We hold the last frame instead.
-    Current.EndFrame = FMath::Min(Current.EndFrame, Sampler->GetFrameCount());
+    Pose.Clip.EndFrame = FMath::Min(Pose.Clip.EndFrame, Sampler->GetFrameCount());
 
     LastFailure.Reset();
     return true;
@@ -90,10 +110,10 @@ TSharedRef<const TArray<FTransform>> FFFXActorClipPlayer::ShownLocalPose() const
 // Bot: The frame and the next, which wraps to the start unless the clip holds its last frame.
 void FFFXActorClipPlayer::PlaceFrame(float Frame)
 {
-    const int32 Length    = Current.EndFrame - Current.StartFrame;
-    const bool  bHoldsEnd = Current.HoldsLastFrame();
+    const int32 Length    = Pose.Clip.EndFrame - Pose.Clip.StartFrame;
+    const bool  bHoldsEnd = Pose.Clip.HoldsLastFrame();
 
-    float Offset = Frame - Current.StartFrame;
+    float Offset = Frame - Pose.Clip.StartFrame;
     if (bHoldsEnd)
     {
         Offset = FMath::Clamp(Offset, 0.0f, float(Length - 1));
@@ -106,8 +126,8 @@ void FFFXActorClipPlayer::PlaceFrame(float Frame)
 
     const int32 Whole = FMath::Min(FMath::FloorToInt32(Offset), Length - 1);
 
-    Pose.FrameA     = Current.StartFrame + Whole;
-    Pose.FrameB     = Whole + 1 < Length ? Pose.FrameA + 1 : (bHoldsEnd ? Pose.FrameA : Current.StartFrame);
+    Pose.FrameA     = Pose.Clip.StartFrame + Whole;
+    Pose.FrameB     = Whole + 1 < Length ? Pose.FrameA + 1 : (bHoldsEnd ? Pose.FrameA : Pose.Clip.StartFrame);
     Pose.FrameAlpha = Offset - Whole;
 }
 

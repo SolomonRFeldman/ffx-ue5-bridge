@@ -5,6 +5,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
+#include "MotionReplacement/FFXMotionSet.h"
 
 UFFXReplacementSubsystem& UFFXReplacementSubsystem::Get()
 {
@@ -39,12 +40,14 @@ void UFFXReplacementSubsystem::Deinitialize()
 
 void UFFXReplacementSubsystem::Publish()
 {
-    StandIns = Discovery.Gather();
+    StandIns = FFXStandInDiscovery::Gather();
     Effective = FFXEffectiveReplacements::Merge(StandIns, FFXRoomLevelDiscovery::FindAll());
 
     PublishedSummaries.Reset();
     CheckedStandIns.Reset();
     for (const FFXStandInAsset& StandIn : StandIns) PublishedSummaries.Add(StandIn.Class.ToSoftObjectPath(), StandIn.Summary);
+
+    MotionReplacements.Gather();
 
     TArray<FSoftObjectPath> StandInClasses = Effective.FieldEffectRules.SpawnedClasses();
     for (const FSoftObjectPath& Class : Effective.SpellRules.SpawnedClasses()) StandInClasses.AddUnique(Class);
@@ -84,9 +87,10 @@ void UFFXReplacementSubsystem::PublishIfReplacementSource(const FAssetData& Asse
     if (IAssetRegistry::GetChecked().IsLoadingAssets()) return;
 
     const bool bStandIn = Asset.FindTag(FFXStandInSummary::Tag) || Asset.IsInstanceOf(UBlueprint::StaticClass());
+    const bool bMotionSet = Asset.IsInstanceOf(UFFXMotionSet::StaticClass());
     const bool bRoomLevel = Asset.AssetClassPath == UWorld::StaticClass()->GetClassPathName()
         && FFXRoomLevelDiscovery::IsRoomLevel(Asset.PackageName.ToString());
-    if (bStandIn || bRoomLevel) Publish();
+    if (bStandIn || bMotionSet || bRoomLevel) Publish();
 }
 
 #if WITH_EDITOR

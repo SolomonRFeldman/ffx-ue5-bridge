@@ -6,7 +6,7 @@
 
 struct FFFXMotionClip;
 
-// Bot: FFX's loaded motion banks as the mod's MotionBankMirror.cs mirrors them ('FXMB' v1), keyed by bank key. A
+// Bot: FFX's loaded motion banks as the mod's MotionBankMirror.cs mirrors them ('FXMB' v2), keyed by bank key. A
 // bank's clips are read on a worker as soon as FFX lists it, and dropped once FFX unloads it. Game thread only.
 class FFXBRIDGE_API FFXMotionBankMirror
 {
@@ -22,9 +22,13 @@ public:
     // the bank holds no such clip.
     TSharedPtr<const FFFXMotionClip> FindClip(const FString& BankKey, int32 ClipIndex, FString& Error);
 
+    // Bot: The motions of each bank read so far, by bank key.
+    void ForEachReadBank(TFunctionRef<void(const FString& BankKey, const TArray<int32>& MotionIds)> Visit);
+
 private:
     struct FBank
     {
+        TArray<int32> MotionIds;
         TMap<int32, TSharedRef<const FFFXMotionClip>> Clips;
         FString Error;
     };

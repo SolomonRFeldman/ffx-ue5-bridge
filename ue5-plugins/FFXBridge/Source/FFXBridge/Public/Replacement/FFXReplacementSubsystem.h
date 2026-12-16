@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/EngineSubsystem.h"
 #include "Mods/FFXModLoadOrder.h"
+#include "MotionReplacement/FFXMotionReplacements.h"
 #include "Replacement/FFXEffectiveReplacements.h"
 #include "Replacement/FFXSuppressionChannel.h"
 #include "StandIns/FFXStandInDiscovery.h"
@@ -11,8 +12,8 @@
 
 struct FAssetData;
 
-// Bot: Merges the stand-ins of the project and listed mods, and the shapes their room levels' replacements claim, and
-// keeps the mod's suppression snapshot in sync: published on startup, when stand-ins or room levels appear, go or are
+// Bot: Merges the stand-ins and motion sets of the project and listed mods, and the shapes their room levels' replacements claim, and
+// keeps the mod's suppression snapshot in sync: published on startup, when stand-ins, motion sets or room levels appear, go or are
 // saved. One instance spans editor and PIE sessions.
 UCLASS()
 class FFXBRIDGE_API UFFXReplacementSubsystem : public UEngineSubsystem
@@ -36,6 +37,8 @@ public:
     const TFFXEffectRules<FFFXFieldEffectEntry>& GetFieldEffectRules() const { return Effective.FieldEffectRules; }
     const TFFXEffectRules<int32>& GetSpellRules() const { return Effective.SpellRules; }
     const TFFXEffectRules<int32>& GetBattleEffectRules() const { return Effective.BattleEffectRules; }
+
+    const FFXMotionReplacements& GetMotionReplacements() const { return MotionReplacements; }
 
     // Bot: Reports once, as an error, a loaded stand-in class whose defaults no longer claim what its saved summary
     // says: what plays is the summary, so the Blueprint needs saving.
@@ -61,9 +64,9 @@ public:
 private:
     void PublishIfReplacementSource(const FAssetData& Asset);
 
-    FFXStandInDiscovery Discovery;
     FFXSuppressionChannel Channel;
     FFXStandInPreloader StandInPreloader;
+    FFXMotionReplacements MotionReplacements;
     uint32 Revision = 0;
     FFXEffectiveReplacements Effective;
     TMap<FSoftObjectPath, FFXStandInSummary> PublishedSummaries;

@@ -127,7 +127,7 @@ through a borrowed-motion table (`actor+0x1C4` → `+0x10C`/`+0x114`). MSEQ → 
 | 1 | 9 | play clip `s16@+1`, loop mode `s16@+3`, marker `s16@+5` to marker `s16@+7` |
 | 2 | 1 | wait for clip end |
 | 3 | 3 | wait `s16@+1` frames |
-| 4 | 3 | jump to sequence entry `s16@+1` |
+| 4 | 3 | jump to the motion's own label `s16@+1`: sequence entry `+0x08` holds an s16 table of offsets from its script |
 | 5 | 1 | stop |
 | 6 | 3 | wait until `actor+0x737 >= s16@+1` |
 
@@ -292,10 +292,12 @@ resized. A fixed 16-byte anchor `{name}` (layout, session, generation) names the
 mapped for readers finishing with it. The session is random per game run, so the plugin sees a restart as
 `NewSession` and drops everything of the last run.
 
-**`FFX_UE5_ActorAnimation`** (layout 9), written from `ClipClockHooks`: a generation per actor array FFX allocates
+**`FFX_UE5_ActorAnimation`** (layout 10), written from `ClipClockHooks`: a generation per actor array FFX allocates
 (`ActorArray.Shape`: base and count, which change on each event jump), holding the tick, the actor count and one
 112-byte record per actor slot of what FFX shows on it: the clip (version, model, clip index, start/end frame, loop
-mode, blend frames, motion id, bank key) and the frame of it FFX last decoded (its tick, frame and step, frames << 8).
+mode, blend frames, motion id, part, bank key) and the frame of it FFX last decoded (its tick, frame and step, frames << 8).
+The part numbers the motion's clips from 1 in the order its script first plays them (`MotionSequenceParts`); 0 for a clip
+that isn't the motion's own.
 The clip-start hook only queues a clip; it reaches the record in the update FFX first decodes it. `ClipClockHooks` hooks FFX's per-actor animation update
 `FUN_00838c90` and the clip decode inside it, `FUN_008393c0`: the decode reads the clock at `actor+0x740`, and the
 step is how far the update moved the clock after it. The step carries the actor's speed `actor+0x750` (battle sets
@@ -317,9 +319,9 @@ e.g. `mtgz0200/24465`: the name is in the script chunk, and the thread's `pc` st
 `{store}_{session}_p{id}`, listed by key in a directory that is a generational section, replaced whole on
 each `Commit` and read without a seqlock. A withdrawn payload is freed once a directory no longer lists it.
 
-- `FFX_UE5_MotionBanks` (`MotionBankMirror.cs` / `FFXMotionBankMirror`): the banks in FFX's 100-slot MSEQ
-  table, each bank's clip records ('FXMB') under its bank key while any slot holds it, synced every update
-  and before each clip start is published.
+- `FFX_UE5_MotionBanks` (`MotionBankMirror.cs` / `FFXMotionBankMirror`): the banks in FFX's 100-slot MSEQ table, each
+  bank's motion ids and clip records ('FXMB') under its bank key while any slot holds it, synced every update and
+  before each clip start is published.
 - `FFX_UE5_Skeletons` (`ActorSkeletonMirror.cs` / `FFXActorSkeletonMirror`): a model's FXSK without vertex
   data, from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its
   asset (polled every 30 updates).
@@ -385,8 +387,29 @@ Built on that API:
   (`FFXStandInAnimationCheck`) runs the same check for each dumped model it claims, on every mesh whose Animation
   Blueprint has FFX Pose. Templates: `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile,
   `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).
-- `FFFXAnimNode_Face` (FFX Face, editor side `UAnimGraphNode_FFXFace`): a MetaHuman face's reference pose carrying
-  the expression curves of the bound actor's close-up face. `FFFXFaceRig` finds the face joints by their rest
+- **Motion replacement**: a mod's *FFX Motion Set* (`UFFXMotionSet`) lists rows of a motion key (`c001_1093`: the
+  motion's model and sequence number) and the `UAnimSequence` FFX Pose plays in its place. `FFXMotionReplacements`
+  merges the sets, the mod listed last in `loadorder` winning each motion. A row may name a room: cutscene motions come
+  from a room's own event banks (`m0001_room240_emg0`), which often share a motion and in 163 of 6111 give one id
+  different clips (2026-12-09 dump); a row for the room wins over one for every room. `FFXMotionAnimationPreloader` loads the
+  animations a motion bank needs in the background when FFX loads the bank, and lets them go with it.
+  `FFFXMotionAnimationPlayer`, one per FFX Pose node, picks the animation as FFX's clip starts (part 1 only) and
+  samples it at FFX's frame, f/30 s. Nothing loads on the game thread: an animation still loading, as a character's
+  first one after a room or battle loads can be, goes to the front of the queue and the body holds its pose until then, or
+  its rest pose when it has shown none. While FFX loops the whole clip endlessly (loop mode 0), as the field run, walk
+  and stand do, the animation loops at its own length instead, moved on by FFX's steps, which FFX scales to how fast
+  the actor walks. FFX's battle idle is no such loop: it strings 28-frame clips (`idle1`, `idle2`) together in no
+  fixed order, each played once, so their replacements follow its frames. Its skeleton needn't be the mesh's: UE plays
+  it by bone name and adjusts for the two rest poses (`FSkeletonRemapping`). A switch from or to an animation fades
+  from the pose last shown, each bone against its parent as FFX blends and each curve, by FFX's blend weight
+  (`FFFXPoseCrossfade`); switches between FFX's clips keep the clip player's own crossfade. The animation is the whole
+  performance: FFX Pose's `FFXMotionReplaced` curve, 1 while it plays and fading with the pose, has FFX Weapon Grip leave
+  `weapon_r` and the off hand as animated, and FFX Face add only the face curves it lacks. An animation sharing no bone name with the mesh is refused and FFX's clip
+  plays; one following FFX's frame at another length is logged and holds its last frame. `ffx.ShowMotions 1` writes
+  each actor's motion, part, frame and room over it, with the animation its body plays.
+- `FFFXAnimNode_Face` (FFX Face, editor side `UAnimGraphNode_FFXFace`): its Source pose, or a MetaHuman face's reference
+  pose with none, carrying the expression curves of the bound actor's close-up face. A Copy Pose From Mesh of the body, Copy
+  Curves on, as Source brings a replacing animation's face curves. `FFFXFaceRig` finds the face joints by their rest
   offsets, `FFFXFaceCurves` reads each spot's move from the model's neutral (`MetaHumanFaceRest()`, written by
   `ue5-tools/face-calibration`), and `FFFXFaceSolver` finds the curves that move the MetaHuman's face the same way,
   measured once from its RigLogic. Models with no calibration hold still. While the
