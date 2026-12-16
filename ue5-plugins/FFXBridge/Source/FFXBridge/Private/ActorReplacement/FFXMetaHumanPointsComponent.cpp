@@ -58,7 +58,7 @@ UFFXMetaHumanPointsComponent::UFFXMetaHumanPointsComponent()
         Standard(Face,          OnFace, TEXT("FACIAL_C_Nose")),
         Standard(Chest,         OnBody, TEXT("spine_05")),
         Standard(LeftHand,      OnBody, TEXT("hand_l")),
-        Standard(RightHand,     OnBody, TEXT("hand_r")),
+        Standard(RightHand,     OnBody, TEXT("weapon_r")),
         Standard(Waist,         OnBody, TEXT("pelvis")),
         Standard(LeftFoot,      OnBody, TEXT("foot_l"), BottomOfMesh),
         Standard(RightFoot,     OnBody, TEXT("foot_r"), BottomOfMesh),

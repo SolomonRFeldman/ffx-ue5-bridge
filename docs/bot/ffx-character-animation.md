@@ -412,7 +412,9 @@ Built on that API:
 - FFX's point 14 is a weapon bone of its own off the hand, which FFX's clips move (in the hand, or away with a thrown
   weapon). A stand-in's counterpart is `weapon_r`, a weightless bone right under `hand_r` in its body mesh;
   `FFX_WeaponHand` rides it and FFX Weapon Grip moves it with FFX's hold
-  (below), so an effect that should follow a thrown weapon aims at the weapon.
+  (below), so an effect that should follow a thrown weapon aims at the weapon. `FFX_RightHand` rides it too, as FFX has
+  point 5 on point 14's bone in 245 of the 251 humanoid models with a point 5: it is where FFX puts what a hand holds (a
+  cloister's sphere), and a body without `weapon_r` has no right-hand point.
 - FFX's point 15 is where it hangs the party's armor (below); a stand-in's counterpart is `armor_l`, a weightless
   bone under `lowerarm_l` in its body mesh at the armor standard, and `FFX_Armor` rides it.
 - Effects: a battle character a stand-in shows has its model points where `FFXPointSockets::Find` puts them, else at
@@ -437,13 +439,16 @@ Built on that API:
   set per point on the component: the bone, a fit (on the bone; straight up to the top or down to the bottom of the
   mesh's reference pose) and an offset in the mesh's reference pose. Defaults: Head at the top of the
   face mesh above `head`, Head Pivot on `head`, Inside Head 5 cm above it, the feet at the soles, the armor point on
-  `armor_l`, the weapon hand on `weapon_r`, both at zero offset. A body without `weapon_r` gets no
+  `armor_l`, the weapon hand and the right hand on `weapon_r`, all at zero offset. A body without `weapon_r` gets no
   weapon hand and nothing stands in for it: its weapon stays where FFX puts it and Placement logs the missing
-  point; likewise a body without `armor_l` gets no armor point, and its armor stays where FFX puts it. Another missing mesh or bone logs an error once per class; the points on it stay at FFX's. A stand-in without the component has only the points it authors.
+  point; likewise a body without `armor_l` gets no armor point, and its armor stays where FFX puts it. Another missing
+  mesh or bone (`weapon_r` for the right hand too) logs an error once per class; the points on it stay at FFX's. A
+  stand-in without the component has only the points it authors. A Blueprint that changes any point saves them all, so
+  a later change to these defaults doesn't reach it.
   A weapon hand moved off `weapon_r` (an offset here, or an authored socket on the bone) is kept: FFX's hold turns the
   weapon about that point.
-  A point on the bone keeps that bone's axes, so an actor FFX attaches there (not the
-  weapon hand) follows the replacement's bone but turns with Epic's bone frame unless the Blueprint authors that point.
+  A point on the bone keeps that bone's axes, so an actor FFX attaches there follows the replacement's bone but turns
+  with Epic's bone frame unless the Blueprint authors that point; the weapon hand and the right hand have the grip's.
   Harness 2026-12-05, bsil05 with BP_TidusRosaTest and the party tests (before the fits above): the points sat
   5-25 cm from FFX's (different bodies), Battle Effect Centre 7 cm on two and 32 cm on Tidus (FFX puts his on the chest).
 
