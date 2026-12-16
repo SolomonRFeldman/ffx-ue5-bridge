@@ -94,6 +94,11 @@ void FFFXSourceSkeleton::StandOnFloor(const FFFXModelSkeleton& Model)
     }
     if (Lowest == TNumericLimits<double>::Max()) return;
 
+    // Bot: A root at the feet rather than at the hips is on the floor; Lulu's skirt joints hang 13.5 cm below hers.
+    const double Root  = Component[0].GetLocation().Z;
+    const int32 Pelvis = FindBone(TEXT("ffx_pelvis"));
+    if (Pelvis != INDEX_NONE && Component[Pelvis].GetLocation().Z - Root > Root - Lowest) Lowest = FMath::Max(Lowest, Root);
+
     // Bot: Validate leaves one root, the first bone; every other bone rests relative to it.
     Bones[0].RestLocal.AddToTranslation(FVector(0.0, 0.0, -Lowest));
 }

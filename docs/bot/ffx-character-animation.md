@@ -581,7 +581,8 @@ those models itself.
 positioned on one joint and turned as another (fused bones); a bone following no joint holds its parent's
 pose (pads). `FFFXSourceSkeleton::Build` validates the result (one root, parents first, unique names, joints
 in range) and stands the rest on the floor: NPC rigs put the hips at the origin with the legs through the
-floor and their clips lift the root, which floated retargeted targets. Shipped: **FFX** (every joint as
+floor and their clips lift the root, which floated retargeted targets. A root at the feet (Lulu's) goes on the floor
+itself, whatever hangs below it. Shipped: **FFX** (every joint as
 `SkeletonNode_N`, any model), **Humanoid**, **Doll** (Lulu's dolls w051-053/056 under humanoid names; fails
 on w054/w055).
 

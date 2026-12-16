@@ -34,8 +34,8 @@ struct FFXBRIDGE_API FFFXSourceSkeleton
     // every bone that names a PositionJoint or RotationJoint. Error names the first fault.
     bool Validate(int32 FfxJointCount, FString& Error) const;
 
-    // Bot: Shifts the rest so the lowest bone on a skinned joint sits at height 0. NPC rigs bind the hips at
-    // the origin and their clips lift them, which a retargeter would otherwise read as constant lift.
+    // Bot: Shifts the rest so the lowest bone on a skinned joint, or a root at the feet, sits at height 0. NPC rigs bind
+    // the hips at the origin and their clips lift them, which a retargeter would otherwise read as constant lift.
     void StandOnFloor(const FFFXModelSkeleton& Model);
 
     int32 FindBone(FName Name) const;
