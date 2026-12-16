@@ -487,14 +487,12 @@ Tidus's battle idle tilts the sword up to 12° either way, Yuna's not at all). P
 above; the holder poses its hands:
 
 - Playing FFX's clips, the FFX Pose node sets `weapon_r` itself, right after the retarget (`FFFXWeaponBoneWriter`, `FFFXRightHandHold`), on any
-  mesh with that bone right under `hand_r` whose FFX hand has separate fingers. It puts it where FFX's clip has the joint of the model's point 5
+  mesh with that bone right under `hand_r`. It puts it where FFX's clip has the joint of the model's point 5
   (point 14's too for all the party but Rikku), from the same interpolated, crossfaded pose the holder shows, whether or
   not anything is held: FFX's clips place what a hand holds, not the item. Tidus's standing, walking and running clips keep
   the joint 6.3 cm out of his palm, his sword clips 1.8 cm, so a sphere centred on the point rests against the palm with no
   offset of its own. Rikku's `weapon_r` stays at rest: FFX hangs her claws off the shoulder, while a stand-in's
   default weapon point is on `weapon_r`, so her claws sit wrong until her stand-in authors `FFX_WeaponHand` on the arm.
-  An NPC's mitten hand has one finger joint, which doesn't say how the palm is turned, so its `weapon_r` stays at rest
-  too and what it holds sits at the grip.
 - `FFFXAnimNode_WeaponGrip` (FFX Weapon Grip) in the holder's Animation Blueprint, after FFX Pose, with no wiring, reaches
   the left hand to the weapon. Before each anim update, on the game thread, its `FFFXHandsOnWeapon` finds the weapon
   itself: the FFX actor FFX attaches to its character's weapon hand (`UFFXActorHub::GetAttachedActors`), and that weapon's
@@ -513,13 +511,16 @@ palm that the retargeter carries onto it. The retargeter's FK arm chains copy ea
 pose, so FFX's palm and the mesh's keep one fixed turn in every frame (12.7-17.5 degrees for the party, within about 1
 degree, mostly from where the two skeletons put their knuckles: the hands' skin differs by about 2 on average);
 `FFFXPalmFit` reads it off the retargeter's source and target retarget poses. For the four fist holders the
-spot is instead where FFX's weapon origin rests on FFX's palm (`FFFXPartyHold::FistOnFfxPalm`): measured from the dump,
+spot is instead where FFX's weapon origin rests on FFX's palm (`FFFXPartyHold::GripOnFfxPalm`): measured from the dump,
 every in-hand frame keeps it there to a hundredth of a palm except slides and throws, so the weapon's origin lands on
 the grip. `weapon_r` goes off its rest as FFX's joint sits off that spot: for a fist its slide along the shaft is
 sized from FFX's arm (`ffx_upperarm` to `ffx_hand`, the retargeter's Arm chain) to the mesh's, and its distance
 across the shaft, or any distance for the others, from FFX's palm to the mesh's within one palm of the grip (so the shaft sits in the mesh's fist as in
 FFX's; Kimahri's hands are 2.4 times Rosa's against 1.3 times for his arms) and by arm beyond. It turns exactly as FFX's
-and carries FFX's rocks, Auron's spins, Kimahri's slides along the lance and Tidus's victory twirl. The weapon arm stays as
+and carries FFX's rocks, Auron's spins, Kimahri's slides along the lance and Tidus's victory twirl. An NPC's mitten hand has one finger joint, which gives its palm a length but no sideways direction, so its hand joint's
+own turn stands in for the knuckles', in the retarget pose and in every frame: the chains keep that turn fixed to the
+mesh's palm just the same. Its spot is where the held joint rests in its own bind pose, so `weapon_r` moves off its rest
+only as clips move that joint, and it turns by the joint's own axes. The weapon arm stays as
 the retargeter puts it: on its hand the weapon lands within a few centimetres and a degree of FFX's at the mesh's size.
 Then:
 

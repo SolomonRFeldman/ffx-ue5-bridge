@@ -15,12 +15,14 @@ struct FFFXPalm
     FVector Wrist = FVector::ZeroVector;
     FVector Index = FVector::ZeroVector;
     FVector Outer = FVector::ZeroVector;
+    // Bot: Set on a mitten: its hand joint's turn, which stands in for the facing one finger can't give.
+    TOptional<FQuat> MittenTurn;
 
     FVector Knuckles() const { return (Index + Outer) * 0.5; }
     double Length() const { return FVector::Dist(Wrist, Knuckles()); }
 
-    // Bot: Forward from the wrist to the knuckles, sideways from the index knuckle to the outer one.
-    FQuat Facing() const { return FRotationMatrix::MakeFromXY(Knuckles() - Wrist, Outer - Index).ToQuat(); }
+    // Bot: Forward from the wrist to the knuckles, sideways from the index knuckle to the outer one; a mitten's own turn.
+    FQuat Facing() const { return MittenTurn ? *MittenTurn : FRotationMatrix::MakeFromXY(Knuckles() - Wrist, Outer - Index).ToQuat(); }
 
     // Bot: A transform given in the palm's frame (Facing at the wrist, its location in palm lengths), in the palm's space.
     FTransform Place(const FTransform& PalmRelative) const;
@@ -45,10 +47,10 @@ public:
 
     bool FitsPose(const TArray<FTransform>& Pose) const;
 
-    // Bot: An NPC's hand has one finger joint, so its palm has a length but no facing.
+    // Bot: An NPC's hand has one finger joint, its index and outer one both.
     bool IsMitten() const { return Index == Outer; }
 
-    // Bot: The hand's palm in the grip space of the weapon FFX holds, in world centimetres.
+    // Bot: A fingered hand's palm in the grip space of the weapon FFX holds, in world centimetres.
     FFFXPalm InGrip(const FFFXFfxHold& Hold) const;
 
     // Bot: Shoulder to elbow to wrist, in world centimetres.
@@ -75,7 +77,7 @@ private:
 class FFFXPalmFit
 {
 public:
-    // Bot: Retargeter is the one the mesh plays FFX's clips through; null copies them by bone name, with no turn.
+    // Bot: Retargeter is the one the mesh plays FFX's clips through; null copies them by bone name.
     static TOptional<FFFXPalmFit> Make(const FFFXCharacterSource& Source, const USkeletalMesh& Mesh, const UIKRetargeter* Retargeter,
                                        const FFXGripBones::FArm& Arm, FString& OutError);
 

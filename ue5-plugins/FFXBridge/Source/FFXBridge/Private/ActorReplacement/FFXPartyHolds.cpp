@@ -10,7 +10,7 @@ namespace
     FFFXPartyHold Fist(const FVector& GripX, const FVector& GripY, const FVector& OnFfxPalm)
     {
         FFFXPartyHold Held = Hold(EFFXHoldStyle::Fist, GripX, GripY);
-        Held.FistOnFfxPalm = OnFfxPalm;
+        Held.GripOnFfxPalm = OnFfxPalm;
         return Held;
     }
 }

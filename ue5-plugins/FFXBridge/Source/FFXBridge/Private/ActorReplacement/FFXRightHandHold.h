@@ -13,8 +13,8 @@ struct FFFXModelSkeleton;
 class FFFXRightHandHold
 {
 public:
-    // Bot: Unset with no error for a mesh with no weapon_r right under its hand, or a model with no right-hand point,
-    // a worn weapon or mitten hands.
+    // Bot: Unset with no error for a mesh with no weapon_r right under its hand, or a model with no right-hand point or a
+    // worn weapon.
     static TOptional<FFFXRightHandHold> Make(const FFFXCharacterSource& Source, const USkeletalMesh& Mesh, const UIKRetargeter* Retargeter, FString& OutError);
 
     const FFFXPalmFit& GetPalmFit() const { return PalmFit; }
@@ -29,6 +29,8 @@ public:
     FTransform OffGrip(const TArray<FTransform>& FfxPose, double MeshArm) const;
 
 private:
+    FTransform HeldIn(const TArray<FTransform>& FfxPose) const;
+
     FFFXPalmFit PalmFit;
     FFFXPartyHold Hold;
     FTransform WeaponBoneRest;

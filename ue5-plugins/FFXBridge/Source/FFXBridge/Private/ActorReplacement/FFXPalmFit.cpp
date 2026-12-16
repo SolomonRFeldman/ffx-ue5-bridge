@@ -23,7 +23,7 @@ namespace
     }
 
     bool RetargetPosePalm(const FIKRetargetProcessor& Processor, const ERetargetSourceOrTarget Side, const FFFXFfxHand::FPalmBones& Bones,
-                          FFFXPalm& Out, FString& OutError)
+                          bool bMitten, FFFXPalm& Out, FString& OutError)
     {
         const FRetargetSkeleton& Skeleton = Processor.GetSkeleton(Side);
         const TArray<FTransform>& RetargetPose = Skeleton.RetargetPoses.GetGlobalRetargetPose();
@@ -39,12 +39,14 @@ namespace
                                        *Bone.ToString());
             return false;
         };
-        return At(Bones.Wrist, Out.Wrist) && At(Bones.Index, Out.Index) && At(Bones.Outer, Out.Outer);
+        if (!At(Bones.Wrist, Out.Wrist) || !At(Bones.Index, Out.Index) || !At(Bones.Outer, Out.Outer)) return false;
+        if (bMitten) Out.MittenTurn = RetargetPose[Skeleton.FindBoneIndexByName(Bones.Wrist)].GetRotation();
+        return true;
     }
 
     // Bot: The turn from FFX's palm onto the mesh's between the retargeter's source and target retarget poses.
     TOptional<FQuat> RetargetPalmTurn(const FFFXCharacterSource& Source, const USkeletalMesh& Mesh, const UIKRetargeter& Retargeter,
-                                      const FFFXFfxHand::FPalmBones& FfxBones, const FFXGripBones::FArm& Arm, FString& OutError)
+                                      const FFFXFfxHand& FfxHand, const FFXGripBones::FArm& Arm, FString& OutError)
     {
         FRetargetProfile Profile;
         Profile.FillProfileWithAssetSettings(&Retargeter);
@@ -66,8 +68,8 @@ namespace
 
         FFFXPalm Ffx, OnMesh;
         const FFFXFfxHand::FPalmBones MeshBones{ Arm.Hand, Arm.Index, Arm.Pinky };
-        if (!RetargetPosePalm(Processor, ERetargetSourceOrTarget::Source, FfxBones, Ffx, OutError)
-            || !RetargetPosePalm(Processor, ERetargetSourceOrTarget::Target, MeshBones, OnMesh, OutError)) return NullOpt;
+        if (!RetargetPosePalm(Processor, ERetargetSourceOrTarget::Source, FfxHand.GetPalmBones(), FfxHand.IsMitten(), Ffx, OutError)
+            || !RetargetPosePalm(Processor, ERetargetSourceOrTarget::Target, MeshBones, false, OnMesh, OutError)) return NullOpt;
         return Ffx.Facing().Inverse() * OnMesh.Facing();
     }
 }
@@ -143,6 +145,7 @@ FFFXPalm FFFXFfxHand::InPose(const TArray<FTransform>& Pose) const
     Palm.Wrist = Pose[Wrist].GetLocation();
     Palm.Index = Pose[Index].GetLocation();
     Palm.Outer = Pose[Outer].GetLocation();
+    if (IsMitten()) Palm.MittenTurn = Pose[Wrist].GetRotation();
     return Palm;
 }
 
@@ -158,7 +161,9 @@ TOptional<FFFXPalmFit> FFFXPalmFit::Make(const FFFXCharacterSource& Source, cons
     const TOptional<FFFXFfxHand> Ffx = MeshPalm ? FFFXFfxHand::Make(Source, Arm.Side, OutError) : NullOpt;
     if (!Ffx) return NullOpt;
 
-    const TOptional<FQuat> PalmTurn = Retargeter ? RetargetPalmTurn(Source, Mesh, *Retargeter, Ffx->GetPalmBones(), Arm, OutError) : FQuat::Identity;
+    // Bot: With no retargeter the mesh's hand bone turns as FFX's hand joint, which is a mitten's facing.
+    const FQuat CopiedTurn = Ffx->IsMitten() ? MeshPalm->Facing() : FQuat::Identity;
+    const TOptional<FQuat> PalmTurn = Retargeter ? RetargetPalmTurn(Source, Mesh, *Retargeter, *Ffx, Arm, OutError) : CopiedTurn;
     if (!PalmTurn) return NullOpt;
 
     FFFXPalmFit Fit;

@@ -24,9 +24,9 @@ struct FFFXPartyHold
     // shares them, so a weapon made for the standard lies along FFX's.
     FQuat GripInWeaponJoint = FQuat::Identity;
 
-    // Bot: A fist hold's grip on FFX's right palm: where FFX's weapon origin rests in it, in the palm's frame (FFFXPalm)
-    // and palm lengths. FFX's clips move the origin off it only to slide or throw the weapon.
-    TOptional<FVector> FistOnFfxPalm;
+    // Bot: The grip on FFX's right palm, where its clips leave what they don't move: a fist's weapon origin, in the palm's
+    // frame (FFFXPalm) and palm lengths. FFX's clips move the origin off it only to slide or throw the weapon.
+    TOptional<FVector> GripOnFfxPalm;
 
     // Bot: The standard grip on FFX's weapon, in its own space: FFX's origin, the party member's axes.
     FTransform GetGripOnWeapon() const { return FTransform(GripInWeaponJoint); }
