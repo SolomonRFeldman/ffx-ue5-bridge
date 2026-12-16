@@ -17,7 +17,7 @@ bool FFFXSourceSkeleton::Build(const UFFXSkeletonProfile& Profile, const FFFXMod
 {
     Out.Bones.Reset();
     if (!Profile.BuildSkeleton(Model, Out, Error) || !Out.Validate(Model.Joints.Num(), Error)
-        || (Reference.IsSet() && !Profile.ConformToReference(Out, Reference.Measurement, Error)))
+        || (Reference.IsSet() && !Profile.ConformToReference(Out, Model.ModelId, Reference.Measurement, Error)))
     {
         Error = FString::Printf(TEXT("the %s skeleton profile: %s"), *Profile.GetProfileName(), *Error);
         return false;

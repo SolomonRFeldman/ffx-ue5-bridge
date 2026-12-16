@@ -14,6 +14,6 @@ public:
     virtual FString GetProfileName() const override { return TEXT("Humanoid"); }
     virtual bool BuildSkeleton(const FFFXModelSkeleton& Model, FFFXSourceSkeleton& Out, FString& Error) const override;
     virtual bool MeasureReference(const FFFXSourceSkeleton& Reference, FInstancedStruct& Out, FString& Error) const override;
-    virtual bool ConformToReference(FFFXSourceSkeleton& Skeleton, const FInstancedStruct& Measurement, FString& Error) const override;
+    virtual bool ConformToReference(FFFXSourceSkeleton& Skeleton, uint16 ModelId, const FInstancedStruct& Measurement, FString& Error) const override;
     virtual FFFXRigChains GetRigChains() const override;
 };

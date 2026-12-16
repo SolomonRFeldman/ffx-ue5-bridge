@@ -382,6 +382,7 @@ Built on that API:
   skeleton of yet holds the ref pose until it arrives. `ReferenceModel` (such as c101, the model the retargeter was
   tuned on) has the profile rest every model in that model's stance (`FFXHumanoidRestPose::ConformStance`: spine,
   neck and head links aimed as its are, head facing as its does), so each model's own lean reaches the retargeter;
+  `FFXCollarboneCorrections` adds a saved collarbone angle for a character whose shoulders the shared pose misses (Wakka);
   the editor node bakes it from the dev dump when the Animation Blueprint compiles, a compile error when the dump
   can't be read. In the editor, an FFX Stand-In's data validation
   (`FFXStandInAnimationCheck`) runs the same check for each dumped model it claims, on every mesh whose Animation

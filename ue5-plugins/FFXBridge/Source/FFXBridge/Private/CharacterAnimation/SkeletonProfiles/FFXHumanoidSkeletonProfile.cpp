@@ -2,6 +2,7 @@
 
 #include "CharacterAnimation/Skeleton/FFXModelBasis.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXCollarboneCorrections.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidLabels.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidRestPose.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidRigChains.h"
@@ -125,7 +126,7 @@ bool UFFXHumanoidSkeletonProfile::MeasureReference(const FFFXSourceSkeleton& Ref
     return true;
 }
 
-bool UFFXHumanoidSkeletonProfile::ConformToReference(FFFXSourceSkeleton& Skeleton, const FInstancedStruct& Measurement, FString& Error) const
+bool UFFXHumanoidSkeletonProfile::ConformToReference(FFFXSourceSkeleton& Skeleton, uint16 ModelId, const FInstancedStruct& Measurement, FString& Error) const
 {
     const FFFXHumanoidStance* Stance = Measurement.GetPtr<FFFXHumanoidStance>();
     if (!Stance)
@@ -133,7 +134,7 @@ bool UFFXHumanoidSkeletonProfile::ConformToReference(FFFXSourceSkeleton& Skeleto
         Error = TEXT("the reference measurement isn't a humanoid stance; recompile the Animation Blueprint");
         return false;
     }
-    return FFXHumanoidRestPose::ConformStance(Skeleton, *Stance, Error);
+    return FFXHumanoidRestPose::ConformStance(Skeleton, *Stance, FFXCollarboneCorrections::Find(ModelId), Error);
 }
 
 FFFXRigChains UFFXHumanoidSkeletonProfile::GetRigChains() const

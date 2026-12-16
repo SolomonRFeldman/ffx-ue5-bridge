@@ -14,8 +14,10 @@ namespace FFXHumanoidRestPose
     bool MeasureStance(const FFFXSourceSkeleton& Reference, FFFXHumanoidStance& Out, FString& Error);
 
     // Bot: Aims the spine and neck links as Stance's and tilts the head to its facing, carrying everything on the
-    // head with it; every other bone keeps its rest in component space. Fails naming a chain bone Skeleton lacks.
-    bool ConformStance(FFFXSourceSkeleton& Skeleton, const FFFXHumanoidStance& Stance, FString& Error);
+    // head with it; every other bone keeps its rest in component space, except that the collarbones turn back by
+    // CollarbonesForward degrees, which the retargeter then brings the target's forward by. Fails naming a chain bone
+    // Skeleton lacks.
+    bool ConformStance(FFFXSourceSkeleton& Skeleton, const FFFXHumanoidStance& Stance, double CollarbonesForward, FString& Error);
 
     // Bot: Moves World (FFX bind world poses, row-vector) to the canonical rest per side: a fingered hand
     // rolled so its index sits straight forward (-z) of its middle.

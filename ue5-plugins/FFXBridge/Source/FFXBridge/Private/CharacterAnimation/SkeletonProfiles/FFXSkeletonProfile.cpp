@@ -10,7 +10,7 @@ bool UFFXSkeletonProfile::MeasureReference(const FFFXSourceSkeleton& Reference, 
     return false;
 }
 
-bool UFFXSkeletonProfile::ConformToReference(FFFXSourceSkeleton& Skeleton, const FInstancedStruct& Measurement, FString& Error) const
+bool UFFXSkeletonProfile::ConformToReference(FFFXSourceSkeleton& Skeleton, uint16 ModelId, const FInstancedStruct& Measurement, FString& Error) const
 {
     Error = TEXT("it conforms to no reference; implement ConformToReference, or clear Reference Model");
     return false;

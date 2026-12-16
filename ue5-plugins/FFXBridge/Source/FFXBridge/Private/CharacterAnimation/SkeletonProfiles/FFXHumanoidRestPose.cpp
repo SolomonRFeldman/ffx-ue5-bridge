@@ -95,6 +95,9 @@ namespace
             }
         }
 
+        // Bot: Turns Bone alone, leaving every joint where it is.
+        void TurnInPlace(int32 Bone, const FQuat& Rotation) { Component[Bone].SetRotation((Rotation * Component[Bone].GetRotation()).GetNormalized()); }
+
         void WriteRest(FFFXSourceSkeleton& Out) const
         {
             for (int32 Bone = 0; Bone < Component.Num(); ++Bone)
@@ -183,7 +186,7 @@ bool FFXHumanoidRestPose::MeasureStance(const FFFXSourceSkeleton& Reference, FFF
     return true;
 }
 
-bool FFXHumanoidRestPose::ConformStance(FFFXSourceSkeleton& Skeleton, const FFFXHumanoidStance& Stance, FString& Error)
+bool FFXHumanoidRestPose::ConformStance(FFFXSourceSkeleton& Skeleton, const FFFXHumanoidStance& Stance, double CollarbonesForward, FString& Error)
 {
     if (Stance.LinkDirections.Num() != StanceLinks)
     {
@@ -204,6 +207,10 @@ bool FFXHumanoidRestPose::ConformStance(FFFXSourceSkeleton& Skeleton, const FFFX
     }
 
     Rest.Turn(Head, FQuat::FindBetweenVectors(FacingOf(Rest.Rotation(Head)), Stance.HeadFacing));
+
+    const FQuat LeftBack(FVector::ZAxisVector, -FMath::DegreesToRadians(CollarbonesForward));
+    if (const int32 Left = Skeleton.FindBone(TEXT("ffx_clavicle_l")); Left != INDEX_NONE) Rest.TurnInPlace(Left, LeftBack);
+    if (const int32 Right = Skeleton.FindBone(TEXT("ffx_clavicle_r")); Right != INDEX_NONE) Rest.TurnInPlace(Right, LeftBack.Inverse());
     Rest.WriteRest(Skeleton);
     return true;
 }
