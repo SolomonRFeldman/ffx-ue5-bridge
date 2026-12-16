@@ -5,7 +5,7 @@
 #include "CharacterAnimation/Grip/FFXAnimNode_WeaponGrip.h"
 #include "AnimGraphNode_FFXWeaponGrip.generated.h"
 
-// The anim graph's FFX Weapon Grip node: the character's hands on the weapon FFX gives it.
+// The anim graph's FFX Weapon Grip node: the character's left hand on the weapon FFX gives it.
 UCLASS()
 class FFXBRIDGEEDITOR_API UAnimGraphNode_FFXWeaponGrip : public UAnimGraphNode_SkeletalControlBase
 {

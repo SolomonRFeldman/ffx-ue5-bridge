@@ -25,6 +25,8 @@ public:
     const FFFXActorClipPose& GetActorPose() const { return ActorPose; }
     // Bot: Evaluates the clip on its own until the next PreUpdate, for a consumer crossfading into it itself.
     void DropCrossfade() { ActorPose.BlendFrom.Reset(); }
+    // Bot: FFX's joints in component space, as the last Evaluate sampled them.
+    const TArray<FTransform>& GetJointPose() const { return JointPose; }
 
     virtual void AddReferencedObjects(FReferenceCollector& Collector) override;
     virtual FString GetReferencerName() const override { return TEXT("FFFXActorPoseSource"); }

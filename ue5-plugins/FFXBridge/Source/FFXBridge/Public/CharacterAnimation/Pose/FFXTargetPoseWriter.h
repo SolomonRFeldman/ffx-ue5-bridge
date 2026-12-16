@@ -20,15 +20,15 @@ public:
     // Bot: Any thread. False while SourceMesh's pose cannot go on TargetMesh.
     bool EnsureReady(const USkeletalMesh* InSourceMesh, const USkeletalMesh* InTargetMesh, const UIKRetargeter* InRetargeter);
 
-    // Bot: Any thread, after EnsureReady passed.
-    void Write(const TArray<FTransform>& SourceLocalPose, FPoseContext& Output);
+    // Bot: Any thread, after EnsureReady passed. False when the pose is invalid and the ref pose holds instead.
+    bool Write(const TArray<FTransform>& SourceLocalPose, FPoseContext& Output);
 
     void ResetWarnings();
 
 private:
     bool MapBonesByName();
     bool IsPoseValid(const TCHAR* Stage, const TArray<FTransform>& Pose, const FReferenceSkeleton& PoseSkeleton, FPoseContext& Output);
-    void RetargetOnto(FPoseContext& Output);
+    bool RetargetOnto(FPoseContext& Output);
     void CopyByName(FPoseContext& Output) const;
 
     // Bot: AsGiven takes a bone's scale from its pose; OnRest multiplies that onto the scale it rests at.

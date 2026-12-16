@@ -108,7 +108,7 @@ bool UFFXMetaHumanPointsComponent::Give(const FFFXMetaHumanPoint& Spec, USkeleta
 
     const USkeletalMesh& Asset = *Mesh.GetSkeletalMeshAsset();
     const int32 BoneIndex = Asset.GetRefSkeleton().FindBoneIndex(Spec.Bone);
-    // Bot: A body holds a weapon only on its weapon bone, the one FFX Weapon Grip moves, and wears armor only on its armor
+    // Bot: A body holds a weapon only on its weapon bone, the one the FFX Pose node moves, and wears armor only on its armor
     // bone; without one it has no such point.
     const bool bOnOwnBone = Spec.Point == EFFXModelPoint::WeaponHand || Spec.Point == EFFXModelPoint::Armor;
     if (BoneIndex == INDEX_NONE && bOnOwnBone) return true;

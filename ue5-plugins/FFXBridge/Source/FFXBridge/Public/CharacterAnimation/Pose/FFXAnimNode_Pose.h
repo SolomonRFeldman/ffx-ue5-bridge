@@ -10,11 +10,14 @@
 #include "FFXAnimNode_Pose.generated.h"
 
 class FFFXActorPoseSource;
+class FFFXWeaponBoneWriter;
 class UFFXSkeletonProfile;
 class UIKRetargeter;
+struct FFFXCharacterSource;
 
 // Outputs the FFX animation of the FFX actor this mesh's actor stands in for, retargeted onto the mesh, or the animation a mod's
-// motion set plays in its place.
+// motion set plays in its place. A mesh with a weapon_r bone right under its right hand also gets that bone where FFX's clips
+// hold things in the hand; a mod's animation moves it itself.
 USTRUCT(BlueprintInternalUseOnly)
 struct FFXBRIDGE_API FFFXAnimNode_Pose : public FAnimNode_Base
 {
@@ -61,7 +64,9 @@ private:
     struct FRuntime
     {
         TSharedPtr<FFFXActorPoseSource> Source;
+        TSharedPtr<const FFFXCharacterSource> CharacterSource;
         FFFXTargetPoseWriter Writer;
+        TSharedPtr<FFFXWeaponBoneWriter> WeaponBone;
         TArray<FTransform> SourceLocalPose;
         FFFXMotionAnimationPlayer Animation;
         FFFXPoseCrossfade Crossfade;

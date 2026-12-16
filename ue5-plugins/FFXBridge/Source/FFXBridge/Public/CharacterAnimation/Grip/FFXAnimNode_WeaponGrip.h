@@ -7,10 +7,9 @@
 
 class FFFXHandsOnWeapon;
 
-// Bot: Puts a MetaHuman's hands on the weapon FFX gives its party member. The weapon rides the mesh's weapon_r, right under
-// its weapon hand, which the node moves off the grip that bone rests on as FFX's weapon sits off the spot on FFX's palm
-// that the FFX Pose node's retargeter carries onto that grip, so it twirls, spins and slides as FFX's does with the weapon
-// arm left as retargeted. The left arm reaches the weapon by two-bone IK while FFX's off hand is on it, sliding along the
+// Bot: Puts a MetaHuman's left hand on the weapon FFX gives its party member. The weapon rides the mesh's weapon_r, right
+// under its weapon hand, which the FFX Pose node before this one moves as FFX's clips move the weapon.
+// The left arm reaches the weapon by two-bone IK while FFX's off hand is on it, sliding along the
 // shaft to keep the bend the retargeter gave it, and otherwise to the nearest spot in reach, easing off short of full
 // extension. An animation playing in place of FFX's clip holds the weapon as it was made to: the node only acts on FFX's
 // share of the pose. The node finds the weapon itself, through the FFX actor its mesh's owner stands in for, on the character's
@@ -44,7 +43,6 @@ private:
     TSharedPtr<FFFXHandsOnWeapon> Grip;
     FFFXGripTargets Targets;
 
-    FBoneReference WeaponHand;
     FBoneReference Weapon;
     FArmBones OffArm;
     bool bReportedMissingBones = false;

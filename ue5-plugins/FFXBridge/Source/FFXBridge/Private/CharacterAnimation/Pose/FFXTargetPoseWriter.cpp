@@ -25,21 +25,18 @@ bool FFFXTargetPoseWriter::EnsureReady(const USkeletalMesh* InSourceMesh, const 
     return bReady;
 }
 
-void FFFXTargetPoseWriter::Write(const TArray<FTransform>& SourceLocalPose, FPoseContext& Output)
+bool FFFXTargetPoseWriter::Write(const TArray<FTransform>& SourceLocalPose, FPoseContext& Output)
 {
     const FReferenceSkeleton& SourceSkeleton = SourceMesh->GetRefSkeleton();
-    if (!IsPoseValid(TEXT("sampled local"), SourceLocalPose, SourceSkeleton, Output)) return;
+    if (!IsPoseValid(TEXT("sampled local"), SourceLocalPose, SourceSkeleton, Output)) return false;
 
     FAnimationRuntime::FillUpComponentSpaceTransforms(SourceSkeleton, SourceLocalPose, SourceGlobalPose);
 
-    if (Retargeter)
-    {
-        RetargetOnto(Output);
-        return;
-    }
+    if (Retargeter) return RetargetOnto(Output);
 
     CopyByName(Output);
     PendingDeltaTime = 0.0f;
+    return true;
 }
 
 void FFFXTargetPoseWriter::ResetWarnings()
@@ -94,7 +91,7 @@ bool FFFXTargetPoseWriter::MapBonesByName()
     return true;
 }
 
-void FFFXTargetPoseWriter::RetargetOnto(FPoseContext& Output)
+bool FFFXTargetPoseWriter::RetargetOnto(FPoseContext& Output)
 {
     // Bot: The retargeter takes unscaled bones; their scale is already in the translations.
     for (FTransform& Bone : SourceGlobalPose)
@@ -102,18 +99,19 @@ void FFFXTargetPoseWriter::RetargetOnto(FPoseContext& Output)
         Bone.SetScale3D(FVector::OneVector);
     }
 
-    if (!IsPoseValid(TEXT("source global"), SourceGlobalPose, SourceMesh->GetRefSkeleton(), Output)) return;
+    if (!IsPoseValid(TEXT("source global"), SourceGlobalPose, SourceMesh->GetRefSkeleton(), Output)) return false;
 
     const TArray<FTransform>& TargetGlobalPose = PoseRetargeter.Retarget(SourceGlobalPose, PendingDeltaTime, Output);
     PendingDeltaTime = 0.0f;
 
-    if (!IsPoseValid(TEXT("target global"), TargetGlobalPose, TargetMesh->GetRefSkeleton(), Output)) return;
+    if (!IsPoseValid(TEXT("target global"), TargetGlobalPose, TargetMesh->GetRefSkeleton(), Output)) return false;
 
     // Bot: The retargeter returns bones without their rest scale.
     PlaceBones(Output, EBoneScale::OnRest, [&TargetGlobalPose](int32 MeshBone)
     {
         return TargetGlobalPose.IsValidIndex(MeshBone) ? &TargetGlobalPose[MeshBone] : nullptr;
     });
+    return true;
 }
 
 void FFFXTargetPoseWriter::CopyByName(FPoseContext& Output) const

@@ -45,11 +45,18 @@ public:
 
     bool FitsPose(const TArray<FTransform>& Pose) const;
 
+    // Bot: An NPC's hand has one finger joint, so its palm has a length but no facing.
+    bool IsMitten() const { return Index == Outer; }
+
     // Bot: The hand's palm in the grip space of the weapon FFX holds, in world centimetres.
     FFFXPalm InGrip(const FFFXFfxHold& Hold) const;
 
     // Bot: Shoulder to elbow to wrist, in world centimetres.
     double ArmLength(const FFFXFfxHold& Hold) const;
+
+    // Bot: The same two in FFX's component space, at FFX's own scale.
+    FFFXPalm InPose(const TArray<FTransform>& Pose) const;
+    double ArmLength(const TArray<FTransform>& Pose) const;
 
     const FPalmBones& GetPalmBones() const { return PalmBones; }
 

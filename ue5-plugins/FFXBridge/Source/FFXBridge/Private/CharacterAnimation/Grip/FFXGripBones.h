@@ -23,7 +23,7 @@ namespace FFXGripBones
         return Arm;
     }
 
-    // Bot: The bone right under the weapon hand that the weapon rides; FFX Weapon Grip moves it as FFX moves its weapon.
+    // Bot: The bone right under the weapon hand that the weapon rides; the FFX Pose node moves it as FFX moves its weapon.
     inline const FName& WeaponBone()
     {
         static const FName Bone(TEXT("weapon_r"));

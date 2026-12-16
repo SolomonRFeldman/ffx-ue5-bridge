@@ -8,6 +8,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "CharacterAnimation/Pose/FFXActorPoseSource.h"
+#include "CharacterAnimation/Pose/FFXWeaponBoneWriter.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXVanillaSkeletonProfile.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -54,7 +55,10 @@ void FFFXAnimNode_Pose::PreUpdate(const UAnimInstance* InAnimInstance)
 
     State.Source->PreUpdate();
     const USkeletalMesh* Mesh = InAnimInstance->GetSkelMeshComponent()->GetSkeletalMeshAsset();
-    if (Mesh) FollowMotion(*Mesh, State);
+    if (!Mesh) return;
+
+    State.WeaponBone->Prepare(*State.CharacterSource, *Mesh, State.SourceRetargeter);
+    FollowMotion(*Mesh, State);
 }
 
 void FFFXAnimNode_Pose::FollowMotion(const USkeletalMesh& Mesh, FRuntime& State)
@@ -112,6 +116,8 @@ void FFFXAnimNode_Pose::EnsureSource(const UAnimInstance& AnimInstance, FRuntime
 
     State.Source = Hub->MakePoseSource(FfxActor, Profile, ReferenceStance);
     State.SourceRetargeter = Retargeter;
+    State.CharacterSource = CharacterSource;
+    State.WeaponBone = MakeShared<FFFXWeaponBoneWriter>();
 }
 
 void FFFXAnimNode_Pose::Update_AnyThread(const FAnimationUpdateContext& Context)
@@ -155,7 +161,7 @@ void FFFXAnimNode_Pose::EvaluateFfxClip(FRuntime& State, FPoseContext& Output)
         return;
     }
 
-    State.Writer.Write(State.SourceLocalPose, Output);
+    if (State.Writer.Write(State.SourceLocalPose, Output)) State.WeaponBone->Write(State.Source->GetJointPose(), Output);
 }
 
 void FFFXAnimNode_Pose::GatherDebugData(FNodeDebugData& DebugData)

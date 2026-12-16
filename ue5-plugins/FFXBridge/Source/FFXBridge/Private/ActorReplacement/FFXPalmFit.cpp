@@ -137,6 +137,20 @@ double FFFXFfxHand::ArmLength(const FFFXFfxHold& Hold) const
     return FVector::Dist(Hold.InHolder(Shoulder), Hold.InHolder(Elbow)) + FVector::Dist(Hold.InHolder(Elbow), Hold.InHolder(Wrist));
 }
 
+FFFXPalm FFFXFfxHand::InPose(const TArray<FTransform>& Pose) const
+{
+    FFFXPalm Palm;
+    Palm.Wrist = Pose[Wrist].GetLocation();
+    Palm.Index = Pose[Index].GetLocation();
+    Palm.Outer = Pose[Outer].GetLocation();
+    return Palm;
+}
+
+double FFFXFfxHand::ArmLength(const TArray<FTransform>& Pose) const
+{
+    return FVector::Dist(Pose[Shoulder].GetLocation(), Pose[Elbow].GetLocation()) + FVector::Dist(Pose[Elbow].GetLocation(), Pose[Wrist].GetLocation());
+}
+
 TOptional<FFFXPalmFit> FFFXPalmFit::Make(const FFFXCharacterSource& Source, const USkeletalMesh& Mesh, const UIKRetargeter* Retargeter,
                                          const FFXGripBones::FArm& Arm, FString& OutError)
 {

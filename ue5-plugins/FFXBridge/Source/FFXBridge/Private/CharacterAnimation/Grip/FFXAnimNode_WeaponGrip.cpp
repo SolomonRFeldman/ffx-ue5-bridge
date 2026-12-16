@@ -14,7 +14,6 @@
 void FFFXAnimNode_WeaponGrip::InitializeBoneReferences(const FBoneContainer& RequiredBones)
 {
     const FFXGripBones::FArm& Off = FFXGripBones::OffArm();
-    WeaponHand   = FBoneReference(FFXGripBones::WeaponArm().Hand);
     Weapon       = FBoneReference(FFXGripBones::WeaponBone());
     Weapon.Initialize(RequiredBones);
     OffArm.Upper = FBoneReference(Off.UpperArm);
@@ -22,7 +21,7 @@ void FFFXAnimNode_WeaponGrip::InitializeBoneReferences(const FBoneContainer& Req
     OffArm.Hand  = FBoneReference(Off.Hand);
 
     TArray<FString> Missing;
-    for (FBoneReference* Bone : { &WeaponHand, &OffArm.Upper, &OffArm.Lower, &OffArm.Hand })
+    for (FBoneReference* Bone : { &OffArm.Upper, &OffArm.Lower, &OffArm.Hand })
     {
         Bone->Initialize(RequiredBones);
         if (RequiredBones.GetReferenceSkeleton().FindBoneIndex(Bone->BoneName) == INDEX_NONE) Missing.Add(Bone->BoneName.ToString());
@@ -50,8 +49,8 @@ void FFFXAnimNode_WeaponGrip::PreUpdate(const UAnimInstance* InAnimInstance)
 
 bool FFFXAnimNode_WeaponGrip::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-    if (!Targets.WeaponInWeaponHand && Targets.OffHandAlpha <= 0.0f) return false;
-    for (const FBoneReference* Bone : { &WeaponHand, &OffArm.Upper, &OffArm.Lower, &OffArm.Hand })
+    if (Targets.OffHandAlpha <= 0.0f) return false;
+    for (const FBoneReference* Bone : { &Weapon, &OffArm.Upper, &OffArm.Lower, &OffArm.Hand })
     {
         if (!Bone->IsValidToEvaluate(RequiredBones)) return false;
     }
@@ -64,28 +63,15 @@ void FFFXAnimNode_WeaponGrip::EvaluateSkeletalControl_AnyThread(FComponentSpaceP
     if (FfxShare <= 0.0f) return;
 
     const FBoneContainer& Bones = Output.Pose.GetPose().GetBoneContainer();
-    const FTransform Holding = Output.Pose.GetComponentSpaceTransform(WeaponHand.GetCompactPoseIndex(Bones));
-    if (Targets.WeaponInWeaponHand && Weapon.IsValidToEvaluate(Bones))
-    {
-        const FCompactPoseBoneIndex WeaponIndex = Weapon.GetCompactPoseIndex(Bones);
-        FTransform InHand = Output.Pose.GetComponentSpaceTransform(WeaponIndex).GetRelativeTransform(Holding);
-        InHand.BlendWith(*Targets.WeaponInWeaponHand, FfxShare);
-        OutBoneTransforms.Add(FBoneTransform(WeaponIndex, InHand * Holding));
-    }
-    if (Targets.OffHandAlpha <= 0.0f)
-    {
-        OutBoneTransforms.Sort(FCompareBoneTransformIndex());
-        return;
-    }
-
-    const FVector    Shaft   = Holding.GetRotation().RotateVector(Targets.ShaftInWeaponHand).GetSafeNormal();
+    const FTransform Held  = Output.Pose.GetComponentSpaceTransform(Weapon.GetCompactPoseIndex(Bones));
+    const FVector    Shaft = Held.GetRotation().RotateVector(Targets.ShaftInWeaponBone).GetSafeNormal();
 
     const FVector Shoulder  = Output.Pose.GetComponentSpaceTransform(OffArm.Upper.GetCompactPoseIndex(Bones)).GetLocation();
     const FVector Elbow     = Output.Pose.GetComponentSpaceTransform(OffArm.Lower.GetCompactPoseIndex(Bones)).GetLocation();
     const FVector Wrist     = Output.Pose.GetComponentSpaceTransform(OffArm.Hand.GetCompactPoseIndex(Bones)).GetLocation();
     const double ArmLength  = FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Wrist);
 
-    FTransform OffHand = Targets.OffHandInWeaponHand * Holding;
+    FTransform OffHand = Targets.OffHandInWeaponBone * Held;
     const double Slide = FMath::Clamp(KeepingBend(OffHand.GetLocation(), Shaft, Shoulder, Wrist), Targets.OffHandSlideBack, Targets.OffHandSlideAhead);
     OffHand.AddToTranslation(Shaft * Slide);
     const FVector OnWeapon  = Softened(WithinReach(OffHand.GetLocation(), Shaft, Shoulder, ArmLength), Shoulder, ArmLength);
