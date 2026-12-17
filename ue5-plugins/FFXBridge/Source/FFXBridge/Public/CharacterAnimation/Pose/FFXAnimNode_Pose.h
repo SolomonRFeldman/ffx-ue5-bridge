@@ -31,8 +31,9 @@ struct FFXBRIDGE_API FFFXAnimNode_Pose : public FAnimNode_Base
     UPROPERTY(EditAnywhere, Category = "FFX", meta = (PinHiddenByDefault))
     TObjectPtr<UIKRetargeter> Retargeter;
 
-    // The FFX model your Retargeter was tuned on, such as c101. Every model then rests in its stance, so their own lean reaches the
-    // Retargeter. Leave empty to retarget each model against its own rest. Measured from the dev dump when the Animation Blueprint compiles.
+    // The FFX model your Retargeter was tuned on, such as c101. Every model then rests in its stance, so their own lean and arm
+    // rest reach the Retargeter. Leave empty to retarget each model against its own rest. A humanoid one needs separate fingers, which most
+    // NPCs lack. Measured from the dev dump when the Animation Blueprint compiles.
     UPROPERTY(EditAnywhere, Category = "FFX")
     FName ReferenceModel;
 

@@ -10,13 +10,12 @@ struct FFFXSourceSkeleton;
 // NPC mitten drives, and a reference model's stance, so a character's own lean reaches the retargeter as a turn.
 namespace FFXHumanoidRestPose
 {
-    // Bot: Reference's stance, failing naming a chain bone it lacks or one with no length to the head.
+    // Bot: Reference's stance. Fails naming a chain bone it lacks or one with no length, or an arm without a fingered hand.
     bool MeasureStance(const FFFXSourceSkeleton& Reference, FFFXHumanoidStance& Out, FString& Error);
 
-    // Bot: Aims the spine and neck links as Stance's and tilts the head to its facing, carrying everything on the
-    // head with it; every other bone keeps its rest in component space, except that the collarbones turn back by
-    // CollarbonesForward degrees, which the retargeter then brings the target's forward by. Fails naming a chain bone
-    // Skeleton lacks.
+    // Bot: Rests Skeleton's spine, neck, head, arms and fingered hands as Stance's, and turns its collarbones back by
+    // CollarbonesForward degrees, which the retargeter then brings the target's forward by. An arm bone with no length, as
+    // in a robed arm, keeps its rest. Fails naming a chain bone Skeleton lacks.
     bool ConformStance(FFFXSourceSkeleton& Skeleton, const FFFXHumanoidStance& Stance, double CollarbonesForward, FString& Error);
 
     // Bot: Moves World (FFX bind world poses, row-vector) to the canonical rest per side: a fingered hand

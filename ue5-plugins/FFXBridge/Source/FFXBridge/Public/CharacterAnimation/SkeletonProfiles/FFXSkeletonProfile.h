@@ -26,8 +26,8 @@ public:
     // builds it. Fails for a profile that implements none.
     virtual bool MeasureReference(const FFFXSourceSkeleton& Reference, FInstancedStruct& Out, FString& Error) const;
 
-    // Bot: Rests Skeleton, ModelId's, in the stance MeasureReference measured. False, naming what didn't fit.
-    virtual bool ConformToReference(FFFXSourceSkeleton& Skeleton, uint16 ModelId, const FInstancedStruct& Measurement, FString& Error) const;
+    // Bot: Rests Skeleton, built from Model, in the stance MeasureReference measured. False, naming what didn't fit.
+    virtual bool ConformToReference(FFFXSourceSkeleton& Skeleton, const FFFXModelSkeleton& Model, const FInstancedStruct& Measurement, FString& Error) const;
 
     // Bot: The pelvis and chains Create IK Rig gives a rig on this profile's skeleton; none by default.
     virtual FFFXRigChains GetRigChains() const { return {}; }

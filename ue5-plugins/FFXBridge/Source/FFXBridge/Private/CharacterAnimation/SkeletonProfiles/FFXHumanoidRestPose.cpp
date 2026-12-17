@@ -11,6 +11,34 @@ namespace
     const TCHAR* const StanceChain[] = { FFXHumanoidSpineFillers::Half, TEXT("ffx_spine_02"), TEXT("ffx_neck_01"), TEXT("ffx_neck_02"), TEXT("ffx_head") };
     constexpr int32 StanceLinks = UE_ARRAY_COUNT(StanceChain) - 1;
 
+    const TCHAR* const Sides[] = { TEXT("_l"), TEXT("_r") };
+
+    struct FArmBones
+    {
+        int32 Clavicle, Upperarm, Lowerarm, Hand;
+        // Bot: Whether the fingers have joints of their own. A mitten's share one, and its hand joint has axes of its own, up
+        // to 10 degrees off the hand's skin.
+        bool bFingered;
+
+        FArmBones(const FFFXSourceSkeleton& Skeleton, const TCHAR* Side)
+        {
+            const auto Find = [&Skeleton, Side](const TCHAR* Bone) { return Skeleton.FindBone(FName(FString(Bone) + Side)); };
+            Clavicle = Find(TEXT("ffx_clavicle"));
+            Upperarm = Find(TEXT("ffx_upperarm"));
+            Lowerarm = Find(TEXT("ffx_lowerarm"));
+            Hand = Find(TEXT("ffx_hand"));
+            bFingered = Skeleton.Bones[Find(TEXT("ffx_index_01"))].Joint != Skeleton.Bones[Find(TEXT("ffx_middle_01"))].Joint;
+        }
+    };
+
+    // Bot: The turn from one arm direction to another that keeps the arm's front side in front, as AlignHandRoll rests a
+    // hand; the shortest turn would roll a folded arm's palm over.
+    FQuat ArmTurn(const FVector& From, const FVector& To)
+    {
+        const auto Frame = [](const FVector& Along) { return FRotationMatrix::MakeFromXY(Along, FVector::YAxisVector).ToQuat(); };
+        return Frame(To) * Frame(From).Inverse();
+    }
+
     bool FindStanceChain(const FFFXSourceSkeleton& Skeleton, TArray<int32>& Chain, FString& Error)
     {
         for (const TCHAR* Bone : StanceChain)
@@ -41,7 +69,21 @@ namespace
         return FVector(0.0, Facing.Y, Facing.Z).GetSafeNormal();
     }
 
-    // Bot: The skeleton's rest in component space, whose stance bones can be turned while every other bone stays put.
+    // Bot: Visits Root and everything below it; parents precede children.
+    template <typename BoneType>
+    void ForEachInSubtree(const TArray<BoneType>& Bones, int32 Root, TFunctionRef<void(int32)> Visit)
+    {
+        TBitArray<> InSubtree(false, Bones.Num());
+        for (int32 Bone = Root; Bone < Bones.Num(); ++Bone)
+        {
+            const int32 Parent = Bones[Bone].ParentIndex;
+            if (Bone != Root && (Parent == INDEX_NONE || !InSubtree[Parent])) continue;
+            InSubtree[Bone] = true;
+            Visit(Bone);
+        }
+    }
+
+    // Bot: The skeleton's rest in component space, turned bone by bone and written back.
     class FStanceRest
     {
     public:
@@ -63,16 +105,22 @@ namespace
 
         FQuat Rotation(int32 Bone) const { return Component[Bone].GetRotation(); }
 
+        // Bot: Where Bone aims at Next; false if they share a place.
+        bool Aim(int32 Bone, int32 Next, FVector& Out) const
+        {
+            const FVector Along = Component[Next].GetLocation() - Component[Bone].GetLocation();
+            if (Along.IsNearlyZero(0.01)) return false;
+            Out = Along.GetSafeNormal();
+            return true;
+        }
+
         // Bot: Where Chain's Link aims. A padded bone sits on its parent, so a link aims at the next chain bone with a place
         // of its own; false, naming the link, if none has.
         bool LinkDirection(TConstArrayView<int32> Chain, int32 Link, FVector& Out, FString& Error) const
         {
             for (int32 Next = Link + 1; Next < Chain.Num(); ++Next)
             {
-                const FVector Along = Component[Chain[Next]].GetLocation() - Component[Chain[Link]].GetLocation();
-                if (Along.IsNearlyZero(0.01)) continue;
-                Out = Along.GetSafeNormal();
-                return true;
+                if (Aim(Chain[Link], Chain[Next], Out)) return true;
             }
             Error = FString::Printf(TEXT("%s has no length to the head"), StanceChain[Link]);
             return false;
@@ -82,17 +130,14 @@ namespace
         void Turn(int32 Root, const FQuat& Rotation)
         {
             const FVector Pivot = Component[Root].GetLocation();
-            TBitArray<> Below(false, Component.Num());
-            for (int32 Bone = Root; Bone < Component.Num(); ++Bone)
-            {
-                const int32 Parent = Skeleton.Bones[Bone].ParentIndex;
-                if (Bone != Root && (Parent == INDEX_NONE || !Below[Parent])) continue;
-                Below[Bone] = true;
-                if (!Moves[Bone]) continue;
+            ForEachInSubtree(Skeleton.Bones, Root, [&](int32 Bone) { if (Moves[Bone]) TurnAbout(Bone, Pivot, Rotation); });
+        }
 
-                Component[Bone].SetLocation(Pivot + Rotation.RotateVector(Component[Bone].GetLocation() - Pivot));
-                Component[Bone].SetRotation((Rotation * Component[Bone].GetRotation()).GetNormalized());
-            }
+        // Bot: Turns Root and every bone below it about Root.
+        void TurnAll(int32 Root, const FQuat& Rotation)
+        {
+            const FVector Pivot = Component[Root].GetLocation();
+            ForEachInSubtree(Skeleton.Bones, Root, [&](int32 Bone) { TurnAbout(Bone, Pivot, Rotation); });
         }
 
         // Bot: Turns Bone alone, leaving every joint where it is.
@@ -108,24 +153,38 @@ namespace
         }
 
     private:
+        void TurnAbout(int32 Bone, const FVector& Pivot, const FQuat& Rotation)
+        {
+            Component[Bone].SetLocation(Pivot + Rotation.RotateVector(Component[Bone].GetLocation() - Pivot));
+            TurnInPlace(Bone, Rotation);
+        }
+
         const FFFXSourceSkeleton& Skeleton;
         TArray<FTransform> Component;
         TBitArray<> Moves;
     };
 
-    // Bot: Turns Root and every joint below it about Pivot; FXSK parents precede children.
+    // Bot: Turns Root and every joint below it about Pivot.
     void RotateSubtree(const TArray<FFFXSkeletonJoint>& FfxJoints, int32 Root, const FVector& Pivot, const FQuat& Rotation, TArray<FMatrix>& World)
     {
         const FMatrix About = FTranslationMatrix(-Pivot) * FQuatRotationMatrix(Rotation) * FTranslationMatrix(Pivot);
+        ForEachInSubtree(FfxJoints, Root, [&](int32 Joint) { World[Joint] = World[Joint] * About; });
+    }
 
-        TBitArray<> InSubtree(false, FfxJoints.Num());
-        for (int32 Joint = Root; Joint < FfxJoints.Num(); ++Joint)
+    // Bot: Turns the arm's bones in place, and the hand about its wrist, knuckles with it: FFFXPalmFit reads the palm off them.
+    void ConformArm(FStanceRest& Rest, const FArmBones& Arm, const FFFXHumanoidArmStance& Stance)
+    {
+        FVector Own;
+        if (Rest.Aim(Arm.Upperarm, Arm.Lowerarm, Own)) Rest.TurnInPlace(Arm.Upperarm, ArmTurn(Own, Stance.Upperarm));
+        if (Rest.Aim(Arm.Lowerarm, Arm.Hand, Own))
         {
-            const int32 Parent = FfxJoints[Joint].ParentIndex;
-            if (Joint != Root && (Parent == INDEX_NONE || !InSubtree[Parent])) continue;
-            InSubtree[Joint] = true;
-            World[Joint] = World[Joint] * About;
+            // Bot: The hand goes with the forearm: left behind by a folded arm, as Auron's close-up models rest in the coat,
+            // it would point away from it.
+            const FQuat Turn = ArmTurn(Own, Stance.Lowerarm);
+            Rest.TurnInPlace(Arm.Lowerarm, Turn);
+            Rest.TurnAll(Arm.Hand, Turn);
         }
+        if (Arm.bFingered) Rest.TurnAll(Arm.Hand, Stance.Hand * Rest.Rotation(Arm.Hand).Inverse());
     }
 
     // Bot: Rests a hand rolled about its forearm so the index sits straight forward (-z) of the
@@ -147,7 +206,7 @@ namespace
 
 void FFXHumanoidRestPose::Normalize(const TArray<FFFXSkeletonJoint>& FfxJoints, const TMap<FName, int32>& JointByLabel, TArray<FMatrix>& World)
 {
-    for (const TCHAR* Side : { TEXT("_l"), TEXT("_r") })
+    for (const TCHAR* Side : Sides)
     {
         const auto Find = [&JointByLabel, Side](const TCHAR* Label)
         {
@@ -182,15 +241,27 @@ bool FFXHumanoidRestPose::MeasureStance(const FFFXSourceSkeleton& Reference, FFF
     {
         if (!Rest.LinkDirection(Chain, Link, Out.LinkDirections.AddDefaulted_GetRef(), Error)) return false;
     }
+    Out.Arms.Reset();
+    for (const TCHAR* Side : Sides)
+    {
+        const FArmBones Bones(Reference, Side);
+        FFFXHumanoidArmStance& Arm = Out.Arms.AddDefaulted_GetRef();
+        if (!Bones.bFingered || !Rest.Aim(Bones.Upperarm, Bones.Lowerarm, Arm.Upperarm) || !Rest.Aim(Bones.Lowerarm, Bones.Hand, Arm.Lowerarm))
+        {
+            Error = FString::Printf(TEXT("no arm%s with a fingered hand for a stance"), Side);
+            return false;
+        }
+        Arm.Hand = Rest.Rotation(Bones.Hand);
+    }
     Out.HeadFacing = FacingOf(Rest.Rotation(Chain.Last()));
     return true;
 }
 
 bool FFXHumanoidRestPose::ConformStance(FFFXSourceSkeleton& Skeleton, const FFFXHumanoidStance& Stance, double CollarbonesForward, FString& Error)
 {
-    if (Stance.LinkDirections.Num() != StanceLinks)
+    if (Stance.LinkDirections.Num() != StanceLinks || Stance.Arms.Num() != UE_ARRAY_COUNT(Sides))
     {
-        Error = FString::Printf(TEXT("the reference stance has %d links, not %d; recompile the Animation Blueprint"), Stance.LinkDirections.Num(), StanceLinks);
+        Error = TEXT("the reference stance was measured by another version of the plugin; recompile the Animation Blueprint");
         return false;
     }
 
@@ -208,9 +279,13 @@ bool FFXHumanoidRestPose::ConformStance(FFFXSourceSkeleton& Skeleton, const FFFX
 
     Rest.Turn(Head, FQuat::FindBetweenVectors(FacingOf(Rest.Rotation(Head)), Stance.HeadFacing));
 
+    const FArmBones Left(Skeleton, Sides[0]), Right(Skeleton, Sides[1]);
+    ConformArm(Rest, Left, Stance.Arms[0]);
+    ConformArm(Rest, Right, Stance.Arms[1]);
+
     const FQuat LeftBack(FVector::ZAxisVector, -FMath::DegreesToRadians(CollarbonesForward));
-    if (const int32 Left = Skeleton.FindBone(TEXT("ffx_clavicle_l")); Left != INDEX_NONE) Rest.TurnInPlace(Left, LeftBack);
-    if (const int32 Right = Skeleton.FindBone(TEXT("ffx_clavicle_r")); Right != INDEX_NONE) Rest.TurnInPlace(Right, LeftBack.Inverse());
+    Rest.TurnInPlace(Left.Clavicle, LeftBack);
+    Rest.TurnInPlace(Right.Clavicle, LeftBack.Inverse());
     Rest.WriteRest(Skeleton);
     return true;
 }

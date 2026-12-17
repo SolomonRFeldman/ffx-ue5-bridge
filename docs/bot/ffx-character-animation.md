@@ -381,10 +381,11 @@ Built on that API:
   chain bones exist on the built skeleton, or it logs every miss and holds the ref pose. A model FFX hasn't sent the
   skeleton of yet holds the ref pose until it arrives. `ReferenceModel` (such as c101, the model the retargeter was
   tuned on) has the profile rest every model in that model's stance (`FFXHumanoidRestPose::ConformStance`: spine,
-  neck and head links aimed as its are, head facing as its does), so each model's own lean reaches the retargeter;
-  `FFXCollarboneCorrections` adds a saved collarbone angle for a character whose shoulders the shared pose misses (Wakka);
+  neck and arm links aimed as its are, fingered hands turned as its are and mitten ones with their forearms, head
+  facing as its does), so each model's own lean and arm rest reach the retargeter;
   the editor node bakes it from the dev dump when the Animation Blueprint compiles, a compile error when the dump
-  can't be read. In the editor, an FFX Stand-In's data validation
+  can't be read or the reference has no separate fingers, as most NPCs. `FFXCollarboneCorrections` adds a saved collarbone angle for a character whose shoulders that stance
+  misses (Wakka). In the editor, an FFX Stand-In's data validation
   (`FFXStandInAnimationCheck`) runs the same check for each dumped model it claims, on every mesh whose Animation
   Blueprint has FFX Pose. Templates: `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile,
   `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).
@@ -653,7 +654,8 @@ and `ffx_neck_02` above the head, the Neck chain ending at `ffx_neck_02`; robed 
 - **Ring and pinky** on a hand without them (party hands, NPC mittens) copy the middle finger's bones, so every
   hand fits the rig's five finger chains.
 - **Pose taste is not the profile's job** (settled): joint lines are not the visible pose, and
-  straightening NPC elbows and wrists by them bent the MetaHuman's wrists. Hand flare and mitten curl belong
+  straightening NPC elbows and wrists by them bent the MetaHuman's wrists. A Reference Model's stance does aim the
+  arms, but a mitten hand turns with its forearm, so its wrist keeps its own bend. Hand flare and mitten curl belong
   in a per-family retargeter (`IK_FFX_NPC_Retargeter`).
 
 One IK rig on the canonical names (`/Game/FFX/Retargeting/IK_FFX_Humanoid`, hand-edited) serves every
