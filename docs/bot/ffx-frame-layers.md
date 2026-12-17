@@ -243,6 +243,15 @@ too: height fog covered the title's art, which the scene mirror places at the fa
 lifted the mirror's shadows (measured 2026-11-26). The base project's levels claim no FFX shapes, so FFX's own sky
 and sea come through the scene mirror until a mod replaces them.
 
+Exposure: RoomBase fixes it at EV 0; a room level claiming Lighting brings its own, usually auto exposure. Both mirror
+materials (`M_FFXSceneOpaque`, `M_FFXSceneTransparent`) divide FFX's colour by eye adaptation, so mirrored pixels keep
+FFX's brightness under any exposure, and at EV 0 the divide is 1. In ExampleRoomMod's bsil05_a (2026-12-17) auto
+exposure had lifted mirrored Shiva about 1.3x; with the divide her torso is within a few levels of FFX. FFX's pixels
+still feed the exposure meter: a metering mask (`FFXExposureMask`, since removed) was turned down for its cost
+and complexity. Without it a shot that is almost all FFX can push exposure toward the room's limit, so the room's own
+pixels would pop when the camera cuts back; not seen in bsil05_a, Shiva's crystal close-ups included. The divide
+doesn't undo local exposure: mirrored hair stays lighter than FFX's there.
+
 UE5 takes the scene mirror's depth as both its coverage and its distance, so a mirrored draw that tests depth without
 writing it would vanish: Besaid's sea is one (a Water draw). The mirror replays such draws writing depth into its own
 depth buffer; FFX's render is untouched. Character shadows (`Chry0shadow`) are left out, as they lie on other surfaces.
