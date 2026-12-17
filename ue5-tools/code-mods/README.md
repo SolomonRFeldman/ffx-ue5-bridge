@@ -54,7 +54,12 @@ The project needs two target settings: `WindowsPlatform.bStripUnreferencedSymbol
   ones in the runtime's and engine plugins' public headers are `IPluginManager` and `IProjectManager`, each with a
   modular-only virtual (`CheckModuleCompatibility`): a mod's calls to their later virtuals land one slot off.
   Functions present in only one of the builds are caught at link time instead.
-
+- **Header-only code of plugins' exported classes.** The game holds no separate copy of a function it only ever
+  inlines, and in a class exported whole (`class FFXBRIDGE_API ...`) a mod imports those too: `StaticClass`, which
+  subclassing needs, implicit destructors, functions written in the class. The loader refuses the mod, naming them in
+  `CodeMods.log`. The way round is to compile that plugin's headers into the mod, with a header holding
+  `#undef FFXBRIDGE_API` and `#define FFXBRIDGE_API`, named by full path in the `ForceIncludeFiles` of the mod's
+  `Build.cs`; the plugin's compiled functions still bind to the game's. Data a plugin exports still needs the import.
 
 ## Files
 
