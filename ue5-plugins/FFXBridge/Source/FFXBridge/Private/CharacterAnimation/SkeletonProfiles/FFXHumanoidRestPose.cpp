@@ -1,12 +1,14 @@
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidRestPose.h"
 
 #include "CharacterAnimation/Skeleton/FFXModelBasis.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXHumanoidSpineFillers.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSourceSkeleton.h"
 
 namespace
 {
     // Bot: The stance chain, pelvis-side first; each bone but the head is a link aimed at the chain bone after it.
-    const TCHAR* const StanceChain[] = { TEXT("ffx_spine_01"), TEXT("ffx_spine_02"), TEXT("ffx_neck_01"), TEXT("ffx_neck_02"), TEXT("ffx_head") };
+    // The half-turning filler rests on ffx_spine_01, so it heads the chain and ffx_spine_01 turns with it.
+    const TCHAR* const StanceChain[] = { FFXHumanoidSpineFillers::Half, TEXT("ffx_spine_02"), TEXT("ffx_neck_01"), TEXT("ffx_neck_02"), TEXT("ffx_head") };
     constexpr int32 StanceLinks = UE_ARRAY_COUNT(StanceChain) - 1;
 
     bool FindStanceChain(const FFFXSourceSkeleton& Skeleton, TArray<int32>& Chain, FString& Error)

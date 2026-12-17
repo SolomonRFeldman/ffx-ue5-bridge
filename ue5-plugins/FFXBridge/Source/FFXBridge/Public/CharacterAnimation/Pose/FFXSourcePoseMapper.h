@@ -17,7 +17,7 @@ public:
     void LocalPose(TConstArrayView<FTransform> JointPose, TArray<FTransform>& OutLocalPose) const;
 
     // Bot: Per FFX joint, the source bone its vertices ride: the bone it positions or turns, else the first
-    // bone following it, else its nearest such ancestor's.
+    // bone following it all the way, else its nearest such ancestor's.
     const TArray<int32>& GetBoneByFfxJoint() const { return BoneByFfxJoint; }
 
 private:
@@ -28,9 +28,11 @@ private:
         int32 RotationJoint = INDEX_NONE;
         FQuat JointBindRotation = FQuat::Identity;
         FQuat InverseRotationJointBind = FQuat::Identity;
+        bool bHalfTurn = false;
+        FQuat RestRotation = FQuat::Identity;
     };
 
-    FTransform BonePose(const FBoneDrive& Drive, TConstArrayView<FTransform> JointPose) const;
+    FTransform BonePose(const FBoneDrive& Drive, TConstArrayView<FTransform> JointPose, const FTransform& ParentPose) const;
 
     TArray<FBoneDrive> Drives;
     TArray<int32> SourceParents;

@@ -2,6 +2,7 @@
 
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidRigChains.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXHumanoidSpineFillers.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXLabelledSkeletonBuilder.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSourceSkeleton.h"
 
@@ -59,11 +60,10 @@ namespace
         { TEXT("ffx_pinky_01"),  TEXT("ffx_pinky_02") },
     };
 
-    TArray<FName> DollPadsAbove(FName Bone)
+    TArray<FFFXLabelledSkeletonBuilder::FFiller> DollFillersAbove(FName Bone)
     {
-        if (Bone == TEXT("ffx_spine_02")) return { TEXT("ffx_spine_02_pada"), TEXT("ffx_spine_02_padb") };
-        if (Bone == TEXT("ffx_head")) return { TEXT("ffx_neck_01"), TEXT("ffx_neck_02") };
-        return {};
+        if (Bone == TEXT("ffx_head")) return { { TEXT("ffx_neck_01") }, { TEXT("ffx_neck_02") } };
+        return FFXHumanoidSpineFillers::Above(Bone);
     }
 
     bool HasParent(const TArray<FFFXSkeletonJoint>& FfxJoints, int32 Joint, int32 Parent, const TCHAR* Bone, FString& Error)
@@ -132,7 +132,7 @@ bool UFFXDollSkeletonProfile::BuildSkeleton(const FFFXModelSkeleton& Model, FFFX
 
     const TArray<FMatrix> World = FFFXSkeletonFile::BindWorldPoses(FfxJoints);
     FFFXLabelledSkeletonBuilder Skeleton(Out, FfxJoints, World);
-    Skeleton.AddJoints(JointByLabel, {}, DollPadsAbove);
+    Skeleton.AddJoints(JointByLabel, {}, DollFillersAbove);
     PadStiffLimbs(Skeleton, JointByLabel);
     return true;
 }

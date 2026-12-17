@@ -597,9 +597,10 @@ those models itself.
 
 `UFFXSkeletonProfile` (C++ subclass, run on its CDO) turns an `FFFXModelSkeleton` into an
 `FFFXSourceSkeleton` once per model: per bone a name, parent, rest and the joint it follows, optionally
-positioned on one joint and turned as another (fused bones); a bone following no joint holds its parent's
-pose (pads). `FFFXSourceSkeleton::Build` validates the result (one root, parents first, unique names, joints
-in range) and stands the rest on the floor: NPC rigs put the hips at the origin with the legs through the
+positioned on one joint and turned as another (fused bones); `bHalfTurn` turns it half as far as its joint; a bone
+following no joint holds its parent's pose (pads). `FFFXSourceSkeleton::Build` validates the result (one root,
+parents first, unique names, joints in range) and stands the rest on the floor: NPC rigs put the hips at the origin
+with the legs through the
 floor and their clips lift the root, which floated retargeted targets. A root at the feet (Lulu's) goes on the floor
 itself, whatever hangs below it. Shipped: **FFX** (every joint as
 `SkeletonNode_N`, any model), **Humanoid**, **Doll** (Lulu's dolls w051-053/056 under humanoid names; fails
@@ -633,9 +634,12 @@ fail.
 
 The Humanoid profile's canonical skeleton: labelled joints plus every unlabelled skinned joint under its
 FFX name (Tidus's forearm-twist helpers turn 32-58° in his clips). Pads fill what a rig lacks (`ffx_neck_01`
-and `ffx_neck_02` above the head, the Neck chain ending at `ffx_neck_02`; robed hands, finger segments, toes; two identity pads above `ffx_spine_02` keep the spine
-chain one-to-one with the MetaHuman's).
+and `ffx_neck_02` above the head, the Neck chain ending at `ffx_neck_02`; robed hands, finger segments, toes).
 
+- **Spine fillers** (`FFXHumanoidSpineFillers`) keep the Spine chain one-to-one with the MetaHuman's. FFX first bends
+  14-18 cm above the hips and the MetaHuman's spine_01 sits at 5, so `ffx_spine_hips` holds the pelvis's pose,
+  `ffx_spine_half` turns half as far as `ffx_spine_01`, and spine_03 up turn as FFX does. The rig's Spine chain starts
+  at `ffx_spine_hips`; started at `ffx_spine_01` it folds leaning bodies at the hips.
 - **Pelvis fuse**: FFX's pelvis (SkeletonNode_1) only translates; the body's turn is on a hips joint
   (c001 SN75) at the same spot. `ffx_pelvis` sits on the leg split, follows the pelvis and turns with the
   hips, because the MetaHuman pelvis parents spine and thighs. FFX pelvises sit 14-18 cm above the leg

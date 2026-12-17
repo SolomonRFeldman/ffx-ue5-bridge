@@ -21,11 +21,18 @@ public:
         FName RotationLabel;
     };
 
+    // Bot: A bone inserted above a canonical one: a pad, or one turning half as far as the canonical bone's joint.
+    struct FFiller
+    {
+        FName Bone;
+        bool  bHalfTurn = false;
+    };
+
     FFFXLabelledSkeletonBuilder(FFFXSourceSkeleton& InOut, const TArray<FFFXSkeletonJoint>& InFfxJoints, const TArray<FMatrix>& InWorld)
         : Out(InOut), FfxJoints(InFfxJoints), World(InWorld) {}
 
-    // Bot: PadsAbove names the pads inserted between a canonical bone and its parent.
-    void AddJoints(const TMap<FName, int32>& JointByLabel, TConstArrayView<FFusedBone> FusedBones, TFunctionRef<TArray<FName>(FName Bone)> PadsAbove);
+    // Bot: FillersAbove names the bones inserted between a canonical bone and its parent, topmost first.
+    void AddJoints(const TMap<FName, int32>& JointByLabel, TConstArrayView<FFusedBone> FusedBones, TFunctionRef<TArray<FFiller>(FName Bone)> FillersAbove);
 
     FFFXSourceBone& Add(FName Name, int32 Parent, int32 Joint, const FTransform& ComponentPose);
 

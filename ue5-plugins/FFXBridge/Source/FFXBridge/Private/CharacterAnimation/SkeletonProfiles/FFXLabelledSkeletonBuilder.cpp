@@ -41,7 +41,7 @@ namespace
     }
 }
 
-void FFFXLabelledSkeletonBuilder::AddJoints(const TMap<FName, int32>& JointByLabel, TConstArrayView<FFusedBone> FusedBones, TFunctionRef<TArray<FName>(FName Bone)> PadsAbove)
+void FFFXLabelledSkeletonBuilder::AddJoints(const TMap<FName, int32>& JointByLabel, TConstArrayView<FFusedBone> FusedBones, TFunctionRef<TArray<FFiller>(FName Bone)> FillersAbove)
 {
     TMap<int32, int32> BoneByJoint;
     for (const TPair<int32, FName>& Kept : NameKeptJoints(FfxJoints, JointByLabel, FusedBones))
@@ -51,9 +51,14 @@ void FFFXLabelledSkeletonBuilder::AddJoints(const TMap<FName, int32>& JointByLab
         while (Ancestor != INDEX_NONE && !BoneByJoint.Contains(Ancestor)) Ancestor = FfxJoints[Ancestor].ParentIndex;
         int32 ParentBone = Ancestor != INDEX_NONE ? BoneByJoint[Ancestor] : INDEX_NONE;
 
-        for (FName Pad : PadsAbove(Kept.Value)) ParentBone = AddPad(Pad, ParentBone);
-
         FTransform ComponentPose = JointPose(Kept.Key);
+        for (const FFiller& Filler : FillersAbove(Kept.Value))
+        {
+            if (Filler.bHalfTurn) Add(Filler.Bone, ParentBone, Kept.Key, ComponentPose).bHalfTurn = true;
+            else AddPad(Filler.Bone, ParentBone);
+            ParentBone = Out.Bones.Num() - 1;
+        }
+
         int32 PositionJoint = INDEX_NONE, RotationJoint = INDEX_NONE;
         if (const FFusedBone* Fused = Algo::FindBy(FusedBones, Kept.Value, &FFusedBone::Bone))
         {

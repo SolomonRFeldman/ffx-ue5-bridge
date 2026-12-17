@@ -17,6 +17,8 @@ FFFXSourcePoseMapper::FFFXSourcePoseMapper(const TArray<FFFXSkeletonJoint>& FfxJ
         Drive.Joint         = Source.Joint;
         Drive.PositionJoint = Source.PositionJoint;
         Drive.RotationJoint = Source.RotationJoint;
+        Drive.bHalfTurn     = Source.bHalfTurn;
+        Drive.RestRotation  = Source.RestLocal.GetRotation();
         if (Source.RotationJoint != INDEX_NONE)
         {
             Drive.JointBindRotation        = FFXModelBasis::ToUnreal(BindWorld[Source.Joint]).GetRotation();
@@ -25,7 +27,7 @@ FFFXSourcePoseMapper::FFFXSourcePoseMapper(const TArray<FFFXSkeletonJoint>& FfxJ
 
         // Bot: Vertices ride the first bone on a joint: ffx_root over an NPC's ffx_pelvis, ffx_mitten over the
         // fingers it drives.
-        if (Source.Joint != INDEX_NONE && BoneByFfxJoint[Source.Joint] == INDEX_NONE) BoneByFfxJoint[Source.Joint] = Bone;
+        if (Source.Joint != INDEX_NONE && !Source.bHalfTurn && BoneByFfxJoint[Source.Joint] == INDEX_NONE) BoneByFfxJoint[Source.Joint] = Bone;
     }
 
     // Bot: A joint that positions or turns a bone moves with that bone, even where another bone follows it.
@@ -42,7 +44,7 @@ FFFXSourcePoseMapper::FFFXSourcePoseMapper(const TArray<FFFXSkeletonJoint>& FfxJ
     }
 }
 
-FTransform FFFXSourcePoseMapper::BonePose(const FBoneDrive& Drive, TConstArrayView<FTransform> JointPose) const
+FTransform FFFXSourcePoseMapper::BonePose(const FBoneDrive& Drive, TConstArrayView<FTransform> JointPose, const FTransform& ParentPose) const
 {
     FTransform Pose = JointPose[Drive.Joint];
 
@@ -52,6 +54,7 @@ FTransform FFFXSourcePoseMapper::BonePose(const FBoneDrive& Drive, TConstArrayVi
         Pose.SetRotation((Turn * Drive.JointBindRotation).GetNormalized());
     }
     if (Drive.PositionJoint != INDEX_NONE) Pose.SetTranslation(JointPose[Drive.PositionJoint].GetTranslation());
+    if (Drive.bHalfTurn) Pose.SetRotation(FQuat::Slerp(ParentPose.GetRotation() * Drive.RestRotation, Pose.GetRotation(), 0.5));
     return Pose;
 }
 
@@ -62,10 +65,8 @@ void FFFXSourcePoseMapper::ComponentPose(TConstArrayView<FTransform> JointPose, 
     for (int32 Bone = 0; Bone < Drives.Num(); ++Bone)
     {
         const int32 Parent = SourceParents[Bone];
-
-        if (Drives[Bone].Joint != INDEX_NONE) OutComponentPose[Bone] = BonePose(Drives[Bone], JointPose);
-        else if (Parent != INDEX_NONE)        OutComponentPose[Bone] = OutComponentPose[Parent];
-        else                                  OutComponentPose[Bone] = FTransform::Identity;
+        const FTransform ParentPose = Parent != INDEX_NONE ? OutComponentPose[Parent] : FTransform::Identity;
+        OutComponentPose[Bone] = Drives[Bone].Joint != INDEX_NONE ? BonePose(Drives[Bone], JointPose, ParentPose) : ParentPose;
     }
 }
 

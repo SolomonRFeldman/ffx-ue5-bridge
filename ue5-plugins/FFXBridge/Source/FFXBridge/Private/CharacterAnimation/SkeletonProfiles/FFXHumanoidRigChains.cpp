@@ -1,5 +1,7 @@
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidRigChains.h"
 
+#include "CharacterAnimation/SkeletonProfiles/FFXHumanoidSpineFillers.h"
+
 namespace
 {
     FFFXRigChains BuildHumanoidChains()
@@ -8,7 +10,7 @@ namespace
         Rig.Pelvis = TEXT("ffx_pelvis");
         Rig.Chains = {
             { TEXT("Root"),  TEXT("ffx_root"),     TEXT("ffx_root") },
-            { TEXT("Spine"), TEXT("ffx_spine_01"), TEXT("ffx_spine_02") },
+            { TEXT("Spine"), FFXHumanoidSpineFillers::Hips, TEXT("ffx_spine_02") },
             { TEXT("Neck"),  TEXT("ffx_neck_01"),  TEXT("ffx_neck_02") },
             { TEXT("Head"),  TEXT("ffx_head"),     TEXT("ffx_head") },
         };

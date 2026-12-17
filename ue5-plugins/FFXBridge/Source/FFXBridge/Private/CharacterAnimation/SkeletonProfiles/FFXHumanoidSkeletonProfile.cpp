@@ -5,6 +5,7 @@
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidLabels.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidRestPose.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXHumanoidRigChains.h"
+#include "CharacterAnimation/SkeletonProfiles/FFXHumanoidSpineFillers.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXLabelledSkeletonBuilder.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXSourceSkeleton.h"
 #include "StructUtils/InstancedStruct.h"
@@ -29,14 +30,12 @@ namespace
     const TCHAR* const OuterFingers[] = { TEXT("ffx_ring"), TEXT("ffx_pinky") };
     constexpr int32 FingerSegments = 2;
 
-    // Bot: Identity bones inserted above a canonical bone so its chain maps one-to-one onto the
-    // MetaHuman's; and the neck bones a rig lacks, above the head.
-    TArray<FName> HumanoidPadsAbove(FName Bone, const TMap<FName, int32>& JointByLabel)
+    // Bot: The spine's fillers, and the neck bones a rig lacks, above the head.
+    TArray<FFFXLabelledSkeletonBuilder::FFiller> HumanoidFillersAbove(FName Bone, const TMap<FName, int32>& JointByLabel)
     {
-        if (Bone == TEXT("ffx_spine_02")) return { TEXT("ffx_spine_02_pada"), TEXT("ffx_spine_02_padb") };
-        if (Bone != TEXT("ffx_head")) return {};
-        TArray<FName> Pads;
-        for (const TCHAR* Neck : { TEXT("ffx_neck_01"), TEXT("ffx_neck_02") }) if (!JointByLabel.Contains(Neck)) Pads.Add(Neck);
+        if (Bone != TEXT("ffx_head")) return FFXHumanoidSpineFillers::Above(Bone);
+        TArray<FFFXLabelledSkeletonBuilder::FFiller> Pads;
+        for (const TCHAR* Neck : { TEXT("ffx_neck_01"), TEXT("ffx_neck_02") }) if (!JointByLabel.Contains(Neck)) Pads.Add({ Neck });
         return Pads;
     }
 
@@ -113,7 +112,7 @@ bool UFFXHumanoidSkeletonProfile::BuildSkeleton(const FFFXModelSkeleton& Model, 
     FFXHumanoidRestPose::Normalize(FfxJoints, JointByLabel, World);
 
     FFFXLabelledSkeletonBuilder Skeleton(Out, FfxJoints, World);
-    Skeleton.AddJoints(JointByLabel, FusedBoneTable, [&JointByLabel](FName Bone) { return HumanoidPadsAbove(Bone, JointByLabel); });
+    Skeleton.AddJoints(JointByLabel, FusedBoneTable, [&JointByLabel](FName Bone) { return HumanoidFillersAbove(Bone, JointByLabel); });
     PadMissingRigBones(Skeleton, FfxJoints, JointByLabel, World);
     return true;
 }

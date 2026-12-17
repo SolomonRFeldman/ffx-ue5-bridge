@@ -8,7 +8,8 @@ struct FFFXReferenceStance;
 class UFFXSkeletonProfile;
 
 // Bot: Takes Joint's world pose, moved onto PositionJoint and turned as RotationJoint turns from its bind
-// where set; with no Joint it holds its parent's pose (a pad). RestLocal need not match Joint's bind.
+// where set; with no Joint it holds its parent's pose (a pad). With bHalfTurn it turns from its rest under its parent
+// half as far as Joint does, and rests as Joint's own bone. RestLocal need not match Joint's bind.
 struct FFFXSourceBone
 {
     FName      Name;
@@ -17,6 +18,7 @@ struct FFFXSourceBone
     int32      Joint = INDEX_NONE;
     int32      PositionJoint = INDEX_NONE;
     int32      RotationJoint = INDEX_NONE;
+    bool       bHalfTurn = false;
 };
 
 // Bot: What a skeleton profile makes of one FFX model: the skeleton its clips play on and retargeters
