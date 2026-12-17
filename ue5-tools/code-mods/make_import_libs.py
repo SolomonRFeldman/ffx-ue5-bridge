@@ -11,17 +11,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 import msvc
-from symbol_table import names_by_module
-
-
-def library_name(module, configuration):
-    suffix = "" if configuration == "Development" else f"-Win64-{configuration}"
-    return f"UnrealGame-{module}{suffix}.lib"
-
-
-def read_engine_modules(path):
-    with open(path, encoding="utf-8") as file:
-        return dict(line.rstrip("\n").split("\t") for line in file if line.strip())
+from symbol_table import modular_name, names_by_module, read_engine_modules
 
 
 # Bot: lib.exe and link.exe can't open longer paths, long-path support or not.
@@ -30,7 +20,7 @@ MAX_PATH = 260
 
 def library_path(module, root, configuration, sdk_dir):
     return os.path.join(os.path.abspath(sdk_dir), root, "Intermediate", "Build", "Win64", "x64", "UnrealGame", configuration, module,
-                        library_name(module, configuration))
+                        f"{modular_name(module, configuration)}.lib")
 
 
 def build_import_library(module, root, names, configuration, sdk_dir):

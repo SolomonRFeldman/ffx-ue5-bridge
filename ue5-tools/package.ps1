@@ -65,7 +65,10 @@ Invoke-CodeModStep "symbol-table" {
         --exports-from "$Engine\Engine\Binaries\Win64" "$Engine\Engine\Plugins" (Join-Path $projectDir "Binaries") (Join-Path $projectDir "Plugins") `
         --out (Join-Path $codeModsDir "Symbols.tsv") --engine-modules-out $engineModules
 }
-Invoke-CodeModStep "stand-ins" { python (Join-Path $codeModTools "make_stand_ins.py") --table (Join-Path $codeModsDir "Symbols.tsv") --out-dir $codeModsDir }
+Invoke-CodeModStep "stand-ins" {
+    python (Join-Path $codeModTools "make_stand_ins.py") --table (Join-Path $codeModsDir "Symbols.tsv") --engine-modules $engineModules `
+        --configuration $Configuration --out-dir $codeModsDir
+}
 . (Join-Path $codeModTools "sdk-drive.ps1")
 Invoke-WithSdkDrive $sdkDir {
     param($sdkDrive)

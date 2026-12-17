@@ -16,7 +16,9 @@ still record where every function landed, though.
 1. **Release** (`package.ps1`). The game links keeping unreferenced code (`bStripUnreferencedSymbols = false`).
    `write_symbol_table.py` then lists, for every name the engine's and project's modules export in a modular build
    (read from the editor's DLLs), its offset in the game executable (read from the PDB). `make_stand_ins.py` makes one
-   `UnrealGame-<Module>.dll` per module, exporting those names as stubs that end the process if called. Both ship in
+   stand-in DLL per module, exporting those names as stubs that end the process if called: `UnrealGame-<Module>.dll`,
+   or for the project's and its plugins' modules, which mods link through UBT's own import libraries, the name UBT gives
+   them (`UnrealGame-<Module>-Win64-Shipping.dll` in Shipping). Both ship in
    `<exe name>.CodeMods/` beside the executable; the PDB does not. `make_import_libs.py` makes the release's SDK from
    the table, in `Releases/<Version>/CodeModSdk`: an import library per engine module, at the path UBT links a
    modular game's module against, so a mod links only against what this release contains.
@@ -52,9 +54,6 @@ The project needs two target settings: `WindowsPlatform.bStripUnreferencedSymbol
   ones in the runtime's and engine plugins' public headers are `IPluginManager` and `IProjectManager`, each with a
   modular-only virtual (`CheckModuleCompatibility`): a mod's calls to their later virtuals land one slot off.
   Functions present in only one of the builds are caught at link time instead.
-- **Project modules in Shipping.** A Shipping mod that links against FFXBridge or the game module imports
-  `UnrealGame-<Module>-Win64-Shipping.dll`, which has no stand-in yet, so Windows refuses the load and
-  `CodeMods.log` names the mod.
 
 
 ## Files
