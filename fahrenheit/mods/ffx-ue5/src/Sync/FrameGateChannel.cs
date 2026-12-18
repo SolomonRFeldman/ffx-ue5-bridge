@@ -1,5 +1,6 @@
 using System;
 using System.IO.MemoryMappedFiles;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 using static FfxUe5.FrameGateLayout;
@@ -26,9 +27,14 @@ internal static unsafe class FrameGateChannel
 
     private static void Write(int offset, uint value) => Volatile.Write(ref *(uint*)(_base + offset), value);
 
-    public static bool UeAlive => unchecked((uint)Environment.TickCount - Read(OffUeHeartbeat)) < HeartbeatStaleMilliseconds;
+    public static bool UeAlive => unchecked(GetTickCount() - Read(OffUeHeartbeat)) < HeartbeatStaleMilliseconds;
 
-    public static void Heartbeat() => Write(OffFfxHeartbeat, unchecked((uint)Environment.TickCount));
+    public static void Heartbeat() => Write(OffFfxHeartbeat, GetTickCount());
+
+    // Bot: The clock UE5 stamps and checks heartbeats with. Environment.TickCount runs up to 16 ms ahead of it, and a
+    // heartbeat from the future reads as stale.
+    [DllImport("kernel32.dll")]
+    private static extern uint GetTickCount();
 
     public static uint Released => Read(OffReleased);
 
