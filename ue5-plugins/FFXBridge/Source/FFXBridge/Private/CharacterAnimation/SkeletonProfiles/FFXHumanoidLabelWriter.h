@@ -33,7 +33,7 @@ public:
     // Bot: Three roots are a thumb, an index and one mitten for the other three (ffx_middle), as the party
     // binds them; five are a thumb to a pinky, the rest ordered by distance from the thumb. A finger is
     // labelled _01 at its first joint and _02 at its last, the two the rig's finger chains run between,
-    // and _mid at one between, weighted or not.
+    // and _mid at one between, weighted or not; the thumb's are ffx_thumb_joint_, which the rig's ffx_thumb_ bones follow.
     bool Fingers(TArray<int32> Roots, const TCHAR* Side);
 
     const FFFXHumanoidShape& Shape;

@@ -73,7 +73,7 @@ bool FFFXHumanoidLabelWriter::Fingers(TArray<int32> Roots, const TCHAR* Side)
     Algo::StableSort(Roots, [&ToThumb](int32 A, int32 B) { return ToThumb(A) < ToThumb(B); });
     Roots.Insert(Thumb, 0);
 
-    const TCHAR* Names[] = { TEXT("ffx_thumb"), TEXT("ffx_index"), TEXT("ffx_middle"), TEXT("ffx_ring"), TEXT("ffx_pinky") };
+    const TCHAR* Names[] = { TEXT("ffx_thumb_joint"), TEXT("ffx_index"), TEXT("ffx_middle"), TEXT("ffx_ring"), TEXT("ffx_pinky") };
     for (int32 Finger = 0; Finger < Roots.Num(); ++Finger)
     {
         const TArray<int32> Joints = Shape.JointsDownFrom(Roots[Finger]);

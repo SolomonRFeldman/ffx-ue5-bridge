@@ -51,6 +51,20 @@ namespace
         return FTransform(FFXHumanoidRestPose::StraightMittenRotation(World, HandJoint, Mitten), Knuckle + (Knuckle - Wrist).GetSafeNormal() * Reach);
     }
 
+    // Bot: FFX's thumb has no joint inside the palm, where the MetaHuman's thumb_01 carries the palm's skin, so the rig's
+    // thumb starts at a pad still on the hand, then turns as FFX's first and last thumb joints.
+    void AddRigThumb(FFFXLabelledSkeletonBuilder& Skeleton, int32 Hand, const TCHAR* Side)
+    {
+        const auto Named = [Side](const TCHAR* Bone) { return FName(FString(Bone) + Side); };
+        const int32 First = Skeleton.Find(Named(TEXT("ffx_thumb_joint_01")));
+        if (First == INDEX_NONE) return;
+
+        const int32 Last = Skeleton.Find(Named(TEXT("ffx_thumb_joint_02")));
+        const int32 Base = Skeleton.AddPad(Named(TEXT("ffx_thumb_01")), Hand);
+        const int32 Bend = Skeleton.AddCopy(Named(TEXT("ffx_thumb_mid")), Base, First);
+        Skeleton.AddCopy(Named(TEXT("ffx_thumb_02")), Bend, Last != INDEX_NONE ? Last : First);
+    }
+
     // Bot: The rig bones a humanoid lacks: a robed arm's hand, finger segments and toes, padded where the
     // rig expects them; an NPC's fingers are driven by its mitten and its thumb holds still.
     void PadMissingRigBones(FFFXLabelledSkeletonBuilder& Skeleton, const TArray<FFFXSkeletonJoint>& FfxJoints, const TMap<FName, int32>& JointByLabel, const TArray<FMatrix>& World)
@@ -65,6 +79,7 @@ namespace
             const int32* HandJoint = JointByLabel.Find(Named(TEXT("ffx_hand")));
             const int32 MittenEnd = Mitten ? FfxJoints.IndexOfByPredicate([Mitten](const FFFXSkeletonJoint& Joint) { return Joint.ParentIndex == *Mitten; }) : INDEX_NONE;
 
+            AddRigThumb(Skeleton, Hand, Side);
             for (const FRigFinger& Finger : RigFingers)
             {
                 int32 Parent = Hand;

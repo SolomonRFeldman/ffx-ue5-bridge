@@ -662,6 +662,9 @@ and `ffx_neck_02` above the head, the Neck chain ending at `ffx_neck_02`; robed 
   14-18 cm above the hips and the MetaHuman's spine_01 sits at 5, so `ffx_spine_hips` holds the pelvis's pose,
   `ffx_spine_half` turns half as far as `ffx_spine_01`, and spine_03 up turn as FFX does. The rig's Spine chain starts
   at `ffx_spine_hips`; started at `ffx_spine_01` it folds leaning bodies at the hips.
+- **Thumb base**: FFX's thumb has no joint inside the palm, where the MetaHuman's thumb_01 carries palm skin. The rig's
+  thumb is `ffx_thumb_01`, a pad still on the hand, then `ffx_thumb_mid` and `ffx_thumb_02`, which follow FFX's first and
+  last thumb joints (`ffx_thumb_joint_*`). The retargeter's thumb chains must be One to One, or thumb_02 gets half a turn.
 - **Pelvis fuse**: FFX's pelvis (SkeletonNode_1) only translates; the body's turn is on a hips joint
   (c001 SN75) at the same spot. `ffx_pelvis` sits on the leg split, follows the pelvis and turns with the
   hips, because the MetaHuman pelvis parents spine and thighs. FFX pelvises sit 14-18 cm above the leg
