@@ -15,7 +15,7 @@ internal sealed class ActorAnimationChannel
 {
     public const string AnchorName = "FFX_UE5_ActorAnimation";
 
-    private const uint LayoutVersion = 10;
+    private const uint LayoutVersion = 11;
 
     private const int OffTick       = 0;
     private const int OffActorCount = 4;
@@ -33,7 +33,8 @@ internal sealed class ActorAnimationChannel
     private const int RecShownTick    = 24;
     private const int RecShownFrame   = 28;
     private const int RecShownStep    = 32;
-    private const int RecPart         = 36;
+    private const int RecMotionOffset = 36;
+    private const int RecMotionFrames = 40;
     private const int RecKeyLength    = 44;
     private const int RecKey          = 48;
     private const int RecKeyCapacity  = RecBabbleVersion - RecKey;
@@ -128,7 +129,8 @@ internal sealed class ActorAnimationChannel
         _section.WriteInt16 (at + RecLoopMode,    start.LoopMode);
         _section.WriteInt16 (at + RecBlendFrames, start.BlendFrames);
         _section.WriteUInt32(at + RecMotionId,    (uint)start.MotionId);
-        _section.WriteUInt32(at + RecPart,        (uint)start.Part);
+        _section.WriteUInt32(at + RecMotionOffset, (uint)start.Place.Offset);
+        _section.WriteUInt32(at + RecMotionFrames, (uint)start.Place.MotionFrames);
         _section.WriteByte  (at + RecKeyLength,   (byte)key.Length);
         _section.WriteBytes (at + RecKey, key, key.Length);
     }

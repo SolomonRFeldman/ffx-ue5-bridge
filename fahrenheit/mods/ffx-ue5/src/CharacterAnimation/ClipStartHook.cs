@@ -7,7 +7,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-internal readonly record struct ActorClipStart(int Slot, ushort ModelId, int MotionId, string BankKey, int ClipIndex, int Part,
+internal readonly record struct ActorClipStart(int Slot, ushort ModelId, int MotionId, string BankKey, int ClipIndex, MotionPlace Place,
                                                int StartFrame, int EndFrame, short LoopMode, short BlendFrames);
 
 // Bot: The motion set-motion (FUN_00837ac0) recorded on an actor, read from actor+0x70C.
@@ -84,13 +84,13 @@ internal sealed unsafe class ClipStartHook
 
         RegisteredMseq bank = MotionBankReader.ReadRegistry().First(entry => entry.Mseq == motion.Mseq);
 
-        string bankKey = MotionBankIdentities.Get(bank.Mgrp).KeyFor(bank.ModelId);
-        int    clipIndex = MotionBankReader.FindClipIndex(motion.Mseq, record);
-        int    part      = MotionSequenceParts.PartOf(MotionBankReader.ReadSequence(motion.Sequence), clipIndex);
-        if (part == MotionSequenceParts.None) _logger.Warning($"[clip-start] {bankKey}/c{clipIndex} isn't a clip of motion 0x{motion.MotionId:X8}");
+        string      bankKey   = MotionBankIdentities.Get(bank.Mgrp).KeyFor(bank.ModelId);
+        int         clipIndex = MotionBankReader.FindClipIndex(motion.Mseq, record);
+        MotionPlace place     = MotionTimeline.PlaceOf(motion.Mseq, MotionBankReader.ReadSequence(motion.Sequence), clipIndex);
+        if (!place.IsInMotion) _logger.Warning($"[clip-start] {bankKey}/c{clipIndex} isn't a clip of motion 0x{motion.MotionId:X8}");
 
         _onClipStart(new ActorClipStart(ActorArray.SlotOf(actor), modelId, motion.MotionId,
-                                        bankKey, clipIndex, part,
+                                        bankKey, clipIndex, place,
                                         clip.Start >> 8, (clip.LastFrame + 1) >> 8, clip.LoopMode, clip.BlendCountdown));
     }
 }

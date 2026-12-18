@@ -10,11 +10,6 @@ void FFFXActorClipPose::SampleJointPose(TArray<FTransform>& OutComponentPose, co
     if (BlendWeight < 1.0f && BlendFrom) Sampler->BlendFrom(*BlendFrom, BlendWeight, OutComponentPose, Joints);
 }
 
-bool FFFXActorClipPose::LoopsEndlessly() const
-{
-    return Clip.LoopMode == 0 && Clip.StartFrame == 0 && Clip.EndFrame == Sampler->GetFrameCount();
-}
-
 // Bot: A crossfade can turn a joint far, so it is blended along its arc, as SampleJointPose does.
 void FFFXActorClipPose::SampleJointPositions(TArray<FVector>& OutPositions, const TArray<int32>& Joints) const
 {

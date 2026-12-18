@@ -4,7 +4,7 @@
 #include "Engine/DataAsset.h"
 #include "FFXMotionSet.generated.h"
 
-class UAnimSequence;
+class UAnimSequenceBase;
 
 // One FFX motion and the animation that plays in its place.
 USTRUCT(BlueprintType)
@@ -16,12 +16,13 @@ struct FFXBRIDGE_API FFFXMotionSetRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
     FString Motion;
 
-    // Plays in its place on every body that follows FFX Pose, at FFX's speed: the whole performance, with the weapon (weapon_r), both
+    // Plays in place of the whole motion on every body that follows FFX Pose, at FFX's speed: the whole performance, with the weapon (weapon_r), both
     // hands and any face curves as animated. FFX's expressions fill in the face curves it lacks. It can be on any skeleton whose bones are named like the
     // body's. Make it in place. Where FFX loops a motion endlessly, such as a run or a stand, it loops at its own length. Any other
-    // follows FFX's frames, at 30 a second, so make it as long as FFX's clip.
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
-    TSoftObjectPtr<UAnimSequence> Animation;
+    // follows FFX's frames, at 30 a second, so make it as long as FFX's motion, which ffx.ShowMotions shows. An Animation Composite
+    // plays several animations end to end.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX", meta = (AllowedClasses = "/Script/Engine.AnimSequence,/Script/Engine.AnimComposite"))
+    TSoftObjectPtr<UAnimSequenceBase> Animation;
 };
 
 // The FFX motions a mod replaces with its own animations. It applies wherever it sits in the mod's content; where two mods replace

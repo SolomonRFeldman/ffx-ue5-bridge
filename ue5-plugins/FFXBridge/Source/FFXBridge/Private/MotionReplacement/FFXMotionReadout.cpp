@@ -2,7 +2,7 @@
 
 #include "ActorReplacement/FFXActorHub.h"
 #include "Animation/AnimInstance.h"
-#include "Animation/AnimSequence.h"
+#include "Animation/AnimSequenceBase.h"
 #include "CharacterAnimation/Motion/FFXMotionKey.h"
 #include "CharacterAnimation/Motion/FFXMotionNameTable.h"
 #include "CharacterAnimation/Pose/FFXAnimNode_Pose.h"
@@ -19,7 +19,7 @@ namespace
 {
     TAutoConsoleVariable<bool> CVarShowMotions(
         TEXT("ffx.ShowMotions"), false,
-        TEXT("Writes the FFX motion, part and frame each actor plays over it, and the animation replacing it. Motion keys are what an FFX Motion Set lists."));
+        TEXT("Writes the FFX motion each actor plays over it, the frame it is at and how many it has, and the animation replacing it. Motion keys are what an FFX Motion Set lists."));
 
     constexpr double HeadHeight = 200.0;
 }
@@ -57,9 +57,9 @@ void UFFXMotionReadout::Draw(UCanvas* Canvas, APlayerController* PlayerControlle
         const FVector Screen = Canvas->Project(Placement.Transform.GetLocation() + FVector::UpVector * HeadHeight, false);
         if (Screen.Z <= 0.0) continue;
 
-        FString Line = FString::Printf(TEXT("%s %s  part %d  frame %d"), *FFXMotionKey::Of(Clip.Start.MotionId), *NameOf(Clip.Start.MotionId), Clip.Start.Part,
-                                       FMath::FloorToInt32(Clip.Shown.Frame));
-        const UAnimSequence* Animation = ReplacingAnimation(*Hub, Actor);
+        FString Line = FString::Printf(TEXT("%s %s  frame %d of %d"), *FFXMotionKey::Of(Clip.Start.MotionId), *NameOf(Clip.Start.MotionId),
+                                       Clip.Start.MotionOffset + FMath::FloorToInt32(Clip.Shown.Frame), Clip.Start.MotionFrames);
+        const UAnimSequenceBase* Animation = ReplacingAnimation(*Hub, Actor);
         if (Animation) Line += TEXT("  ") + Animation->GetName();
 
         Canvas->SetDrawColor(Animation ? FColor::Green : FColor::White);
@@ -67,7 +67,7 @@ void UFFXMotionReadout::Draw(UCanvas* Canvas, APlayerController* PlayerControlle
     }
 }
 
-const UAnimSequence* UFFXMotionReadout::ReplacingAnimation(const UFFXActorHub& Hub, const FFFXActorHandle& FfxActor)
+const UAnimSequenceBase* UFFXMotionReadout::ReplacingAnimation(const UFFXActorHub& Hub, const FFFXActorHandle& FfxActor)
 {
     for (const AActor* StandIn : Hub.GetReplacingActors(FfxActor))
     {
@@ -76,7 +76,7 @@ const UAnimSequence* UFFXMotionReadout::ReplacingAnimation(const UFFXActorHub& H
         {
             const UAnimInstance* AnimInstance = Mesh->GetAnimInstance();
             const FFFXAnimNode_Pose* PoseNode = AnimInstance ? FFFXAnimNode_Pose::FindIn(*AnimInstance) : nullptr;
-            if (const UAnimSequence* Animation = PoseNode ? PoseNode->GetReplacingAnimation() : nullptr) return Animation;
+            if (const UAnimSequenceBase* Animation = PoseNode ? PoseNode->GetReplacingAnimation() : nullptr) return Animation;
         }
     }
     return nullptr;

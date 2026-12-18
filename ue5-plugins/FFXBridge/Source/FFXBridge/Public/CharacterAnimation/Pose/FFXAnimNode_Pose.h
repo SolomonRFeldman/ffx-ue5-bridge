@@ -51,7 +51,7 @@ struct FFXBRIDGE_API FFFXAnimNode_Pose : public FAnimNode_Base
     static const FName ReplacedCurve;
 
     // Bot: Game thread. The animation playing in place of FFX's clip, or null.
-    const UAnimSequence* GetReplacingAnimation() const { return Runtime ? Runtime->Animation.GetAnimation() : nullptr; }
+    const UAnimSequenceBase* GetReplacingAnimation() const { return Runtime ? Runtime->Animation.GetAnimation() : nullptr; }
 
     virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override;
     virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override;

@@ -16,12 +16,16 @@ struct FFFXActorClipStart
     int16   LoopMode = 0;
     int16   BlendFrames = 0;
     int32   MotionId = 0;
-    // Bot: Which of the motion's clips this is, from 1 in the order its script plays them; 0 is a clip of another motion.
-    int32   Part = 0;
+    // Bot: The motion's clips laid end to end in the order its script plays them: the frames before this one, and of them all.
+    int32   MotionOffset = 0;
+    int32   MotionFrames = 0;
     FString BankKey;
 
     // Bot: Loop mode 1 plays once and holds its last frame; 0 loops forever, and N > 1 loops N times.
     bool HoldsLastFrame() const { return LoopMode == 1; }
+
+    // Bot: False for a clip the motion's script never plays.
+    bool IsInMotion() const { return MotionFrames > 0; }
 
     // Bot: {bank key}/c{index}: names the clip in logs, and is its dump path under the extract's motion folder.
     FString ClipKey() const { return FString::Printf(TEXT("%s/c%d"), *BankKey, ClipIndex); }

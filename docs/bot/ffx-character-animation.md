@@ -292,12 +292,14 @@ resized. A fixed 16-byte anchor `{name}` (layout, session, generation) names the
 mapped for readers finishing with it. The session is random per game run, so the plugin sees a restart as
 `NewSession` and drops everything of the last run.
 
-**`FFX_UE5_ActorAnimation`** (layout 10), written from `ClipClockHooks`: a generation per actor array FFX allocates
+**`FFX_UE5_ActorAnimation`** (layout 11), written from `ClipClockHooks`: a generation per actor array FFX allocates
 (`ActorArray.Shape`: base and count, which change on each event jump), holding the tick, the actor count and one
 112-byte record per actor slot of what FFX shows on it: the clip (version, model, clip index, start/end frame, loop
-mode, blend frames, motion id, part, bank key) and the frame of it FFX last decoded (its tick, frame and step, frames << 8).
-The part numbers the motion's clips from 1 in the order its script first plays them (`MotionSequenceParts`); 0 for a clip
-that isn't the motion's own.
+mode, blend frames, motion id, place in the motion, bank key) and the frame of it FFX last decoded (its tick, frame and step, frames << 8).
+The place lays the motion's clips end to end, whole, in the order its script first plays them (`MotionTimeline`): the frames
+before this clip, and the motion's in all, 0 for a clip that isn't the motion's own. Of 6,217 motions 22 play two clips and
+the rest one (2026-12-18, every script in the game's files): mostly blitzball reactions that end with a pass of the idle
+(`tidu_bz_dmg1`), and a few starts that lead into a loop (`wakk_bze_swimstart0`).
 The clip-start hook only queues a clip; it reaches the record in the update FFX first decodes it. `ClipClockHooks` hooks FFX's per-actor animation update
 `FUN_00838c90` and the clip decode inside it, `FUN_008393c0`: the decode reads the clock at `actor+0x740`, and the
 step is how far the update moved the clock after it. The step carries the actor's speed `actor+0x750` (battle sets
@@ -390,16 +392,18 @@ Built on that API:
   Blueprint has FFX Pose. Templates: `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile,
   `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Hands On Item IK -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).
 - **Motion replacement**: a mod's *FFX Motion Set* (`UFFXMotionSet`) lists rows of a motion key (`c001_1093`: the
-  motion's model and sequence number) and the `UAnimSequence` FFX Pose plays in its place. `FFXMotionReplacements`
+  motion's model and sequence number) and the Animation Sequence or Composite FFX Pose plays in its place. `FFXMotionReplacements`
   merges the sets, the mod listed last in `loadorder` winning each motion, in every bank holding it. A room's own
   event banks (`m0001_room240_emg0`) often carry copies of a shared motion. 163 of 6111 ids have different clips in
   different banks, 87 of them by more than 1°, mostly blitzball moves (2026-12-09 dump); one row replaces all versions.
   `FFXMotionAnimationPreloader` loads the
   animations a motion bank needs in the background when FFX loads the bank, and lets them go with it.
-  `FFFXMotionAnimationPlayer`, one per FFX Pose node, picks the animation as FFX's clip starts (part 1 only) and
-  samples it at FFX's frame, f/30 s. Nothing loads on the game thread: an animation still loading, as a character's
+  `FFFXMotionAnimationPlayer`, one per FFX Pose node, picks the animation as each of the motion's clips starts and
+  samples it at FFX's frame in the whole motion, f/30 s, so FFX's clips and the animation's needn't be split alike. A clip
+  that carries the animation straight on starts no fade; one still running goes on from the pose shown, over the new
+  clip's blend. Nothing loads on the game thread: an animation still loading, as a character's
   first one after a room or battle loads can be, goes to the front of the queue and the body holds its pose until then, or
-  its rest pose when it has shown none. While FFX loops the whole clip endlessly (loop mode 0), as the field run, walk
+  its rest pose when it has shown none. While FFX loops the whole motion endlessly (loop mode 0), as the field run, walk
   and stand do, the animation loops at its own length instead, moved on by FFX's steps, which FFX scales to how fast
   the actor walks. FFX's battle idle is no such loop: it strings 28-frame clips (`idle1`, `idle2`) together in no
   fixed order, each played once, so their replacements follow its frames. Its skeleton needn't be the mesh's: UE plays
@@ -411,7 +415,7 @@ Built on that API:
   moves `weapon_r` holds everything at the grip: right for a weapon, but a sphere sinks into the palm, so one replacing a
   clip FFX also plays with something in the hand (`tidu_stand`) keys the bone out of the palm as FFX does. An animation sharing no bone name with the mesh is refused and FFX's clip
   plays; one following FFX's frame at another length is logged and holds its last frame. `ffx.ShowMotions 1` writes
-  each actor's motion, part and frame over it, with the animation its body plays.
+  each actor's motion, its frame and its length over it, with the animation its body plays.
 - `FFFXAnimNode_Face` (FFX Face, editor side `UAnimGraphNode_FFXFace`): its Source pose, or a MetaHuman face's reference
   pose with none, carrying the expression curves of the bound actor's close-up face. A Copy Pose From Mesh of the body, Copy
   Curves on, as Source brings a replacing animation's face curves. `FFFXFaceRig` finds the face joints by their rest

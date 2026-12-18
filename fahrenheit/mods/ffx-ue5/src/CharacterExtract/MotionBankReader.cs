@@ -93,6 +93,12 @@ internal static unsafe class MotionBankReader
         return -1;
     }
 
+    public static int ReadClipFrames(nint mseq, int clipIndex)
+    {
+        nint entries = *(nint*)(mseq + MseqClips);
+        return (*(MotionClipHeader**)(entries + clipIndex * EntryStride + ClipRecord))->Frames;
+    }
+
     private static void ReadClips(MotionBank bank, nint entries, short count)
     {
         for (int index = 0; index < count; ++index)

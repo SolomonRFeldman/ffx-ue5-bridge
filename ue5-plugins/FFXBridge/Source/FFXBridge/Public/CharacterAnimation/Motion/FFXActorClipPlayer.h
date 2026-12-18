@@ -27,8 +27,10 @@ struct FFFXActorClipPose
 
     bool IsValid() const { return Sampler.IsValid(); }
     float Frame() const { return FrameA + FrameAlpha; }
-    // Bot: Whether FFX repeats the whole clip until it plays another, so nothing in FFX waits on its length.
-    bool LoopsEndlessly() const;
+    // Bot: How far into its motion FFX is, over all the motion's clips.
+    float MotionFrame() const { return Clip.MotionOffset + Frame(); }
+    // Bot: Whether FFX repeats the whole motion until it plays another, so nothing in FFX waits on its length.
+    bool LoopsWholeMotion() const { return Clip.LoopMode == 0 && Clip.StartFrame == 0 && Clip.EndFrame == Clip.MotionFrames; }
     // Bot: A component-space transform per FFX joint, Unreal basis, crossfaded. Joints, parents first, are the only ones
     // posed and the rest left unset; null poses all.
     void SampleJointPose(TArray<FTransform>& OutComponentPose, const TArray<int32>* Joints = nullptr) const;

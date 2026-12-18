@@ -67,11 +67,14 @@ void FFFXAnimNode_Pose::FollowMotion(const USkeletalMesh& Mesh, FRuntime& State)
 
     // Bot: FFX's clips blend among themselves; a switch from or to an animation, from one still fading out, or from a pose held for
     // one, is ours to blend.
-    const bool bShowedOurs = State.Animation.IsPlaying() || State.Animation.IsLoading() || State.Crossfade.IsFading();
-    if (State.Animation.Follow(FfxPose, Mesh))
+    const bool bWasFading = State.Crossfade.IsFading();
+    const bool bShowedOurs = State.Animation.IsPlaying() || State.Animation.IsLoading() || bWasFading;
+    const EFFXClipChange Change = State.Animation.Follow(FfxPose, Mesh);
+    if (Change != EFFXClipChange::None)
     {
         const bool bOurs = bShowedOurs || State.Animation.IsPlaying();
-        if (bOurs && FfxPose.BlendFrom.IsValid()) State.Crossfade.Begin();
+        const bool bPoseJumps = Change == EFFXClipChange::Started || bWasFading;
+        if (bOurs && bPoseJumps && FfxPose.BlendFrom.IsValid()) State.Crossfade.Begin();
         else State.Crossfade.End();
     }
     if (State.Animation.IsLoading()) return;

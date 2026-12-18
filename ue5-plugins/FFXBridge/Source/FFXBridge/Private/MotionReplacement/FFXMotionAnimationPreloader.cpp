@@ -1,6 +1,6 @@
 #include "MotionReplacement/FFXMotionAnimationPreloader.h"
 
-#include "Animation/AnimSequence.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
 void FFXMotionAnimationPreloader::LoadBank(const FString& BankKey, const TArray<int32>& MotionIds)
@@ -12,7 +12,7 @@ void FFXMotionAnimationPreloader::LoadBank(const FString& BankKey, const TArray<
     TArray<FSoftObjectPath> Animations;
     for (const int32 MotionId : MotionIds)
     {
-        const TSoftObjectPtr<UAnimSequence> Animation = Replacements.GetMotionReplacements().Find(MotionId);
+        const TSoftObjectPtr<UAnimSequenceBase> Animation = Replacements.GetMotionReplacements().Find(MotionId);
         if (!Animation.IsNull()) Animations.AddUnique(Animation.ToSoftObjectPath());
     }
 

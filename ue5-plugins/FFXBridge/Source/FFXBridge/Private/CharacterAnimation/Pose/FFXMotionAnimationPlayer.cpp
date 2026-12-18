@@ -1,11 +1,10 @@
 #include "CharacterAnimation/Pose/FFXMotionAnimationPlayer.h"
 
 #include "Animation/AnimNodeBase.h"
-#include "Animation/AnimSequence.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Animation/Skeleton.h"
 #include "CharacterAnimation/Motion/FFXActorClipPlayer.h"
 #include "CharacterAnimation/Motion/FFXMotionClip.h"
-#include "CharacterAnimation/Motion/FFXMotionClipSampler.h"
 #include "CharacterAnimation/Motion/FFXMotionKey.h"
 #include "Engine/AssetManager.h"
 #include "Engine/SkeletalMesh.h"
@@ -14,7 +13,7 @@
 namespace
 {
     // Bot: UE plays an animation on any skeleton by bone name, adjusting for how each rests. The root always matches.
-    bool SharesBones(const UAnimSequence& Animation, const USkeletalMesh& Mesh)
+    bool SharesBones(const UAnimSequenceBase& Animation, const USkeletalMesh& Mesh)
     {
         const USkeleton* Skeleton = Animation.GetSkeleton();
         if (!Skeleton) return false;
@@ -27,21 +26,20 @@ namespace
         return false;
     }
 
-    TSoftObjectPtr<UAnimSequence> FindReplacement(const FFFXActorClipStart& Clip)
+    TSoftObjectPtr<UAnimSequenceBase> FindReplacement(const FFFXActorClipStart& Clip)
     {
-        constexpr int32 ReplacedPart = 1;
-        if (Clip.Part != ReplacedPart) return nullptr;
+        if (!Clip.IsInMotion()) return nullptr;
         return UFFXReplacementSubsystem::Get().GetMotionReplacements().Find(Clip.MotionId);
     }
 
     // Bot: A body waits on it, so it goes ahead of the rest of its bank.
-    TSharedPtr<FStreamableHandle> RequestFirst(const TSoftObjectPtr<UAnimSequence>& Animation)
+    TSharedPtr<FStreamableHandle> RequestFirst(const TSoftObjectPtr<UAnimSequenceBase>& Animation)
     {
         return UAssetManager::GetStreamableManager().RequestAsyncLoad(Animation.ToSoftObjectPath(), FStreamableDelegate(), FStreamableManager::AsyncLoadHighPriority);
     }
 }
 
-bool FFFXMotionAnimationPlayer::Follow(const FFFXActorClipPose& Shown, const USkeletalMesh& Mesh)
+EFFXClipChange FFFXMotionAnimationPlayer::Follow(const FFFXActorClipPose& Shown, const USkeletalMesh& Mesh)
 {
     const bool bNewClip = Shown.Clip.Version != ClipVersion;
     if (bNewClip)
@@ -52,28 +50,34 @@ bool FFFXMotionAnimationPlayer::Follow(const FFFXActorClipPose& Shown, const USk
     }
 
     const bool bStarts = bNewClip || IsLoading();
-    if (Request && Request->IsLoadingInProgress()) return false;
+    if (Request && Request->IsLoadingInProgress()) return EFFXClipChange::None;
     Request.Reset();
 
+    const UAnimSequenceBase* Before = Animation.Get();
+    const float SecondsBefore = Seconds;
     if (bStarts) Animation.Reset(Choose(Shown, Mesh));
     if (Animation) Seconds = SecondsFor(Shown);
-    return bStarts;
+    if (!bStarts) return EFFXClipChange::None;
+
+    constexpr float CarriedOnSeconds = 2.0f / FFFXMotionClip::FramesPerSecond;
+    const bool bCarriedOn = Animation && Animation.Get() == Before && FMath::IsWithinInclusive(Seconds - SecondsBefore, 0.0f, CarriedOnSeconds);
+    return bCarriedOn ? EFFXClipChange::CarriedOn : EFFXClipChange::Started;
 }
 
 // Bot: Either way by FFX's own steps, so haste, slow and petrify still count.
 float FFFXMotionAnimationPlayer::SecondsFor(const FFFXActorClipPose& Shown) const
 {
     const float PlayLength = Animation->GetPlayLength();
-    return Shown.LoopsEndlessly() ? FMath::Wrap(Shown.UnloopedFrame / FFFXMotionClip::FramesPerSecond, 0.0f, PlayLength)
-                                  : FMath::Min(Shown.Frame() / FFFXMotionClip::FramesPerSecond, PlayLength);
+    return Shown.LoopsWholeMotion() ? FMath::Wrap(Shown.UnloopedFrame / FFFXMotionClip::FramesPerSecond, 0.0f, PlayLength)
+                                    : FMath::Min(Shown.MotionFrame() / FFFXMotionClip::FramesPerSecond, PlayLength);
 }
 
-const UAnimSequence* FFFXMotionAnimationPlayer::Choose(const FFFXActorClipPose& Shown, const USkeletalMesh& Mesh)
+const UAnimSequenceBase* FFFXMotionAnimationPlayer::Choose(const FFFXActorClipPose& Shown, const USkeletalMesh& Mesh)
 {
     if (Replacement.IsNull()) return nullptr;
 
     const FString Motion = FFXMotionKey::Of(Shown.Clip.MotionId);
-    const UAnimSequence* Chosen = Replacement.Get();
+    const UAnimSequenceBase* Chosen = Replacement.Get();
     if (!Chosen)
     {
         Report(FString::Printf(TEXT("%s keeps FFX's clip: %s doesn't load"), *Motion, *Replacement.ToString()));
@@ -86,10 +90,10 @@ const UAnimSequence* FFFXMotionAnimationPlayer::Choose(const FFFXActorClipPose& 
     }
 
     const float Frames = Chosen->GetPlayLength() * FFFXMotionClip::FramesPerSecond;
-    const int32 FfxFrames = Shown.Sampler->GetFrameCount();
-    if (!Shown.LoopsEndlessly() && !FMath::IsNearlyEqual(Frames, float(FfxFrames), 0.5f))
+    const int32 FfxFrames = Shown.Clip.MotionFrames;
+    if (!Shown.LoopsWholeMotion() && !FMath::IsNearlyEqual(Frames, float(FfxFrames), 0.5f))
     {
-        Report(FString::Printf(TEXT("%s is %.1f frames long, FFX's clip for %s %d: make it last %.4f s"), *Chosen->GetName(), Frames, *Motion, FfxFrames,
+        Report(FString::Printf(TEXT("%s is %.1f frames long, FFX's %s %d: make it last %.4f s"), *Chosen->GetName(), Frames, *Motion, FfxFrames,
                                FfxFrames / FFFXMotionClip::FramesPerSecond));
     }
     return Chosen;

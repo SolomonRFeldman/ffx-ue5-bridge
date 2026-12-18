@@ -3,7 +3,7 @@
 namespace
 {
     const TCHAR*     AnimationAnchorName    = TEXT("FFX_UE5_ActorAnimation");
-    constexpr uint32 AnimationLayoutVersion = 10;
+    constexpr uint32 AnimationLayoutVersion = 11;
 
     constexpr int32 OffTick                = 0;
     constexpr int32 OffAnimationActorCount = 4;
@@ -21,7 +21,8 @@ namespace
     constexpr int32 RecShownTick    = 24;
     constexpr int32 RecShownFrame   = 28;
     constexpr int32 RecShownStep    = 32;
-    constexpr int32 RecPart         = 36;
+    constexpr int32 RecMotionOffset = 36;
+    constexpr int32 RecMotionFrames = 40;
     constexpr int32 RecKeyLength    = 44;
     constexpr int32 RecKey          = 48;
     constexpr int32 RecKeyCapacity  = 32;
@@ -94,7 +95,8 @@ void FFXActorAnimationChannel::ReadSlots(TArray<FFFXActorClipRecord>& Out) const
         Start.LoopMode    = Channel.ReadInt16(At + RecLoopMode);
         Start.BlendFrames = Channel.ReadInt16(At + RecBlendFrames);
         Start.MotionId    = static_cast<int32>(Channel.ReadUInt32(At + RecMotionId));
-        Start.Part        = static_cast<int32>(Channel.ReadUInt32(At + RecPart));
+        Start.MotionOffset = static_cast<int32>(Channel.ReadUInt32(At + RecMotionOffset));
+        Start.MotionFrames = static_cast<int32>(Channel.ReadUInt32(At + RecMotionFrames));
 
         Start.BankKey     = ReadName<RecKeyCapacity>(Channel, At + RecKeyLength, At + RecKey);
 
