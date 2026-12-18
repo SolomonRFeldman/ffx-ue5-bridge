@@ -130,6 +130,7 @@ void UFFXActorHub::RefreshReplacementIndex()
     IndexedRevision = Replacements.GetRevision();
     const TMap<uint16, TArray<FModelStandIn>> Previous = MoveTemp(StandInsByModel);
     StandInsByModel.Reset();
+    ReplacedModels.Reset();
     IndexStandIns(Replacements.GetActorReplacements(), true);
     IndexStandIns(Replacements.GetActorAdditions(), false);
     EndOccupanciesOfChangedModels(Previous);
@@ -142,6 +143,7 @@ void UFFXActorHub::IndexStandIns(const TArray<FFFXActorStandIn>& StandIns, bool 
         uint16 ModelId = 0;
         if (!ResolveModel(StandIn.Model, ModelId)) continue;
 
+        if (bReplaces) ReplacedModels.Add(ModelId);
         TArray<FModelStandIn>& Classes = StandInsByModel.FindOrAdd(ModelId);
         if (!StandIn.ReplacedBy.IsNull()) Classes.Add({ StandIn.ReplacedBy, bReplaces });
     }

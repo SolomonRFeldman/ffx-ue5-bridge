@@ -388,7 +388,7 @@ Built on that API:
   misses (Wakka). In the editor, an FFX Stand-In's data validation
   (`FFXStandInAnimationCheck`) runs the same check for each dumped model it claims, on every mesh whose Animation
   Blueprint has FFX Pose. Templates: `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile,
-  `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).
+  `IK_FFX_Humanoid_Retargeter`, FFX Pose -> FFX Hands On Item IK -> FFX Weapon Grip) and `ABP_FFXModel` (FFX's own skeleton).
 - **Motion replacement**: a mod's *FFX Motion Set* (`UFFXMotionSet`) lists rows of a motion key (`c001_1093`: the
   motion's model and sequence number) and the `UAnimSequence` FFX Pose plays in its place. `FFXMotionReplacements`
   merges the sets, the mod listed last in `loadorder` winning each motion, in every bank holding it. A room's own
@@ -567,6 +567,22 @@ game thread, its `FFFXHandsOnBodies` works out where the palms go:
 - Two hands on each other each go half the way.
 
 On the anim worker the node turns that into an offset of the hand that changes at 60 cm and 120 degrees a second at most.
+
+#### Hands on held items
+
+`FFFXAnimNode_HandsOnItem` (FFX Hands On Item IK), after FFX Pose (and FFX Hands On Humanoid IK) and before FFX Weapon
+Grip, reaches the right arm so `weapon_r` lands on FFX's point 5 (Right Hand) while an item FFX attaches there and UE5 doesn't
+replace hangs on it: the trials spheres, NPCs' tools. A stand-in's hand isn't where its FFX character's is, so without it the item floats off
+the hand: about 8 cm for a sphere in Rosa-sized Tidus's hand, about 20 for stock Rosa holding Kilika's port workers' hammer and
+saw. Before each anim update, on the game thread, its `FFFXHandsOnItem` looks for a drawn actor attached at point 5 whose
+model no stand-in claims, a claims-only one included. FFX's point 5 is read off that item, whose origin FFX puts on the
+point each tick: the mod sends each actor's place, not a body's joints. Point 14 (Weapon Hand) is left alone: party weapons hang there and are
+always shown in UE5 with their owner, so they are FFX Weapon Grip's, and a two-handed or armored arm there would need the
+off hand and wrist too. The left hand isn't covered.
+
+On the anim worker the wrist moves by the gap between `weapon_r` and FFX's point 5, keeping its own rotation, eased in and out
+over a sixth of a second, held short of full reach like FFX Weapon Grip's, and scaled by FFX's share of the pose
+(`FFXMotionReplaced`). FFX's point 5 moves at 30 Hz, as the item does, so the hand steps with it.
 
 #### Worn armor
 

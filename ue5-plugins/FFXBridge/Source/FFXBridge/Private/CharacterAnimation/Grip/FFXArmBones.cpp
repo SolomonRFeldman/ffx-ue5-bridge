@@ -55,3 +55,12 @@ FVector FFFXArmBones::Softened(const FVector& Spot, const FVector& Shoulder, dou
     const double Eased  = SoftStart + Easing * (1.0 - FMath::Exp(-(ToSpot - SoftStart) / Easing));
     return Shoulder + (Spot - Shoulder) / ToSpot * Eased;
 }
+
+FVector FFFXArmBones::SwungElbow(const FVector& Shoulder, const FVector& Elbow, const FVector& Wrist, const FVector& Spot)
+{
+    // Bot: The elbow swings with the arm from the animated hand onto Spot, so the bend keeps the animated side. On a
+    // nearly straight arm the animated elbow sits almost on the shoulder-to-Spot line, and its side of that line flips
+    // with the slightest move of the hand.
+    const FQuat Swing = FQuat::FindBetweenVectors(Wrist - Shoulder, Spot - Shoulder);
+    return Shoulder + Swing.RotateVector(Elbow - Shoulder);
+}

@@ -66,17 +66,8 @@ void FFFXAnimNode_WeaponGrip::EvaluateSkeletalControl_AnyThread(FComponentSpaceP
     const FQuat   Animated  = Output.Pose.GetComponentSpaceTransform(OffArm.Hand.GetCompactPoseIndex(Bones)).GetRotation();
     const double  OnShare   = Targets.OffHandAlpha * FfxShare;
     const FVector Spot      = FMath::Lerp(Wrist, OnWeapon, OnShare);
-    OffArm.Reach(Output, Spot, FQuat::Slerp(Animated, OffHand.GetRotation(), float(OnShare)), SwungElbow(Shoulder, Elbow, Wrist, Spot), OutBoneTransforms);
+    OffArm.Reach(Output, Spot, FQuat::Slerp(Animated, OffHand.GetRotation(), float(OnShare)), FFFXArmBones::SwungElbow(Shoulder, Elbow, Wrist, Spot), OutBoneTransforms);
     OutBoneTransforms.Sort(FCompareBoneTransformIndex());
-}
-
-FVector FFFXAnimNode_WeaponGrip::SwungElbow(const FVector& Shoulder, const FVector& Elbow, const FVector& Wrist, const FVector& Spot)
-{
-    // Bot: The elbow swings with the arm from the animated hand onto Spot, so the bend keeps the animated side. On a
-    // nearly straight arm the animated elbow sits almost on the shoulder-to-Spot line, and its side of that line flips
-    // with the slightest move of the hand.
-    const FQuat Swing = FQuat::FindBetweenVectors(Wrist - Shoulder, Spot - Shoulder);
-    return Shoulder + Swing.RotateVector(Elbow - Shoulder);
 }
 
 double FFFXAnimNode_WeaponGrip::KeepingBend(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, const FVector& Wrist)

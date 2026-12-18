@@ -37,8 +37,6 @@ private:
     FFFXArmBones OffArm;
     bool bReportedMissingBones = false;
 
-    // Bot: Where the arm's elbow goes as the arm swings from Wrist onto Spot.
-    static FVector SwungElbow(const FVector& Shoulder, const FVector& Elbow, const FVector& Wrist, const FVector& Spot);
     // Bot: How far along Shaft from Spot the off hand keeps at least the bend the retargeter gave its arm.
     static double KeepingBend(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, const FVector& Wrist);
     static FVector WithinReach(const FVector& Spot, const FVector& Shaft, const FVector& Shoulder, double Reach);

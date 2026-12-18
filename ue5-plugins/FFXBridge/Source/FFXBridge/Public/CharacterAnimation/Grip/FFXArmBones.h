@@ -26,4 +26,7 @@ struct FFFXArmBones
 
     // Bot: Spot pulled in toward Shoulder so an arm of ArmLength reaches it short of full extension.
     static FVector Softened(const FVector& Spot, const FVector& Shoulder, double ArmLength);
+
+    // Bot: Where the arm's elbow goes as the arm swings from Wrist onto Spot.
+    static FVector SwungElbow(const FVector& Shoulder, const FVector& Elbow, const FVector& Wrist, const FVector& Spot);
 };

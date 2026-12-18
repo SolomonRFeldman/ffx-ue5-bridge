@@ -51,7 +51,12 @@ public:
     // Bot: Whether an actor the hub spawned replaces the FFX actor in Slot of FFX's actor array.
     bool IsReplaced(int32 Slot) const;
 
-    // Bot: The actors the hub spawned to replace the FFX actor; empty when FFX's own shows.
+    // Bot: Whether a stand-in claims the FFX actor's model to replace it, so FFX's own isn't shown: also one with nothing
+    // to show, or whose class fails to load, which spawn no replacing actor.
+    bool IsModelReplaced(const FFFXActorHandle& FfxActor) const { return FfxActor.IsSet() && ReplacedModels.Contains(FfxActor.ModelId); }
+
+    // Bot: The actors the hub spawned to replace the FFX actor; empty when FFX's own shows, or when a stand-in with
+    // nothing to show replaces it (IsModelReplaced).
     TArray<AActor*> GetReplacingActors(const FFFXActorHandle& FfxActor) const;
     // Bot: The same, for the FFX actor in an actor array slot; none for an empty slot.
     TArray<AActor*> GetReplacingActorsInSlot(int32 Slot) const { return GetReplacingActors(OccupantHandle(Slot)); }
@@ -151,6 +156,7 @@ private:
 
     uint32 IndexedRevision = 0;
     TMap<uint16, TArray<FModelStandIn>> StandInsByModel;
+    TSet<uint16> ReplacedModels;
 
     // Bot: One per slot of FFX's actor array, which FFX reallocates on each event jump.
     TArray<FSlotOccupant> Slots;
