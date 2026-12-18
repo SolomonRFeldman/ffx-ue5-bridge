@@ -23,19 +23,17 @@ and changing it means an upstream PR, which needs the user's explicit yes.
 ```
 Location: `fahrenheit/mods/ffx-ue5/build.ps1`
 
+- Needs the .NET 11 SDK, as Fahrenheit does
 - Builds `ffx-ue5.csproj` (mod, x86 Release) -> `bin/ffx-ue5.dll`
 - `launch_fh.bat` (and the harness's `start_ffx`) copy `bin/` out to `fahrenheit/mods/ffx-ue5`, where Fahrenheit loads it
 
 ## Build Fahrenheit Core (fahrenheit-src)
 The mod build already compiles Fahrenheit's core (`ffx-ue5.csproj` references `fahrenheit-src/src/core/Fahrenheit.csproj`).
-The runtime FFX loads from `fahrenheit/bin` only needs rebuilding when the submodule moves to another upstream commit:
-```powershell
-cd fahrenheit-src
-dotnet build -c Release .\Fahrenheit.slnx
-```
-- The C++ Stage 0/1 loader projects fail under the dotnet CLI; that is expected, the managed projects still build
-- Output lands in `fahrenheit-src/artifacts/deploy/rel/bin`; copy it over `fahrenheit/bin`, which every FFX launch shares,
-  so only with the harness lease and no FFX running
+The runtime FFX loads from `fahrenheit/bin` only changes when the submodule moves. The submodule is pinned to a release
+(`v1.0.0`), so `fahrenheit/bin` is that release's signed zip, as players install it:
+- Delete `fahrenheit/bin` and extract the zip's own there; `config`, `saves`, `state` and `mods` beside it stay
+- Every FFX launch shares it, so only with the harness lease and no FFX running
+- It runs on the .NET 11 runtimes, x86 and x64 both
 
 ## Build ffx-game-harness
 ```powershell

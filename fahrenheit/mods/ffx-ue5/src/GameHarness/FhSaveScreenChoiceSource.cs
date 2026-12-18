@@ -19,6 +19,10 @@ internal sealed class FhSaveScreenChoiceSource
     private const int ModeSetChange = 1;
     private const int FocusActiveSet = 1;
 
+    // Bot: FhSaveUiBase.UiPopupType and UiPopupChoice values. Types below ConfirmLoad only show a message.
+    private const int PopupConfirmLoad = 2;
+    private const int PopupYes         = 1;
+
     // Bot: Fahrenheit loads every game's save UI and shows the game's own unless its settings pick another.
     private const string FfxSaveUiType = "Fahrenheit.Runtime.Gui.FhSaveUiX";
 
@@ -30,6 +34,10 @@ internal sealed class FhSaveScreenChoiceSource
     private FieldInfo?    _saves;
     private FieldInfo?    _sets;
     private FieldInfo?    _setNames;
+    private FieldInfo?    _popupShown;
+    private FieldInfo?    _popupType;
+    private FieldInfo?    _popupChoice;
+    private FieldInfo?    _popupMessage;
     private PropertyInfo? _acceptsInput;
 
     public void Install(FhLogger logger)
@@ -48,9 +56,14 @@ internal sealed class FhSaveScreenChoiceSource
         _saves        = type.GetField("scrollable_saves", Protected);
         _sets         = type.GetField("scrollable_sets", Protected);
         _setNames     = type.GetField("set_list", Protected);
+        _popupShown   = type.GetField("popup_shown", Protected);
+        _popupType    = type.GetField("popup_current", Protected);
+        _popupChoice  = type.GetField("popup_choice", Protected);
+        _popupMessage = type.GetField("popup_message", Protected);
         _acceptsInput = type.GetProperty("should_handle_input", Protected);
 
-        if (_mode == null || _focus == null || _saves == null || _sets == null || _setNames == null || _acceptsInput == null)
+        if (_mode == null || _focus == null || _saves == null || _sets == null || _setNames == null || _acceptsInput == null
+            || _popupShown == null || _popupType == null || _popupChoice == null || _popupMessage == null)
         {
             logger.Error($"[game-harness] {type.FullName} lacks FhSaveUiBase's fields: menu_choice won't cover Fahrenheit's save screen");
             _ui = null;
@@ -65,12 +78,25 @@ internal sealed class FhSaveScreenChoiceSource
             || !(bool)_acceptsInput!.GetValue(_ui)!)
             return null;
 
+        if ((bool)_popupShown!.GetValue(_ui)!) return ReadPopup();
+
         return Convert.ToInt32(_mode!.GetValue(_ui)) switch
         {
             ModeSaveList  => ReadSaveList(),
             ModeSetChange => ReadSetList(),
             _             => null,
         };
+    }
+
+    // Bot: A confirmation draws Yes left of No. A message has nothing to pick, so it is its own only option, which confirm closes.
+    private MenuChoice ReadPopup()
+    {
+        if (Convert.ToInt32(_popupType!.GetValue(_ui)) < PopupConfirmLoad)
+            return new MenuChoice((byte)MenuWindow.SaveConfirm, 0, [(string)_popupMessage!.GetValue(_ui)!]);
+
+        bool onYes = Convert.ToInt32(_popupChoice!.GetValue(_ui)) == PopupYes;
+        return new MenuChoice((byte)MenuWindow.SaveConfirm, (byte)(onYes ? 0 : 1),
+                              [FhApi.Localization.localize("Fahrenheit.yes"), FhApi.Localization.localize("Fahrenheit.no")]);
     }
 
     // Bot: The Change Set button sits above the rows and Up from the first row reaches it, so it leads the options.

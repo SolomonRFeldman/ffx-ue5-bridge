@@ -26,7 +26,6 @@ internal sealed unsafe class NativeDrawGate
     private readonly HiddenGameWindow _window = new();
     private readonly WindowlessPresenter _presenter;
 
-    private bool _installed;
     private bool _suppressedPendingDraw;
 
     private CachedCall<FfxD3D11Calls.d_D3D11_ID3D11DeviceContext_DrawIndexed>? _drawIndexed;
@@ -54,8 +53,7 @@ internal sealed unsafe class NativeDrawGate
 
     public void Install(FhModule owner, ID3D11DeviceContext* deviceContext, nint swapChain)
     {
-        if (!DisplayHidden || _installed || deviceContext == null) return;
-        _installed = true;
+        if (!DisplayHidden) return;
 
         if (!_presenter.Install(owner, swapChain))
         {

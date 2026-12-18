@@ -142,9 +142,11 @@ internal sealed unsafe class SceneDrawCapture
         _pipeline.Install(owner, deviceContext);
         _clearColours.Install(owner, deviceContext);
         _screen.Bind(e.SwapChain);
-        _nativeDraws.Install(owner, deviceContext, e.SwapChain);
         _realizedModels.OnPlatformBound(e.Device);
     }
+
+    public void OnPresentBound(FhModule owner, PlatformBoundEventArgs e)
+        => _nativeDraws.Install(owner, (ID3D11DeviceContext*)e.DeviceContext, e.SwapChain);
 
     // Bot: Game thread. FFX renders each frame on its own thread while the game thread runs ahead, so
     // a game update says nothing about where a rendered frame begins or ends.

@@ -24,8 +24,8 @@ internal static unsafe class BattleCommandWindow
 
     private static readonly BtlWindowType[] CommandLists =
     [
-        BtlWindowType.Main, BtlWindowType.BlackMagic, BtlWindowType.WhiteMagic, BtlWindowType.Skill, BtlWindowType.Overdrive,
-        BtlWindowType.Summon, BtlWindowType.Item, BtlWindowType.Left, BtlWindowType.Right, BtlWindowType.Special, BtlWindowType.Use,
+        BtlWindowType.MAIN, BtlWindowType.BLACK_MAGIC, BtlWindowType.WHITE_MAGIC, BtlWindowType.SKILL, BtlWindowType.LIMIT,
+        BtlWindowType.SUMMON, BtlWindowType.ITEM, BtlWindowType.LEFT, BtlWindowType.RIGHT, BtlWindowType.SPECIAL, BtlWindowType.USE,
     ];
 
     public static BtlWindow* HoldingInput()
@@ -44,7 +44,7 @@ internal static unsafe class BattleCommandWindow
     public static BtlWindow* ChangingParty()
     {
         BtlWindow* window = TopHoldingInput();
-        return window != null && !PicksTargets(window) && window->type == BtlWindowType.Change ? window : null;
+        return window != null && !PicksTargets(window) && window->type == BtlWindowType.CHANGE ? window : null;
     }
 
     private static BtlWindow* TopHoldingInput()

@@ -32,7 +32,7 @@ ffx-game-harness/harness.local.json
 # Local machine config
 .mcp.json
 
-# Fahrenheit runtime deploy location (built from fahrenheit-src submodule)
+# Fahrenheit runtime deploy location (bin is the Fahrenheit release's)
 fahrenheit/*
 !fahrenheit/mods/
 

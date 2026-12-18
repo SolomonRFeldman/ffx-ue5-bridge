@@ -51,7 +51,7 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
         var before = Process.GetProcessesByName("FFX").Select(p => p.Id).ToHashSet();
 
         string stage0 = Path.Combine(paths.FahrenheitBin, "fhstage0.exe");
-        if (!File.Exists(stage0)) throw new HarnessException($"no {stage0}; build fahrenheit-src first");
+        if (!File.Exists(stage0)) throw new HarnessException($"no {stage0}; extract the Fahrenheit release's bin there first");
         mod.Deploy(checkout);
 
         string arguments = debugger ? @"..\..\FFX.exe" : @"..\..\FFX.exe --extdbg";

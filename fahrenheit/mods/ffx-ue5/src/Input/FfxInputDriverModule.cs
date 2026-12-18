@@ -31,7 +31,7 @@ public sealed class FfxInputDriverModule : FhModule
         if (!Handle.hook(this, h_input_commit))
             _logger.Warning("Failed to hook the input manager commit; input driving disabled.");
 
-        RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
+        RenderingEvents.PresentBound.Subscribe(on_present_bound);
         return true;
     }
 
@@ -43,14 +43,8 @@ public sealed class FfxInputDriverModule : FhModule
         Handle.chain_from(h_input_commit).fnptr!(manager);
     }
 
-    private void on_platform_bound(PlatformBoundEventArgs e)
+    private void on_present_bound(PlatformBoundEventArgs e)
     {
-        if (!ImGuiPadFeed.ImGuiRunning)
-        {
-            _logger.Info("Fahrenheit's ImGui is off; no ImGui windows to feed the pad to.");
-            return;
-        }
-
         if (!_imGuiPadFeed.Install(this))
             _logger.Error("Could not hook ImGui's NewFrame; ImGui windows get no pad input from UE5 or the harness.");
     }

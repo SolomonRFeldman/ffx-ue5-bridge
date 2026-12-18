@@ -17,7 +17,7 @@ public sealed class ScreenSizeModule : FhModule
         if (!scrollHooked) _logger.Error("[screen-size] scroll hooks failed; painted rooms scroll right only at 1080p");
 
         bool layoutFound = _saveScreenLayout.Install();
-        if (!layoutFound) _logger.Error("[screen-size] FhSaveUi has no post_open; a resize breaks an open save screen's layout");
+        if (!layoutFound) _logger.Error("[screen-size] FhGui has no calc_aspect_helper; a resize breaks an open save screen's layout");
 
         return scrollHooked && layoutFound;
     }

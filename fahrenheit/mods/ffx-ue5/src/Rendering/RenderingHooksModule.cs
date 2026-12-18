@@ -11,12 +11,16 @@ using Fahrenheit;
 namespace FfxUe5;
 
 // Bot: Takes the game's device, context and swap chain from D3D11CreateDeviceAndSwapChain and raises RenderingEvents
-// from hooks on their vtables. Its creation hook chains outside Fahrenheit's, so Fahrenheit binds first.
+// from hooks on their vtables. Fahrenheit loads last, so its creation hook wraps this one and it binds after this does. A
+// late hook runs inside the ones before it, so Present waits for Fahrenheit's: PresentCalled then follows ImGui's draws.
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
 public sealed unsafe class RenderingHooksModule : FhModule
 {
+    private nint _device;
+    private nint _deviceContext;
     private nint _swapChain;
     private nint _boundPixelShader;
+    private bool _presentBound;
 
     private readonly CachedCall<FfxD3D11Calls.d_D3D11_D3D11CreateDeviceAndSwapChain> _createDeviceAndSwapChain
         = new(() => FfxD3D11Calls.D3D11_D3D11CreateDeviceAndSwapChain);
@@ -61,36 +65,51 @@ public sealed unsafe class RenderingHooksModule : FhModule
         return hr;
     }
 
+    // Bot: Fahrenheit calls this from its own Present hook, before it calls on into the rest of the chain.
+    public override void render_imgui()
+    {
+        if (_presentBound) return;
+        _presentBound = true;
+
+        nint swapChain = _swapChain;
+        _present = new(() => FfxD3D11Calls.DXGI_IDXGISwapChain_Present(swapChain));
+        if (!_present.Hook(this, h_present)) _logger.Error("[rendering] Present hook failed; PresentCalled will be missing");
+
+        RenderingEvents.PresentBound.Raise(Platform());
+    }
+
     // Bot: Every hook goes in before PlatformBound is raised, so hooks its subscribers install run inside these ones.
     private void Bind(ID3D11Device* device, ID3D11DeviceContext* deviceContext, nint swapChain)
     {
-        _swapChain = swapChain;
-
         nint context = (nint)deviceContext, boundDevice = (nint)device;
+        _device        = boundDevice;
+        _deviceContext = context;
+        _swapChain     = swapChain;
+
         _drawIndexed        = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_DrawIndexed((ID3D11DeviceContext*)context));
         _draw               = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_Draw((ID3D11DeviceContext*)context));
         _psSetShader        = new(() => FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShader((ID3D11DeviceContext*)context));
         _createPixelShader  = new(() => FfxD3D11Calls.D3D11_ID3D11Device_CreatePixelShader((ID3D11Device*)boundDevice));
         _createVertexShader = new(() => FfxD3D11Calls.D3D11_ID3D11Device_CreateVertexShader((ID3D11Device*)boundDevice));
         _createTexture2d    = new(() => FfxD3D11Calls.D3D11_ID3D11Device_CreateTexture2D((ID3D11Device*)boundDevice));
-        _present            = new(() => FfxD3D11Calls.DXGI_IDXGISwapChain_Present(swapChain));
 
         bool hooked = _drawIndexed.Hook(this, h_draw_indexed)
                    && _draw.Hook(this, h_draw)
                    && _psSetShader.Hook(this, h_ps_set_shader)
                    && _createPixelShader.Hook(this, h_create_pixel_shader)
                    && _createVertexShader.Hook(this, h_create_vertex_shader)
-                   && _createTexture2d.Hook(this, h_create_texture2d)
-                   && _present.Hook(this, h_present);
+                   && _createTexture2d.Hook(this, h_create_texture2d);
         if (!hooked) _logger.Error("[rendering] D3D11 vtable hooks failed; rendering events will be missing");
 
-        RenderingEvents.PlatformBound.Raise(new PlatformBoundEventArgs
-        {
-            Device        = (nint)device,
-            DeviceContext = (nint)deviceContext,
-            SwapChain     = swapChain,
-        });
+        RenderingEvents.PlatformBound.Raise(Platform());
     }
+
+    private PlatformBoundEventArgs Platform() => new()
+    {
+        Device        = _device,
+        DeviceContext = _deviceContext,
+        SwapChain     = _swapChain,
+    };
 
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
     private void h_draw_indexed(ID3D11DeviceContext* pDeviceContext, uint IndexCount, uint StartIndexLocation, int BaseVertexLocation)

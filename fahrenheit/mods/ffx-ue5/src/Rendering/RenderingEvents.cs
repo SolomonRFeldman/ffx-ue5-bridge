@@ -59,6 +59,11 @@ internal readonly ref struct PresentCalledEventArgs
 internal static class RenderingEvents
 {
     public static readonly RenderingEvent<PlatformBoundEventArgs>       PlatformBound       = new();
+
+    // Bot: Once, on the render thread in the first Present: Fahrenheit's Present hook and ImGui context exist by then, so
+    // hooks installed here run inside Fahrenheit's.
+    public static readonly RenderingEvent<PlatformBoundEventArgs>       PresentBound        = new();
+
     public static readonly RenderingEvent<DrawEventArgs>                Draw                = new();
     public static readonly RenderingEvent<DrawIndexedEventArgs>         DrawIndexed         = new();
     public static readonly RenderingEvent<PixelShaderCreatedEventArgs>  PixelShaderCreated  = new();

@@ -8,7 +8,7 @@
 
 namespace
 {
-    constexpr const TCHAR* FahrenheitInstallGuide = TEXT("https://github.com/fahrenheit-crew/fahrenheit/wiki/Installation-guide");
+    constexpr const TCHAR* FahrenheitInstallGuide = TEXT("https://github.com/fahrenheit-crew/fahrenheit/blob/main/docs/guides/guide-install.md");
 }
 
 FText FFXInstallCheck::NotFound()

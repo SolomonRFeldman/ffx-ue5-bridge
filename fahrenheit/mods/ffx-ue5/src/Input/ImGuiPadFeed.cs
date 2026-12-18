@@ -39,9 +39,6 @@ internal sealed unsafe class ImGuiPadFeed
 
     private uint _committed;
 
-    // Bot: Fahrenheit creates its ImGui context at platform bind, before PlatformBound is raised.
-    public static bool ImGuiRunning => !ImGui.GetCurrentContext().IsNull;
-
     public bool Install(FhModule owner) => _newFrame.Hook(owner, h_new_frame);
 
     // Bot: Game thread, at FFX's input commit, after every pad source applied.

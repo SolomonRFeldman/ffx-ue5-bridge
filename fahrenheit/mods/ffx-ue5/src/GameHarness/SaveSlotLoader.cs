@@ -43,7 +43,7 @@ internal static unsafe class SaveSlotLoader
         return true;
     }
 
-    // Bot: A failed CRC check leaves load mode itself; a missing file leaves it open, with the input lock held.
+    // Bot: A failed load leaves load mode open, with the input lock held.
     private static void LeaveLoadMode()
     {
         if (FhApi.Saves.impl_get_system_mode(out FhSaveSystemMode? mode) && mode == FhSaveSystemMode.LOAD) FhApi.Saves.impl_abort();

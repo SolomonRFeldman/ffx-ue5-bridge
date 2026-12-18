@@ -681,7 +681,6 @@ the HLSL.
 ## Rebuilding
 
 ```powershell
-.\fahrenheit-src\build.ps1                       # core → fahrenheit/bin
 .\fahrenheit\mods\ffx-ue5\build.ps1              # mod  → fahrenheit/mods/ffx-ue5/bin; launch_fh.bat copies it out
 # then the harness's start_ffx and start_ue5 deploy the mod and the plugin (AGENTS.md)
 ```
