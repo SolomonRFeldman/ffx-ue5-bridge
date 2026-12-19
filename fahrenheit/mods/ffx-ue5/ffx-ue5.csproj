@@ -92,10 +92,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../../../fahrenheit-src/src/core/Fahrenheit.csproj">
-            <Private>false</Private>
-            <ExcludeAssets>runtime;native</ExcludeAssets>
-        </ProjectReference>
+        <!-- Bot: Compiled against only: FFX loads the mod beside fahrenheit/bin's own copy. -->
+        <PackageReference Include="Fahrenheit" Version="[$(FahrenheitVersion)]" ExcludeAssets="runtime;native" />
     </ItemGroup>
 
 </Project>

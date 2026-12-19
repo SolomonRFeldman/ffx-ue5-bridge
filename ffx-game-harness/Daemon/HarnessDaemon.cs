@@ -51,10 +51,11 @@ internal static class HarnessDaemon
         var autoSave = new AutoSaveGuard(paths, ownership, log);
         autoSave.Resume();
         var state = new StateSetup(ffx, autoSave);
-        var buildProcess = new BuildProcess(log);
-        var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModBuilder(paths, buildProcess), new ModDeployer(paths, log), autoSave,
+        var loggedProcess = new LoggedProcess(log);
+        var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModBuilder(paths, loggedProcess),
+                                          new FahrenheitInstaller(paths, loggedProcess, log), new ModDeployer(paths, log), autoSave,
                                           driver, frameGate, log);
-        var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, buildProcess), trace,
+        var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, loggedProcess), trace,
                                           ffxLauncher, log);
         var ffmpeg   = new Ffmpeg();
         var recorder = new RecordingService(paths, processes, ffx, ffmpeg, new ShareEncoder(ffmpeg), new FrameStrip(ffmpeg));

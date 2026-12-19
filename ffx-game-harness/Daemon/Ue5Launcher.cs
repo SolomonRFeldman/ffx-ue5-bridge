@@ -48,7 +48,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
         DesktopSession.Require("the UE5 editor");
         deployer.Deploy(checkout, config.Ue5PluginDir);
         await builder.BuildAsync(config, mods, ct);
-        GameLaunchedFfx? gameFfx = gameFfxBuild != null ? ffx.PrepareForGameLaunch(checkout, gameFfxBuild) : null;
+        GameLaunchedFfx? gameFfx = gameFfxBuild != null ? await ffx.PrepareForGameLaunchAsync(checkout, gameFfxBuild, ct) : null;
 
         var clock = Stopwatch.StartNew();
 

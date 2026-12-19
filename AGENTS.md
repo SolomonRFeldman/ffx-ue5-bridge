@@ -10,8 +10,8 @@ to completely render the game in UE5. We will also drive the game's user input f
 Then we will begin replacing assets one by one with ones that take advantage of UE5's capabilities.
 
 # Guidance
-Only change the ffx-ue5 mod. `fahrenheit-src` is stock upstream Fahrenheit, pinned as a submodule; the mod runs on it unmodified,
-and changing it means an upstream PR, which needs the user's explicit yes.
+Only change the ffx-ue5 mod. It runs on a stock upstream Fahrenheit release, unmodified; changing Fahrenheit means an upstream PR,
+which needs the user's explicit yes.
 
 # Build & Deployment Commands
 
@@ -27,12 +27,13 @@ Location: `fahrenheit/mods/ffx-ue5/build.ps1`
 - Builds `ffx-ue5.csproj` (mod, x86 Release) -> `bin/ffx-ue5.dll`
 - `launch_fh.bat` (and the harness's `start_ffx`) copy `bin/` out to `fahrenheit/mods/ffx-ue5`, where Fahrenheit loads it
 
-## Build Fahrenheit Core (fahrenheit-src)
-The mod build already compiles Fahrenheit's core (`ffx-ue5.csproj` references `fahrenheit-src/src/core/Fahrenheit.csproj`).
-The runtime FFX loads from `fahrenheit/bin` only changes when the submodule moves. The submodule is pinned to a release
-(`v1.0.0`), so `fahrenheit/bin` is that release's signed zip, as players install it:
-- Delete `fahrenheit/bin` and extract the zip's own there; `config`, `saves`, `state` and `mods` beside it stay
-- Every FFX launch shares it, so only with the harness lease and no FFX running
+## Fahrenheit's version
+`Directory.Build.props` names the one Fahrenheit release this checkout is for. To upgrade, change its version and its Windows
+zip's SHA-256 (the release page shows it); nothing else names a version.
+- Building: the mod and the harness take that version's `Fahrenheit` package from NuGet
+- Running: `install-fahrenheit.ps1` puts that release in the game folder's `fahrenheit/bin`, doing nothing when it's already
+  there. `launch_fh.bat` and the harness's `start_ffx` and standalone `start_ue5` run it, so each worktree gets its own version
+- Downloads are kept in `fahrenheit/releases/<version>`. A self-built `bin` put there is used as it is
 - It runs on the .NET 11 runtimes, x86 and x64 both
 
 ## Build ffx-game-harness
@@ -85,7 +86,8 @@ fahrenheit\logs\<timestamp>\FfxUe5.DataSyncModule.log
 # Tools
 ## Fahrenheit
 Fahrenheit is a reverse-engineering project and mod framework for the Final Fantasy X and X-2 HD Remasters.
-The source code is a sub module under fahrenheit-src. It provides mappings to FFX functions. These mappings mostly live in 
+Its source, to read and search, is a clone in the game folder's `fahrenheit-src` (git ignores it and nothing builds from it; check
+out the tag of the version in use). It provides mappings to FFX functions. These mappings mostly live in 
 fahrenheit-src/src/core and for FFX specific functions, in fahrenheit-src/src/core/ffx.
 
 Try to find the functions we need in the Fahrenheit API first, if we can't find them, then resort to Ghidra.

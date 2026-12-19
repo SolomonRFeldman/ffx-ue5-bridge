@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: Runs one build command to the end, its output in a log file, and fails with its first error lines. Cancelling
-// kills the build and everything it started.
-internal sealed class BuildProcess(DaemonLog log)
+// Bot: Runs one command, such as a build, to the end, its output in a log file, and fails with its first error lines.
+// Cancelling kills it and everything it started.
+internal sealed class LoggedProcess(DaemonLog log)
 {
     private const int ErrorLinesShown = 10;
 
@@ -17,7 +17,7 @@ internal sealed class BuildProcess(DaemonLog log)
     {
         using var output = new StreamWriter(logFile);
         var errors = new List<string>();
-        using var build = new Process
+        using var process = new Process
         {
             StartInfo = new ProcessStartInfo(fileName, arguments)
             {
@@ -37,30 +37,30 @@ internal sealed class BuildProcess(DaemonLog log)
                     errors.Add(line.Trim());
             }
         }
-        build.OutputDataReceived += (_, line) => Record(line.Data);
-        build.ErrorDataReceived  += (_, line) => Record(line.Data);
+        process.OutputDataReceived += (_, line) => Record(line.Data);
+        process.ErrorDataReceived  += (_, line) => Record(line.Data);
 
         var clock = Stopwatch.StartNew();
-        build.Start();
-        build.BeginOutputReadLine();
-        build.BeginErrorReadLine();
-        log.Info($"building {what}, pid {build.Id}");
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        log.Info($"running the {what}, pid {process.Id}");
 
         try
         {
-            await build.WaitForExitAsync(ct);
+            await process.WaitForExitAsync(ct);
         }
         catch (OperationCanceledException)
         {
-            build.Kill(entireProcessTree: true);
-            build.WaitForExit();
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
             throw;
         }
-        build.WaitForExit();
+        process.WaitForExit();
         lock (output) output.Flush();
-        log.Info($"built {what} in {clock.Elapsed.TotalSeconds:0}s, exit {build.ExitCode}");
+        log.Info($"the {what} took {clock.Elapsed.TotalSeconds:0}s, exit {process.ExitCode}");
 
-        if (build.ExitCode != 0)
-            throw new HarnessException($"the {what} build failed (exit {build.ExitCode}):\n{string.Join("\n", errors)}\nfull log: {logFile}");
+        if (process.ExitCode != 0)
+            throw new HarnessException($"the {what} failed (exit {process.ExitCode}):\n{string.Join("\n", errors)}\nfull log: {logFile}");
     }
 }

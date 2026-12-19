@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFramework>net10.0-windows</TargetFramework>
+        <TargetFramework>net11.0-windows</TargetFramework>
         <ImplicitUsings>disable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AssemblyName>ffx-game-harness</AssemblyName>
@@ -16,10 +16,11 @@
         <Compile Include="..\fahrenheit\mods\ffx-ue5\src\Sync\FrameGateLayout.cs" Link="Ffx\FrameGateLayout.cs" />
     </ItemGroup>
 
-    <!-- Bot: Fahrenheit's encounter and battle debug names, so tools take them by name. -->
+    <!-- Bot: Fahrenheit's encounter and battle debug names, so tools take them by name. They need fh.dll alone, not the
+         100 MB of libraries the package brings with it. -->
     <ItemGroup>
-        <Compile Include="..\fahrenheit-src\src\core\ffx\ids\btl.cs" Link="Ffx\Ids\btl.cs" />
-        <Compile Include="..\fahrenheit-src\src\core\ffx\ids\btl_dbg.cs" Link="Ffx\Ids\btl_dbg.cs" />
+        <PackageReference Include="Fahrenheit" Version="[$(FahrenheitVersion)]" ExcludeAssets="all" GeneratePathProperty="true" />
+        <Reference Include="fh" HintPath="$(PkgFahrenheit)\lib\net11.0\fh.dll" />
     </ItemGroup>
 
     <!-- Bot: The loop procedure, sent to agents as the MCP server's instructions. -->

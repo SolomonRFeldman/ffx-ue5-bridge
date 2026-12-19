@@ -13,13 +13,14 @@ namespace FfxGameHarness;
 public sealed record FfxStart(int Pid, bool AlreadyRunning, double BootSeconds, bool HeldAtBoot, RunnerBuild Build);
 
 // Bot: Starts and stops the FFX the harness owns, through Fahrenheit's stage0 as launch_fh.bat does, running the caller's
-// checkout's mod, which it builds first; starting leaves the harness's FFX running when it already runs that build, else
-// restarts it. It never stops a game it didn't start; stopping restores the auto
-// saves state edits set aside (AutoSaveGuard also does once its FFX exits any other way). Ready means a new session of
-// the mod's game harness either holds at its first frame (the display hidden) or ticks. A crash
-// leaves stage0's dump in fahrenheit/crash. FFX's own display stays off, as it ships, unless asked for.
+// checkout's mod, which it builds first, on the Fahrenheit release that checkout names; starting leaves the harness's FFX
+// running when it already runs that build, else restarts it. It never stops a game it didn't start; stopping restores the
+// auto saves state edits set aside (AutoSaveGuard also does once its FFX exits any other way). Ready means a new session
+// of the mod's game harness either holds at its first frame (the display hidden) or ticks. A crash leaves stage0's dump
+// in fahrenheit/crash. FFX's own display stays off, as it ships, unless asked for.
 internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, ModBuilder builder,
-                                  ModDeployer mod, AutoSaveGuard autoSave, GameHarnessClient driver, FrameGateClient frameGate, DaemonLog log)
+                                  FahrenheitInstaller fahrenheit, ModDeployer mod, AutoSaveGuard autoSave, GameHarnessClient driver,
+                                  FrameGateClient frameGate, DaemonLog log)
 {
     private static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan ReadyTimeout   = TimeSpan.FromSeconds(180);
@@ -54,8 +55,9 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
         uint previousSession = driver.Session;
         var before = Process.GetProcessesByName("FFX").Select(p => p.Id).ToHashSet();
 
+        await fahrenheit.InstallAsync(checkout, ct);
         string stage0 = Path.Combine(paths.FahrenheitBin, "fhstage0.exe");
-        if (!File.Exists(stage0)) throw new HarnessException($"no {stage0}; extract the Fahrenheit release's bin there first");
+        if (!File.Exists(stage0)) throw new HarnessException($"no {stage0}");
         mod.Deploy(checkout);
 
         // Bot: A shell-executed process takes the daemon's environment, so the flags are set on the daemon itself.
@@ -92,10 +94,12 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
         return new RunnerBuild(checkout.Root, mod.BuildHash(checkout), false);
     }
 
-    // Bot: The harness's FFX stops and the mod BuildForGameLaunchAsync built is deployed for the FFX the game starts.
-    public GameLaunchedFfx PrepareForGameLaunch(Checkout checkout, RunnerBuild build)
+    // Bot: The harness's FFX stops, and the checkout's Fahrenheit and the mod BuildForGameLaunchAsync built are put in place
+    // for the FFX the game starts.
+    public async Task<GameLaunchedFfx> PrepareForGameLaunchAsync(Checkout checkout, RunnerBuild build, CancellationToken ct)
     {
         Stop();
+        await fahrenheit.InstallAsync(checkout, ct);
         mod.Deploy(checkout);
         Environment.SetEnvironmentVariable(NativeDisplayFlag, null);
         return new GameLaunchedFfx(ownership, build, log);

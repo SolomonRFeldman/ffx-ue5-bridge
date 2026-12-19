@@ -3,6 +3,8 @@
 #
 # Usage: .\build.ps1
 #
+# Bot: It targets .NET 11; the folder keeps its net10.0 name, which every session's .mcp.json and the running daemon use.
+#
 # Bot: Windows lets a running exe or loaded dll be renamed but not overwritten, so the build goes to obj\staging and each
 # changed file is swapped in, the one it replaces moved to .retired (emptied by the next build once nothing holds it).
 # build-id is written last: the daemon restarts onto the new build when it sees it change and no call runs.

@@ -1,6 +1,3 @@
-global using T_XBtlId        = System.UInt32;
-global using T_XBtlDbgFlagId = System.Int32;
-
 using System;
 using System.Collections.Generic;
 using System.Globalization;
