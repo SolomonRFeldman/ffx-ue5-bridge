@@ -4,8 +4,8 @@
 
 #if WITH_EDITOR
 
-// Names a new room level so the level director finds it: <Area>_<folder> under /<Mod>/FFX/Levels/<Area>, battles in
-// <Area>/Battle. Only the _<folder> suffix matters for matching; the rest is for people.
+// Bot: Names a new room level so the level director finds it: <Area>_<folder> under /<Mod>/FFX/Levels/<Area>, battles
+// in <Area>/Battle. Only the _<folder> suffix matters for matching; the rest is for people.
 namespace FFXRoomLevelNaming
 {
     // Bot: Empty when the room's name isn't "<kind>/<area>/<folder>".

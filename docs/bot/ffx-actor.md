@@ -43,13 +43,13 @@ index moves distinctively to label them.
 
 **Confirmed live (2026-08-02).** `Ch_Allocate` (`FUN_00825010`, the function that spawns every
 `Actor`) stores the result of loading the character's legacy `.chr` file here, as the very first
-step of allocating the `Actor`. See `Chr.md` for the full `.chr` format writeup and the loader
+step of allocating the `Actor`. See `ffx-chr-format.md` for the full `.chr` format writeup and the loader
 call chain - this is the field that connects `Actor` to it.
 
 ## Skeleton, bind pose, and animation fields (not yet in `actor.cs`)
 
 **Confirmed live (2026-08-02)**, traced from `Actor+0x1C4` via static decompilation (no debugger -
-see `Chr.md`'s "Skeleton binding", "Bind pose", and "Animation clips" sections for the full
+see `ffx-chr-format.md`'s "Skeleton binding", "Bind pose", and "Animation clips" sections for the full
 writeup, including the `Ch_GetRestPoseMatrices`/`Ch_MotionSetupFcurve`/`Ch_SetMotionSeq`
 functions these come from):
 
@@ -63,7 +63,7 @@ functions these come from):
 [FieldOffset(0x74C)] public void*  motion_active_fcurve_list;   // linked list of channels needing per-frame keyframe evaluation
 ```
 
-Not yet added to `actor.cs` itself - documented here and in `Chr.md` first since the per-frame
+Not yet added to `actor.cs` itself - documented here and in `ffx-chr-format.md` first since the per-frame
 pose-evaluation function (whatever advances `motion_current_frame` and walks
 `motion_active_fcurve_list`) hasn't been found yet, so the exact meaning of `motion_channel_pool`'s
 per-entry output value isn't confirmed beyond "an IEEE float at the struct's `+0x1C`

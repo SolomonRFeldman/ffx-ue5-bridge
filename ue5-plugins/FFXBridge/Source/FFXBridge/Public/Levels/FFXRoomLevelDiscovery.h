@@ -12,8 +12,8 @@ struct FFXRoomLevelAsset
     TOptional<TArray<FFXRoomActorClaims>> Claims;
 };
 
-// Finds every UE5 level standing in for one FFX room: the project's under /Game/FFX/Levels and each listed mod's under
-// /<Mod>/FFX/Levels, matched by the room's name suffix (e.g. "_bsil05"). All of them stream in together.
+// Bot: Finds every UE5 level standing in for one FFX room: the project's under /Game/FFX/Levels and each listed mod's
+// under /<Mod>/FFX/Levels, matched by the room's name suffix (e.g. "_bsil05"). All of them stream in together.
 class FFXRoomLevelDiscovery
 {
 public:

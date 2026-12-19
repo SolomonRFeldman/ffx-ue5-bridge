@@ -54,7 +54,7 @@ namespace
         }
     }
 
-    // FFX renders in gamma space, so its albedo needs an sRGB view or UE5's linear pipeline reads
+    // Bot: FFX renders in gamma space, so its albedo needs an sRGB view or UE5's linear pipeline reads
     // it ~2.4x too bright. BC4/BC5 excluded: data channels, no sRGB variant.
     bool IsGammaEncodedColor(EPixelFormat PixelFormat)
     {

@@ -1,6 +1,6 @@
-# Generates /Game/Materials/M_FFXRealizedWeapon, the material AFFXRealizedWeapon shows FFX's own weapons with: FFX's
-# base texture with its six CHR_TEXTURE_ANIMATION patches stamped on top (PatchnTexture / PatchnRect / PatchnWeight),
-# tinted by MaterialColour's hue, lit by the room's lights, discarding below AlphaThreshold as FFX does.
+# Bot: Generates /Game/Materials/M_FFXRealizedWeapon, the material AFFXRealizedWeapon shows FFX's own weapons with:
+# FFX's base texture with its six CHR_TEXTURE_ANIMATION patches stamped on top (PatchnTexture / PatchnRect /
+# PatchnWeight), tinted by MaterialColour's hue, lit by the room's lights, discarding below AlphaThreshold as FFX does.
 # Run headless against the project:
 #   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
 import unreal
@@ -12,7 +12,7 @@ PATCHES = 6
 lib = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 
-# A headless editor hasn't scanned the folder yet, so an earlier run's asset would look absent.
+# Bot: A headless editor hasn't scanned the folder yet, so an earlier run's asset would look absent.
 unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous([FOLDER], True)
 
 
@@ -115,7 +115,7 @@ def make_material():
     no_specular = mel.create_material_expression(material, unreal.MaterialExpressionConstant, -100, 650)
     mel.connect_material_property(no_specular, "", unreal.MaterialProperty.MP_SPECULAR)
 
-    # Clips where alpha - AlphaThreshold < 0, FFX's own discard test, against the 0.5 clip value.
+    # Bot: Clips where alpha - AlphaThreshold < 0, FFX's own discard test, against the 0.5 clip value.
     threshold = mel.create_material_expression(material, unreal.MaterialExpressionScalarParameter, -500, 500)
     threshold.set_editor_property("parameter_name", "AlphaThreshold")
     threshold.set_editor_property("default_value", 0.0)

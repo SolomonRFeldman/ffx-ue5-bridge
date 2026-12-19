@@ -33,7 +33,7 @@ internal sealed unsafe class UiMirrorRenderTarget
 
     public ID3D11RenderTargetView* RenderTargetView(int entry) => _pool.View(entry, Colour);
 
-    // The mirror's own, never the game's: a replay writing into the game's buffer would change what
+    // Bot: The mirror's own, never the game's: a replay writing into the game's buffer would change what
     // its own draw of the same element then tests against.
     public ID3D11DepthStencilView* DepthStencilView => _depthStencilView;
 

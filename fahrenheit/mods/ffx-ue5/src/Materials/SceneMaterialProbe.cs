@@ -4,7 +4,7 @@ using Windows.Win32.Graphics.Direct3D11;
 
 namespace FfxUe5;
 
-// Assigns content-stable integer ids to the textures bound at draw time - the draw table's
+// Bot: Assigns content-stable integer ids to the textures bound at draw time - the draw table's
 // material identity. Ids are stamped on the texture object as D3D private data (pointer equality
 // fails: recycled addresses would inherit dead ids) and deduped by creation-content hash.
 internal sealed unsafe class SceneMaterialProbe

@@ -1,6 +1,6 @@
-# Generates /Game/Materials/M_FFXSceneOpaque, the material UFFXSceneMirrorQuad lays FFX's opaque scene into UE5's base
-# pass with: M_FFXSceneMirror with its colour node swapped for ffx_display_inverse_node's, keeping the FFX colour feeding
-# it and the divide by eye adaptation it feeds, so FFX's scene keeps FFX's brightness under any exposure.
+# Bot: Generates /Game/Materials/M_FFXSceneOpaque, the material UFFXSceneMirrorQuad lays FFX's opaque scene into UE5's
+# base pass with: M_FFXSceneMirror with its colour node swapped for ffx_display_inverse_node's, keeping the FFX colour
+# feeding it and the divide by eye adaptation it feeds, so FFX's scene keeps FFX's brightness under any exposure.
 # Run headless against the project:
 #   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
 import os
@@ -18,7 +18,7 @@ SOURCE_COLOUR_NODE = "FFX FilmToneMapInverse"
 lib = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 
-# A headless editor hasn't scanned the folder yet, so an earlier run's asset would look absent.
+# Bot: A headless editor hasn't scanned the folder yet, so an earlier run's asset would look absent.
 unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(["/Game/Materials"], True)
 
 

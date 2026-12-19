@@ -21,7 +21,7 @@ public:
         TextureRHI = ExternalTextureRHI;
         TextureRHI->SetName(TEXT("FFXMirrorTexture"));
 
-        // Wrapping matters for scene geometry: tiling surfaces address far outside 0..1, and
+        // Bot: Wrapping matters for scene geometry: tiling surfaces address far outside 0..1, and
         // clamping collapses every such sample onto the edge texel, smearing it across the surface.
         const ESamplerAddressMode AddressMode = bWrap ? AM_Wrap : AM_Clamp;
 

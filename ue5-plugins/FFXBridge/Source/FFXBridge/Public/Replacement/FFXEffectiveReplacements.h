@@ -23,7 +23,7 @@ struct FFXBRIDGE_API FFXEffectiveReplacements
     // Bot: StandIns highest priority first, as FFXStandInDiscovery gathers them.
     static FFXEffectiveReplacements Merge(const TArray<FFXStandInAsset>& StandIns, const TArray<FFXRoomLevelAsset>& RoomLevels);
 
-    // (level or model, shape) pairs; an empty shape covers every shape of a model.
+    // Bot: (level or model, shape) pairs; an empty shape covers every shape of a model.
     TArray<TPair<FString, FString>> Suppression;
 
     // Bot: Effect rules' RuleIndex is the stand-in's index in StandIns.

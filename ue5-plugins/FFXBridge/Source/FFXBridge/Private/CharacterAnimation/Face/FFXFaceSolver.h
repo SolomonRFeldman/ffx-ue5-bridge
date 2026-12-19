@@ -5,10 +5,10 @@
 
 class FFFXMetaHumanFace;
 
-// Finds the mix of a MetaHuman face's expression curves, each 0..1, that moves its point bones as an FFX face moves the
-// same spots: least squares, with a small penalty on each curve so the solve uses no curve it doesn't need. Each curve's
-// movement of each bone is measured once from the face's own rig, across its face (+x its left, +y down), in its eye
-// spacings.
+// Bot: Finds the mix of a MetaHuman face's expression curves, each 0..1, that moves its point bones as an FFX face
+// moves the same spots: least squares, with a small penalty on each curve so the solve uses no curve it doesn't need.
+// Each curve's movement of each bone is measured once from the face's own rig, across its face (+x its left, +y down),
+// in its eye spacings.
 class FFFXFaceSolver
 {
 public:

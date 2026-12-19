@@ -1,9 +1,9 @@
-# Generates /Game/Materials/M_FFXSceneTransparent, the material UFFXSceneTransparentQuad lays FFX's blended draws and
-# refraction water over UE5's own surfaces with: translucent, unlit, premultiplied (alpha composite). It shows them only
-# where UE5 shows its own surface between them and FFX's opaque one (M_FFXSceneMirror already holds them as FFX drew them
-# everywhere else), and turns FFX's display-ready colours back into the light UE5's post processing shows as them at
-# exposure EV 0, divided by eye adaptation as M_FFXSceneOpaque is, so they keep FFX's brightness under any exposure.
-# Run headless against the project:
+# Bot: Generates /Game/Materials/M_FFXSceneTransparent, the material UFFXSceneTransparentQuad lays FFX's blended draws
+# and refraction water over UE5's own surfaces with: translucent, unlit, premultiplied (alpha composite). It shows them
+# only where UE5 shows its own surface between them and FFX's opaque one (M_FFXSceneMirror already holds them as FFX
+# drew them everywhere else), and turns FFX's display-ready colours back into the light UE5's post processing shows as
+# them at exposure EV 0, divided by eye adaptation as M_FFXSceneOpaque is, so they keep FFX's brightness under any
+# exposure. Run headless against the project:
 #   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
 import os
 import sys
@@ -22,10 +22,10 @@ SCALARS = ("DepthMappingA", "DepthMappingB", "DistanceScale")
 lib = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 
-# A headless editor hasn't scanned the folder yet, so an earlier run's asset would look absent.
+# Bot: A headless editor hasn't scanned the folder yet, so an earlier run's asset would look absent.
 unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous([FOLDER], True)
 
-# M_FFXSceneMirror's: the plate's UV carries TSR's jitter, so both quads read the same FFX texel for a pixel.
+# Bot: M_FFXSceneMirror's: the plate's UV carries TSR's jitter, so both quads read the same FFX texel for a pixel.
 SAMPLE_UV = """float2 Uv = GetViewportUV(Parameters);
 return Uv - ResolvedView.TemporalAAJitter.xy * float2(0.5f, -0.5f);"""
 

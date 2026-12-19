@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-// The player's mod priority, read from Mods/loadorder: one mod (plugin) name per line, later lines
+// Bot: The player's mod priority, read from Mods/loadorder: one mod (plugin) name per line, later lines
 // overriding earlier ones, as Fahrenheit's own loadorder does. The project's own content ranks below every mod.
 class FFXBRIDGE_API FFXModLoadOrder
 {
@@ -25,7 +25,7 @@ public:
     // Bot: ProjectRoot, then each mod, lowest priority first.
     TArray<FString> Roots() const;
 
-    // Unset for a mod the player has not listed.
+    // Bot: Unset for a mod the player has not listed.
     TOptional<int32> PriorityOfMod(const FString& Mod) const;
     TOptional<int32> PriorityOfPackage(const FString& PackageName) const;
 

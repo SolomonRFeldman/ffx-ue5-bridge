@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-// A named shared memory section shared with the mod's SharedMemoryChannel.cs; both sides create-or-open it.
+// Bot: A named shared memory section shared with the mod's SharedMemoryChannel.cs; both sides create-or-open it.
 class FFXBRIDGE_API FFXSharedMemoryChannel
 {
 public:

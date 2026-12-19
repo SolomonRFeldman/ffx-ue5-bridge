@@ -1,4 +1,4 @@
-// FFX's held-frame blends: Blendframe's mix, a held frame copied over the frame, and Blur's zoomed trail. The held
+// Bot: FFX's held-frame blends: Blendframe's mix, a held frame copied over the frame, and Blur's zoomed trail. The held
 // frame is sampled through FFX's UvScaleBias, its alpha raised to the layer's floor, then scaled by the layer's colour;
 // the blend state does the rest (Blendframe: Held * Weight + Frame * (1 - Weight)). A feedback trail stepping several
 // FFX frames at once compounds the colour and the weight that many times.

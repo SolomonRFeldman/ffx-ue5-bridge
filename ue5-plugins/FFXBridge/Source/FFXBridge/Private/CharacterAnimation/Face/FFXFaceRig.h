@@ -6,17 +6,17 @@
 
 struct FFFXModelSkeleton;
 
-// A face joint's turn from its rest, about the face's axes as FFX keys them: +x is the character's left, +y down, +z
-// back. Rx+ tips its front down.
+// Bot: A face joint's turn from its rest, about the face's axes as FFX keys them: +x is the character's left, +y down,
+// +z back. Rx+ tips its front down.
 enum class EFFXFaceTurn : uint8
 {
     Rx,
     Ry
 };
 
-// The joint playing each face role on an FFX close-up model, found from its skeleton. FFX built every close-up face
-// (c101-c108, c121, c122) from one template: a block of about 22 joints under the head whose rest offsets agree across
-// characters to within a few hundredths, under joint numbers that differ.
+// Bot: The joint playing each face role on an FFX close-up model, found from its skeleton. FFX built every close-up
+// face (c101-c108, c121, c122) from one template: a block of about 22 joints under the head whose rest offsets agree
+// across characters to within a few hundredths, under joint numbers that differ.
 class FFFXFaceRig
 {
 public:

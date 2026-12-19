@@ -4,14 +4,14 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// What GDraw is doing with a draw: nothing, drawing its frame, or building an intermediate.
+// Bot: What GDraw is doing with a draw: nothing, drawing its frame, or building an intermediate.
 internal enum IggyDraw { No, MainTarget, Offscreen }
 
-// Identifies the draws of FFX's second UI renderer, Iggy. Its D3D11 backend GDraw creates three
+// Bot: Identifies the draws of FFX's second UI renderer, Iggy. Its D3D11 backend GDraw creates three
 // input layouts at startup and binds one for every draw it issues, so a draw bound to one is Iggy's.
 internal static unsafe class IggyDrawProbe
 {
-    // The GDraw context FUN_00A35780 allocates and publishes. FUN_00A34CC0 fills its input layouts in
+    // Bot: The GDraw context FUN_00A35780 allocates and publishes. FUN_00A34CC0 fills its input layouts in
     // three consecutive slots from 0x260; FUN_00A387E0 and FUN_00A36090 index that table to bind one.
     private const nint GDrawContextPointer    = 0x16858B4;
     private const nint InputLayoutTableOffset = 0x260;
@@ -49,7 +49,7 @@ internal static unsafe class IggyDrawProbe
         }
     }
 
-    // Iggy renders masks, filters and cached surfaces into offscreen targets and composites the
+    // Bot: Iggy renders masks, filters and cached surfaces into offscreen targets and composites the
     // result, so only the draws aimed at its main target belong in the mirror. The render stack's top
     // holds the offscreen surface being drawn into, null at top level (FUN_00A3B590).
     private static bool DrawsToMainTarget(nint gdrawContext)

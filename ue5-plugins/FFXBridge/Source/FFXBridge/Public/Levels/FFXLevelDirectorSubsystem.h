@@ -44,7 +44,7 @@ private:
         bool bSettled = false;
     };
 
-    // The levels streamed in for one FFX room.
+    // Bot: The levels streamed in for one FFX room.
     struct FResidentRoom
     {
         FString LevelName;

@@ -6,8 +6,8 @@
 
 #include "Widgets/SCompoundWidget.h"
 
-// Picks the authoring root, whose stand-ins the FFX Actors and FFX Effects tabs show and edit and where New FFX Room Level makes
-// room levels: the project's or a mod's from Mods/loadorder.
+// Bot: Picks the authoring root, whose stand-ins the FFX Actors and FFX Effects tabs show and edit and where New FFX
+// Room Level makes room levels: the project's or a mod's from Mods/loadorder.
 class SFFXAuthoringRootPicker : public SCompoundWidget
 {
 public:

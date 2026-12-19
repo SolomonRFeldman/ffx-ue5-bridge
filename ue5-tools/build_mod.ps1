@@ -1,5 +1,5 @@
-# Builds a mod (a plugin in <project>/Mods/<Mod>) for a framework release: its C++, if it has any, linked against the release's
-# code-mod SDK, and its content cooked as DLC; and optionally
+# Bot: Builds a mod (a plugin in <project>/Mods/<Mod>) for a framework release: its C++, if it has any, linked against
+# the release's code-mod SDK, and its content cooked as DLC; and optionally
 # installs it into a packaged game's Mods folder. -Generate first runs the mod's Tools/generate_content.py, then its
 # Tools/generate_render_data.py if it has one, then builds the Mesh Partition sections of its World Partition room levels.
 param(

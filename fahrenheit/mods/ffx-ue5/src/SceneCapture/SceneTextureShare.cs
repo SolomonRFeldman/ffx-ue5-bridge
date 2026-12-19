@@ -7,7 +7,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Clones each texture bound during scene draws into a shared texture "FFX_GPU_Texture_<session>_<id>",
+// Bot: Clones each texture bound during scene draws into a shared texture "FFX_GPU_Texture_<session>_<id>",
 // refreshed while still drawn and evicted once stale. Ids are never reused.
 internal sealed unsafe class SceneTextureShare
 {

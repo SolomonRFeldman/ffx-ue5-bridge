@@ -1,4 +1,4 @@
-# The UE5 project the framework is built from and the engine that builds it: the ones the harness opens
+# Bot: The UE5 project the framework is built from and the engine that builds it: the ones the harness opens
 # (ffx-game-harness/harness.local.json).
 function Get-HarnessSetting([string] $name) {
     # Bot: The config is machine-local and untracked, so it lives only in the main checkout, never in a worktree.

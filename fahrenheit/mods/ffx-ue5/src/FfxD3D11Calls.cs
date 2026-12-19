@@ -78,7 +78,7 @@ internal static unsafe class FfxD3D11Calls
         (ID3D11Device* ptr_device)
         => new(new FhCallLocation(((ComObject*)ptr_device)->lpVtbl[15]));
 
-    /// <summary>D3D11_MAPPED_SUBRESOURCE. Written by the driver, never by us, hence CS0649.</summary>
+    /// <summary>Bot: D3D11_MAPPED_SUBRESOURCE. Written by the driver, never by us, hence CS0649.</summary>
 #pragma warning disable CS0649
     public struct FfxMappedSubresource
     {

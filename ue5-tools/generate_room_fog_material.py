@@ -1,5 +1,5 @@
-# Generates /Game/Materials/PP_FFXRoomFog, the post process FFX Room Lights blends FFX's character fog onto UE5's own
-# pixels with, to match the fog on FFX's characters: toward a tone-curved fog colour by view depth, in display
+# Bot: Generates /Game/Materials/PP_FFXRoomFog, the post process FFX Room Lights blends FFX's character fog onto UE5's
+# own pixels with, to match the fog on FFX's characters: toward a tone-curved fog colour by view depth, in display
 # colour. FFX's mirrored scene is unlit and carries FFX's fog already, so unlit pixels are left alone. It runs before depth
 # of field, ahead of FFX's transparent layer and the compositor's HUD, menus and fades, so those are never fogged.
 # Run headless against the project:

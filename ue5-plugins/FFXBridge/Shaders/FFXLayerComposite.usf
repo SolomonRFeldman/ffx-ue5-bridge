@@ -1,4 +1,4 @@
-// A mirrored FFX layer laid over the frame being composed. The mirror texture holds FFX's own 8-bit values but is
+// Bot: A mirrored FFX layer laid over the frame being composed. The mirror texture holds FFX's own 8-bit values but is
 // read through an sRGB view, so the read is re-encoded to give back exactly what FFX wrote; the premultiplied blend
 // state does the compositing.
 

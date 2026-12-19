@@ -27,8 +27,8 @@ struct FFXRoomActorClaims
     }
 };
 
-// A room level's claims, kept in its asset registry entry when the level is saved, so suppression and ownership are
-// settled before the level loads.
+// Bot: A room level's claims, kept in its asset registry entry when the level is saved, so suppression and ownership
+// are settled before the level loads.
 class FFXBRIDGE_API FFXRoomReplacementSummary
 {
 public:

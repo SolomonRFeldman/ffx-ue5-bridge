@@ -6,7 +6,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Publishes scene identity, and whether a field script holds the player, over MMF.
+// Bot: Publishes scene identity, and whether a field script holds the player, over MMF.
 internal sealed class SceneIdentityChannel
 {
     public const string MmfName = "FFX_UE5_Scene";

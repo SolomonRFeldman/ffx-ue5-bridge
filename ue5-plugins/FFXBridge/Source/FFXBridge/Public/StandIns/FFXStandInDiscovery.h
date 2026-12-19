@@ -19,8 +19,8 @@ struct FFXStandInAsset
     TSoftClassPtr<AActor> Spawned() const { return Summary.bClaimsOnly ? TSoftClassPtr<AActor>() : Class; }
 };
 
-// Finds every stand-in Blueprint of the project and the listed mods, highest priority first. A mod the player has not
-// listed contributes nothing and is reported once.
+// Bot: Finds every stand-in Blueprint of the project and the listed mods, highest priority first. A mod the player has
+// not listed contributes nothing and is reported once.
 class FFXStandInDiscovery
 {
 public:

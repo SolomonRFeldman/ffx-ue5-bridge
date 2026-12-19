@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace FfxUe5;
 
-// Where each pixel shader keeps its material parameters inside cb0, read from the shader's own
+// Bot: Where each pixel shader keeps its material parameters inside cb0, read from the shader's own
 // reflection data at creation.
 internal sealed class SceneMaterialParameters
 {

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace FfxUe5;
 
-// Identifies which main FFX effect a draw belongs to by hashing its pixel shader bytecode.
+// Bot: Identifies which main FFX effect a draw belongs to by hashing its pixel shader bytecode.
 internal sealed class MainShaderResolver
 {
     private readonly Dictionary<nint, FfxMainShader> _mainByPixelShader = new();

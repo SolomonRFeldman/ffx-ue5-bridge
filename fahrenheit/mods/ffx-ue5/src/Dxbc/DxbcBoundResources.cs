@@ -2,7 +2,7 @@ using System;
 
 namespace FfxUe5;
 
-// Locates the register a named texture is bound to via a shader's DXBC reflection chunk.
+// Bot: Locates the register a named texture is bound to via a shader's DXBC reflection chunk.
 internal static class DxbcBoundResources
 {
     private const int BindingEntryBytes = 32;

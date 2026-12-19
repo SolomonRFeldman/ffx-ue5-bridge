@@ -15,11 +15,11 @@ class FFXBRIDGE_API UFFXMirrorTexture : public UTexture2DDynamic
     GENERATED_BODY()
 
 public:
-    // Called once, after the shared handle has been opened and wrapped into an FTextureRHIRef.
+    // Bot: Called once, after the shared handle has been opened and wrapped into an FTextureRHIRef.
     // Safe to call again if the handle needs re-acquiring (e.g. after FFX relaunches).
     void SetExternalTextureRHI(FTextureRHIRef InTextureRHI, uint32 InSizeX, uint32 InSizeY);
 
-    // Clamped by default (suits the full-screen UI mirror); scene geometry needs wrapping, since
+    // Bot: Clamped by default (suits the full-screen UI mirror); scene geometry needs wrapping, since
     // tiling surfaces address outside 0..1 and clamping smears the edge texel across them.
     void SetWrapAddressing(bool bInWrap) { bWrapAddressing = bInWrap; }
 

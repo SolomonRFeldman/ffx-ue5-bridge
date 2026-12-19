@@ -7,7 +7,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// A variant of the game's blend state that keeps its colour blending and replaces only its alpha.
+// Bot: A variant of the game's blend state that keeps its colour blending and replaces only its alpha.
 // FFX writes alpha as ONE/ZERO, correct against its own opaque backbuffer where alpha is never read;
 // here alpha is the coverage UE5 composites with, so replacing it would erase what is beneath.
 internal sealed unsafe class CoverageBlendStateCache
@@ -63,7 +63,7 @@ internal sealed unsafe class CoverageBlendStateCache
         return desc;
     }
 
-    // Only the colour fields are worth setting: AccumulateCoverage enables blending and replaces
+    // Bot: Only the colour fields are worth setting: AccumulateCoverage enables blending and replaces
     // every alpha field on the way out.
     private static D3D11_BLEND_DESC DefaultBlendDesc()
     {

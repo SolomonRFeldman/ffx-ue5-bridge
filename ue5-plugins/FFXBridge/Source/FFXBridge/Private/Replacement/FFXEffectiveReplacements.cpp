@@ -7,7 +7,7 @@
 
 namespace
 {
-    // The first (highest) priority to claim a key owns it; stand-ins below it add nothing for that key.
+    // Bot: The first (highest) priority to claim a key owns it; stand-ins below it add nothing for that key.
     template <typename KeyType>
     class TKeyOwners
     {

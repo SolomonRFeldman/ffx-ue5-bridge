@@ -7,7 +7,7 @@ using Fahrenheit.Events;
 
 namespace FfxUe5;
 
-// Wires SceneDrawCapture into RenderingEvents. Nothing here is asset- or
+// Bot: Wires SceneDrawCapture into RenderingEvents. Nothing here is asset- or
 // shader-specific: the GPU has already resolved skinning, and textures are whatever was bound.
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
 public sealed unsafe class SceneCaptureModule : FhModule

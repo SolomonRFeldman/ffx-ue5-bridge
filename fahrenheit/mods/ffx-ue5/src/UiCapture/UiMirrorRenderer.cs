@@ -9,7 +9,7 @@ namespace FfxUe5;
 
 internal enum DrawKind { Indexed, NonIndexed }
 
-// A draw the game just issued, in the form needed to issue it a second time.
+// Bot: A draw the game just issued, in the form needed to issue it a second time.
 internal readonly record struct MirroredDraw(DrawKind Kind, uint Count, uint Start, int BaseVertex);
 
 // Bot: Re-issues each draw of a mirrored frame layer into that layer's own UiMirrorRenderTarget entry instead of the real
@@ -36,14 +36,14 @@ internal sealed unsafe class UiMirrorRenderer
         Mirror(e.DeviceContext, e.BoundPixelShader,
                new MirroredDraw(DrawKind.Indexed, e.IndexCount, e.StartIndexLocation, e.BaseVertexLocation));
 
-    // Iggy composites an offscreen surface back into its target through FUN_00A36090, unindexed.
+    // Bot: Iggy composites an offscreen surface back into its target through FUN_00A36090, unindexed.
     public void OnDraw(DrawEventArgs e) =>
         Mirror(e.DeviceContext, e.BoundPixelShader,
                new MirroredDraw(DrawKind.NonIndexed, e.VertexCount, e.StartVertexLocation, 0));
 
     private void Mirror(nint context, nint pixelShader, in MirroredDraw draw)
     {
-        // Reissuing goes through the hooked vtable entry, so the replay arrives back here mid-draw.
+        // Bot: Reissuing goes through the hooked vtable entry, so the replay arrives back here mid-draw.
         if (_isDrawing) return;
 
         var deviceContext = (ID3D11DeviceContext*)context;
@@ -66,7 +66,7 @@ internal sealed unsafe class UiMirrorRenderer
         }
     }
 
-    // Reissues the draw with the game's colour blending intact; only alpha is varied.
+    // Bot: Reissues the draw with the game's colour blending intact; only alpha is varied.
     private void MirrorDraw(ID3D11DeviceContext* deviceContext, int entry, in MirroredDraw draw)
     {
         using var borrowed = MirrorDrawScope.Capture(deviceContext);

@@ -1,4 +1,4 @@
-// FFX paints the screen out behind the battle transition with a flat colour whose alpha rides the
+// Bot: FFX paints the screen out behind the battle transition with a flat colour whose alpha rides the
 // blend. The colour is the whole shader; the source-alpha blend state does the compositing.
 
 #include "/Engine/Public/Platform.ush"

@@ -11,10 +11,10 @@ class AActor;
 class UBlueprint;
 class UFFXStandInComponent;
 
-// Edits the authoring root's stand-in Blueprints, as the catalogs' Replaced By checklists show them: ticking a Blueprint
-// adds the key to its own claims (adding its FFX Stand-In component when it has none), unticking takes it off. A key's
-// stand-ins add up, each spawning its own; with none left FFX's own shows. Only the root's own Blueprints stand in. Each
-// edit compiles and saves what changed, republishes, and shows a toast when anything failed.
+// Bot: Edits the authoring root's stand-in Blueprints, as the catalogs' Replaced By checklists show them: ticking a
+// Blueprint adds the key to its own claims (adding its FFX Stand-In component when it has none), unticking takes it
+// off. A key's stand-ins add up, each spawning its own; with none left FFX's own shows. Only the root's own Blueprints
+// stand in. Each edit compiles and saves what changed, republishes, and shows a toast when anything failed.
 class FFXBRIDGE_API FFXStandInEditor
 {
 public:

@@ -5,7 +5,7 @@
 
 namespace FfxUe5;
 
-/// <summary>The main effect a compiled shader was built from.</summary>
+/// <summary>Bot: The main effect a compiled shader was built from.</summary>
 internal enum FfxMainShader : byte
 {
     Unknown = 0,
@@ -90,7 +90,7 @@ internal enum FfxMainShader : byte
     Video = 79, // video
 }
 
-/// <summary>The compile-time switches the shader's permutation file declares.</summary>
+/// <summary>Bot: The compile-time switches the shader's permutation file declares.</summary>
 [System.Flags]
 internal enum FfxShaderSwitches : ulong
 {
@@ -138,7 +138,7 @@ internal enum FfxShaderSwitches : ulong
     ZppIgnoreZ = 1ul << 40, // ZPP_IGNORE_Z
 }
 
-/// <summary>Maps a shader's bytecode hash to the main effect and switch set it was compiled
+/// <summary>Bot: Maps a shader's bytecode hash to the main effect and switch set it was compiled
 /// from. Switches keep only what every file containing the blob agrees on.</summary>
 internal static class FfxMainShaderTable
 {

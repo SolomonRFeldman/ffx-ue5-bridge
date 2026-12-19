@@ -1,5 +1,5 @@
-# The material side of FFXDisplayInverse, shared by the FFX scene materials: a Custom node turning FFX's colour, as the
-# display shows it, into the scene light UE5's post processing shows as that colour, before exposure. It looks the
+# Bot: The material side of FFXDisplayInverse, shared by the FFX scene materials: a Custom node turning FFX's colour, as
+# the display shows it, into the scene light UE5's post processing shows as that colour, before exposure. It looks the
 # colour up in the display inverse the plugin builds from the view's grading and tone curve, and divides out the
 # vignette and scene colour tint the tonemapper multiplies in per pixel. The quads set its parameters each frame.
 import unreal

@@ -24,8 +24,8 @@ enum class EFFXFaceRole : uint8
     Count       UMETA(Hidden)
 };
 
-// One joint's share of a spot: the weight FFX's skin gives it there, and where that share of the skin sits at bind, from
-// the face root along the face's axes, in eye spacings (the distance between the eye sockets).
+// Bot: One joint's share of a spot: the weight FFX's skin gives it there, and where that share of the skin sits at
+// bind, from the face root along the face's axes, in eye spacings (the distance between the eye sockets).
 struct FFFXFaceCarrier
 {
     EFFXFaceRole Joint;
@@ -33,25 +33,26 @@ struct FFFXFaceCarrier
     FVector Anchor;
 };
 
-// The spot a role stands for, moved as FFX's skin moves it: blended over the face joints that carry it. Whatever the
-// weights leave rides the head and doesn't move on the face.
+// Bot: The spot a role stands for, moved as FFX's skin moves it: blended over the face joints that carry it. Whatever
+// the weights leave rides the head and doesn't move on the face.
 struct FFFXFaceSpot
 {
     EFFXFaceRole Role;
     TArray<FFFXFaceCarrier> Carriers;
 };
 
-// How far a role's spot sits from where the model's neutral face would put it, in eye spacings along the face's axes.
+// Bot: How far a role's spot sits from where the model's neutral face would put it, in eye spacings along the face's
+// axes.
 struct FFFXFaceOffset
 {
     EFFXFaceRole Role;
     FVector Value;
 };
 
-// A model's own face. LidShutAt, the turn of its upper lid against its eyeball that shuts its eye: a narrow eye shuts
-// sooner. Expression, the curves its sculpted face holds at rest (Wakka's smile, Kimahri's scowl, Auron's scarred eye),
-// under everything FFX moves. Spots, how its skin carries each spot. Offsets, added to each spot's movement from the
-// model's rest: most close-ups hold their face somewhere a neutral face doesn't.
+// Bot: A model's own face. LidShutAt, the turn of its upper lid against its eyeball that shuts its eye: a narrow eye
+// shuts sooner. Expression, the curves its sculpted face holds at rest (Wakka's smile, Kimahri's scowl, Auron's scarred
+// eye), under everything FFX moves. Spots, how its skin carries each spot. Offsets, added to each spot's movement from
+// the model's rest: most close-ups hold their face somewhere a neutral face doesn't.
 struct FFFXFaceRest
 {
     // Bot: The FFX model, such as c101.

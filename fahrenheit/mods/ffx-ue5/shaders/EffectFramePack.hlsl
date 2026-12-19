@@ -16,7 +16,7 @@ cbuffer PackParams : register(b0)
 
 static const uint TexelsPerVertex  = 2;
 
-// Captured vertex data is untrusted: unwritten stream-output tails and zeroed-matrix draws can
+// Bot: Captured vertex data is untrusted: unwritten stream-output tails and zeroed-matrix draws can
 // carry NaN/Inf positions, which give UE NaN bounds and hang the GPU in its translucency pass.
 // Draw regions always start on a multiple of 3, so a triangle is 3 consecutive vertices; if any
 // of the three positions is non-finite the whole triangle collapses to a degenerate point.
@@ -46,7 +46,7 @@ void main(uint3 DispatchThreadId : SV_DispatchThreadID)
 
     const uint ByteBase    = VertexIndex * VertexStrideBytes;
 
-    // ByteAddressBuffer loads return raw bits; asfloat reinterprets without converting.
+    // Bot: ByteAddressBuffer loads return raw bits; asfloat reinterprets without converting.
     const float3 Position = asfloat(SourceVertices.Load3(ByteBase +  0));
     const float2 Uv       = asfloat(SourceVertices.Load2(ByteBase + 12));
     const float3 Color    = asfloat(SourceVertices.Load3(ByteBase + 20));

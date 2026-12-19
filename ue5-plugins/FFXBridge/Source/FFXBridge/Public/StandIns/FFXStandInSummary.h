@@ -5,8 +5,8 @@
 
 struct FAssetData;
 
-// What an actor Blueprint stands in for, as its asset registry tag holds it: written when the Blueprint is saved, so
-// FFXBridge finds every stand-in without loading one.
+// Bot: What an actor Blueprint stands in for, as its asset registry tag holds it: written when the Blueprint is saved,
+// so FFXBridge finds every stand-in without loading one.
 struct FFXBRIDGE_API FFXStandInSummary
 {
     static const FName Tag;

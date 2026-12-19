@@ -4,7 +4,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Fahrenheit entry point for FFX's frame layers: tags what FFX records with its layer, mirrors the layers that are
+// Bot: Fahrenheit entry point for FFX's frame layers: tags what FFX records with its layer, mirrors the layers that are
 // FFX's own pixels, and tells UE5 the frame's layer order.
 [FhLoad(FhGameId.FFX)]
 public sealed unsafe class UiMirrorModule : FhModule

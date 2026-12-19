@@ -17,7 +17,7 @@ internal sealed class DxbcOutputElement
     public required byte ComponentCount { get; init; }
 }
 
-// Parses a shader's output-signature chunk ("OSGN"/"OSG5") out of its DXBC container.
+// Bot: Parses a shader's output-signature chunk ("OSGN"/"OSG5") out of its DXBC container.
 internal static class DxbcOutputSignature
 {
     private const uint FourCcDxbc = 0x43425844; // 'DXBC' little-endian

@@ -5,7 +5,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// A named shared memory section shared with the plugin's FFXSharedMemoryChannel.h; both sides
+// Bot: A named shared memory section shared with the plugin's FFXSharedMemoryChannel.h; both sides
 // create-or-open it.
 internal sealed class SharedMemoryChannel
 {

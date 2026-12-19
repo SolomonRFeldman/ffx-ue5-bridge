@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 
 namespace FfxUe5;
 
-// Locates a named constant-buffer variable via a shader's DXBC reflection chunk. Offsets differ
+// Bot: Locates a named constant-buffer variable via a shader's DXBC reflection chunk. Offsets differ
 // per shader variant, so they are read per shader rather than assumed.
 internal static class DxbcConstantBuffer
 {

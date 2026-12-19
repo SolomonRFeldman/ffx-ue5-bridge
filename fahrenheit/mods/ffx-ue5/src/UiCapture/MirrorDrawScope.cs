@@ -4,7 +4,7 @@ using Windows.Win32.Graphics.Direct3D11;
 
 namespace FfxUe5;
 
-// Borrows the pipeline for a mirrored draw: captures what the replay overwrites, points the output
+// Bot: Borrows the pipeline for a mirrored draw: captures what the replay overwrites, points the output
 // merger at the mirror, and puts the game's state back on Dispose. Without this the game's own draw
 // of the next element inherits the mirror's target, and every reference taken leaks per draw.
 internal unsafe ref struct MirrorDrawScope
@@ -41,7 +41,7 @@ internal unsafe ref struct MirrorDrawScope
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_OMGetBlendState(deviceContext)
             .fnptr!(deviceContext, &blendState, blendFactor, &sampleMask);
 
-        // The scene capture leaves its stream-out geometry shader bound after a captured draw, so a
+        // Bot: The scene capture leaves its stream-out geometry shader bound after a captured draw, so a
         // mirrored draw would otherwise run through it and append UI into the geometry stream.
         nint geometryShader = 0;
         uint classInstances = 0;

@@ -6,7 +6,7 @@ using Windows.Win32.Graphics.Direct3D11;
 
 namespace FfxUe5;
 
-// Exports a D3D11 resource as a named NT handle that another process can open by name.
+// Bot: Exports a D3D11 resource as a named NT handle that another process can open by name.
 //
 // The name lives only as long as a handle to it stays open, so the caller owns the returned handle:
 // hold it for as long as consumers may open the name, and Close it when the resource is discarded.

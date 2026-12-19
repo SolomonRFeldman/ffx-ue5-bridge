@@ -4,7 +4,7 @@ using Windows.Win32.Graphics.Direct3D11;
 
 namespace FfxUe5;
 
-// Captures the compute stage of a device context we are borrowing mid-frame, and puts it back on
+// Bot: Captures the compute stage of a device context we are borrowing mid-frame, and puts it back on
 // Dispose. Without this the game's next compute dispatch inherits whatever we bound, and every
 // CSGet* reference we took leaks a COM reference per frame.
 internal unsafe ref struct ComputeStageScope

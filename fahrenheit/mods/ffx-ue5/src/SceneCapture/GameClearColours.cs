@@ -13,7 +13,7 @@ internal readonly record struct ClearColour(float R, float G, float B, float A)
     public static readonly ClearColour Transparent = new(0, 0, 0, 0);
 }
 
-// The colour the game last cleared each render target to. A room's clear colour is part of its look: its sky fades
+// Bot: The colour the game last cleared each render target to. A room's clear colour is part of its look: its sky fades
 // out over it at the horizon (Besaid's is a pale blue).
 internal sealed unsafe class GameClearColours
 {

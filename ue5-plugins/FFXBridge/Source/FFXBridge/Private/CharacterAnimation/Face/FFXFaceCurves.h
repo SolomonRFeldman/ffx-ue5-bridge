@@ -7,9 +7,9 @@
 class FFFXFaceSolver;
 struct FFFXModelSkeleton;
 
-// Turns an FFX model's face, as posed, into MetaHuman expression curves: the curves Solver finds to move the MetaHuman's
-// face as FFX's face moves from the model's neutral, and the look curves for its eyeballs' turns. One per anim node
-// instance, on whichever thread updates it.
+// Bot: Turns an FFX model's face, as posed, into MetaHuman expression curves: the curves Solver finds to move the
+// MetaHuman's face as FFX's face moves from the model's neutral, and the look curves for its eyeballs' turns. One per
+// anim node instance, on whichever thread updates it.
 class FFFXFaceCurves
 {
 public:

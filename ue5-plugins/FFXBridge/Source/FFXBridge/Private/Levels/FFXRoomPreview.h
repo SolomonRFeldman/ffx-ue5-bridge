@@ -12,7 +12,7 @@ class ALevelInstance;
 class UWorld;
 struct FPropertyChangedEvent;
 
-// The editor's room preview: around the open room level it loads the base level and the room's other levels as
+// Bot: The editor's room preview: around the open room level it loads the base level and the room's other levels as
 // transient Level Instances, which are never saved, and hides in the view only the actors whose claims a higher mod
 // keeps, as the game would remove them. The base shows by default, so a room level is never edited in the dark.
 class FFXRoomPreview

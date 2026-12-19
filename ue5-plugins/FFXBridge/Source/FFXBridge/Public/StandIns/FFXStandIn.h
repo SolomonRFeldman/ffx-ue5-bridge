@@ -11,8 +11,8 @@ class UFFXStandIn : public UInterface
     GENERATED_BODY()
 };
 
-// An actor Blueprint, or one of its components, that stands in for FFX things. FFXBridge spawns the Blueprint wherever
-// FFX shows one of them and binds it to it. The FFX Stand-In component is the usual way to implement it.
+// Bot: An actor Blueprint, or one of its components, that stands in for FFX things. FFXBridge spawns the Blueprint
+// wherever FFX shows one of them and binds it to it. The FFX Stand-In component is the usual way to implement it.
 class FFXBRIDGE_API IFFXStandIn
 {
     GENERATED_BODY()

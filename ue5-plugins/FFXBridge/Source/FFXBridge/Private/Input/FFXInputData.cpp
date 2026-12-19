@@ -22,6 +22,6 @@ void FFXSharedInputWriter::Write(const FFXInputState& State)
         Channel.WriteUInt32(FFXInputOffsets::KeyboardKeys + Word * sizeof(uint32), State.KeyboardKeys[Word]);
     }
 
-    // Written last so a reader that only checks Frame for freshness never sees a torn write.
+    // Bot: Written last so a reader that only checks Frame for freshness never sees a torn write.
     Channel.WriteUInt32(FFXInputOffsets::Frame, ++FrameCounter);
 }

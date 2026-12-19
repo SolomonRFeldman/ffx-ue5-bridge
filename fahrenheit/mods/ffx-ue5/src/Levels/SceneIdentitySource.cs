@@ -6,7 +6,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Gathers the FFX scene identity data, and whether a field script holds the player.
+// Bot: Gathers the FFX scene identity data, and whether a field script holds the player.
 internal sealed unsafe class SceneIdentitySource
 {
     private const nint ADDR_SAVE_DATA             = 0xD2CA90;

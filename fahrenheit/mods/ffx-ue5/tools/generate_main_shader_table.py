@@ -24,11 +24,11 @@ from ffx_shader_tables import (
 DEFAULT_SHADERS = SHADER_DIR
 DEFAULT_OUTPUT = os.path.join(MOD, "src", "Materials", "FfxMainShaderTable.g.cs")
 
-# The UE5 side needs the same main list to name what it received. Generated from the same pass so
+# Bot: The UE5 side needs the same main list to name what it received. Generated from the same pass so
 # the two enums cannot drift; only the names cross the boundary, the hash table stays mod-side.
 DEFAULT_UE5_HEADER = os.path.join(UE5_PUBLIC, "FFXMaterials", "FFXMainShader.g.h")
 
-# The mains that matter for material selection; everything else keeps a generated name.
+# Bot: The mains that matter for material selection; everything else keeps a generated name.
 FRIENDLY_NAMES = {
     "phyrechrlitshader": "ChrLit",
     "phyredefaultlitshader": "DefaultLit",
@@ -41,7 +41,7 @@ FRIENDLY_NAMES = {
 }
 
 
-# Switch names sit in plaintext between the effect path and the first DXBC blob. The required
+# Bot: Switch names sit in plaintext between the effect path and the first DXBC blob. The required
 # underscore also keeps the path's uppercase-hex md5 from matching.
 SWITCH_PATTERN = re.compile(rb"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
 
@@ -114,14 +114,14 @@ def main() -> int:
     switch_names = sorted(all_switches)
     bit_for = {name: index for index, name in enumerate(switch_names)}
 
-    # A blob shared by several permutations keeps only the switches every containing file agrees on.
+    # Bot: A blob shared by several permutations keeps only the switches every containing file agrees on.
     def switch_mask(h: int) -> int:
         mask = 0
         for name in frozenset.intersection(*switch_sets_by_hash[h]):
             mask |= 1 << bit_for[name]
         return mask
 
-    # Lowest enum values go to the most-used mains, so the common cases stay readable in logs.
+    # Bot: Lowest enum values go to the most-used mains, so the common cases stay readable in logs.
     order = [m for m, _ in collections.Counter(unambiguous.values()).most_common()]
     taken, names = set(), {}
     for main in order:
@@ -139,7 +139,7 @@ def main() -> int:
         out.write(f"""
 namespace FfxUe5;
 
-/// <summary>The main effect a compiled shader was built from.</summary>
+/// <summary>Bot: The main effect a compiled shader was built from.</summary>
 internal enum FfxMainShader : byte
 {{
     Unknown = 0,
@@ -149,7 +149,7 @@ internal enum FfxMainShader : byte
 
         out.write("""}
 
-/// <summary>The compile-time switches the shader's permutation file declares.</summary>
+/// <summary>Bot: The compile-time switches the shader's permutation file declares.</summary>
 [System.Flags]
 internal enum FfxShaderSwitches : ulong
 {
@@ -160,7 +160,7 @@ internal enum FfxShaderSwitches : ulong
 
         out.write(f"""}}
 
-/// <summary>Maps a shader's bytecode hash to the main effect and switch set it was compiled
+/// <summary>Bot: Maps a shader's bytecode hash to the main effect and switch set it was compiled
 /// from. Switches keep only what every file containing the blob agrees on.</summary>
 internal static class FfxMainShaderTable
 {{

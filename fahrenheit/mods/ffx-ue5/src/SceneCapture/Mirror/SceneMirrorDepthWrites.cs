@@ -7,8 +7,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// The depth state a mirrored draw replays with. UE5 takes the mirror's depth as both coverage and distance, so a draw
-// that tests depth without writing it (Besaid's sea) would leave no trace there; its replay writes depth too.
+// Bot: The depth state a mirrored draw replays with. UE5 takes the mirror's depth as both coverage and distance, so a
+// draw that tests depth without writing it (Besaid's sea) would leave no trace there; its replay writes depth too.
 internal sealed unsafe class SceneMirrorDepthWrites
 {
     private readonly FhLogger _logger;

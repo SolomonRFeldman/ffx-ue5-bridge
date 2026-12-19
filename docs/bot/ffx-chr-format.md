@@ -7,7 +7,7 @@ below are ours, not the original developers').
 ## Where they live
 
 Not part of the modern Phyre asset tree (`extraction/ffx_data/gamedata/ps3data/...`, see
-`PhyreClusters.md`) at all - a completely separate legacy data root, holding for example:
+`phyre-clusters.md`) at all - a completely separate legacy data root, holding for example:
 
 ```
 chr/pc/c001/mdl/c001.chr
@@ -244,7 +244,7 @@ element every frame, same pattern as the probe above), not a reverse-engineering
   (mirroring `DataSyncModule.log_elem_probe`'s call pattern), and drive `FFXActorSyncComponent`'s
   skeletal mesh bones from it on the UE5 side. Still open: map `element_count`'s 136 indices to
   actual bone names (trigger specific animations - weapon draw, attack - and watch which index
-  moves distinctively, same method already proposed for `chr_optpos_vec` in `Actor.md`), and decide
+  moves distinctively, same method already proposed for `chr_optpos_vec` in `ffx-actor.md`), and decide
   whether `Ch_ElemGetPos` (translation only) or `Ch_ElemGetMatrix` (full rotation/scale) is the
   right call for skeletal driving.
 - Map `Actor+0x328`'s 0x160-byte-stride rest-pose table and `FUN_006ed4a0`'s copy semantics to

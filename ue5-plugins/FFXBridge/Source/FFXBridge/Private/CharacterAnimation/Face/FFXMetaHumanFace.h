@@ -7,8 +7,8 @@ class FRigInstance;
 class FRigLogic;
 class USkeletalMesh;
 
-// A MetaHuman face's own rig, its RigLogic run from expression curves away from any anim graph, to learn what each curve
-// does to the face.
+// Bot: A MetaHuman face's own rig, its RigLogic run from expression curves away from any anim graph, to learn what each
+// curve does to the face.
 class FFFXMetaHumanFace
 {
 public:

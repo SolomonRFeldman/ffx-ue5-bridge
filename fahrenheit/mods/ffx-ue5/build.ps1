@@ -1,4 +1,4 @@
-# Builds the ffx-ue5 mod DLL.
+# Bot: Builds the ffx-ue5 mod DLL.
 #
 # Usage: .\build.ps1           (Release build)
 #        .\build.ps1 -Debug    (Debug build)

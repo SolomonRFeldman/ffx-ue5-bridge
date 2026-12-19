@@ -53,7 +53,7 @@ internal sealed record CaptureProfile
     public uint ClipWIndex        { get; init; } = 4;
 }
 
-// One stream-output pseudo-GS per vertex shader, normalising its output to CanonicalVertex with
+// Bot: One stream-output pseudo-GS per vertex shader, normalising its output to CanonicalVertex with
 // gap entries for missing attributes; shaders with no position interpolant are negative-cached.
 internal sealed unsafe class SoGeometryShaderCache
 {
