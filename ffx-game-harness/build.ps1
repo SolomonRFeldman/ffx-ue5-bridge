@@ -1,9 +1,7 @@
 #Requires -Version 7
-# Builds ffx-game-harness into bin\Release\net10.0-windows while its daemon and MCP servers run from there.
+# Builds ffx-game-harness into bin\current while its daemon and MCP servers run from there.
 #
 # Usage: .\build.ps1
-#
-# Bot: It targets .NET 11; the folder keeps its net10.0 name, which every session's .mcp.json and the running daemon use.
 #
 # Bot: Windows lets a running exe or loaded dll be renamed but not overwritten, so the build goes to obj\staging and each
 # changed file is swapped in, the one it replaces moved to .retired (emptied by the next build once nothing holds it).
@@ -14,7 +12,7 @@ $ErrorActionPreference = "Stop"
 $harnessDir = $PSScriptRoot
 $project    = Join-Path $harnessDir "FfxGameHarness.csproj"
 $staging    = Join-Path $harnessDir "obj\staging"
-$output     = Join-Path $harnessDir "bin\Release\net10.0-windows"
+$output     = Join-Path $harnessDir "bin\current"
 $retired    = Join-Path $output ".retired"
 
 Write-Host "=== Building ffx-game-harness ===" -ForegroundColor Cyan

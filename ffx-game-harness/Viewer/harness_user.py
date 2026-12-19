@@ -13,7 +13,7 @@ from harness_daemon import NOT_RUNNING, DaemonConnection, DaemonRefused, DaemonR
 
 CLIENT = "user viewer"
 HERE = os.path.dirname(os.path.abspath(__file__))
-DAEMON_EXE = os.path.join(os.path.dirname(HERE), "bin", "Release", "net10.0-windows", "ffx-game-harness.exe")
+DAEMON_EXE = os.path.join(os.path.dirname(HERE), "bin", "current", "ffx-game-harness.exe")
 RECONNECT_SECONDS = 0.25
 ABSENT_RETRY_SECONDS = 2.0
 RESTART_RETRY_SECONDS = 0.25
