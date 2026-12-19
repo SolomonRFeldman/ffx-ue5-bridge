@@ -63,7 +63,6 @@ function ProcessField({ process, lease }: { process: HarnessProcess; lease: Leas
     <span title={build ? `${place(build.checkout)} @${build.hash.slice(0, 7)}` : process.owner} className="whitespace-nowrap">
       {name}
       {from && <span className="ml-1 text-base-content/50">({from})</span>}
-      {build?.debugger && <span className="badge badge-sm badge-info ml-1">debugger</span>}
     </span>
   );
 }

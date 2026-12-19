@@ -37,7 +37,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
     {
         HarnessConfig config = HarnessConfig.Load(paths);
         Ue5ModSelection mods = Ue5ModSelection.Resolve(config, requestedMods);
-        var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null, null, mods.Key, standalone ? true : null);
+        var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null, mods.Key, standalone ? true : null);
         RunnerBuild? gameFfxBuild = standalone ? await ffx.BuildForGameLaunchAsync(checkout, ct) : null;
         if (ownership.Owned(ProcessName) is { } running && running.Build == build
             && (!standalone || ownership.Owned("FFX")?.Build == gameFfxBuild) && await trace.IsPlayingAsync(ct))

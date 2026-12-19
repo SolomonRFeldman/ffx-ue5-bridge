@@ -31,8 +31,11 @@ FString FFXGameProcess::Start(const FFXInstall& Install)
 
     const FString Stage0     = FPaths::ConvertRelativePathToFull(Install.Stage0());
     const FString WorkingDir = FPaths::ConvertRelativePathToFull(Install.FahrenheitBin());
-    // Bot: --extdbg keeps Fahrenheit's debugger off; its debug events stall FFX's scene loads.
-    FString CommandLine = FString::Printf(TEXT("\"%s\" ..\\..\\FFX.exe --extdbg"), *Stage0);
+    FString CommandLine = FString::Printf(TEXT("\"%s\" ..\\..\\FFX.exe"), *Stage0);
+
+    // Bot: Fahrenheit 1.0.0 attaches its crash handler as a debugger, and Windows gives a debugged FFX its slow debug heap
+    // unless this is set; stage0 and FFX inherit it.
+    FPlatformMisc::SetEnvironmentVar(TEXT("_NO_DEBUG_HEAP"), TEXT("1"));
 
     STARTUPINFOW Startup = {};
     Startup.cb = sizeof(Startup);

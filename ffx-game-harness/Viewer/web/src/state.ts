@@ -89,7 +89,6 @@ export interface Room {
 export interface Build {
   checkout: string;
   hash: string;
-  debugger?: boolean;
 }
 
 export interface HarnessProcess {

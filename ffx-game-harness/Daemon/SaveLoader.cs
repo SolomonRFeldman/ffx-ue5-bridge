@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 namespace FfxGameHarness;
 
 // Bot: Brings the harness's FFX to the field of a save with no menus: restarts FFX when a game is already loaded
-// (keeping its debugger and display settings), skips the intro credits to the title screen, and has the mod load the
+// (keeping its display setting), skips the intro credits to the title screen, and has the mod load the
 // save slot from Fahrenheit's active save set and jump to its room. The auto saves are copied aside first, since
 // entering the room rewrites them.
 internal sealed class SaveLoader(FfxLauncher launcher, HarnessOwnership ownership, AutoSaveGuard autoSave, FfxCommands ffx)
@@ -26,7 +26,7 @@ internal sealed class SaveLoader(FfxLauncher launcher, HarnessOwnership ownershi
         await launcher.BuildModAsync(checkout, ct);
         RunnerBuild? running = ownership.Owned("FFX")?.Build;
         if (running != null && await ffx.IsTickingAsync(ct) && !AtBoot(ffx.LastSnapshot())) launcher.Stop();
-        await launcher.StartBuiltAsync(checkout, running?.Debugger ?? false, running?.NativeDisplay ?? false, ct);
+        await launcher.StartBuiltAsync(checkout, running?.NativeDisplay ?? false, ct);
         await ReachTitleAsync(ct);
 
         autoSave.Protect();

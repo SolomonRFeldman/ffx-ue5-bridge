@@ -61,8 +61,8 @@ party member every ability, for casting any spell; toggles like all_invincible k
 never reach the auto save: it is copied aside first and put back when FFX exits.
 
 ## Crashes
-When FFX crashes (it vanishes, or the harness reports it exited), start_ffx again with debugger true and repeat what
-crashed it, for a core dump in `fahrenheit/crash`; then go back to debugger false, as the debugger stalls scene loads.
+When FFX crashes (it vanishes, or the harness reports it exited), Fahrenheit leaves a dump and a log with the stack in
+`fahrenheit/crash`, named by day, month, year and UTC time.
 
 ## Sharing the harness
 The harness is shared, and the user outranks agents: while they run FFX or the editor themselves, or have claimed the

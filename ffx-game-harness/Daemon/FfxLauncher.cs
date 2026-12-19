@@ -16,8 +16,8 @@ public sealed record FfxStart(int Pid, bool AlreadyRunning, double BootSeconds, 
 // checkout's mod, which it builds first; starting leaves the harness's FFX running when it already runs that build, else
 // restarts it. It never stops a game it didn't start; stopping restores the auto
 // saves state edits set aside (AutoSaveGuard also does once its FFX exits any other way). Ready means a new session of
-// the mod's game harness either holds at its first frame (the display hidden) or ticks. Stage0's debugger stalls scene
-// loads, so it is attached only when asked for, to catch a crash in a core dump. FFX's own display stays off, as it ships, unless asked for.
+// the mod's game harness either holds at its first frame (the display hidden) or ticks. A crash
+// leaves stage0's dump in fahrenheit/crash. FFX's own display stays off, as it ships, unless asked for.
 internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, ModBuilder builder,
                                   ModDeployer mod, AutoSaveGuard autoSave, GameHarnessClient driver, FrameGateClient frameGate, DaemonLog log)
 {
@@ -28,19 +28,23 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
 
     private const string NativeDisplayFlag = "FFX_UE5_NATIVE_DISPLAY";
 
-    public async Task<FfxStart> StartAsync(Checkout checkout, bool debugger, bool nativeDisplay, CancellationToken ct)
+    // Bot: Fahrenheit 1.0.0 attaches its crash handler as a debugger, and Windows gives a debugged FFX its slow debug heap
+    // unless this is set.
+    private const string NoDebugHeapFlag = "_NO_DEBUG_HEAP";
+
+    public async Task<FfxStart> StartAsync(Checkout checkout, bool nativeDisplay, CancellationToken ct)
     {
         await BuildModAsync(checkout, ct);
-        return await StartBuiltAsync(checkout, debugger, nativeDisplay, ct);
+        return await StartBuiltAsync(checkout, nativeDisplay, ct);
     }
 
     // Bot: A failed build throws before anything is stopped, so the FFX already running keeps going.
     public Task BuildModAsync(Checkout checkout, CancellationToken ct) => builder.BuildAsync(checkout, ct);
 
     // Bot: Starts FFX on the checkout's mod as BuildModAsync left it.
-    public async Task<FfxStart> StartBuiltAsync(Checkout checkout, bool debugger, bool nativeDisplay, CancellationToken ct)
+    public async Task<FfxStart> StartBuiltAsync(Checkout checkout, bool nativeDisplay, CancellationToken ct)
     {
-        var build = new RunnerBuild(checkout.Root, mod.BuildHash(checkout), debugger, nativeDisplay);
+        var build = new RunnerBuild(checkout.Root, mod.BuildHash(checkout), nativeDisplay);
         if (ownership.Owned("FFX") is { } running && running.Build == build) return new FfxStart(running.Pid, true, 0, frameGate.HeldAtBoot, build);
 
         Stop();
@@ -54,16 +58,16 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
         if (!File.Exists(stage0)) throw new HarnessException($"no {stage0}; extract the Fahrenheit release's bin there first");
         mod.Deploy(checkout);
 
-        string arguments = debugger ? @"..\..\FFX.exe" : @"..\..\FFX.exe --extdbg";
-        // Bot: A shell-executed process takes the daemon's environment, so the flag is set on the daemon itself.
+        // Bot: A shell-executed process takes the daemon's environment, so the flags are set on the daemon itself.
+        Environment.SetEnvironmentVariable(NoDebugHeapFlag, "1");
         Environment.SetEnvironmentVariable(NativeDisplayFlag, nativeDisplay ? "1" : null);
-        Process launcher = Process.Start(new ProcessStartInfo(stage0, arguments)
+        Process launcher = Process.Start(new ProcessStartInfo(stage0, @"..\..\FFX.exe")
         {
             WorkingDirectory = paths.FahrenheitBin,
             UseShellExecute  = true,
         }) ?? throw new HarnessException("fhstage0 didn't start");
         ownership.Adopt(launcher, build);
-        log.Info($"started fhstage0 pid {launcher.Id}, debugger {(debugger ? "on" : "off")}, native display {(nativeDisplay ? "on" : "off")}");
+        log.Info($"started fhstage0 pid {launcher.Id}, native display {(nativeDisplay ? "on" : "off")}");
 
         // Bot: Not cancellable: an unadopted game would read as the user's.
         Process game = await WaitForNewGameAsync(before);
@@ -85,7 +89,7 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
     public async Task<RunnerBuild> BuildForGameLaunchAsync(Checkout checkout, CancellationToken ct)
     {
         await BuildModAsync(checkout, ct);
-        return new RunnerBuild(checkout.Root, mod.BuildHash(checkout), false, false);
+        return new RunnerBuild(checkout.Root, mod.BuildHash(checkout), false);
     }
 
     // Bot: The harness's FFX stops and the mod BuildForGameLaunchAsync built is deployed for the FFX the game starts.
