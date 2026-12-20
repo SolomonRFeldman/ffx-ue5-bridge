@@ -1,16 +1,26 @@
 #include "Menu/FFXMenuClaims.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "Blueprint/BlueprintSupport.h"
 #include "Menu/FFXDefaultMenu.h"
 #include "Menu/FFXMenu.h"
+#include "Misc/PackageName.h"
 #include "Mods/FFXModLoadOrder.h"
+#include "StandIns/FFXStandInDiscovery.h"
 
 namespace
 {
-    bool IsAuthoredClass(const FTopLevelAssetPath& Class)
+    // Bot: Asked by asset, as a packaged game has no WidgetBlueprint class and so its registry knows no widget Blueprint's children.
+    TArray<FAssetData> GatherMenuBlueprints()
     {
-        const FString Name = Class.GetAssetName().ToString();
-        return !Class.GetPackageName().ToString().StartsWith(TEXT("/Script/")) && !Name.StartsWith(TEXT("SKEL_")) && !Name.StartsWith(TEXT("REINST_"));
+        TArray<FAssetData> Blueprints;
+        IAssetRegistry::GetChecked().GetAssetsByClass(FTopLevelAssetPath(TEXT("/Script/UMGEditor"), TEXT("WidgetBlueprint")), Blueprints);
+        return Blueprints.FilterByPredicate([](const FAssetData& Blueprint)
+        {
+            const FString NativeParent = FPackageName::ExportTextPathToObjectPath(Blueprint.GetTagValueRef<FString>(FBlueprintTags::NativeParentClassPath));
+            const UClass* Class = FindObject<UClass>(nullptr, *NativeParent);
+            return Class && Class->IsChildOf<UFFXMenu>();
+        });
     }
 
     // Bot: Highest priority first; each entry is one mod's UFFXMenu Blueprints.
@@ -18,22 +28,17 @@ namespace
     {
         const FFXModLoadOrder LoadOrder = FFXModLoadOrder::Read();
 
-        TSet<FTopLevelAssetPath> Derived;
-        IAssetRegistry::GetChecked().GetDerivedClassNames({ UFFXMenu::StaticClass()->GetClassPathName() }, {}, Derived);
-
         TMap<int32, TArray<FTopLevelAssetPath>> ByPriority;
-        for (const FTopLevelAssetPath& Class : Derived)
+        for (const FAssetData& Blueprint : GatherMenuBlueprints())
         {
-            if (!IsAuthoredClass(Class)) continue;
-
-            const FString PackageName = Class.GetPackageName().ToString();
+            const FString PackageName = Blueprint.PackageName.ToString();
             const TOptional<int32> Priority = LoadOrder.PriorityOfPackage(PackageName);
             if (!Priority)
             {
                 FFXModLoadOrder::ReportUnlisted(PackageName, TEXT("menus"));
                 continue;
             }
-            ByPriority.FindOrAdd(*Priority).Add(Class);
+            ByPriority.FindOrAdd(*Priority).Add(FFXStandInDiscovery::GeneratedClassOf(Blueprint).GetAssetPath());
         }
 
         ByPriority.KeySort([](int32 A, int32 B) { return A > B; });
