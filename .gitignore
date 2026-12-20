@@ -8,8 +8,6 @@
 data/
 magicFiles/
 extraction/
-fahrenheit/mods/ffx-ue5/extract/
-fahrenheit/mods/ffx-ue5/bin/
 
 # Crash / output logs
 *.dmp
@@ -35,24 +33,16 @@ ffx-game-harness/harness.local.json
 # Fahrenheit's source, cloned to read
 fahrenheit-src/
 
-# Fahrenheit runtime deploy location (install-fahrenheit.ps1 fills bin)
-fahrenheit/*
-!fahrenheit/mods/
-fahrenheit/mods/loadorder
+# The game folder's Fahrenheit, where that folder is itself the checkout
+/fahrenheit/
 
 # Compiled shader bytecode - generated from the .hlsl by the mod's build
 *.cso
 
-# Native build artifacts inside mod directory
-fahrenheit/mods/*/build-logs/
-fahrenheit/mods/*/build/
-fahrenheit/mods/*/out/
-fahrenheit/mods/*/obj/
-fahrenheit/mods/*/*.pdb
-fahrenheit/mods/*/*.deps.json
-fahrenheit/mods/*/*.runtimeconfig.json
-fahrenheit/mods/*/*.manifest.json
-fahrenheit/mods/*/harness/
+# The ffx-ue5 mod's build
+/ffx/bin/
+/ffx/obj/
+/ffx/build-logs/
 
 # Claude internal, but for the project's skills
 .claude/*

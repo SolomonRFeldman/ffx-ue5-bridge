@@ -13,14 +13,14 @@ internal sealed class Checkout
     [JsonIgnore] public string PluginDir   => Path.Combine(Root, "ue5-plugins", "FFXBridge");
     [JsonIgnore] public string ScenarioDir => Path.Combine(Root, "ffx-game-harness", "Scenarios");
 
-    public static string ModDirOf(string root) => Path.Combine(root, "fahrenheit", "mods", "ffx-ue5");
+    public static string ModDirOf(string root) => Path.Combine(root, "ffx");
 
     public static Checkout At(string path)
     {
         if (!Path.IsPathFullyQualified(path)) throw new HarnessException($"checkout must be an absolute path, got '{path}'");
 
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        if (!Directory.Exists(ModDirOf(root))) throw new HarnessException($"{root} isn't a checkout of this repo: it has no fahrenheit/mods/ffx-ue5");
+        if (!Directory.Exists(ModDirOf(root))) throw new HarnessException($"{root} isn't a checkout of this repo: it has no ffx folder");
         return new Checkout(root);
     }
 }

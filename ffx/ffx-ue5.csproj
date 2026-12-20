@@ -1,7 +1,7 @@
 ﻿<Project>
 
     <!-- Bot: Fahrenheit's mod SDK, imported by hand so that its version comes from Directory.Build.props. -->
-    <Import Project="..\..\..\Directory.Build.props" />
+    <Import Project="..\Directory.Build.props" />
     <PropertyGroup>
         <ImportDirectoryBuildProps>false</ImportDirectoryBuildProps>
     </PropertyGroup>

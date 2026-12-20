@@ -56,7 +56,7 @@ lighting already covers — baked shadow decals, light-shaft cards, the sky dome
 **Keys are authored identity, never runtime ids.** `MeshId` is a session-local counter
 (`_nextMeshId++` in `MeshGeometryIdentity`) and must never appear in the map. The stable key is
 (cluster path, shape name), already resolved per PMesh into `MeshGeometryIdentity._assetByMesh`
-(`fahrenheit/mods/ffx-ue5/src/SceneCapture/StaticMesh/`). Actor key = the character cluster path
+(`ffx/src/SceneCapture/StaticMesh/`). Actor key = the character cluster path
 (`chr/pc/c001` = Tidus). Caveats before first use: mesh-instance names read back missing their
 first character (normalize before matching), and per-room (path, shape) uniqueness should be
 confirmed from one session's logs — no hash/GUID layer unless a real collision shows up.

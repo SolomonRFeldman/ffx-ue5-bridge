@@ -1,12 +1,12 @@
 # Bot: What the user can take the harness for: the main checkout and its git worktrees that are checkouts of the repo (the
-# harness refuses any without fahrenheit/mods/ffx-ue5), and the UE5 mods start_ue5 can enable, from the UE5 project the
+# harness refuses any without an ffx folder), and the UE5 mods start_ue5 can enable, from the UE5 project the
 # harness's harness.local.json names.
 import json
 import os
 import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MOD_DIR = os.path.join("fahrenheit", "mods", "ffx-ue5")
+MOD_DIR = "ffx"
 
 
 # Bot: The checkout the harness keeps its settings and runs in, also when this one is a worktree of it.

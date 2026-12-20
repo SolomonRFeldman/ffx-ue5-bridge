@@ -1,7 +1,7 @@
 # Project
 This project's purpose is to use the native Final Fantasy 10 game to emit game state to an Unreal Engine 5 renderer.
 
-This is comprised of two parts, a Fahrenheit mod called 'ffx-ue5', which intercepts and emits game events and state,
+This is comprised of two parts, a Fahrenheit mod called 'ffx-ue5' in `ffx/`, which intercepts and emits game events and state,
 and a UE5 plugin called FFXBridge, which handles communication on the UE5 side.
 
 First milestone, which is in progress, is to send all asset locations in 3d and 2d space in game, and the file locations on disk,
@@ -25,11 +25,11 @@ which needs the user's explicit yes.
 
 ## Build Mod (ffx-ue5)
 ```powershell
-.\fahrenheit\mods\ffx-ue5\build.ps1
+.\ffx\build.ps1
 # or clean first:
-.\fahrenheit\mods\ffx-ue5\build.ps1 -Clean
+.\ffx\build.ps1 -Clean
 ```
-Location: `fahrenheit/mods/ffx-ue5/build.ps1`
+Location: `ffx/build.ps1`
 
 - Needs the .NET 11 SDK, as Fahrenheit does
 - Builds `ffx-ue5.csproj` (mod, x86 Release) -> `bin/ffx-ue5.dll`, beside the manifest `Fahrenheit.Sdk` writes from the

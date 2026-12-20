@@ -11,7 +11,7 @@ namespace FfxGameHarness;
 // with and store in it. The mod writes them into its deployed folder; story_progress is labelled.
 internal sealed class RoomStateReader(FfxCommands ffx, HarnessPaths paths)
 {
-    private string StateFile => Path.Combine(paths.GameDir, "fahrenheit", "mods", "ffx-ue5", GameHarnessLayout.RoomStateFile);
+    private string StateFile => Path.Combine(paths.DeployedModDir, GameHarnessLayout.RoomStateFile);
 
     public async Task<JsonNode> ReadAsync(string? level, CancellationToken ct)
     {

@@ -2,7 +2,7 @@ using System.IO;
 
 namespace FfxGameHarness;
 
-// Bot: Copies a checkout's mod build (its fahrenheit/mods/ffx-ue5/bin) out to where Fahrenheit loads it, the game
+// Bot: Copies a checkout's mod build (its ffx/bin) out to where Fahrenheit loads it, the game
 // folder's fahrenheit/mods/ffx-ue5, as launch-ffx.ps1 does.
 internal sealed class ModDeployer(HarnessPaths paths, DaemonLog log)
 {
@@ -23,7 +23,7 @@ internal sealed class ModDeployer(HarnessPaths paths, DaemonLog log)
 
     public void Deploy(Checkout checkout)
     {
-        string deployed = Checkout.ModDirOf(paths.GameDir);
+        string deployed = paths.DeployedModDir;
         Directory.CreateDirectory(deployed);
         foreach (string file in BuildOutputs)
             File.Copy(Path.Combine(checkout.ModBuildDir, file), Path.Combine(deployed, file), overwrite: true);

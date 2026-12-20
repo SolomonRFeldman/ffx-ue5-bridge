@@ -11,9 +11,9 @@
 
     <!-- Bot: The wire layout is the mod's own files, so the two sides cannot drift. -->
     <ItemGroup>
-        <Compile Include="..\fahrenheit\mods\ffx-ue5\src\GameHarness\GameHarnessLayout.cs" Link="Ffx\GameHarnessLayout.cs" />
-        <Compile Include="..\fahrenheit\mods\ffx-ue5\src\GameHarness\SnapshotPayload.cs" Link="Ffx\SnapshotPayload.cs" />
-        <Compile Include="..\fahrenheit\mods\ffx-ue5\src\Sync\FrameGateLayout.cs" Link="Ffx\FrameGateLayout.cs" />
+        <Compile Include="..\ffx\src\GameHarness\GameHarnessLayout.cs" Link="Ffx\GameHarnessLayout.cs" />
+        <Compile Include="..\ffx\src\GameHarness\SnapshotPayload.cs" Link="Ffx\SnapshotPayload.cs" />
+        <Compile Include="..\ffx\src\Sync\FrameGateLayout.cs" Link="Ffx\FrameGateLayout.cs" />
     </ItemGroup>
 
     <!-- Bot: Fahrenheit's encounter and battle debug names, so tools take them by name. They need fh.dll alone, not the

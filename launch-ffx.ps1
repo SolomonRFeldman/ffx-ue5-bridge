@@ -9,7 +9,7 @@ param([ValidateSet("display")] [string] $Show)
 $ErrorActionPreference = "Stop"
 
 $gameFolder = & (Join-Path $PSScriptRoot "game-folder.ps1")
-$mod        = Join-Path $PSScriptRoot "fahrenheit\mods\ffx-ue5"
+$mod        = Join-Path $PSScriptRoot "ffx"
 $built      = Join-Path $mod "bin"
 if (-not (Test-Path -LiteralPath (Join-Path $built "ffx-ue5.dll"))) {
     & (Join-Path $mod "build.ps1")

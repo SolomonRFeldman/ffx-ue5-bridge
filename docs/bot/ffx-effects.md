@@ -24,7 +24,7 @@ sends in the pack texture's row 1 (`EffectShadingConstants`). The models still d
 
 ## Pipeline
 
-**Mod (`fahrenheit/mods/ffx-ue5`)**
+**Mod (`ffx`)**
 
 1. Fahrenheit's `DrawIndexed` hook fires **before** the game's draw (`invoke` then `chain_from`).
 2. `SceneEffectClassifier` decides effect-or-not from three gates, all required: the pixel shader
@@ -163,7 +163,7 @@ nor the magic DLLs, so dump the bytecode at `CreateVertexShader`/`CreatePixelSha
 ## Rebuilding
 
 ```powershell
-.\fahrenheit\mods\ffx-ue5\build.ps1        # mod -> fahrenheit/mods/ffx-ue5/bin
+.\ffx\build.ps1        # mod -> ffx/bin
 # then the harness's start_ffx and start_ue5 deploy the mod and the plugin (AGENTS.md)
 ```
 

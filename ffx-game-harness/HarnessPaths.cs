@@ -18,6 +18,7 @@ internal sealed class HarnessPaths
     public string GameDir       { get; }
     public string RunDir        { get; }
     public string FahrenheitBin => Path.Combine(GameDir, "fahrenheit", "bin");
+    public string DeployedModDir => Path.Combine(GameDir, "fahrenheit", "mods", "ffx-ue5");
     public string ReportDir     => Path.Combine(RunDir, "reports");
     public string CaptureDir    => Path.Combine(RunDir, "captures");
     public string StateFile     => Path.Combine(RunDir, "state.json");
