@@ -40,15 +40,14 @@ function Get-ModDependencies([string] $name, [System.Collections.Generic.HashSet
 $dependencies = [System.Collections.Generic.HashSet[string]]::new()
 Get-ModDependencies $Mod $dependencies
 
-# Bot: The project's own builds leave disabled mods' modules out, so a mod with code (or building on one) gets its
-# modules built here before the editor loads them.
+# Bot: The project's own builds leave disabled mods' modules out, so the mod's and its dependencies' are built here before
+# the editor loads them. A mod without code needs it too: the editor turns on the mod it was last built for, whose content
+# would be packed into this one.
+$buildLog = Join-Path $logs "build.log"
+& "$Engine\Engine\Build\BatchFiles\Build.bat" "${projectName}Editor" Win64 Development "-Project=$Project" "-EnablePlugin=$Mod" `
+    -WaitMutex -NoHotReloadFromIDE *> $buildLog
+if ($LASTEXITCODE -ne 0) { throw "building the editor for $Mod failed ($LASTEXITCODE); see $buildLog" }
 $modsWithCode = @(@($Mod) + @($dependencies) | Where-Object { Test-Path (Join-Path $modsDir "$_\Source") })
-if ($modsWithCode) {
-    $buildLog = Join-Path $logs "build.log"
-    & "$Engine\Engine\Build\BatchFiles\Build.bat" "${projectName}Editor" Win64 Development "-Project=$Project" "-EnablePlugin=$Mod" `
-        -WaitMutex -NoHotReloadFromIDE *> $buildLog
-    if ($LASTEXITCODE -ne 0) { throw "building $($modsWithCode -join ', ') failed ($LASTEXITCODE); see $buildLog" }
-}
 
 # Bot: The game DLLs: the game target linked modularly, against the release's SDK (ue5-tools/code-mods/README.md).
 $editorOnlyModuleTypes = "Editor", "EditorNoCommandlet", "EditorAndProgram", "UncookedOnly", "Program"
