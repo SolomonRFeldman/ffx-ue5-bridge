@@ -12,7 +12,7 @@ internal sealed class HarnessProcesses(HarnessPaths paths)
 {
     public const string Editor = "UnrealEditor";
 
-    private readonly Lazy<string> _project = new(() => Normalise(HarnessConfig.Load(paths).Ue5Project));
+    private readonly Lazy<string?> _project = new(() => paths.Settings.Find(HarnessConfig.ProjectSetting) is { } project ? Normalise(project) : null);
 
     public Process[] ByName(string name)
     {
@@ -21,7 +21,8 @@ internal sealed class HarnessProcesses(HarnessPaths paths)
     }
 
     private bool OpensProject(Process editor)
-        => CommandLine(editor.Id) is not { } commandLine || Normalise(commandLine).Contains(_project.Value, StringComparison.OrdinalIgnoreCase);
+        => _project.Value is { } project
+           && (CommandLine(editor.Id) is not { } commandLine || Normalise(commandLine).Contains(project, StringComparison.OrdinalIgnoreCase));
 
     private static string Normalise(string path) => path.Replace('/', '\\');
 

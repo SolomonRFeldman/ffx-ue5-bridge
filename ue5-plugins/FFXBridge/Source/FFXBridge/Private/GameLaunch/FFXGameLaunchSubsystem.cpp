@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "FFXBridgeSettings.h"
+#include "GameLaunch/FFXFahrenheitLoadOrder.h"
 #include "GameLaunch/FFXInstall.h"
 #include "GameLaunch/FFXInstallCheck.h"
 #include "GameLaunch/FFXInstallLocator.h"
@@ -80,7 +81,7 @@ void UFFXGameLaunchSubsystem::Launch()
         return;
     }
 
-    TOptional<FString> Directory = FFXInstallLocator::Locate(GetDefault<UFFXBridgeSettings>()->GameDirectory.Path);
+    TOptional<FString> Directory = FFXInstallLocator::Locate();
     if (!Directory)
     {
         Fail(FFXInstallCheck::NotFound());
@@ -92,6 +93,12 @@ void UFFXGameLaunchSubsystem::Launch()
     if (TOptional<FText> Problem = FFXInstallCheck::FirstProblem(Install))
     {
         Fail(*Problem);
+        return;
+    }
+    if (!FFXFahrenheitLoadOrder::EnsureModListed(Install))
+    {
+        Fail(FText::Format(LOCTEXT("LoadOrderLocked", "{0} couldn't be added to Fahrenheit's load order.\nAdd a line reading {0} to {1}."),
+                           FText::FromString(FFXInstall::ModName), FFXInstall::Shown(Install.LoadOrder())));
         return;
     }
 

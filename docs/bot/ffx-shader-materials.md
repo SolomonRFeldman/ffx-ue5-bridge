@@ -691,7 +691,7 @@ tell whether the tree you built has this work in it.
 Two gotchas that cost real debugging time:
 
 - **The mod builds into its `bin`, not the DLL FFX loads** - launch_fh.bat (or the harness's start_ffx) copies it
-  out, and fails if FFX still has the loaded copy locked. Check the build actually reported `Build succeeded`.
+  to the game folder, and fails if FFX still has the loaded copy locked. Check the build actually reported `Build succeeded`.
 - **Deploying the plugin is a separate step from editing it.** Editing `ue5-plugins/FFXBridge` does
   nothing until start_ue5 deploys it to the UE project and compiles it there. Verify with
   `diff -rq` on the two `Source/` trees before concluding a feature does not work; on 2026-08-09

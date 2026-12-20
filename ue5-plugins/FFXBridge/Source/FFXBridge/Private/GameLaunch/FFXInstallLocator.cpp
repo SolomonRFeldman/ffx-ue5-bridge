@@ -1,5 +1,6 @@
 #include "GameLaunch/FFXInstallLocator.h"
 
+#include "FFXBridgeSettings.h"
 #include "GameLaunch/FFXInstall.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -24,12 +25,13 @@ namespace
     }
 }
 
-TOptional<FString> FFXInstallLocator::Locate(const FString& ConfiguredDirectory)
+TOptional<FString> FFXInstallLocator::Locate()
 {
     FString Override;
     if (FParse::Value(FCommandLine::Get(), TEXT("FFXGameDirectory="), Override)) return Override;
 
-    if (HoldsFfx(ConfiguredDirectory)) return ConfiguredDirectory;
+    const FString& Configured = GetDefault<UFFXBridgeSettings>()->GameDirectory.Path;
+    if (HoldsFfx(Configured)) return Configured;
     return FromSteam();
 }
 

@@ -4,7 +4,7 @@
 
 class FFXInstall;
 
-// Bot: FFX started through Fahrenheit's stage0 with no window, as launch_fh.bat starts it, inside a job that ends with this
+// Bot: FFX started through Fahrenheit's stage0 with no window, as launch-ffx.ps1 starts it, inside a job that ends with this
 // process, crash included. Stage0 keeps FFX in a kill-on-close job of its own, so ending stage0 ends FFX.
 class FFXGameProcess
 {

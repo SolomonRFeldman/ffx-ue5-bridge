@@ -13,6 +13,14 @@ Then we will begin replacing assets one by one with ones that take advantage of 
 Only change the ffx-ue5 mod. It runs on a stock upstream Fahrenheit release, unmodified; changing Fahrenheit means an upstream PR,
 which needs the user's explicit yes.
 
+# Where things live
+- A checkout can be anywhere; it needn't be in the game folder. "The game folder" is the FINAL FANTASY X/X-2 HD Remaster
+  install, the folder of `FFX.exe`, where Fahrenheit and the built mod run and where FFX's logs, saves and dumps are
+- `game-folder.ps1` finds it through Steam, for the scripts and the harness alike. `game_folder` in the local settings, the
+  gitignored `ffx-game-harness/harness.local.json`, names one Steam doesn't know
+- That file and the harness's runs live in the main checkout only, and its git worktrees use them
+- There is one game folder, so FFX runs the mod of whichever checkout launched it last
+
 # Build & Deployment Commands
 
 ## Build Mod (ffx-ue5)
@@ -24,16 +32,19 @@ which needs the user's explicit yes.
 Location: `fahrenheit/mods/ffx-ue5/build.ps1`
 
 - Needs the .NET 11 SDK, as Fahrenheit does
-- Builds `ffx-ue5.csproj` (mod, x86 Release) -> `bin/ffx-ue5.dll`
-- `launch_fh.bat` (and the harness's `start_ffx`) copy `bin/` out to `fahrenheit/mods/ffx-ue5`, where Fahrenheit loads it
+- Builds `ffx-ue5.csproj` (mod, x86 Release) -> `bin/ffx-ue5.dll`, beside the manifest `Fahrenheit.Sdk` writes from the
+  csproj's properties
+- `launch_fh.bat` and the harness's `start_ffx` copy `bin/` to the game folder's `fahrenheit/mods/ffx-ue5`, where Fahrenheit
+  loads it. `start_ffx` builds the mod first; `launch_fh.bat` does only when it was never built
 
 ## Fahrenheit's version
 `Directory.Build.props` names the one Fahrenheit release this checkout is for. To upgrade, change its version and its Windows
 zip's SHA-256 (the release page shows it); nothing else names a version.
-- Building: the mod and the harness take that version's `Fahrenheit` package from NuGet
-- Running: `install-fahrenheit.ps1` puts that release in the game folder's `fahrenheit/bin`, doing nothing when it's already
-  there. `launch_fh.bat` and the harness's `start_ffx` and standalone `start_ue5` run it, so each worktree gets its own version
-- Downloads are kept in `fahrenheit/releases/<version>`. A self-built `bin` put there is used as it is
+- Building: from NuGet, the mod takes that version's `Fahrenheit.Sdk` and the harness its `Fahrenheit` package
+- Running: `install-fahrenheit.ps1` puts that release in the game folder's `fahrenheit/bin` and `ffx-ue5` in its load order, where
+  missing, and fails rather than replace a `bin` that isn't one of the releases below. `launch_fh.bat` and the harness's
+  `start_ffx` and standalone `start_ue5` run it, so each worktree gets its own version
+- Downloads are kept in the game folder's `fahrenheit/releases/<version>`. A self-built `bin` put there is used as it is
 - It runs on the .NET 11 runtimes, x86 and x64 both
 
 ## Build ffx-game-harness
@@ -46,7 +57,7 @@ zip's SHA-256 (the release page shows it); nothing else names a version.
   the FFX and editor it runs; open sessions' tools follow its catalog with no reconnect. Only a change to the MCP server
   itself (`Mcp/`, `Protocol/`, `instructions.md`) needs `/mcp reconnect ffx-game-harness` in each session
 - A tool is one `HarnessMethod` in `ffx-game-harness/Daemon/Methods/`: its name, description, parameters and access
-- The game folder's build is every agent's harness, so build there only once a change is on main. Try one in a worktree
+- The main checkout's build is every agent's harness, so build there only once a change is on main. Try one in a worktree
   first: with `$env:FFX_GAME_HARNESS_INSTANCE` set to the worktree's name its commands and MCP server (an `--mcp-config`
   naming its exe, with that variable in `env`) start a daemon with its own pipe and run folder
   (`ffx-game-harness/run-<name>`). A name another worktree already uses reaches that worktree's daemon and tools. It takes
@@ -54,10 +65,10 @@ zip's SHA-256 (the release page shows it); nothing else names a version.
 - `ffx-game-harness mcp` is the MCP server agents use (registered in `.mcp.json`); its procedure is the
   `ffx-game-harness` skill, `.claude/skills/ffx-game-harness/SKILL.md`
 - `ffx-game-harness status | claim | return | stop-daemon` are the user's commands: agents never run `claim`, `return` or `stop-daemon` on the real harness. Scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
-- Agents testing through the harness don't deploy or build the UE5 plugin by hand: the lease names their checkout (the game folder or a worktree), and `start_ffx` and `start_ue5` build and deploy its mod and plugin
+- Agents testing through the harness don't deploy or build the UE5 plugin by hand: the lease names their checkout (the main one or a worktree), and `start_ffx` and `start_ue5` build and deploy its mod and plugin
 
 ## Harness Viewer
-`ffx-game-harness/Viewer` is the user's read-only live view of the harness, running from the game folder on port 8765
+`ffx-game-harness/Viewer` is the user's read-only live view of the harness, running from the main checkout on port 8765
 (and Tailscale). Agents never stop or restart it. Working on the viewer: `ffx-game-harness/Viewer/AGENTS.md`.
 
 ## Deploy UE5 Plugin
@@ -78,6 +89,7 @@ With the editor closed (Live Coding blocks the build):
 ```
 
 ## Logs
+In the game folder:
 ```
 fahrenheit\logs\<timestamp>\FfxUe5.UiMirrorModule.log
 fahrenheit\logs\<timestamp>\FfxUe5.DataSyncModule.log
@@ -86,7 +98,7 @@ fahrenheit\logs\<timestamp>\FfxUe5.DataSyncModule.log
 # Tools
 ## Fahrenheit
 Fahrenheit is a reverse-engineering project and mod framework for the Final Fantasy X and X-2 HD Remasters.
-Its source, to read and search, is a clone in the game folder's `fahrenheit-src` (git ignores it and nothing builds from it; check
+Its source, to read and search, is a clone in the main checkout's `fahrenheit-src` (git ignores it and nothing builds from it; check
 out the tag of the version in use). It provides mappings to FFX functions. These mappings mostly live in 
 fahrenheit-src/src/core and for FFX specific functions, in fahrenheit-src/src/core/ffx.
 

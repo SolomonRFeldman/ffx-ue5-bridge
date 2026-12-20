@@ -12,7 +12,6 @@ param(
 $ErrorActionPreference = "Stop"
 
 $modDir   = $PSScriptRoot
-$gameDir  = (Resolve-Path "$modDir\..\..\..").Path  # FINAL FANTASY FFX&FFX-2 HD Remaster/
 $modCs   = Join-Path $modDir "ffx-ue5.csproj"
 $modName = "ffx-ue5"
 
@@ -73,5 +72,5 @@ Write-Host ""
 Write-Host "=== Done ===" -ForegroundColor Green
 Write-Host "  Mod:   $dllPath ($machineName, $((Get-Item $dllPath).Length / 1KB) KB)"
 Write-Host ""
-Write-Host "launch_fh.bat copies it out to where Fahrenheit loads it and launches FFX. Logs:"
+Write-Host "launch_fh.bat copies it to the game folder, where Fahrenheit loads it, and launches FFX. Logs, in that folder:"
 Write-Host "  fahrenheit\logs\<timestamp>\FfxUe5.UiMirrorModule.log"

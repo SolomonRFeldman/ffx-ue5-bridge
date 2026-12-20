@@ -11,7 +11,4 @@ public:
     static TOptional<FText> FirstProblem(const FFXInstall& Install);
 
     static FText NotFound();
-
-private:
-    static bool ListedInLoadOrder(const FFXInstall& Install);
 };

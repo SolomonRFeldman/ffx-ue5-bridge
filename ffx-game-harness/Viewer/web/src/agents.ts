@@ -7,7 +7,7 @@ const AGENT_CLIENT = /^agent pid (\d+) in (.+?)(?: #\d+)?$/;
 const USER_CLIENT = /^user\b/;
 const HANDOVER = /^(.*) handed the harness over, asking: ([\s\S]*)$/;
 
-export const place = (folder: string) => folder.match(WORKTREE)?.[1] ?? "game folder";
+export const place = (folder: string) => folder.match(WORKTREE)?.[1] ?? "main checkout";
 
 export function parseClient(client: string | null) {
   const match = client?.match(AGENT_CLIENT);

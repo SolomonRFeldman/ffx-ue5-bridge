@@ -30,6 +30,7 @@ class FFXBRIDGE_API UFFXBridgeSettings : public UDeveloperSettings
 public:
     UFFXBridgeSettings();
 
+    // Bot: The folder of FFX.exe. Left empty, FFX is found through Steam.
     UPROPERTY(config, EditAnywhere, Category = "FFX")
     FDirectoryPath GameDirectory;
 

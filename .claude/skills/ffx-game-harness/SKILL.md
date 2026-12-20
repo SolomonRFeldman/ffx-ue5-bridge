@@ -11,7 +11,7 @@ UE5 does against what FFX did, frame by frame. Time is game ticks (30 per second
 ## The loop, for one feature change
 1. Before the change, pick or write the cheapest scenario that would show the bug or the feature
    (`ffx-game-harness/Scenarios/*.json`; run_scenario describes the format). Run it once for a baseline report.
-2. Make the change in the game folder or your own git worktree of it. Take the lease for that checkout (its absolute
+2. Make the change in the main checkout or your own git worktree of it. Take the lease for that checkout (its absolute
    path), then call start_ffx and start_ue5 before each test: they build, deploy and run the checkout's current mod and
    plugin, and leave them running when they already do (stop_ffx or stop_ue5 first forces a restart). Never deploy or
    build the UE5 plugin by hand; never close an editor the user started.

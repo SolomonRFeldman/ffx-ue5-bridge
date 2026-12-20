@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace FfxGameHarness;
 
-// Bot: A copy of the repo an agent builds in: the game folder itself, or a git worktree of it.
+// Bot: A copy of the repo an agent builds in: the main checkout, or a git worktree of it.
 internal sealed class Checkout
 {
     private Checkout(string root) => Root = root;

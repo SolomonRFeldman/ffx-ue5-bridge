@@ -12,7 +12,7 @@ namespace FfxGameHarness;
 
 public sealed record FfxStart(int Pid, bool AlreadyRunning, double BootSeconds, bool HeldAtBoot, RunnerBuild Build);
 
-// Bot: Starts and stops the FFX the harness owns, through Fahrenheit's stage0 as launch_fh.bat does, running the caller's
+// Bot: Starts and stops the FFX the harness owns, through Fahrenheit's stage0 as launch-ffx.ps1 does, running the caller's
 // checkout's mod, which it builds first, on the Fahrenheit release that checkout names; starting leaves the harness's FFX
 // running when it already runs that build, else restarts it. It never stops a game it didn't start; stopping restores the
 // auto saves state edits set aside (AutoSaveGuard also does once its FFX exits any other way). Ready means a new session

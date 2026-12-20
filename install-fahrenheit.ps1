@@ -1,11 +1,12 @@
 #Requires -Version 7.4
 # Bot: Makes the game folder's fahrenheit\bin the Fahrenheit release Directory.Build.props names, the one the mod is built
-# against. Does nothing when its files already match. Releases are kept in fahrenheit\releases\<version>, downloaded from
-# GitHub when missing; a bin put there by hand (a self-built Fahrenheit's, say) is used as it is.
+# against, and lists ffx-ue5 in its load order. Does nothing when both are already so, and fails on a bin that is none of
+# the releases in fahrenheit\releases, as someone put it there themselves. Releases are downloaded from GitHub when missing;
+# one put there by hand (a self-built Fahrenheit's bin, say) is used as it is.
 #
-# Usage: .\install-fahrenheit.ps1 [-GameFolder <path>]   (this checkout by default; a worktree's harness passes the game folder)
+# Usage: .\install-fahrenheit.ps1 [-GameFolder <path>]   (the one game-folder.ps1 finds by default)
 
-param([string]$GameFolder = $PSScriptRoot)
+param([string]$GameFolder)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference    = "SilentlyContinue"
@@ -14,6 +15,18 @@ function Get-FileList([string]$folder) {
     Get-ChildItem -LiteralPath $folder -Recurse -File -Force |
         ForEach-Object { "{0}|{1}|{2}" -f [IO.Path]::GetRelativePath($folder, $_.FullName), $_.Length, $_.LastWriteTimeUtc.Ticks } |
         Sort-Object
+}
+
+function Get-FileHashes([string]$folder) {
+    Get-ChildItem -LiteralPath $folder -Recurse -File -Force |
+        ForEach-Object { "{0}|{1}" -f [IO.Path]::GetRelativePath($folder, $_.FullName), (Get-FileHash -LiteralPath $_.FullName).Hash } |
+        Sort-Object
+}
+
+# Bot: By content, as a release unpacked by hand can have other file dates.
+function Test-IsARelease([string]$bin, [string]$releases) {
+    $files = @(Get-FileHashes $bin)
+    return [bool](Get-ChildItem -LiteralPath $releases -Directory | Where-Object { -not (Compare-Object $files @(Get-FileHashes $_.FullName)) })
 }
 
 function Save-Release([string]$version, [string]$sha256, [string]$release) {
@@ -57,20 +70,42 @@ function Install-Release([string]$release, [string]$bin) {
     Remove-Item -LiteralPath $outgoing -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# Bot: Fahrenheit loads each line as a mod, a blank one included, so the other mods' lines stay exactly as they are.
+function Add-ToLoadOrder([string]$mod, [string]$gameFolder) {
+    $mods = New-Item -ItemType Directory -Force (Join-Path $gameFolder "fahrenheit\mods")
+    $file = Join-Path $mods "loadorder"
+    $text = if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) } else { "" }
+    if (($text -split "\r?\n") -contains $mod) { return }
+    $separator = if ($text -and -not $text.EndsWith("`n")) { "`r`n" } else { "" }
+    [IO.File]::AppendAllText($file, "$separator$mod")
+}
+
 try {
-    $props   = ([xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "Directory.Build.props"))).Project.PropertyGroup
-    $version = $props.FahrenheitVersion
-    $bin     = Join-Path $GameFolder "fahrenheit\bin"
-    $release = Join-Path $GameFolder "fahrenheit\releases\$version"
+    if (-not $GameFolder) {
+        $GameFolder = & (Join-Path $PSScriptRoot "game-folder.ps1")
+    }
+
+    $props    = ([xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "Directory.Build.props"))).Project.PropertyGroup
+    $version  = $props.FahrenheitVersion
+    $bin      = Join-Path $GameFolder "fahrenheit\bin"
+    $releases = Join-Path $GameFolder "fahrenheit\releases"
+    $release  = Join-Path $releases $version
 
     if (-not (Test-Path -LiteralPath $release)) { Save-Release $version $props.FahrenheitZipSha256 $release }
 
-    if ((Test-Path -LiteralPath $bin) -and -not (Compare-Object @(Get-FileList $release) @(Get-FileList $bin))) {
+    $hasFiles = (Test-Path -LiteralPath $bin) -and (Get-ChildItem -LiteralPath $bin -Recurse -File -Force)
+    if ($hasFiles -and -not (Compare-Object @(Get-FileList $release) @(Get-FileList $bin))) {
         Write-Host "Fahrenheit $version is in place"
-        exit 0
     }
-    Install-Release $release $bin
-    Write-Host "Installed Fahrenheit $version in $bin"
+    elseif ($hasFiles -and -not (Test-IsARelease $bin $releases)) {
+        throw "the mod needs Fahrenheit $version, and $bin holds another Fahrenheit that this script didn't install, so it won't replace it. Move that folder away, then launch again"
+    }
+    else {
+        Install-Release $release $bin
+        Write-Host "Installed Fahrenheit $version in $bin"
+    }
+    Add-ToLoadOrder "ffx-ue5" $GameFolder
+    exit 0
 }
 catch {
     [Console]::Error.WriteLine("error: $($_.Exception.Message)")

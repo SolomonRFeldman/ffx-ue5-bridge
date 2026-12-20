@@ -2,7 +2,7 @@
 # daemon reports it, and any recent agent's harness calls from the daemon's call journal. The user drives the harness
 # from it as one more client (harness_user.py). Serves on localhost, and with --tailscale on this machine's Tailscale address too:
 #   python ffx-game-harness/Viewer/harness_viewer.py [--tailscale] [--port N]
-# It builds the page in web/ with npm first. From the game folder it serves on the user's port, 8765; from a worktree on
+# It builds the page in web/ with npm first. From the main checkout it serves on the user's port, 8765; from a worktree on
 # a free port, so agents' viewers run beside the user's.
 import argparse
 import json
@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from call_journal import AgentLog
-from checkouts import checkouts, ue5_mods
+from checkouts import checkouts, main_checkout, ue5_mods
 from harness_daemon import INSTANCE, DaemonGame, DaemonStatus, qualify
 from harness_user import UserBusy, UserClient
 
@@ -35,23 +35,12 @@ DRIVE_HEADER = "X-Harness-Viewer"
 USER_METHODS = {"wait_for_harness", "release_harness", "start_ffx", "stop_ffx", "start_ue5", "stop_ue5"}
 
 
-# Bot: The game folder, found the way the harness finds it, so this works from the game folder and its worktrees alike.
-def game_dir():
-    folder = HERE
-    while not os.path.exists(os.path.join(folder, "FFX.exe")):
-        parent = os.path.dirname(folder)
-        if parent == folder:
-            raise SystemExit(f"no FFX.exe above {HERE}; the viewer runs from inside the game folder")
-        folder = parent
-    return folder
+def runs_from_main_checkout(main_root):
+    return os.path.samefile(os.path.dirname(os.path.dirname(HERE)), main_root)
 
 
-def runs_from_game_folder(game):
-    return os.path.samefile(os.path.dirname(os.path.dirname(HERE)), game)
-
-
-def default_port(game):
-    return USER_PORT if runs_from_game_folder(game) else 0
+def default_port(main_root):
+    return USER_PORT if runs_from_main_checkout(main_root) else 0
 
 
 # Bot: npm writes node_modules/.package-lock.json last in a successful install, so a missing one or one older than the
@@ -107,7 +96,7 @@ class ViewerState:
                 "user": self.user.view() if self.user else None}
 
 
-def handler_for(state, capture_dir, game):
+def handler_for(state, capture_dir, main_root):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -130,7 +119,7 @@ def handler_for(state, capture_dir, game):
             url = urlparse(self.path)
             if url.path == "/checkouts":
                 try:
-                    return self.send_json({"checkouts": checkouts(game), "mods": ue5_mods(game)})
+                    return self.send_json({"checkouts": checkouts(main_root), "mods": ue5_mods(main_root)})
                 except (OSError, ValueError, KeyError) as error:
                     return self.send_text(f"{type(error).__name__}: {error}", 500)
             if url.path == "/state":
@@ -175,8 +164,8 @@ def handler_for(state, capture_dir, game):
                 method, params = request["method"], request.get("params") or {}
                 if method not in USER_METHODS:
                     return self.send_text(f"the toolbar doesn't call {method}", 403)
-                if "checkout" in params and not is_listed_checkout(params["checkout"], game):
-                    return self.send_text("the checkout isn't one of the game folder's", 403)
+                if "checkout" in params and not is_listed_checkout(params["checkout"], main_root):
+                    return self.send_text("the checkout isn't the main one or a worktree of it", 403)
                 state.user.begin(method, params)
             except UserBusy as busy:
                 return self.send_text(str(busy), 409)
@@ -218,9 +207,9 @@ def handler_for(state, capture_dir, game):
     return Handler
 
 
-def is_listed_checkout(root, game):
+def is_listed_checkout(root, main_root):
     return isinstance(root, str) and any(os.path.normcase(os.path.normpath(root)) == os.path.normcase(c["root"])
-                                         for c in checkouts(game))
+                                         for c in checkouts(main_root))
 
 
 # Bot: This machine's Tailscale IPv4 address and the names a tailnet browser may reach it by: its MagicDNS name, short
@@ -262,19 +251,19 @@ def serve(host, names, port, handler):
 def main():
     parser = argparse.ArgumentParser(description="Live view of agents driving FFX through ffx-game-harness.")
     parser.add_argument("--tailscale", action="store_true", help="also serve on this machine's Tailscale address")
-    parser.add_argument("--port", type=int, help=f"default {USER_PORT} from the game folder, a free one from a worktree")
+    parser.add_argument("--port", type=int, help=f"default {USER_PORT} from the main checkout, a free one from a worktree")
     args = parser.parse_args()
     hosts = [("127.0.0.1", {"127.0.0.1", "localhost"})] + ([tailscale_names()] if args.tailscale else [])
-    game = game_dir()
+    main_root = main_checkout()
 
-    run_dir = os.path.join(game, "ffx-game-harness", qualify("run"))
-    # Bot: Only the user's viewer (the game folder's) or a test daemon's drives a harness; an agent's viewer from a
+    run_dir = os.path.join(main_root, "ffx-game-harness", qualify("run"))
+    # Bot: Only the user's viewer (the main checkout's) or a test daemon's drives a harness; an agent's viewer from a
     # worktree would otherwise join the real daemon as the user.
-    user = UserClient() if INSTANCE or runs_from_game_folder(game) else None
+    user = UserClient() if INSTANCE or runs_from_main_checkout(main_root) else None
     handler = handler_for(ViewerState(DaemonStatus(), DaemonGame(), AgentLog(run_dir), user),
-                          os.path.join(run_dir, "captures"), game)
+                          os.path.join(run_dir, "captures"), main_root)
     # Bot: The ports are taken before the build, so a second viewer on the same port stops before rebuilding the page.
-    first = serve(*hosts[0], default_port(game) if args.port is None else args.port, handler)
+    first = serve(*hosts[0], default_port(main_root) if args.port is None else args.port, handler)
     port = first.server_address[1]
     servers = [first] + [serve(*host, port, handler) for host in hosts[1:]]
     build_page()

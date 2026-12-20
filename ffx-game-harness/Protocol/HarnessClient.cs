@@ -79,13 +79,17 @@ internal sealed class HarnessClient(string identity)
     }
 
     // Bot: Shell-executed so the daemon inherits none of this process's handles, stdio included. The daemon is the exe
-    // beside this one, which after a harness build is the new build even while this process runs the old.
+    // beside this one, which after a harness build is the new build even while this process runs the old. Locating its paths
+    // first reports a game folder it can't find to the caller, where the hidden daemon would only exit.
     private static void StartDaemon()
-        => Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ffx-game-harness.exe"), "daemon")
+    {
+        HarnessPaths.Locate();
+        Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ffx-game-harness.exe"), "daemon")
         {
             UseShellExecute = true,
             WindowStyle     = ProcessWindowStyle.Hidden,
         });
+    }
 }
 
 // Bot: One open connection to the daemon, past its hello.

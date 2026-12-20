@@ -1,17 +1,19 @@
-using System;
 using System.IO;
 
 namespace FfxGameHarness;
 
-// Bot: Where the harness finds the game, and where it keeps its runtime state, logs and reports.
+// Bot: Where the harness finds the game, and where in the main checkout it keeps its runtime state, logs and reports.
 internal sealed class HarnessPaths
 {
-    private HarnessPaths(string gameDir)
+    private HarnessPaths(string gameDir, string harnessDir, LocalSettings settings)
     {
-        GameDir = gameDir;
-        RunDir  = Path.Combine(gameDir, "ffx-game-harness", HarnessInstance.Qualify("run"));
+        GameDir  = gameDir;
+        Settings = settings;
+        RunDir   = Path.Combine(harnessDir, HarnessInstance.Qualify("run"));
         Directory.CreateDirectory(RunDir);
     }
+
+    public LocalSettings Settings { get; }
 
     public string GameDir       { get; }
     public string RunDir        { get; }
@@ -26,15 +28,10 @@ internal sealed class HarnessPaths
     public string Ue5BuildLog   => Path.Combine(RunDir, "ue5-build.log");
     public string ModBuildLog   => Path.Combine(RunDir, "mod-build.log");
     public string FahrenheitInstallLog => Path.Combine(RunDir, "fahrenheit-install.log");
-    public string ConfigFile    => Path.Combine(GameDir, "ffx-game-harness", "harness.local.json");
 
     public static HarnessPaths Locate()
     {
-        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "FFX.exe")))
-                return new HarnessPaths(dir.FullName);
-        }
-        throw new InvalidOperationException($"no FFX.exe above {AppContext.BaseDirectory}; ffx-game-harness must be built inside the game folder");
+        RepoPaths repo = RepoPaths.Read();
+        return new HarnessPaths(repo.GameFolder, Path.GetDirectoryName(repo.SettingsFile)!, new LocalSettings(repo.SettingsFile));
     }
 }

@@ -1,8 +1,9 @@
 """Measures every party close-up's face from Dump FFX's extract and writes FFX Face's calibration,
 FFXFaceMetaHumanRest.cpp.
 
-calibrate.py [<Dump FFX extract folder>]   (default: the mod's fahrenheit/mods/ffx-ue5/extract)"""
+calibrate.py [<Dump FFX extract folder>]   (default: the one in the game folder, fahrenheit/mods/ffx-ue5/extract)"""
 import os
+import subprocess
 import sys
 
 from ffx_face import Face
@@ -11,7 +12,6 @@ from measure import carriers, lid_shut_at, still_offsets
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 REST_SOURCE = os.path.join(REPO, 'ue5-plugins', 'FFXBridge', 'Source', 'FFXBridge', 'Private', 'CharacterAnimation', 'Face',
                            'FFXFaceMetaHumanRest.cpp')
-DEFAULT_EXTRACT = os.path.join(REPO, 'fahrenheit', 'mods', 'ffx-ue5', 'extract')
 
 MODELS = ['c101', 'c102', 'c103', 'c104', 'c105', 'c106', 'c107']
 
@@ -91,8 +91,15 @@ def rest_source(model, spots, offsets, shut):
     return lines
 
 
+def dumped_extract():
+    found = subprocess.run(['pwsh', '-NoProfile', '-File', os.path.join(REPO, 'game-folder.ps1')], stdout=subprocess.PIPE, encoding='oem')
+    if found.returncode != 0:
+        raise SystemExit(found.returncode)
+    return os.path.join(found.stdout.strip(), 'fahrenheit', 'mods', 'ffx-ue5', 'extract')
+
+
 def main():
-    extract = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_EXTRACT
+    extract = sys.argv[1] if len(sys.argv) > 1 else dumped_extract()
     lines = [SOURCE_HEAD]
     for model in MODELS:
         spots, offsets, shut = calibrate(extract, model)

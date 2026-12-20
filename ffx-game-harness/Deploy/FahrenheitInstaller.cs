@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace FfxGameHarness;
 
 // Bot: Puts the Fahrenheit release a checkout names in the game folder's fahrenheit/bin, with the checkout's own
-// install-fahrenheit.ps1, as launch_fh.bat does. A checkout from before that script runs on the release already there.
+// install-fahrenheit.ps1, as launch-ffx.ps1 does. A checkout from before that script runs on the release already there.
 internal sealed class FahrenheitInstaller(HarnessPaths paths, LoggedProcess process, DaemonLog log)
 {
     public async Task InstallAsync(Checkout checkout, CancellationToken ct)

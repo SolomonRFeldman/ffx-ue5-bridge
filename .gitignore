@@ -38,6 +38,7 @@ fahrenheit-src/
 # Fahrenheit runtime deploy location (install-fahrenheit.ps1 fills bin)
 fahrenheit/*
 !fahrenheit/mods/
+fahrenheit/mods/loadorder
 
 # Compiled shader bytecode - generated from the .hlsl by the mod's build
 *.cso

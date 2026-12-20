@@ -8,7 +8,7 @@ from Dump FFX's extract and writes that file:
 python ue5-tools/face-calibration/calibrate.py [<Dump FFX extract folder>]
 ```
 
-The extract defaults to `fahrenheit/mods/ffx-ue5/extract` (Dump FFX's `skeletons` and `motion` folders). It needs numpy.
+The extract defaults to the game folder's `fahrenheit/mods/ffx-ue5/extract` (Dump FFX's `skeletons` and `motion` folders). It needs numpy.
 
 Per model it measures, in the face root's axes and eye spacings:
 

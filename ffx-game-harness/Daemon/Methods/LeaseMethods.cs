@@ -12,7 +12,7 @@ internal sealed record AcquireReply(bool Granted, string Holder, string? Reason,
 // Bot: Who holds the harness: the lease, the line waiting for it, and handing it to the user and back.
 internal sealed class LeaseMethods(HarnessLease lease, HarnessQueue queue, HarnessOwnership ownership, HarnessStatus status, DaemonLog log) : IMethodGroup
 {
-    private const string CheckoutDescription = "Absolute path of the checkout you build in: the game folder, or your git worktree of it";
+    private const string CheckoutDescription = "Absolute path of the checkout you build in: the main checkout, or your git worktree of it";
 
     private static readonly TimeSpan LeasePoll = TimeSpan.FromMilliseconds(500);
 

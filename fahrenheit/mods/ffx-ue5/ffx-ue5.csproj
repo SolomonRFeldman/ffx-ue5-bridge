@@ -1,15 +1,19 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project>
 
+    <!-- Bot: Fahrenheit's mod SDK, imported by hand so that its version comes from Directory.Build.props. -->
+    <Import Project="..\..\..\Directory.Build.props" />
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <ImplicitUsings>disable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <RuntimeIdentifier>win-x86</RuntimeIdentifier>
-        <EnableDynamicLoading>true</EnableDynamicLoading>
+        <ImportDirectoryBuildProps>false</ImportDirectoryBuildProps>
+    </PropertyGroup>
+    <Import Project="Sdk.props" Sdk="Fahrenheit.Sdk" Version="$(FahrenheitVersion)" />
+
+    <!-- Bot: The SDK publishes after each build; bin holds it all, the manifest included. -->
+    <PropertyGroup>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
         <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
         <OutputPath>bin\</OutputPath>
+        <PublishDir>bin\</PublishDir>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
         <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
         <RunAnalyzersDuringLiveAnalysis>false</RunAnalyzersDuringLiveAnalysis>
     </PropertyGroup>
@@ -20,7 +24,8 @@
         <Description>Captures FFX scene geometry, textures and camera and publishes them to UE5.</Description>
         <Authors>FFXBridge contributors</Authors>
         <RepositoryUrl>https://github.com/SolomonRFeldman/ffx-ue5-bridge</RepositoryUrl>
-        <InformationalVersion>0.1.0</InformationalVersion>
+        <Version>0.1.0</Version>
+        <FhManifestFlags>NONE</FhManifestFlags>
     </PropertyGroup>
 
     <!-- The pack shader is embedded as bytecode so the mod carries its own copy rather than
@@ -91,9 +96,6 @@
         <AdditionalFiles Include="NativeMethods.txt" />
     </ItemGroup>
 
-    <ItemGroup>
-        <!-- Bot: Compiled against only: FFX loads the mod beside fahrenheit/bin's own copy. -->
-        <PackageReference Include="Fahrenheit" Version="[$(FahrenheitVersion)]" ExcludeAssets="runtime;native" />
-    </ItemGroup>
+    <Import Project="Sdk.targets" Sdk="Fahrenheit.Sdk" Version="$(FahrenheitVersion)" />
 
 </Project>

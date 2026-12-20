@@ -35,7 +35,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
 
     public async Task<Ue5Start> StartAsync(Checkout checkout, IReadOnlyList<string> requestedMods, bool standalone, CancellationToken ct)
     {
-        HarnessConfig config = HarnessConfig.Load(paths);
+        HarnessConfig config = HarnessConfig.Load(paths.Settings);
         Ue5ModSelection mods = Ue5ModSelection.Resolve(config, requestedMods);
         var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null, mods.Key, standalone ? true : null);
         RunnerBuild? gameFfxBuild = standalone ? await ffx.BuildForGameLaunchAsync(checkout, ct) : null;
@@ -52,9 +52,11 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
 
         var clock = Stopwatch.StartNew();
 
+        // Bot: The game folder the mod was deployed to, whatever FFXBridge's own settings name.
+        string gameFolder = $"-FFXGameDirectory=\"{paths.GameDir}\"";
         string playArguments = standalone ? $"{StandaloneGame} -ExecCmds=\"{PlayWhileUnfocused}\""
                                           : $"{NoAutoLaunch} -ExecCmds=\"{PlayCommand}, {PlayWhileUnfocused}\"";
-        Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{config.Ue5Project}\"{mods.EditorArgument} {playArguments}")
+        Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{config.Ue5Project}\"{mods.EditorArgument} {gameFolder} {playArguments}")
         {
             UseShellExecute = true,
         }) ?? throw new HarnessException("the UE5 editor didn't start");

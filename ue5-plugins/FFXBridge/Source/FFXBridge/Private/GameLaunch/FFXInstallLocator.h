@@ -7,7 +7,7 @@
 class FFXInstallLocator
 {
 public:
-    static TOptional<FString> Locate(const FString& ConfiguredDirectory);
+    static TOptional<FString> Locate();
 
 private:
     static TOptional<FString> FromSteam();
