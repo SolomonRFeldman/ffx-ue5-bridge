@@ -1,0 +1,280 @@
+{
+ "rigs": {
+  "source": "/Game/FFX/Retargeting/IK_FFX_Humanoid.IK_FFX_Humanoid",
+  "target": "/MetaHumanCharacter/Animation/Retargeting/IK_MH_IKRig.IK_MH_IKRig"
+ },
+ "ops": [
+  {
+   "name": "Pelvis Motion",
+   "type": "IKRetargetPelvisMotion",
+   "enabled": true,
+   "parent": "None",
+   "settings": "(SourcePelvisBone=(BoneName=\"ffx_pelvis\"),TargetPelvisBone=(BoneName=\"pelvis\"),BlendToAbsoluteOffset=(X=0.000000,Y=0.000000,Z=0.000000),FloorConstraintWeight=0.000000,SourceCrotchOffset=0.000000,TargetCrotchOffset=0.000000,bUseGroundFalloff=False,GroundFalloffHeightPercent=0.900000,RotationAlpha=1.000000,RotationOffsetLocal=(Pitch=0.000000,Yaw=0.000000,Roll=0.000000),RotationOffsetGlobal=(Pitch=0.000000,Yaw=0.000000,Roll=0.000000),TranslationAlpha=1.000000,TranslationOffsetLocal=(X=3.230000,Y=0.000000,Z=0.000000),TranslationOffsetGlobal=(X=0.000000,Y=0.000000,Z=-1.132466),BlendToSourceTranslation=0.000000,BlendToSourceTranslationWeights=(X=1.000000,Y=1.000000,Z=1.000000),ScaleHorizontal=1.000000,ScaleVertical=1.000000,AffectIKHorizontal=1.000000,AffectIKVertical=0.000000,DebugDrawSize=5.000000,DebugDrawThickness=5.000000,bEnabled=True,LODThreshold=-1,bDebugDraw=True)"
+  },
+  {
+   "name": "FK Chains",
+   "type": "IKRetargetFKChains",
+   "enabled": true,
+   "parent": "None",
+   "settings": "(IKRigAsset=\"/Script/IKRig.IKRigDefinition'/MetaHumanCharacter/Animation/Retargeting/IK_MH_IKRig.IK_MH_IKRig'\",ChainsToRetarget=((TargetChainName=\"Root\"),(TargetChainName=\"Spine\",RotationMode=OneToOne),(TargetChainName=\"Neck\"),(TargetChainName=\"Head\"),(TargetChainName=\"LeftLeg\",RotationMode=OneToOne),(TargetChainName=\"LeftClavicle\"),(TargetChainName=\"LeftArm\",RotationMode=OneToOne),(TargetChainName=\"LeftIndexMetacarpal\",EnableFK=False),(TargetChainName=\"LeftMiddleMetacarpal\",EnableFK=False),(TargetChainName=\"LeftRingMetacarpal\",EnableFK=False),(TargetChainName=\"LeftPinkyMetacarpal\",EnableFK=False),(TargetChainName=\"LeftThumb\"),(TargetChainName=\"LeftIndex\"),(TargetChainName=\"LeftMiddle\"),(TargetChainName=\"LeftRing\"),(TargetChainName=\"LeftPinky\"),(TargetChainName=\"RightLeg\",RotationMode=OneToOne),(TargetChainName=\"RightClavicle\"),(TargetChainName=\"RightArm\",RotationMode=OneToOne),(TargetChainName=\"RightIndexMetacarpal\",EnableFK=False),(TargetChainName=\"RightMiddleMetacarpal\",EnableFK=False),(TargetChainName=\"RightRingMetacarpal\",EnableFK=False),(TargetChainName=\"RightPinkyMetacarpal\",EnableFK=False),(TargetChainName=\"RightThumb\"),(TargetChainName=\"RightIndex\"),(TargetChainName=\"RightMiddle\"),(TargetChainName=\"RightRing\"),(TargetChainName=\"RightPinky\")),bDrawChainLines=False,bDrawSingleBoneChains=True,ChainDrawThickness=1.000000,ChainDrawSize=1.000000,ChainMapping=(ChainMap=((TargetChainName=\"Root\",SourceChainName=\"Root\"),(TargetChainName=\"Spine\",SourceChainName=\"Spine\"),(TargetChainName=\"Neck\",SourceChainName=\"Neck\"),(TargetChainName=\"Head\",SourceChainName=\"Head\"),(TargetChainName=\"LeftClavicle\",SourceChainName=\"LeftClavicle\"),(TargetChainName=\"LeftArm\",SourceChainName=\"LeftArm\"),(TargetChainName=\"LeftPinkyMetacarpal\",SourceChainName=\"LeftPinky\"),(TargetChainName=\"LeftPinky\",SourceChainName=\"LeftPinky\"),(TargetChainName=\"LeftRingMetacarpal\",SourceChainName=\"LeftRing\"),(TargetChainName=\"LeftRing\",SourceChainName=\"LeftRing\"),(TargetChainName=\"LeftThumb\",SourceChainName=\"LeftThumb\"),(TargetChainName=\"LeftMiddleMetacarpal\",SourceChainName=\"LeftMiddle\"),(TargetChainName=\"LeftMiddle\",SourceChainName=\"LeftMiddle\"),(TargetChainName=\"LeftIndexMetacarpal\",SourceChainName=\"LeftIndex\"),(TargetChainName=\"LeftIndex\",SourceChainName=\"LeftIndex\"),(TargetChainName=\"RightClavicle\",SourceChainName=\"RightClavicle\"),(TargetChainName=\"RightArm\",SourceChainName=\"RightArm\"),(TargetChainName=\"RightPinkyMetacarpal\",SourceChainName=\"RightPinky\"),(TargetChainName=\"RightPinky\",SourceChainName=\"RightPinky\"),(TargetChainName=\"RightRingMetacarpal\",SourceChainName=\"RightRing\"),(TargetChainName=\"RightRing\",SourceChainName=\"RightRing\"),(TargetChainName=\"RightThumb\",SourceChainName=\"RightThumb\"),(TargetChainName=\"RightMiddleMetacarpal\",SourceChainName=\"RightMiddle\"),(TargetChainName=\"RightMiddle\",SourceChainName=\"RightMiddle\"),(TargetChainName=\"RightIndexMetacarpal\",SourceChainName=\"RightIndex\"),(TargetChainName=\"RightIndex\",SourceChainName=\"RightIndex\"),(TargetChainName=\"RightLeg\",SourceChainName=\"RightLeg\"),(TargetChainName=\"LeftLeg\",SourceChainName=\"LeftLeg\")),SourceIKRig=\"/Script/IKRig.IKRigDefinition'/Game/FFX/Retargeting/IK_FFX_Humanoid.IK_FFX_Humanoid'\",TargetIKRig=\"/Script/IKRig.IKRigDefinition'/MetaHumanCharacter/Animation/Retargeting/IK_MH_IKRig.IK_MH_IKRig'\"),bEnabled=True,LODThreshold=-1,bDebugDraw=True)"
+  },
+  {
+   "name": "Run IK Rig",
+   "type": "IKRetargetRunIKRig",
+   "enabled": false,
+   "parent": "None",
+   "settings": "(Chains=((TargetChainName=\"LeftLeg\"),(TargetChainName=\"LeftArm\"),(TargetChainName=\"RightLeg\"),(TargetChainName=\"RightArm\")),IKRigAsset=\"/Script/IKRig.IKRigDefinition'/MetaHumanCharacter/Animation/Retargeting/IK_MH_IKRig.IK_MH_IKRig'\",bDrawGoals=True,bDrawGoalBoneLocations=True,GoalDrawSize=5.000000,GoalDrawThickness=1.000000,bEnabled=False,LODThreshold=-1,bDebugDraw=True)"
+  },
+  {
+   "name": "Root Motion",
+   "type": "IKRetargetRootMotion",
+   "enabled": false,
+   "parent": "None",
+   "settings": "(SourceRoot=(BoneName=\"ffx_root\"),TargetRoot=(BoneName=\"pelvis\"),RootMotionSource=CopyFromSourceRoot,TargetPelvis=(BoneName=\"pelvis\"),bRotateWithPelvis=False,RootHeightSource=CopyHeightFromSource,GlobalOffset=(Rotation=(X=0.000000,Y=0.000000,Z=0.000000,W=1.000000),Translation=(X=0.000000,Y=0.000000,Z=0.000000),Scale3D=(X=1.000000,Y=1.000000,Z=1.000000)),bMaintainOffsetFromPelvis=True,bPropagateToNonRetargetedChildren=True,bEnabled=False,LODThreshold=-1,bDebugDraw=True)"
+  },
+  {
+   "name": "Remap Curves",
+   "type": "IKRetargetCurveRemap",
+   "enabled": false,
+   "parent": "None",
+   "settings": "(bCopyAllSourceCurves=True,bRemapCurves=True,CurvesToRemap=,bEnabled=False,LODThreshold=-1,bDebugDraw=True)"
+  }
+ ],
+ "poses": {
+  "source": {
+   "name": "Idle",
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bones": {}
+  },
+  "target": {
+   "name": "Thumb Adjust",
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bones": {
+    "calf_l": [
+     7.725219799134021e-11,
+     -0.0015074562889738404,
+     0.0011622126825601947,
+     0.9999981884169677
+    ],
+    "calf_r": [
+     2.7775961581316613e-10,
+     -0.0015173388170619717,
+     0.0012489673274810804,
+     0.9999980688799
+    ],
+    "foot_l": [
+     0.03330067925174831,
+     0.011644655000100628,
+     -0.0003880164752512613,
+     0.9993774643319291
+    ],
+    "foot_r": [
+     0.03337390290219094,
+     0.011660234002688077,
+     -0.0003893909492441421,
+     0.9993748395485885
+    ],
+    "hand_l": [
+     4.838115616337988e-18,
+     3.8704924930703906e-17,
+     0.08715574274766058,
+     0.9961946980917453
+    ],
+    "hand_r": [
+     3.020466589480132e-08,
+     2.5259601803405702e-08,
+     0.08715574472577983,
+     0.9961946979186815
+    ],
+    "index_01_l": [
+     0.004597533979197979,
+     -0.05254895584952762,
+     0.07925975384924418,
+     0.9954573628941582
+    ],
+    "index_01_r": [
+     0.004876566699339541,
+     -0.05573752449173047,
+     0.07855343923536917,
+     0.9953385879413378
+    ],
+    "index_02_l": [
+     1.7167135003632138e-07,
+     -7.815606566274504e-07,
+     0.10452774860439794,
+     0.9945219704818268
+    ],
+    "index_02_r": [
+     3.4333769713620884e-07,
+     -1.120130217122896e-06,
+     0.10452520487153075,
+     0.9945222378334192
+    ],
+    "lowerarm_l": [
+     -2.0257347279632592e-07,
+     -3.1057284405846746e-07,
+     -0.3143820068199403,
+     0.949296557345348
+    ],
+    "lowerarm_r": [
+     2.888951088760926e-13,
+     4.488165676800486e-07,
+     -0.31438151617305937,
+     0.9492967198344927
+    ],
+    "middle_01_l": [
+     -0.0008213106032805074,
+     0.009387623152309529,
+     0.07855723421804531,
+     0.9968650655592534
+    ],
+    "middle_01_r": [
+     -0.0005364146496154504,
+     0.006132688434001455,
+     0.07833956850700617,
+     0.9969077261201417
+    ],
+    "middle_02_l": [
+     -2.212309581056313e-07,
+     6.14077813467837e-07,
+     0.17364816127494592,
+     0.9848077559023408
+    ],
+    "middle_02_r": [
+     -2.2123121547625345e-07,
+     9.78499380204781e-07,
+     0.173647733400448,
+     0.9848078313477613
+    ],
+    "neck_01": [
+     1.3311243347685787e-06,
+     -1.148111059937744e-05,
+     -0.13425273475756247,
+     0.9909471242586699
+    ],
+    "pelvis": [
+     -5.986836697105153e-10,
+     -1.0692063894462843e-08,
+     0.014710265858730495,
+     0.9998917981853663
+    ],
+    "pinky_01_l": [
+     -0.01648070670855201,
+     0.18837533966524284,
+     0.08815902005971872,
+     0.9779934073880568
+    ],
+    "pinky_01_r": [
+     -0.016200836745046916,
+     0.18517342463434996,
+     0.0886016590474716,
+     0.9785694056693081
+    ],
+    "pinky_02_l": [
+     3.9077949019121464e-14,
+     -1.983012007436135e-08,
+     0.17364719944836512,
+     0.9848079254980331
+    ],
+    "pinky_02_r": [
+     1.2810749807599851e-12,
+     6.447462434021854e-07,
+     0.17365043284156506,
+     0.9848073553612003
+    ],
+    "ring_01_l": [
+     -0.009210770963588183,
+     0.10528121232874499,
+     0.0639920958369932,
+     0.9923386718753006
+    ],
+    "ring_01_r": [
+     -0.008927855681989026,
+     0.10204423805561205,
+     0.06404467341494853,
+     0.9926759525040101
+    ],
+    "ring_02_l": [
+     -5.18065580993164e-07,
+     1.583202670582765e-06,
+     0.21643844551833727,
+     0.9762962661502046
+    ],
+    "ring_02_r": [
+     5.18066622781035e-07,
+     -1.6055503977065797e-06,
+     0.21644023065046597,
+     0.9762958703964322
+    ],
+    "spine_04": [
+     3.165696828590658e-13,
+     1.0369635068559183e-13,
+     0.043619387365335986,
+     0.9990482215818577
+    ],
+    "spine_05": [
+     0.0,
+     -0.0,
+     0.08715574274765817,
+     0.9961946980917454
+    ],
+    "thigh_l": [
+     4.310735949804022e-07,
+     0.02683062952379418,
+     -0.02281465322372906,
+     0.999379612018102
+    ],
+    "thigh_r": [
+     4.3043543100894147e-07,
+     0.027015224684504926,
+     -0.02286825630887946,
+     0.9993734139391801
+    ],
+    "thumb_01_l": [
+     -1.680259920237896e-18,
+     9.529227537877481e-18,
+     0.08715574274766218,
+     0.9961946980917451
+    ],
+    "thumb_01_r": [
+     -7.302845047116689e-18,
+     -1.2613581386579167e-17,
+     0.0871557427476602,
+     0.9961946980917452
+    ],
+    "thumb_03_l": [
+     6.660040900641561e-17,
+     -1.639280363694727e-17,
+     0.17364817766693014,
+     0.9848077530122078
+    ],
+    "thumb_03_r": [
+     1.8975130201846297e-18,
+     -2.6508378191628197e-17,
+     0.1736481776669263,
+     0.9848077530122088
+    ],
+    "upperarm_l": [
+     -0.0025773618330524463,
+     -0.07268975615240736,
+     0.10248656079468561,
+     0.992071600950739
+    ],
+    "upperarm_r": [
+     -0.0025750809955187868,
+     -0.07259987227118901,
+     0.10241906098201431,
+     0.9920851593747565
+    ]
+   }
+  }
+ }
+}

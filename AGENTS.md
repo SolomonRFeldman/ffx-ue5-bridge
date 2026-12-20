@@ -76,6 +76,9 @@ zip's SHA-256 (the release page shows it); nothing else names a version.
 - Git holds its C++, config and shaders. `ue5/Content`, `ue5/Plugins` and `ue5/Mods` are ignored
 - `ue5-tools/install-plugins.ps1` downloads glTFRuntime, DLSS and StreamlineNGXCommon where missing, at the versions it
   names; `start_ue5` runs it, a build by hand needs it run first. Never link a plugin's folder: builds write into it
+- `ue5-tools/generate-content.ps1` builds `ue5/Content` from `ue5/ContentSource` and the `ue5-tools` generators. An asset
+  edited in the editor is lost at the next run: change its generator, or for an animation Blueprint or retargeter run
+  `ue5-tools/content/export_content.py` in the editor and commit the text
 
 ## Build UE5 project
 With the editor closed (Live Coding blocks the build), from PowerShell:

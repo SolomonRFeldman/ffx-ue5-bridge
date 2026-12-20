@@ -1,0 +1,64 @@
+{
+ "parent": "/Script/Engine.AnimInstance",
+ "skeleton": null,
+ "graphs": {
+  "AnimGraph": [
+   {
+    "class": "AnimGraphNode_Root",
+    "type": "Misc.|OutputPose",
+    "position": [
+     0,
+     0
+    ],
+    "settings": "(Result=(LinkID=-1,SourceLinkID=-1),Name=\"\",LayerGroup=\"DefaultSharedGroup\",InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {
+     "Result": [
+      [
+       1,
+       "Pose"
+      ]
+     ]
+    }
+   },
+   {
+    "class": "AnimGraphNode_FFXFace",
+    "type": "FFX|FFXFace",
+    "position": [
+     -400,
+     0
+    ],
+    "settings": "(Source=(LinkID=-1,SourceLinkID=-1),PreviewClip=(FilePath=\"m006A_room90_emg1/c0.fxmc\"),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {
+     "Source": [
+      [
+       2,
+       "Pose"
+      ]
+     ]
+    }
+   },
+   {
+    "class": "AnimGraphNode_CopyPoseFromMesh",
+    "type": "Animation|Misc.|CopyPoseFromMesh",
+    "position": [
+     -750,
+     0
+    ],
+    "settings": "(bUseAttachedParent=True,bCopyCurves=True,bCopyCustomAttributes=False,bUseMeshPose=False,RootBoneToCopy=\"\",InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {}
+   }
+  ],
+  "EventGraph": [
+   {
+    "class": "K2Node_Event",
+    "type": "AddEvent|EventBlueprintUpdateAnimation",
+    "position": [
+     0,
+     0
+    ],
+    "settings": null,
+    "links": {}
+   }
+  ]
+ }
+}

@@ -1,6 +1,6 @@
 # Bot: Generates /Game/Materials/M_FFXSceneTransparent, the material UFFXSceneTransparentQuad lays FFX's blended draws
 # and refraction water over UE5's own surfaces with: translucent, unlit, premultiplied (alpha composite). It shows them
-# only where UE5 shows its own surface between them and FFX's opaque one (M_FFXSceneMirror already holds them as FFX
+# only where UE5 shows its own surface between them and FFX's opaque one (M_FFXSceneOpaque already holds them as FFX
 # drew them everywhere else), and turns FFX's display-ready colours back into the light UE5's post processing shows as
 # them at exposure EV 0, divided by eye adaptation as M_FFXSceneOpaque is, so they keep FFX's brightness under any
 # exposure. Run headless against the project:
@@ -25,7 +25,7 @@ mel = unreal.MaterialEditingLibrary
 # Bot: A headless editor hasn't scanned the folder yet, so an earlier run's asset would look absent.
 unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous([FOLDER], True)
 
-# Bot: M_FFXSceneMirror's: the plate's UV carries TSR's jitter, so both quads read the same FFX texel for a pixel.
+# Bot: M_FFXSceneOpaque's: the plate's UV carries TSR's jitter, so both quads read the same FFX texel for a pixel.
 SAMPLE_UV = """float2 Uv = GetViewportUV(Parameters);
 return Uv - ResolvedView.TemporalAAJitter.xy * float2(0.5f, -0.5f);"""
 
@@ -44,7 +44,7 @@ LAYER = """struct FFFXLayer
         C = saturate(C);
         return lerp(pow((C + 0.055f) / 1.055f, 2.4f), C / 12.92f, step(C, 0.04045f));
     }
-    // Bot: FFX's depth as UE5's view distance, as M_FFXSceneMirror's Pixel Depth Offset places it; 0 where FFX drew nothing.
+    // Bot: FFX's depth as UE5's view distance, as M_FFXSceneOpaque's Pixel Depth Offset places it; 0 where FFX drew nothing.
     float Distance(float Depth, float A, float B, float Scale)
     {
         return Depth >= 0.999999f ? 0.0f : max(A / (B - Depth), 0.0f) * Scale;
@@ -62,7 +62,7 @@ const bool bWater = Black.a > 0.0f;
 if (!bWater && Layer.a <= 0.0f && all(Layer.rgb <= 0.0f)) return 0.0f;
 
 const float Tolerance = 0.001f;
-// Bot: Filtered as M_FFXSceneMirror samples it, so this is the very distance the plate's Pixel Depth Offset wrote.
+// Bot: Filtered as M_FFXSceneOpaque samples it, so this is the very distance the plate's Pixel Depth Offset wrote.
 const float PlateDistance = Ffx.Distance(Texture2DSample(PlateDepth, PlateDepthSampler, UV).r, DepthMappingA, DepthMappingB, DistanceScale);
 const float SurfaceDistance = Ffx.Distance(LayerDepth.Load(Texel).r, DepthMappingA, DepthMappingB, DistanceScale);
 const bool bShowsPlate = PlateDistance > 0.0f && abs(SceneDistance - PlateDistance) <= Tolerance * PlateDistance;

@@ -1,0 +1,47 @@
+{
+ "parent": "/Script/Engine.AnimInstance",
+ "skeleton": null,
+ "graphs": {
+  "AnimGraph": [
+   {
+    "class": "AnimGraphNode_Root",
+    "type": "Misc.|OutputPose",
+    "position": [
+     0,
+     0
+    ],
+    "settings": "(Result=(LinkID=-1,SourceLinkID=-1),Name=\"\",LayerGroup=\"DefaultSharedGroup\",InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {
+     "Result": [
+      [
+       1,
+       "Pose"
+      ]
+     ]
+    }
+   },
+   {
+    "class": "AnimGraphNode_FFXPose",
+    "type": "FFX|FFXPose",
+    "position": [
+     -320,
+     0
+    ],
+    "settings": "(SourceSkeleton=\"/Script/CoreUObject.Class'/Script/FFXBridge.FFXVanillaSkeletonProfile'\",Retargeter=None,ReferenceModel=\"\",ReferenceStance=(Model=\"\",Measurement=None),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {}
+   }
+  ],
+  "EventGraph": [
+   {
+    "class": "K2Node_Event",
+    "type": "AddEvent|EventBlueprintUpdateAnimation",
+    "position": [
+     0,
+     0
+    ],
+    "settings": null,
+    "links": {}
+   }
+  ]
+ }
+}

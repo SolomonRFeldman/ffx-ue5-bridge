@@ -1,0 +1,115 @@
+{
+ "parent": "/Script/Engine.AnimInstance",
+ "skeleton": null,
+ "graphs": {
+  "AnimGraph": [
+   {
+    "class": "AnimGraphNode_Root",
+    "type": "Misc.|OutputPose",
+    "position": [
+     0,
+     0
+    ],
+    "settings": "(Result=(LinkID=-1,SourceLinkID=-1),Name=\"\",LayerGroup=\"DefaultSharedGroup\",InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {
+     "Result": [
+      [
+       4,
+       "Pose"
+      ]
+     ]
+    }
+   },
+   {
+    "class": "AnimGraphNode_FFXPose",
+    "type": "FFX|FFXPose",
+    "position": [
+     -320,
+     0
+    ],
+    "settings": "(SourceSkeleton=\"/Script/CoreUObject.Class'/Script/FFXBridge.FFXHumanoidSkeletonProfile'\",Retargeter=\"/Script/IKRig.IKRetargeter'/Game/FFX/Retargeting/IK_FFX_Humanoid_Retargeter.IK_FFX_Humanoid_Retargeter'\",ReferenceModel=\"c101\",ReferenceStance=(Model=\"\",Measurement=None),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {}
+   },
+   {
+    "class": "AnimGraphNode_FFXWeaponGrip",
+    "type": "FFX|FFXWeaponGrip",
+    "position": [
+     -160,
+     0
+    ],
+    "settings": "(ComponentPose=(LinkID=-1,SourceLinkID=-1),LODThreshold=-1,AlphaInputType=Float,bAlphaBoolEnabled=True,Alpha=1.000000,AlphaScaleBias=(Scale=1.000000,Bias=0.000000),AlphaBoolBlend=(BlendInTime=0.000000,BlendOutTime=0.000000,BlendOption=HermiteCubic,CustomCurve=None),AlphaCurveName=\"\",AlphaScaleBiasClamp=(bMapRange=False,bClampResult=False,bInterpResult=False,InRange=(Min=0.000000,Max=1.000000),OutRange=(Min=0.000000,Max=1.000000),Scale=1.000000,Bias=0.000000,ClampMin=0.000000,ClampMax=1.000000,InterpSpeedIncreasing=10.000000,InterpSpeedDecreasing=10.000000),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {
+     "ComponentPose": [
+      [
+       5,
+       "Pose"
+      ]
+     ]
+    }
+   },
+   {
+    "class": "AnimGraphNode_LocalToComponentSpace",
+    "type": "Animation|ConvertSpaces|LocalToComponent",
+    "position": [
+     -240,
+     0
+    ],
+    "settings": "(LocalPose=(LinkID=-1,SourceLinkID=-1),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {
+     "LocalPose": [
+      [
+       1,
+       "Pose"
+      ]
+     ]
+    }
+   },
+   {
+    "class": "AnimGraphNode_ComponentToLocalSpace",
+    "type": "Animation|ConvertSpaces|ComponentToLocal",
+    "position": [
+     -80,
+     0
+    ],
+    "settings": "(ComponentPose=(LinkID=-1,SourceLinkID=-1),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {
+     "ComponentPose": [
+      [
+       2,
+       "Pose"
+      ]
+     ]
+    }
+   },
+   {
+    "class": "AnimGraphNode_FFXHandsOnItem",
+    "type": "FFX|FFXHandsOnItemIK",
+    "position": [
+     -160,
+     260
+    ],
+    "settings": "(ComponentPose=(LinkID=-1,SourceLinkID=-1),LODThreshold=-1,AlphaInputType=Float,bAlphaBoolEnabled=True,Alpha=1.000000,AlphaScaleBias=(Scale=1.000000,Bias=0.000000),AlphaBoolBlend=(BlendInTime=0.000000,BlendOutTime=0.000000,BlendOption=HermiteCubic,CustomCurve=None),AlphaCurveName=\"\",AlphaScaleBiasClamp=(bMapRange=False,bClampResult=False,bInterpResult=False,InRange=(Min=0.000000,Max=1.000000),OutRange=(Min=0.000000,Max=1.000000),Scale=1.000000,Bias=0.000000,ClampMin=0.000000,ClampMax=1.000000,InterpSpeedIncreasing=10.000000,InterpSpeedDecreasing=10.000000),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "links": {
+     "ComponentPose": [
+      [
+       3,
+       "ComponentPose"
+      ]
+     ]
+    }
+   }
+  ],
+  "EventGraph": [
+   {
+    "class": "K2Node_Event",
+    "type": "AddEvent|EventBlueprintUpdateAnimation",
+    "position": [
+     0,
+     0
+    ],
+    "settings": null,
+    "links": {}
+   }
+  ]
+ }
+}

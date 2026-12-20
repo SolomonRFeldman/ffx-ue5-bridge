@@ -7,7 +7,7 @@ namespace FfxGameHarness;
 // Bot: The files of a checkout's UE5 project that decide what its editor runs.
 internal static class Ue5Source
 {
-    private static readonly string[] Folders = ["Source", "Shaders", "Config"];
+    private static readonly string[] Folders = ["Source", "Shaders", "Config", "ContentSource"];
 
     public static string HashOf(Checkout checkout)
     {

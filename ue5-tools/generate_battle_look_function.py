@@ -75,6 +75,25 @@ def named_input(name):
 
 PIN_NAMES = {unreal.MaterialExpressionFunctionInput: "input_name", unreal.MaterialExpressionFunctionOutput: "output_name"}
 
+# Bot: Materials link to a function's pin by this id, so it must never change.
+PIN_IDS = {
+    (STATE, unreal.MaterialExpressionFunctionOutput, "Dither"): "03A795CE466BA11EE95DCB9E7246479A",
+    (STATE, unreal.MaterialExpressionFunctionOutput, "Petrified"): "CA176D0547CA7DF80B144CBBCDC0ED95",
+    (STATE, unreal.MaterialExpressionFunctionOutput, "HsvScale"): "73B4BD8B4CB36F8DAC57F688184683D9",
+    (STATE, unreal.MaterialExpressionFunctionOutput, "Alpha"): "98CC242B44AA6741770952A44EAAEF4E",
+    (STATE, unreal.MaterialExpressionFunctionOutput, "Colour"): "7A6FFB4B4D7A37B79A9A2BB2EED6F6E0",
+    (COLOUR, unreal.MaterialExpressionFunctionOutput, "Colour"): "5809848D4D522184035DB2A83DA98B99",
+    (COLOUR, unreal.MaterialExpressionFunctionInput, "Colour"): "3766736F4BD6DC0475E1C7A8B2E44AA3",
+    (LOOK, unreal.MaterialExpressionFunctionOutput, "Opacity Mask"): "ADFCF8B04F23AE8B9A18F0AC3C5213B9",
+    (LOOK, unreal.MaterialExpressionFunctionOutput, "Front Material"): "66B326F548CF252DBFED799FAAD74FA0",
+    (LOOK, unreal.MaterialExpressionFunctionInput, "Opacity Mask"): "B05E991E41A28B1B6E595AB3EF7F9552",
+    (LOOK, unreal.MaterialExpressionFunctionInput, "Front Material"): "23B6817749A72D11E997448121171083",
+    (LOOK_CLASSIC, unreal.MaterialExpressionFunctionOutput, "Opacity Mask"): "F9630D1941AD08942469238F7C533F6C",
+    (LOOK_CLASSIC, unreal.MaterialExpressionFunctionOutput, "Opacity"): "94616DCD430EF632E677E9B18F8B26F2",
+    (LOOK_CLASSIC, unreal.MaterialExpressionFunctionInput, "Opacity Mask"): "314289A04C3FCEF9006A10B26A22C386",
+    (LOOK_CLASSIC, unreal.MaterialExpressionFunctionInput, "Opacity"): "F16FC0244340F1ECE72A32B5AFA52C23",
+}
+
 
 class FunctionGraph:
     """A material function rebuilt from expressions wired by pin name. Its existing inputs and outputs are kept and
@@ -117,7 +136,10 @@ class FunctionGraph:
     def pin(self, expression_class, name, x, y, inputs=(), **properties):
         expression = self.pins.pop((expression_class, name), None)
         if expression is None:
-            return self.add(expression_class, x, y, inputs, **properties)
+            expression = self.add(expression_class, x, y, inputs, **properties)
+            if not unreal.FFXMaterialPinLibrary.set_pin_id(expression, PIN_IDS[(self.name, expression_class, name)]):
+                raise RuntimeError("{}: can't set {}'s id".format(self.name, name))
+            return expression
         properties.update(material_expression_editor_x=x, material_expression_editor_y=y)
         for property_name, value in properties.items():
             expression.set_editor_property(property_name, value)

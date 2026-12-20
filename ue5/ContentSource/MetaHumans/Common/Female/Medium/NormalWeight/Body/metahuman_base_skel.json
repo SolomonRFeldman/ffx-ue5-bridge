@@ -1,0 +1,35 @@
+{
+ "copied_from": "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel",
+ "bones": [
+  {
+   "name": "weapon_r",
+   "parent": "hand_r",
+   "translation": [
+    -5.945148,
+    3.873408,
+    0.205881
+   ],
+   "rotation": [
+    0.986166,
+    -0.090359,
+    0.098716,
+    -0.097811
+   ]
+  },
+  {
+   "name": "armor_l",
+   "parent": "lowerarm_l",
+   "translation": [
+    15.392466,
+    0,
+    3.73113
+   ],
+   "rotation": [
+    0.707107,
+    0,
+    0,
+    0.707107
+   ]
+  }
+ ]
+}

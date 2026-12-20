@@ -21,6 +21,10 @@ public class FFXBridgeEditor : ModuleRules
 
         PrivateDependencyModuleNames.AddRange(new string[]
         {
+            "IKRig",
+            "IKRigEditor",
+            "Slate",
+            "SlateCore",
             "UnrealEd",
         });
     }

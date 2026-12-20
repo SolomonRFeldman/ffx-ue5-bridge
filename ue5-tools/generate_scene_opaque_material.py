@@ -1,6 +1,6 @@
 # Bot: Generates /Game/Materials/M_FFXSceneOpaque, the material UFFXSceneMirrorQuad lays FFX's opaque scene into UE5's
-# base pass with: M_FFXSceneMirror with its colour node swapped for ffx_display_inverse_node's, keeping the FFX colour
-# feeding it and the divide by eye adaptation it feeds, so FFX's scene keeps FFX's brightness under any exposure.
+# base pass with: FFX's colour through ffx_display_inverse_node, divided by eye adaptation so FFX's scene keeps FFX's
+# brightness under any exposure, at FFX's depth by pixel depth offset, masked where FFX drew nothing.
 # Run headless against the project:
 #   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
 import os
@@ -11,49 +11,87 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ffx_display_inverse_node
 
-SOURCE = "/Game/Materials/M_FFXSceneMirror"
-TARGET = "/Game/Materials/M_FFXSceneOpaque"
-SOURCE_COLOUR_NODE = "FFX FilmToneMapInverse"
+FOLDER = "/Game/Materials"
+NAME = "M_FFXSceneOpaque"
+
+# Bot: Carries TSR's temporal jitter the way real geometry does. The plate's UV comes from the raster grid, which does
+# not move with the jitter, so TSR would un-jitter samples that never moved and shift the mirrored image every frame.
+SAMPLE_UV_CODE = """float2 Uv = GetViewportUV(Parameters);
+return Uv - ResolvedView.TemporalAAJitter.xy * float2(0.5f, -0.5f);"""
+COVERAGE_CODE = "return D < 0.999999f ? 1.0f : 0.0f;"
 
 lib = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 
 # Bot: A headless editor hasn't scanned the folder yet, so an earlier run's asset would look absent.
-unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(["/Game/Materials"], True)
-
-
-def find_colour_node(material):
-    seen, stack = set(), [mel.get_material_property_input_node(material, unreal.MaterialProperty.MP_EMISSIVE_COLOR)]
-    while stack:
-        node = stack.pop()
-        if node is None or node.get_name() in seen:
-            continue
-        seen.add(node.get_name())
-        if isinstance(node, unreal.MaterialExpressionCustom) and node.get_editor_property("description") == SOURCE_COLOUR_NODE:
-            return node
-        stack.extend(mel.get_inputs_for_material_expression(material, node))
-    raise RuntimeError("{} has no '{}' node".format(SOURCE, SOURCE_COLOUR_NODE))
+unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous([FOLDER], True)
 
 
 def make_material():
-    if lib.does_asset_exist(TARGET):
-        lib.delete_asset(TARGET)
-    material = lib.duplicate_asset(SOURCE, TARGET)
-    if not material:
-        raise RuntimeError("can't copy {} to {}".format(SOURCE, TARGET))
+    path = f"{FOLDER}/{NAME}"
+    if lib.does_asset_exist(path):
+        lib.delete_asset(path)
+    material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+    for name, value in {"blend_mode": unreal.BlendMode.BLEND_MASKED, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT,
+                        "two_sided": True, "use_material_attributes": True,
+                        "pixel_depth_offset_mode": unreal.PixelDepthOffsetMode.PDOM_LEGACY}.items():
+        material.set_editor_property(name, value)
 
-    node = find_colour_node(material)
-    colour = mel.get_inputs_for_material_expression(material, node)[0]
-    ffx_display_inverse_node.shape(node)
-    if not mel.connect_material_expressions(colour, "", node, "Colour"):
-        raise RuntimeError("can't reconnect the FFX colour")
-    ffx_display_inverse_node.connect_parameters(
-        material, node, node.get_editor_property("material_expression_editor_x"), node.get_editor_property("material_expression_editor_y"))
+    def node(kind, x, y, inputs=(), **properties):
+        made = mel.create_material_expression(material, kind, x, y)
+        for name, value in properties.items():
+            made.set_editor_property(name, value)
+        for source, output, pin in inputs:
+            if not mel.connect_material_expressions(source, output, made, pin):
+                raise RuntimeError(f"can't connect {source.get_name()}.{output} to {made.get_name()}.{pin}")
+        return made
+
+    def custom(description, code, output_type, x, y, inputs=()):
+        pins = []
+        for _, _, name in inputs:
+            pin = unreal.CustomInput()
+            pin.set_editor_property("input_name", name)
+            pins.append(pin)
+        made = node(unreal.MaterialExpressionCustom, x, y, description=description, code=code, output_type=output_type)
+        made.set_editor_property("inputs", pins)
+        for source, output, name in inputs:
+            if not mel.connect_material_expressions(source, output, made, name):
+                raise RuntimeError(f"can't connect {source.get_name()} to {description}")
+        return made
+
+    def scalar(name, default, group, x, y):
+        return node(unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=default, group=group)
+
+    uv = custom("FFXMirrorSampleUV", SAMPLE_UV_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT2, -2100, 500)
+    colour = node(unreal.MaterialExpressionTextureSampleParameter2D, -1300, 0, [(uv, "", "UVs")], parameter_name="MirrorColour", group="Mirror")
+    depth = node(unreal.MaterialExpressionTextureSampleParameter2D, -1820, 500, [(uv, "", "UVs")], parameter_name="MirrorDepth", group="Mirror",
+                 texture=unreal.load_asset("/Engine/EngineMaterials/Good64x64TilingNoiseHighFreq"),
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
+
+    light = ffx_display_inverse_node.make_node(material, -1040, 0)
+    if not mel.connect_material_expressions(colour, "RGB", light, "Colour"):
+        raise RuntimeError("can't connect the FFX colour")
+    exposure = node(unreal.MaterialExpressionMax, -1040, 162, [(node(unreal.MaterialExpressionEyeAdaptation, -1300, 176), "", "A"),
+                                                              (node(unreal.MaterialExpressionConstant, -1300, 338, r=0.0001), "", "B")])
+    unexposed = node(unreal.MaterialExpressionDivide, -780, 0, [(light, "", "A"), (exposure, "", "B")])
+    emissive = node(unreal.MaterialExpressionMultiply, -520, 0, [(unexposed, "", "A"), (scalar("ColourScale", 1.0, "Colour", -780, 162), "", "B")])
+    coverage = custom("FFXMirrorCoverage", COVERAGE_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT1, -520, 162, [(depth, "R", "D")])
+
+    denominator = node(unreal.MaterialExpressionSubtract, -1560, 662, [(scalar("DepthMappingB", 0.0, "Depth", -1820, 676), "", "A"), (depth, "R", "B")])
+    distance = node(unreal.MaterialExpressionDivide, -1300, 500, [(scalar("DepthMappingA", 0.0, "Depth", -1560, 500), "", "A"), (denominator, "", "B")])
+    ahead = node(unreal.MaterialExpressionMax, -1040, 324, [(distance, "", "A")], const_b=0.0)
+    scaled = node(unreal.MaterialExpressionMultiply, -780, 324, [(ahead, "", "A"), (scalar("DistanceScale", 10.0, "Depth", -1040, 486), "", "B")])
+    offset = node(unreal.MaterialExpressionSubtract, -520, 324, [(scaled, "", "A"), (node(unreal.MaterialExpressionPixelDepth, -780, 486), "", "B")])
+
+    attributes = node(unreal.MaterialExpressionMakeMaterialAttributes, -260, 0,
+                      [(emissive, "", "EmissiveColor"), (coverage, "", "OpacityMask"), (offset, "", "PixelDepthOffset")])
+    if not mel.connect_material_property(attributes, "", unreal.MaterialProperty.MP_MATERIAL_ATTRIBUTES):
+        raise RuntimeError("can't connect the material attributes")
 
     mel.recompile_material(material)
     if not lib.save_loaded_asset(material, only_if_is_dirty=False):
-        raise RuntimeError("can't save {}".format(TARGET))
-    unreal.log("FFXMOD saved {}".format(TARGET))
+        raise RuntimeError(f"can't save {path}")
+    unreal.log(f"FFXMOD saved {path}")
 
 
 make_material()
