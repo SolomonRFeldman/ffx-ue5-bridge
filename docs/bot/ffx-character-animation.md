@@ -466,6 +466,11 @@ Built on that API:
   (`ChrPoint`: point, bone, offset in model units = raw x 10000 / s9[0x0C]^2 x s9[0x20] / 1000, as `FUN_008350f0`
   adds it after scaling the bone's translation by 1000), and a realized weapon's mesh carries those two as
   components on their bones (`UFFXRealizedMeshComponent`). See ffx-effect-replacement.md, Weapon trail points.
+- MetaHumans are made in Epic's MetaHuman Creator, from a character asset inside the mod. Opening one there points its
+  Assembly folders at the mod (`UFFXMetaHumanAuthoring`, `FFXMetaHumanFolders`), so the mod carries the body and Epic's
+  shared files it uses, and nothing lands in the project's Content. Assembling puts all of it on the project's generated
+  `/Game/MetaHumans/Common/.../metahuman_base_skel`, Epic's skeleton plus `weapon_r` and `armor_l`, and leaves Epic's plain
+  copy out (`FFFXMetaHumanSkeleton`). The two bones are optional, added to the body mesh by hand.
 - `UFFXMetaHumanPointsComponent` (FFX Meta Human Points), added by the author to a MetaHuman stand-in, gives it every
   point whose Give box is ticked (all by default; untick one the Blueprint authors itself; 21 has no default), as it
   registers, so in the editor too, where they show as markers (their axes and an orange dot) drawn over the body. Each is a transient component on a bone of the mesh components named `Body` or `Face` (renameable),

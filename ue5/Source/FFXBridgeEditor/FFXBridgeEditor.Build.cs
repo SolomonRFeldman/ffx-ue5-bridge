@@ -21,8 +21,14 @@ public class FFXBridgeEditor : ModuleRules
 
         PrivateDependencyModuleNames.AddRange(new string[]
         {
+            "AssetRegistry",
+            "EditorSubsystem",
             "IKRig",
             "IKRigEditor",
+            "Kismet",
+            "MetaHumanCharacter",
+            "MetaHumanCharacterEditor",
+            "MetaHumanCharacterPalette",
             "Slate",
             "SlateCore",
             "UnrealEd",
