@@ -61,7 +61,7 @@ sends in the pack texture's row 1 (`EffectShadingConstants`). The models still d
 
 **Crossing:** D3D11 shared NT handles opened in UE5's D3D12 device via `ID3D12DynamicRHI`.
 
-**UE5 (`ue5-plugins/FFXBridge`)**
+**UE5 (`ue5/Source/FFXBridge`)**
 
 7. `FFXEffectSource` takes the shown frame's record and texture on the render thread, and `FFXEffect.usf` pulls the
    vertices by `SV_VertexID`: clip xyz + w go through one matrix, the inverse of the FFX camera that rendered those very
@@ -164,7 +164,7 @@ nor the magic DLLs, so dump the bytecode at `CreateVertexShader`/`CreatePixelSha
 
 ```powershell
 .\ffx\build.ps1        # mod -> ffx/bin
-# then the harness's start_ffx and start_ue5 deploy the mod and the plugin (AGENTS.md)
+# then the harness's start_ffx deploys the mod and start_ue5 builds the UE5 project (AGENTS.md)
 ```
 
 Effect geometry updates at FFX's tick rate — particle *motion* steps even though camera motion is

@@ -1,0 +1,14 @@
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/Releases/
+/Content/
+/Mods/
+/Plugins/
+/Build/
+/*.sln
+/*.slnx
+/.vsconfig
+.vs/
+.idea/

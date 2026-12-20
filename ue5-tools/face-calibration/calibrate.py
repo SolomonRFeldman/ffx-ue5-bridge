@@ -10,7 +10,7 @@ from ffx_face import Face
 from measure import carriers, lid_shut_at, still_offsets
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-REST_SOURCE = os.path.join(REPO, 'ue5-plugins', 'FFXBridge', 'Source', 'FFXBridge', 'Private', 'CharacterAnimation', 'Face',
+REST_SOURCE = os.path.join(REPO, 'ue5', 'Source', 'FFXBridge', 'Private', 'CharacterAnimation', 'Face',
                            'FFXFaceMetaHumanRest.cpp')
 
 MODELS = ['c101', 'c102', 'c103', 'c104', 'c105', 'c106', 'c107']

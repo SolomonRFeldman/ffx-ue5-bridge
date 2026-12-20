@@ -2,7 +2,7 @@
 This project's purpose is to use the native Final Fantasy 10 game to emit game state to an Unreal Engine 5 renderer.
 
 This is comprised of two parts, a Fahrenheit mod called 'ffx-ue5' in `ffx/`, which intercepts and emits game events and state,
-and a UE5 plugin called FFXBridge, which handles communication on the UE5 side.
+and a UE5 project in `ue5/`, whose FFXBridge modules handle communication on the UE5 side.
 
 First milestone, which is in progress, is to send all asset locations in 3d and 2d space in game, and the file locations on disk,
 to completely render the game in UE5. We will also drive the game's user input from UE5 and eventually shut down the display of the native game.
@@ -65,27 +65,22 @@ zip's SHA-256 (the release page shows it); nothing else names a version.
 - `ffx-game-harness mcp` is the MCP server agents use (registered in `.mcp.json`); its procedure is the
   `ffx-game-harness` skill, `.claude/skills/ffx-game-harness/SKILL.md`
 - `ffx-game-harness status | claim | return | stop-daemon` are the user's commands: agents never run `claim`, `return` or `stop-daemon` on the real harness. Scenarios live in `ffx-game-harness/Scenarios/`, runs in `ffx-game-harness/run/`
-- Agents testing through the harness don't deploy or build the UE5 plugin by hand: the lease names their checkout (the main one or a worktree), and `start_ffx` and `start_ue5` build and deploy its mod and plugin
+- Agents testing through the harness don't build by hand: the lease names their checkout (the main one or a worktree), and `start_ffx` and `start_ue5` build and run its mod and its UE5 project
 
 ## Harness Viewer
 `ffx-game-harness/Viewer` is the user's read-only live view of the harness, running from the main checkout on port 8765
 (and Tailscale). Agents never stop or restart it. Working on the viewer: `ffx-game-harness/Viewer/AGENTS.md`.
 
-## Deploy UE5 Plugin
-`ue5-plugins/FFXBridge/` in this repo is the source of truth. Never edit the deployed copy.
-It is applied by copying to:
-`<UE5 project>\Plugins\FFXBridge`
-(`<UE5 project>` is the folder of `ue5_project` in the gitignored `ffx-game-harness/harness.local.json`)
+## UE5 project
+`ue5/` is the project, one per checkout, so a worktree builds and runs its own. The harness's `start_ue5` builds it.
+- Git holds its C++, config and shaders. `ue5/Content`, `ue5/Plugins` and `ue5/Mods` are ignored
+- `ue5-tools/install-plugins.ps1` downloads glTFRuntime, DLSS and StreamlineNGXCommon where missing, at the versions it
+  names; `start_ue5` runs it, a build by hand needs it run first. Never link a plugin's folder: builds write into it
 
-Copy `Source\`, `Shaders\` and `FFXBridge.uplugin` only. Leave `Binaries\` and `Intermediate\` alone, except: delete
-`Intermediate\` when a deploy moves or renames source files or removes a UPROPERTY, and after the harness's `start_ue5`
-deployed a worktree's plugin (a copy keeps the files' old timestamps, so UBT would keep the worktree's objects).
-The harness's `start_ue5` does all of this itself, so prefer it.
-
-## Build UE5 Plugin
-With the editor closed (Live Coding blocks the build):
+## Build UE5 project
+With the editor closed (Live Coding blocks the build), from PowerShell:
 ```powershell
-& "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" FinalFantasyXEditor Win64 Development -Project="<UE5 project>\FinalFantasyX.uproject" -WaitMutex
+& "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" FinalFantasyXEditor Win64 Development "-Project=<checkout>\ue5\FinalFantasyX.uproject" -WaitMutex
 ```
 
 ## Logs

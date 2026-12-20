@@ -1,2 +1,2 @@
 *.g.h text eol=lf
-ue5-plugins/FFXBridge/Shaders/FFXEffectVariant.ush text eol=lf
+ue5/Shaders/FFXEffectVariant.ush text eol=lf

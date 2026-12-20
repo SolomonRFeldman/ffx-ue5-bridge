@@ -10,9 +10,9 @@ REPO = os.path.dirname(MOD)
 SHADER_DIR = os.path.join(
     REPO, "extraction", "ffx_data", "gamedata", "ps3data", "shaders", "d3d11")
 
-UE5_PLUGIN = os.path.join(REPO, "ue5-plugins", "FFXBridge")
-UE5_PUBLIC = os.path.join(UE5_PLUGIN, "Source", "FFXBridge", "Public")
-UE5_SHADERS = os.path.join(UE5_PLUGIN, "Shaders")
+UE5_PROJECT = os.path.join(REPO, "ue5")
+UE5_PUBLIC = os.path.join(UE5_PROJECT, "Source", "FFXBridge", "Public")
+UE5_SHADERS = os.path.join(UE5_PROJECT, "Shaders")
 
 FNV_OFFSET_BASIS = 14695981039346656037
 FNV_PRIME = 1099511628211

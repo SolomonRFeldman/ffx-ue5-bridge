@@ -1,7 +1,6 @@
 # Bot: What the user can take the harness for: the main checkout and its git worktrees that are checkouts of the repo (the
-# harness refuses any without an ffx folder), and the UE5 mods start_ue5 can enable, from the UE5 project the
-# harness's harness.local.json names.
-import json
+# harness refuses any without an ffx folder), and the UE5 mods start_ue5 can enable, from the
+# main checkout's UE5 project.
 import os
 import subprocess
 
@@ -32,9 +31,7 @@ def checkouts(main_root):
 
 
 def ue5_mods(main_root):
-    with open(os.path.join(main_root, "ffx-game-harness", "harness.local.json"), encoding="utf-8") as config:
-        project = json.load(config)["ue5_project"]
-    mods_dir = os.path.join(os.path.dirname(project), "Mods")
+    mods_dir = os.path.join(main_root, "ue5", "Mods")
     if not os.path.isdir(mods_dir):
         return []
     return sorted(name for name in os.listdir(mods_dir) if os.path.isfile(os.path.join(mods_dir, name, f"{name}.uplugin")))

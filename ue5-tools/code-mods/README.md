@@ -27,7 +27,7 @@ still record where every function landed, though.
    `Source` folder on the linker's `LIB` path: a call to something the release lacks fails at link time, naming it.
    The build names the mod and the mods it builds on with `-BuildPlugin`, since a target sharing the engine's build
    environment can't enable plugins itself. Its game DLLs are staged with its cooked content.
-3. **Game start-up.** FFXBridge's `FFXCodeModLoader` module (loading phase `EarliestPossible`) checks the imports of
+3. **Game start-up.** The project's `FFXCodeModLoader` module (loading phase `PostConfigInit`) checks the imports of
    each installed mod listed in `Mods/loadorder` against the table, refusing any mod that calls something missing or
    builds on an unlisted mod's C++ (a listed mod with no C++ of its own that builds on one is named as an error), then
    loads the rest through Windows' own loader against the stand-ins. A DLL load

@@ -53,7 +53,7 @@ names exist across all 79 mains, emitted as a `[Flags] FfxShaderSwitches : ulong
 several permutations of one main keeps only the switches every containing file agrees on. Outputs:
 
 - `src/Materials/FfxMainShaderTable.g.cs` - the mod's lookup
-- `ue5-plugins/.../Public/FFXMaterials/FFXMainShader.g.h` - the matching C++ enum
+- `ue5/Source/FFXBridge/Public/FFXMaterials/FFXMainShader.g.h` - the matching C++ enum
 
 2515 distinct blobs; 2482 appear under exactly one main shader and form the table. The other 33 are
 shared depth/shadow programs with no single identity and are dropped.
@@ -682,17 +682,13 @@ the HLSL.
 
 ```powershell
 .\ffx\build.ps1              # mod  → ffx/bin; launch_fh.bat copies it out
-# then the harness's start_ffx and start_ue5 deploy the mod and the plugin (AGENTS.md)
+# then the harness's start_ffx deploys the mod and start_ue5 builds the UE5 project (AGENTS.md)
 ```
 
 The mod DLL is ~105 KB with the main-shader table and ~70 KB without it, which is a quick way to
 tell whether the tree you built has this work in it.
 
-Two gotchas that cost real debugging time:
+A gotcha that cost real debugging time:
 
 - **The mod builds into its `bin`, not the DLL FFX loads** - launch_fh.bat (or the harness's start_ffx) copies it
   to the game folder, and fails if FFX still has the loaded copy locked. Check the build actually reported `Build succeeded`.
-- **Deploying the plugin is a separate step from editing it.** Editing `ue5-plugins/FFXBridge` does
-  nothing until start_ue5 deploys it to the UE project and compiles it there. Verify with
-  `diff -rq` on the two `Source/` trees before concluding a feature does not work; on 2026-08-09
-  the two-sided path was debugged against a plugin binary that predated the change entirely.

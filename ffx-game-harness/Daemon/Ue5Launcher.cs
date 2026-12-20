@@ -9,11 +9,12 @@ namespace FfxGameHarness;
 public sealed record Ue5Start(int Pid, bool AlreadyRunning, double BootSeconds, RunnerBuild Build);
 
 // Bot: Starts and stops the UE5 editor the harness owns, straight into a play session in its own window on the project's startup map, after
-// deploying the caller's checkout's plugin and building it; starting leaves the harness's editor running when it is
-// playing that plugin source with the same UE5 mods already, else restarts it. It never stops an editor it didn't start. Ready means the plugin's trace channel answers from a play world,
+// building the caller's checkout's project; starting leaves the harness's editor running when it is
+// playing that source with the same UE5 mods already, else restarts it. It never stops an editor it didn't start. Ready means FFXBridge's trace channel answers from a play world,
 // and, for the standalone game, that the FFX it launches itself has started.
-internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper, PluginDeployer deployer,
-                                  PluginBuilder builder, GameHarnessTraceClient trace, FfxLauncher ffx, DaemonLog log)
+internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper,
+                                  Ue5PluginInstaller plugins, Ue5Builder builder,
+                                  GameHarnessTraceClient trace, FfxLauncher ffx, DaemonLog log)
 {
     private const string ProcessName = "UnrealEditor";
     private const string PlayCommand = "ffx.Harness.PlayInWindow"; // Bot: FFXGameHarnessPlayCommand.cpp
@@ -36,8 +37,8 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
     public async Task<Ue5Start> StartAsync(Checkout checkout, IReadOnlyList<string> requestedMods, bool standalone, CancellationToken ct)
     {
         HarnessConfig config = HarnessConfig.Load(paths.Settings);
-        Ue5ModSelection mods = Ue5ModSelection.Resolve(config, requestedMods);
-        var build = new RunnerBuild(checkout.Root, deployer.SourceHash(checkout), null, mods.Key, standalone ? true : null);
+        Ue5ModSelection mods = Ue5ModSelection.Resolve(checkout, requestedMods);
+        var build = new RunnerBuild(checkout.Root, Ue5Source.HashOf(checkout), null, mods.Key, standalone ? true : null);
         RunnerBuild? gameFfxBuild = standalone ? await ffx.BuildForGameLaunchAsync(checkout, ct) : null;
         if (ownership.Owned(ProcessName) is { } running && running.Build == build
             && (!standalone || ownership.Owned("FFX")?.Build == gameFfxBuild) && await trace.IsPlayingAsync(ct))
@@ -46,8 +47,8 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
         Stop();
 
         DesktopSession.Require("the UE5 editor");
-        deployer.Deploy(checkout, config.Ue5PluginDir);
-        await builder.BuildAsync(config, mods, ct);
+        await plugins.InstallAsync(checkout, ct);
+        await builder.BuildAsync(config, checkout, mods, ct);
         GameLaunchedFfx? gameFfx = gameFfxBuild != null ? await ffx.PrepareForGameLaunchAsync(checkout, gameFfxBuild, ct) : null;
 
         var clock = Stopwatch.StartNew();
@@ -56,7 +57,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
         string gameFolder = $"-FFXGameDirectory=\"{paths.GameDir}\"";
         string playArguments = standalone ? $"{StandaloneGame} -ExecCmds=\"{PlayWhileUnfocused}\""
                                           : $"{NoAutoLaunch} -ExecCmds=\"{PlayCommand}, {PlayWhileUnfocused}\"";
-        Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{config.Ue5Project}\"{mods.EditorArgument} {gameFolder} {playArguments}")
+        Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{checkout.Ue5Project}\"{mods.EditorArgument} {gameFolder} {playArguments}")
         {
             UseShellExecute = true,
         }) ?? throw new HarnessException("the UE5 editor didn't start");

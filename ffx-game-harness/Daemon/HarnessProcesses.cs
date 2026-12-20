@@ -5,14 +5,14 @@ using System.Runtime.InteropServices;
 
 namespace FfxGameHarness;
 
-// Bot: The running processes of the harness's games, by name: every FFX and fhstage0, but only the editors open on the
-// harness's UE5 project, so an editor on another project (another agent's lab, say) neither holds the harness for the
+// Bot: The running processes of the harness's games, by name: every FFX and fhstage0, but only the editors open on a
+// checkout's UE5 project, so an editor on another project (another agent's lab, say) neither holds the harness for the
 // user nor is captured as UE5's window.
-internal sealed class HarnessProcesses(HarnessPaths paths)
+internal sealed class HarnessProcesses
 {
     public const string Editor = "UnrealEditor";
 
-    private readonly Lazy<string?> _project = new(() => paths.Settings.Find(HarnessConfig.ProjectSetting) is { } project ? Normalise(project) : null);
+    private const string CheckoutProject = @"\ue5\" + Checkout.Ue5ProjectFile;
 
     public Process[] ByName(string name)
     {
@@ -21,8 +21,7 @@ internal sealed class HarnessProcesses(HarnessPaths paths)
     }
 
     private bool OpensProject(Process editor)
-        => _project.Value is { } project
-           && (CommandLine(editor.Id) is not { } commandLine || Normalise(commandLine).Contains(project, StringComparison.OrdinalIgnoreCase));
+        => CommandLine(editor.Id) is not { } commandLine || Normalise(commandLine).Contains(CheckoutProject, StringComparison.OrdinalIgnoreCase);
 
     private static string Normalise(string path) => path.Replace('/', '\\');
 

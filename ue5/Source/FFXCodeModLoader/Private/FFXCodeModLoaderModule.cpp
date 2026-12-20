@@ -5,7 +5,7 @@
 #include "Mods/FFXModLoadOrder.h"
 #include "Modules/ModuleManager.h"
 
-/** Bot: Starts the loader as early as plugins can load, so mods' modules are known before any of their loading phases. */
+/** Bot: Starts the loader in the first phase whose project modules load with the plugin list already read, ahead of any mod module of that phase. */
 class FFFXCodeModLoaderModule : public IModuleInterface
 {
 public:

@@ -13,9 +13,9 @@ internal sealed class Ue5ModSelection
 
     private Ue5ModSelection(IReadOnlyList<string> mods) => _mods = mods;
 
-    public static Ue5ModSelection Resolve(HarnessConfig config, IEnumerable<string> requested)
+    public static Ue5ModSelection Resolve(Checkout checkout, IEnumerable<string> requested)
     {
-        string modsDir = Path.Combine(Path.GetDirectoryName(config.Ue5Project)!, "Mods");
+        string modsDir = Path.Combine(checkout.Ue5Dir, "Mods");
         List<string> mods = requested.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
 
         List<string> missing = mods.Where(mod => !File.Exists(Path.Combine(modsDir, mod, $"{mod}.uplugin"))).ToList();

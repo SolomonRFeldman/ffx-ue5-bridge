@@ -1,6 +1,5 @@
 # Bot: Packages the framework game into <project>/Saved/Packaged and records it as a release mods can be built against,
 # with the code-mod table and stand-ins beside its exe and the code-mod SDK in its release folder.
-# It packages the FFXBridge deployed in the project, so deploy the checkout you mean to release first (start_ue5).
 param(
     [Parameter(Mandatory)] [string] $Version,
     [ValidateSet("Development", "Shipping")] [string] $Configuration = "Development",

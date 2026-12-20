@@ -11,10 +11,10 @@ authored - it is read from each blob's own RDEF.
 Emits every consumer from one pass so they cannot drift:
     src/Effects/FfxEffectShaderTable.g.cs
     src/Effects/FfxEffectBlend.g.cs
-    ue5-plugins/.../Public/Effects/FFXEffectVariant.g.h
-    ue5-plugins/.../Public/Effects/FFXEffectBlend.g.h
-    ue5-plugins/.../Public/Effects/FFXEffectBlendState.g.h
-    ue5-plugins/FFXBridge/Shaders/FFXEffectVariant.ush
+    ue5/Source/.../Public/Effects/FFXEffectVariant.g.h
+    ue5/Source/.../Public/Effects/FFXEffectBlend.g.h
+    ue5/Source/.../Public/Effects/FFXEffectBlendState.g.h
+    ue5/Shaders/FFXEffectVariant.ush
 
 Usage:
     python generate_effect_shader_table.py [--dump <dir>]

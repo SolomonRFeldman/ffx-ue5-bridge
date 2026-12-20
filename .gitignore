@@ -50,7 +50,3 @@ fahrenheit-src/
 
 __pycache__/
 *.pyc
-
-# UE5 build products (in-place plugin)
-ue5-plugins/*/Binaries/
-ue5-plugins/*/Intermediate/

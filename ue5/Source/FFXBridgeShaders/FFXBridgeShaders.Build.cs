@@ -9,6 +9,8 @@ public class FFXBridgeShaders : ModuleRules
     public FFXBridgeShaders(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
+        // Bot: Unity builds leave out the files git calls modified, so what compiles would change with each commit.
+        bUseUnity = false;
         CppStandard = CppStandardVersion.Cpp20;
 
         PublicDependencyModuleNames.AddRange(new string[]
@@ -22,7 +24,6 @@ public class FFXBridgeShaders : ModuleRules
         PrivateDependencyModuleNames.AddRange(new string[]
         {
             "CoreUObject",
-            "Projects",   // Bot: IPluginManager, for the shader source directory mapping
         });
     }
 }

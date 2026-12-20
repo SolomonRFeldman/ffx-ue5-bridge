@@ -38,7 +38,7 @@ internal static class HarnessDaemon
 
         HarnessPaths paths = HarnessPaths.Locate();
         var log = new DaemonLog(paths);
-        var processes = new HarnessProcesses(paths);
+        var processes = new HarnessProcesses();
         var ownership = new HarnessOwnership(new HarnessStateStore(paths), processes);
         var stopper = new OwnedProcessStopper(ownership);
         using var frameGate = new FrameGateClient();
@@ -55,7 +55,8 @@ internal static class HarnessDaemon
         var ffxLauncher = new FfxLauncher(paths, ownership, stopper, new ModBuilder(paths, loggedProcess),
                                           new FahrenheitInstaller(paths, loggedProcess, log), new ModDeployer(paths, log), autoSave,
                                           driver, frameGate, log);
-        var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new PluginDeployer(log), new PluginBuilder(paths, loggedProcess), trace,
+        var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new Ue5PluginInstaller(paths, loggedProcess),
+                                          new Ue5Builder(paths, loggedProcess), trace,
                                           ffxLauncher, log);
         var ffmpeg   = new Ffmpeg();
         var recorder = new RecordingService(paths, processes, ffx, ffmpeg, new ShareEncoder(ffmpeg), new FrameStrip(ffmpeg));
