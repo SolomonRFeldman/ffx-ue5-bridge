@@ -125,6 +125,10 @@
 		{
 			"Name": "NNEDenoiser",
 			"Enabled": false
+		},
+		{
+			"Name": "AndroidFileServer",
+			"Enabled": false
 		}
 	]
 }
