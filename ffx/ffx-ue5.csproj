@@ -22,7 +22,7 @@
         <AssemblyName>ffx-ue5</AssemblyName>
         <AssemblyTitle>FFX-UE5 Scene Bridge</AssemblyTitle>
         <Description>Captures FFX scene geometry, textures and camera and publishes them to UE5.</Description>
-        <Authors>FFXBridge contributors</Authors>
+        <Authors>Solomon Raphael Feldman</Authors>
         <RepositoryUrl>https://github.com/SolomonRFeldman/ffx-ue5-bridge</RepositoryUrl>
         <Version>0.1.0</Version>
         <FhManifestFlags>NONE</FhManifestFlags>
@@ -86,6 +86,10 @@
         <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
               Command="&quot;$(PackShaderCompiler)&quot; /nologo /T gs_4_0 /E main /O3 /Fo shaders\%(CaptureShader.Filename).cso shaders\%(CaptureShader.Filename).hlsl" />
     </Target>
+
+    <ItemGroup>
+        <None Include="..\LICENSE;..\EXCEPTIONS.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.363">
