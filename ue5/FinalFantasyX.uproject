@@ -75,11 +75,7 @@
 			"Enabled": true
 		},
 		{
-			"Name": "DLSS",
-			"Enabled": true
-		},
-		{
-			"Name": "StreamlineNGXCommon",
+			"Name": "FSR",
 			"Enabled": true
 		},
 		{

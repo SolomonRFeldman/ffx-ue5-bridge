@@ -8,10 +8,10 @@ UENUM(BlueprintType)
 enum class EFFXUpscaler : uint8
 {
     Tsr,
-    Dlss,
+    Fsr,
 };
 
-// Bot: The usual presets, the same for TSR and DLSS; Native is DLAA under DLSS.
+// Bot: The usual presets, the same for TSR and FSR; Native is FSR's Native AA.
 UENUM(BlueprintType)
 enum class EFFXUpscalerQuality : uint8
 {
@@ -47,13 +47,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
     static UFFXGameUserSettings* GetFFXGameUserSettings();
 
-    // Bot: False until UE5 has loaded the DLSS module, after its game instance starts.
+    // Bot: False until UE5 has loaded the FSR plugin, and on any RHI but D3D12.
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
-    static bool IsDlssSupported();
+    static bool IsFsrSupported();
 
     static float ScreenPercentageOf(EFFXUpscalerQuality Quality);
 
-    // Bot: TSR where DLSS was chosen but the GPU can't run it.
+    // Bot: TSR where FSR was chosen but can't run.
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
     EFFXUpscaler GetUpscaler() const;
 
@@ -91,7 +91,7 @@ private:
     int32& VolumeOf(EFFXVolume Volume);
 
     UPROPERTY(config)
-    EFFXUpscaler Upscaler = EFFXUpscaler::Dlss;
+    EFFXUpscaler Upscaler = EFFXUpscaler::Fsr;
 
     UPROPERTY(config)
     EFFXUpscalerQuality UpscalerQuality = DefaultUpscalerQuality;
@@ -112,5 +112,5 @@ private:
     TMap<int32, int32> FFXKeyBindings;
 
     FDelegateHandle UpscalerWaitHandle;
-    bool bWarnedDlssUnsupported = false;
+    bool bWarnedFsrUnsupported = false;
 };

@@ -21,7 +21,7 @@ namespace
     const TArray<FUpscalerChoice> Upscalers =
     {
         { EFFXUpscaler::Tsr, TEXT("tsr") },
-        { EFFXUpscaler::Dlss, TEXT("dlss") },
+        { EFFXUpscaler::Fsr, TEXT("fsr") },
     };
 
     struct FQualityChoice
@@ -49,7 +49,7 @@ namespace
         return Qualities.FindByPredicate([Quality](const FQualityChoice& Each) { return Each.Quality == Quality; })->Id;
     }
 
-    FFFXSettingDefinition UpscalerSetting(bool bDlssSupported)
+    FFFXSettingDefinition UpscalerSetting(bool bFsrSupported)
     {
         FFFXSettingDefinition Setting;
         Setting.Key = FFXUpscalerSettings::UpscalerKey;
@@ -58,8 +58,8 @@ namespace
         Setting.DisplayName = LOCTEXT("Upscaler", "Upscaler");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options.Add({ IdOf(EFFXUpscaler::Tsr), LOCTEXT("Tsr", "TSR") });
-        if (bDlssSupported) Setting.Options.Add({ IdOf(EFFXUpscaler::Dlss), LOCTEXT("Dlss", "DLSS") });
-        Setting.Default = FFFXSettingValue::OfChoice(IdOf(bDlssSupported ? EFFXUpscaler::Dlss : EFFXUpscaler::Tsr));
+        if (bFsrSupported) Setting.Options.Add({ IdOf(EFFXUpscaler::Fsr), LOCTEXT("Fsr", "FSR") });
+        Setting.Default = FFFXSettingValue::OfChoice(IdOf(bFsrSupported ? EFFXUpscaler::Fsr : EFFXUpscaler::Tsr));
         return Setting;
     }
 
@@ -91,7 +91,7 @@ FName FFXUpscalerSettings::GetOwner() const
 
 TArray<FFFXSettingDefinition> FFXUpscalerSettings::GetSettings() const
 {
-    return { UpscalerSetting(UFFXGameUserSettings::IsDlssSupported()), UpscalerQualitySetting() };
+    return { UpscalerSetting(UFFXGameUserSettings::IsFsrSupported()), UpscalerQualitySetting() };
 }
 
 bool FFXUpscalerSettings::Has(FName Key) const
