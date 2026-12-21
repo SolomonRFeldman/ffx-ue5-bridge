@@ -1,7 +1,6 @@
 #include "Menu/FFXHudLayout.h"
 
 #include "Engine/World.h"
-#include "GameFramework/InputSettings.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXMenuInputSettings.h"
 #include "Pause/FFXPauseSubsystem.h"
@@ -31,7 +30,9 @@ void UFFXHudLayout::NativeOnInitialized()
 
 TOptional<FUIInputConfig> UFFXHudLayout::GetDesiredInputConfig() const
 {
-    return FUIInputConfig(ECommonInputMode::Game, GetDefault<UInputSettings>()->DefaultViewportMouseCaptureMode);
+    // Bot: Not the project's IncludingInitialMouseDown default: under it CommonUI turns every Cross press into a mouse
+    // click (FCommonAnalogCursor::CanReleaseMouseCapture), so FFX never gets it.
+    return FUIInputConfig(ECommonInputMode::Game, EMouseCaptureMode::CapturePermanently);
 }
 
 void UFFXHudLayout::HandlePauseAction()
