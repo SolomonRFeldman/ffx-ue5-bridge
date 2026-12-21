@@ -12,3 +12,7 @@ FFX-UE5 Bridge uses Unreal® Engine. Unreal® is a trademark or registered trade
 States of America and elsewhere.
 
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
+
+FFX-UE5 Bridge uses AMD FidelityFX Super Resolution (FSR), under the MIT license; see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). AMD, the AMD Arrow logo, FidelityFX, and combinations thereof are
+trademarks of Advanced Micro Devices, Inc.
