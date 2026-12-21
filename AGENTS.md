@@ -96,9 +96,9 @@ fahrenheit\logs\<timestamp>\FfxUe5.DataSyncModule.log
 # Tools
 ## Fahrenheit
 Fahrenheit is a reverse-engineering project and mod framework for the Final Fantasy X and X-2 HD Remasters.
-Its source, to read and search, is a clone in the main checkout's `fahrenheit-src` (git ignores it and nothing builds from it; check
-out the tag of the version in use). It provides mappings to FFX functions. These mappings mostly live in 
-fahrenheit-src/src/core and for FFX specific functions, in fahrenheit-src/src/core/ffx.
+Its source, to read and search, is a clone of it in a `fahrenheit` folder beside the main checkout (nothing builds from it;
+check out the tag of the version in use). It provides mappings to FFX functions. These mappings mostly live in its
+src/core and for FFX specific functions, in src/core/ffx.
 
 Try to find the functions we need in the Fahrenheit API first, if we can't find them, then resort to Ghidra.
 Mappings worked out in Ghidra go in the mod; offering them to Fahrenheit upstream is the user's call.

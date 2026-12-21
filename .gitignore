@@ -7,7 +7,6 @@
 # Game data
 data/
 magicFiles/
-extraction/
 
 # Crash / output logs
 *.dmp
@@ -31,7 +30,6 @@ ffx-game-harness/harness.local.json
 .mcp.json
 
 # Fahrenheit's source, cloned to read
-fahrenheit-src/
 
 # The game folder's Fahrenheit, where that folder is itself the checkout
 /fahrenheit/

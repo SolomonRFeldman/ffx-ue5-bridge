@@ -2,13 +2,21 @@
 
 import os
 import struct
+import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD = os.path.dirname(HERE)
 REPO = os.path.dirname(MOD)
 
+def game_folder() -> str:
+    """The FFX install, found as game-folder.ps1 finds it."""
+    script = os.path.join(REPO, "game-folder.ps1")
+    return subprocess.run(["pwsh", "-NoProfile", "-File", script],
+                          capture_output=True, text=True, check=True).stdout.strip()
+
+
 SHADER_DIR = os.path.join(
-    REPO, "extraction", "ffx_data", "gamedata", "ps3data", "shaders", "d3d11")
+    game_folder(), "extraction", "ffx_data", "gamedata", "ps3data", "shaders", "d3d11")
 
 UE5_PROJECT = os.path.join(REPO, "ue5")
 UE5_PUBLIC = os.path.join(UE5_PROJECT, "Source", "FFXBridge", "Public")
