@@ -17,7 +17,7 @@
 namespace
 {
     const TCHAR* LayerMaterialPath = TEXT("/Game/Materials/M_FFXSceneTransparent.M_FFXSceneTransparent");
-    const TCHAR* QuadMeshPath      = TEXT("/Engine/BasicShapes/Plane.Plane");
+    const TCHAR* TransparentQuadMeshPath      = TEXT("/Engine/BasicShapes/Plane.Plane");
 
     // Bot: UE5 sorts translucency per primitive, back to front, lowest priority first.
     constexpr int32 BehindUE5Translucency = -32768;
@@ -55,7 +55,7 @@ UFFXSceneTransparentQuad::UFFXSceneTransparentQuad()
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
 
-    static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(QuadMeshPath);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(TransparentQuadMeshPath);
     if (PlaneMesh.Succeeded())
     {
         SetStaticMesh(PlaneMesh.Object);

@@ -11,7 +11,7 @@ namespace
     const TCHAR* const StanceChain[] = { FFXHumanoidSpineFillers::Half, TEXT("ffx_spine_02"), TEXT("ffx_neck_01"), TEXT("ffx_neck_02"), TEXT("ffx_head") };
     constexpr int32 StanceLinks = UE_ARRAY_COUNT(StanceChain) - 1;
 
-    const TCHAR* const Sides[] = { TEXT("_l"), TEXT("_r") };
+    const TCHAR* const RestSides[] = { TEXT("_l"), TEXT("_r") };
 
     struct FArmBones
     {
@@ -206,7 +206,7 @@ namespace
 
 void FFXHumanoidRestPose::Normalize(const TArray<FFFXSkeletonJoint>& FfxJoints, const TMap<FName, int32>& JointByLabel, TArray<FMatrix>& World)
 {
-    for (const TCHAR* Side : Sides)
+    for (const TCHAR* Side : RestSides)
     {
         const auto Find = [&JointByLabel, Side](const TCHAR* Label)
         {
@@ -242,7 +242,7 @@ bool FFXHumanoidRestPose::MeasureStance(const FFFXSourceSkeleton& Reference, FFF
         if (!Rest.LinkDirection(Chain, Link, Out.LinkDirections.AddDefaulted_GetRef(), Error)) return false;
     }
     Out.Arms.Reset();
-    for (const TCHAR* Side : Sides)
+    for (const TCHAR* Side : RestSides)
     {
         const FArmBones Bones(Reference, Side);
         FFFXHumanoidArmStance& Arm = Out.Arms.AddDefaulted_GetRef();
@@ -259,7 +259,7 @@ bool FFXHumanoidRestPose::MeasureStance(const FFFXSourceSkeleton& Reference, FFF
 
 bool FFXHumanoidRestPose::ConformStance(FFFXSourceSkeleton& Skeleton, const FFFXHumanoidStance& Stance, double CollarbonesForward, FString& Error)
 {
-    if (Stance.LinkDirections.Num() != StanceLinks || Stance.Arms.Num() != UE_ARRAY_COUNT(Sides))
+    if (Stance.LinkDirections.Num() != StanceLinks || Stance.Arms.Num() != UE_ARRAY_COUNT(RestSides))
     {
         Error = TEXT("the reference stance was measured by another version of the plugin; recompile the Animation Blueprint");
         return false;
@@ -279,7 +279,7 @@ bool FFXHumanoidRestPose::ConformStance(FFFXSourceSkeleton& Skeleton, const FFFX
 
     Rest.Turn(Head, FQuat::FindBetweenVectors(FacingOf(Rest.Rotation(Head)), Stance.HeadFacing));
 
-    const FArmBones Left(Skeleton, Sides[0]), Right(Skeleton, Sides[1]);
+    const FArmBones Left(Skeleton, RestSides[0]), Right(Skeleton, RestSides[1]);
     ConformArm(Rest, Left, Stance.Arms[0]);
     ConformArm(Rest, Right, Stance.Arms[1]);
 

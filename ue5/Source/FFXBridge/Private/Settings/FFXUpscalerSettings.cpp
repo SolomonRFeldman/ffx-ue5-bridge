@@ -10,7 +10,7 @@ const FName FFXUpscalerSettings::UpscalerQualityKey(TEXT("core.graphics.upscaler
 
 namespace
 {
-    const FName GraphicsPage(TEXT("graphics"));
+    const FName UpscalerGraphicsPage(TEXT("graphics"));
 
     struct FUpscalerChoice
     {
@@ -53,7 +53,7 @@ namespace
     {
         FFFXSettingDefinition Setting;
         Setting.Key = FFXUpscalerSettings::UpscalerKey;
-        Setting.Page = GraphicsPage;
+        Setting.Page = UpscalerGraphicsPage;
         Setting.Order = 1;
         Setting.DisplayName = LOCTEXT("Upscaler", "Upscaler");
         Setting.Kind = EFFXSettingKind::Choice;
@@ -67,7 +67,7 @@ namespace
     {
         FFFXSettingDefinition Setting;
         Setting.Key = FFXUpscalerSettings::UpscalerQualityKey;
-        Setting.Page = GraphicsPage;
+        Setting.Page = UpscalerGraphicsPage;
         Setting.Order = 2;
         Setting.DisplayName = LOCTEXT("UpscalerQuality", "Upscaler quality");
         Setting.Kind = EFFXSettingKind::Choice;

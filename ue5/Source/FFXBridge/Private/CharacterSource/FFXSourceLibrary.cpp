@@ -26,7 +26,7 @@ namespace
 
     using FMountKey = TPair<FString, const UClass*>;
 
-    FMountKey KeyOf(const FFFXLibraryMount& Mount) { return FMountKey(Mount.Model, Mount.Profile.Get()); }
+    FMountKey SourceKeyOf(const FFFXLibraryMount& Mount) { return FMountKey(Mount.Model, Mount.Profile.Get()); }
 
     class FSourceLibrary
     {
@@ -56,7 +56,7 @@ namespace
             const TArray<FFFXLibraryMount>& Mounts = GetDefault<UFFXBridgeSettings>()->LibraryMounts;
             for (auto It = Characters.CreateIterator(); It; ++It)
             {
-                if (Mounts.ContainsByPredicate([&It](const FFFXLibraryMount& Mount) { return Mount.bMounted && KeyOf(Mount) == It.Key(); })) continue;
+                if (Mounts.ContainsByPredicate([&It](const FFFXLibraryMount& Mount) { return Mount.bMounted && SourceKeyOf(Mount) == It.Key(); })) continue;
                 It.Value()->Unmount();
                 It.RemoveCurrent();
             }
@@ -79,7 +79,7 @@ namespace
                     continue;
                 }
 
-                TUniquePtr<FFFXSourceCharacter>& Character = Characters.FindOrAdd(KeyOf(Mount));
+                TUniquePtr<FFFXSourceCharacter>& Character = Characters.FindOrAdd(SourceKeyOf(Mount));
                 if (!Character) Character = MakeUnique<FFFXSourceCharacter>(MoveTemp(Model), *Mount.Profile.GetDefaultObject());
                 if (!Character->HasMesh() && !Character->BuildMesh(Report)) continue;
 

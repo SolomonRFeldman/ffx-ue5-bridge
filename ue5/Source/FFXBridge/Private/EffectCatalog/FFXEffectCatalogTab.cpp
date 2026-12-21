@@ -12,55 +12,55 @@
 
 namespace
 {
-    const FName TabName(TEXT("FFXEffectCatalog"));
-    const FName MenuOwner(TEXT("FFXEffectCatalog"));
-    const FText TabLabel = INVTEXT("FFX Effects");
-    const FText TabTooltip = INVTEXT("FFX's battle effects, spells and field effects: pick what UE5 shows in place of each one.");
+    const FName EffectCatalogTabName(TEXT("FFXEffectCatalog"));
+    const FName EffectCatalogMenuOwner(TEXT("FFXEffectCatalog"));
+    const FText EffectCatalogTabLabel = INVTEXT("FFX Effects");
+    const FText EffectCatalogTabTooltip = INVTEXT("FFX's battle effects, spells and field effects: pick what UE5 shows in place of each one.");
 
     FDelegateHandle EffectCatalogTabStartupHandle;
-    TUniquePtr<FAutoConsoleCommand> OpenCommand;
+    TUniquePtr<FAutoConsoleCommand> OpenEffectCatalogCommand;
 
-    void OpenTab()
+    void OpenEffectCatalogTab()
     {
-        FGlobalTabmanager::Get()->TryInvokeTab(TabName);
+        FGlobalTabmanager::Get()->TryInvokeTab(EffectCatalogTabName);
     }
 
     void RegisterEffectCatalogTabMenus()
     {
-        const FToolMenuOwnerScoped OwnerScoped(MenuOwner);
+        const FToolMenuOwnerScoped OwnerScoped(EffectCatalogMenuOwner);
         const FSlateIcon Icon(FAppStyle::GetAppStyleSetName(), "Icons.Particles");
 
         UToolMenu* Toolbar = UToolMenus::Get()->ExtendMenu("LevelEditor.LevelEditorToolBar.User");
         Toolbar->FindOrAddSection("FFXBridge").AddEntry(FToolMenuEntry::InitToolBarButton(
-            "OpenFFXEffects", FUIAction(FExecuteAction::CreateStatic(&OpenTab)), TabLabel, TabTooltip, Icon));
+            "OpenFFXEffects", FUIAction(FExecuteAction::CreateStatic(&OpenEffectCatalogTab)), EffectCatalogTabLabel, EffectCatalogTabTooltip, Icon));
 
         UToolMenu* Tools = UToolMenus::Get()->ExtendMenu("LevelEditor.MainMenu.Tools");
         Tools->FindOrAddSection("FFXBridge", INVTEXT("FFX Bridge")).AddMenuEntry(
-            "OpenFFXEffects", TabLabel, TabTooltip, Icon, FUIAction(FExecuteAction::CreateStatic(&OpenTab)));
+            "OpenFFXEffects", EffectCatalogTabLabel, EffectCatalogTabTooltip, Icon, FUIAction(FExecuteAction::CreateStatic(&OpenEffectCatalogTab)));
     }
 }
 
 void FFXEffectCatalogTab::Register()
 {
-    FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TabName, FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
+    FGlobalTabmanager::Get()->RegisterNomadTabSpawner(EffectCatalogTabName, FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
     {
         return SNew(SDockTab).TabRole(ETabRole::NomadTab)[ SNew(SFFXEffectCatalog) ];
     }))
-        .SetDisplayName(TabLabel)
-        .SetTooltipText(TabTooltip)
+        .SetDisplayName(EffectCatalogTabLabel)
+        .SetTooltipText(EffectCatalogTabTooltip)
         .SetMenuType(ETabSpawnerMenuType::Hidden);
 
     EffectCatalogTabStartupHandle = UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateStatic(&RegisterEffectCatalogTabMenus));
-    OpenCommand = MakeUnique<FAutoConsoleCommand>(TEXT("ffx.Effects"), TEXT("Opens the FFX Effects tab."),
-                                                  FConsoleCommandDelegate::CreateStatic(&OpenTab));
+    OpenEffectCatalogCommand = MakeUnique<FAutoConsoleCommand>(TEXT("ffx.Effects"), TEXT("Opens the FFX Effects tab."),
+                                                  FConsoleCommandDelegate::CreateStatic(&OpenEffectCatalogTab));
 }
 
 void FFXEffectCatalogTab::Unregister()
 {
-    OpenCommand.Reset();
+    OpenEffectCatalogCommand.Reset();
     UToolMenus::UnRegisterStartupCallback(EffectCatalogTabStartupHandle);
-    if (UToolMenus* Menus = UToolMenus::TryGet()) Menus->UnregisterOwner(MenuOwner);
-    if (FSlateApplication::IsInitialized()) FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TabName);
+    if (UToolMenus* Menus = UToolMenus::TryGet()) Menus->UnregisterOwner(EffectCatalogMenuOwner);
+    if (FSlateApplication::IsInitialized()) FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(EffectCatalogTabName);
 }
 
 #endif

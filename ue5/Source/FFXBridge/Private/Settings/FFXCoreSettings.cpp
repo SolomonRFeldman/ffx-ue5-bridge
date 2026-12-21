@@ -14,7 +14,7 @@ const FName FFXCoreSettings::QualityKey(TEXT("core.graphics.quality"));
 namespace
 {
     const FName DisplayPage(TEXT("display"));
-    const FName GraphicsPage(TEXT("graphics"));
+    const FName CoreGraphicsPage(TEXT("graphics"));
 
     // Bot: No exclusive fullscreen: it flickers on switching away and gains nothing over borderless under DX12. A save
     // holding it shows as an option that can't be chosen again.
@@ -123,7 +123,7 @@ namespace
     {
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::QualityKey;
-        Setting.Page = GraphicsPage;
+        Setting.Page = CoreGraphicsPage;
         Setting.Order = 0;
         Setting.DisplayName = LOCTEXT("Quality", "Graphics quality");
         Setting.Kind = EFFXSettingKind::Choice;

@@ -8,7 +8,7 @@ namespace
     constexpr int32 OffTick                = 0;
     constexpr int32 OffAnimationActorCount = 4;
     constexpr int32 OffRecords             = 16;
-    constexpr int32 RecordStride           = 112;
+    constexpr int32 AnimationRecordStride           = 112;
 
     constexpr int32 RecVersion      = 0;
     constexpr int32 RecModelId      = 4;
@@ -33,7 +33,7 @@ namespace
     constexpr int32 RecBabbleScriptLength   = 92;
     constexpr int32 RecTalking              = 93;
     constexpr int32 RecBabbleScript         = 96;
-    constexpr int32 RecBabbleScriptCapacity = RecordStride - RecBabbleScript;
+    constexpr int32 RecBabbleScriptCapacity = AnimationRecordStride - RecBabbleScript;
 
     // Bot: FFX keeps clip frames as fixed point, frame << 8.
     constexpr float FixedFramesPerFrame = 256.0f;
@@ -79,7 +79,7 @@ void FFXActorAnimationChannel::ReadSlots(TArray<FFFXActorClipRecord>& Out) const
     Out.SetNum(static_cast<int32>(Channel.ReadUInt32(OffAnimationActorCount)));
     for (int32 Slot = 0; Slot < Out.Num(); ++Slot)
     {
-        const int32 At = OffRecords + Slot * RecordStride;
+        const int32 At = OffRecords + Slot * AnimationRecordStride;
         FFFXActorClipStart& Start = Out[Slot].Start;
         FFFXActorClipShown& Shown = Out[Slot].Shown;
 

@@ -17,7 +17,7 @@ namespace
         return FName(*FString::Printf(TEXT("ffx.%s.%d"), Device == EFFXBindingDevice::Keyboard ? TEXT("keyboard") : TEXT("controller"), Slot));
     }
 
-    FKey KeyOf(EFFXBindingDevice Device, int32 Code)
+    FKey BindingKeyOf(EFFXBindingDevice Device, int32 Code)
     {
         return Device == EFFXBindingDevice::Keyboard ? FFXKeyboardCodes::KeyOf(Code) : FFXPadButtons::KeyOf(Code);
     }
@@ -83,7 +83,7 @@ TArray<FFFXSettingDefinition> FFXGameBindingSettings::GetSettings() const
                 : FText::FromString(Row.Label);
             Setting.Kind = EFFXSettingKind::Key;
             Setting.AcceptedKeys = KeysOf(Row.Device, bSecond);
-            Setting.Default = FFFXSettingValue::OfKey(KeyOf(Row.Device, Slot.DefaultCode));
+            Setting.Default = FFFXSettingValue::OfKey(BindingKeyOf(Row.Device, Slot.DefaultCode));
             if (!bSecond && Row.Slots[1].IsShown()) Setting.SecondKey = SettingKey(Row.Device, Row.Slots[1].Slot);
             Settings.Add(MoveTemp(Setting));
         }
@@ -102,7 +102,7 @@ FFFXSettingValue FFXGameBindingSettings::GetValue(FName Key) const
     if (!Found) return {};
 
     const int32* Saved = UserSettings.GetFFXKeyBindings().Find(Found->Slot.Slot);
-    return FFFXSettingValue::OfKey(KeyOf(Found->Device, Saved ? *Saved : Found->Slot.DefaultCode));
+    return FFFXSettingValue::OfKey(BindingKeyOf(Found->Device, Saved ? *Saved : Found->Slot.DefaultCode));
 }
 
 void FFXGameBindingSettings::SetValue(FName Key, const FFFXSettingValue& Value)

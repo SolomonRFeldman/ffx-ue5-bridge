@@ -14,8 +14,8 @@ namespace
     constexpr int32 CharacterOverkilled  = CharacterHasHome + 2;
     constexpr int32 CharacterHome        = CharacterHasHome + 4;
 
-    constexpr int32 HitCount = 0;
-    constexpr int32 Hits     = 4;
+    constexpr int32 CharacterHitCount = 0;
+    constexpr int32 CharacterHits     = 4;
 }
 
 void FFXBattleCharacterLayout::ReadAll(const FFXEffectChannelReader& Reader, int32 At, TArray<FFFXBattleCharacterRecord>& Out)
@@ -47,11 +47,11 @@ void FFXBattleCharacterLayout::ReadAll(const FFXEffectChannelReader& Reader, int
 
 void FFXEffectHitLayout::Read(const FFXEffectChannelReader& Reader, int32 At, uint32& OutCount, FFFXEffectHitRecords& Out)
 {
-    OutCount = Reader.ReadAt<uint32>(At + HitCount);
+    OutCount = Reader.ReadAt<uint32>(At + CharacterHitCount);
     Out.Reset();
     for (uint32 Number = OutCount > MaxHits ? OutCount - MaxHits : 0; Number < OutCount; ++Number)
     {
-        const int32 Slot = At + Hits + static_cast<int32>(Number % MaxHits) * HitStride;
+        const int32 Slot = At + CharacterHits + static_cast<int32>(Number % MaxHits) * HitStride;
         FFFXEffectHitRecord& Hit = Out.AddDefaulted_GetRef();
         Hit.Number     = Number;
         Hit.Target     = Reader.ReadAt<uint8>(Slot + 0);

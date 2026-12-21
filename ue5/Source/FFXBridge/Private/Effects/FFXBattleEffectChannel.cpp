@@ -18,8 +18,8 @@ namespace
     constexpr int32 EffectStride           = OffHits + FFXEffectHitLayout::Size;
     constexpr uint8 NoAttacker             = 0xFF;
 
-    constexpr int32 OffCharacters           = OffEffects + MaxEffects * EffectStride;
-    constexpr int32 BattleEffectSectionSize = OffCharacters + FFXBattleCharacterLayout::Size;
+    constexpr int32 BattleEffectOffCharacters           = OffEffects + MaxEffects * EffectStride;
+    constexpr int32 BattleEffectSectionSize = BattleEffectOffCharacters + FFXBattleCharacterLayout::Size;
 
     constexpr int32 EffectInstance = 0;
     constexpr int32 EffectEffNo    = 4;
@@ -81,7 +81,7 @@ bool FFXBattleEffectChannel::Decode(TArray<FFFXBattleEffect>& Out, TArray<FFFXBa
         FFXEffectHitLayout::Read(Reader, At + OffHits, Effect.HitCount, Effect.Hits);
     }
 
-    FFXBattleCharacterLayout::ReadAll(Reader, OffCharacters, OutCharacters);
+    FFXBattleCharacterLayout::ReadAll(Reader, BattleEffectOffCharacters, OutCharacters);
     return true;
 }
 

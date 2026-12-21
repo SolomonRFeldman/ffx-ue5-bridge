@@ -2,8 +2,8 @@
 
 namespace
 {
-    constexpr TCHAR MemoryName[] = TEXT("FFX_UE5_KeyBindings");
-    constexpr int32 MemorySize = 8192;
+    constexpr TCHAR KeyBindingsMemoryName[] = TEXT("FFX_UE5_KeyBindings");
+    constexpr int32 KeyBindingsMemorySize = 8192;
 
     constexpr int32 OffsetPublished = 0;
     constexpr int32 OffsetRowCount = 4;
@@ -13,9 +13,9 @@ namespace
     constexpr int32 MaxBindings = 64;
     constexpr int32 BindingSize = 8;
 
-    constexpr int32 OffsetRows = 576;
+    constexpr int32 KeyBindingsOffsetRows = 576;
     constexpr int32 RowSize = 128;
-    constexpr int32 MaxRows = (MemorySize - OffsetRows) / RowSize;
+    constexpr int32 MaxRows = (KeyBindingsMemorySize - KeyBindingsOffsetRows) / RowSize;
 
     constexpr int32 RowDevice = 0;
     constexpr int32 RowSlots = 4;
@@ -28,7 +28,7 @@ namespace
 
 bool FFXKeyBindingsChannel::Open()
 {
-    return Channel.Open(MemoryName, MemorySize, true);
+    return Channel.Open(KeyBindingsMemoryName, KeyBindingsMemorySize, true);
 }
 
 void FFXKeyBindingsChannel::Close()
@@ -47,7 +47,7 @@ bool FFXKeyBindingsChannel::Read(TArray<FFXBindingRow>& OutRows) const
         OutRows.Reset(RowCount);
         for (int32 Index = 0; Index < RowCount; ++Index)
         {
-            const int32 At = OffsetRows + Index * RowSize;
+            const int32 At = KeyBindingsOffsetRows + Index * RowSize;
             FFXBindingRow& Row = OutRows.AddDefaulted_GetRef();
             Row.Device = static_cast<EFFXBindingDevice>(Channel.ReadByte(At + RowDevice));
             for (int32 Column = 0; Column < UE_ARRAY_COUNT(Row.Slots); ++Column)

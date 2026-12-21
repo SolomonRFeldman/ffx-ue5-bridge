@@ -2,7 +2,7 @@
 
 namespace
 {
-    constexpr TCHAR MemoryName[] = TEXT("FFX_UE5_EffectFrames");
+    constexpr TCHAR EffectFrameMemoryName[] = TEXT("FFX_UE5_EffectFrames");
     constexpr uint32 RecordCapacity = 8;
     constexpr int32 MaxDraws = 4096;
 
@@ -27,19 +27,19 @@ namespace
     constexpr int32 OffsetEntry     = 8;
     constexpr int32 OffsetDrawCount = 12;
     constexpr int32 OffsetHasCamera = 16;
-    constexpr int32 OffsetRows      = 20;
+    constexpr int32 EffectFrameOffsetRows      = 20;
     constexpr int32 OffsetCamera    = 24;
     constexpr int32 OffsetDraws     = 256;
 
-    constexpr int32 RecordStride = OffsetDraws + MaxDraws * sizeof(FFFXEffectDrawWire);
-    constexpr int32 MemorySize   = OffsetRecords + RecordCapacity * RecordStride;
+    constexpr int32 EffectFrameRecordStride = OffsetDraws + MaxDraws * sizeof(FFFXEffectDrawWire);
+    constexpr int32 EffectFrameMemorySize   = OffsetRecords + RecordCapacity * EffectFrameRecordStride;
 
-    int32 EffectRecordAt(uint32 Sequence) { return OffsetRecords + (Sequence % RecordCapacity) * RecordStride; }
+    int32 EffectRecordAt(uint32 Sequence) { return OffsetRecords + (Sequence % RecordCapacity) * EffectFrameRecordStride; }
 }
 
 void FFXEffectFrameChannel::Open()
 {
-    Channel.Open(MemoryName, MemorySize, false);
+    Channel.Open(EffectFrameMemoryName, EffectFrameMemorySize, false);
 }
 
 void FFXEffectFrameChannel::ReadRecord(int32 At, FFXEffectFrame& Out) const
@@ -47,7 +47,7 @@ void FFXEffectFrameChannel::ReadRecord(int32 At, FFXEffectFrame& Out) const
     Out.FrameId     = Channel.ReadUInt32(At + OffsetFrameId);
     Out.Session     = Channel.ReadUInt32(At + OffsetSession);
     Out.VertexEntry = static_cast<int32>(Channel.ReadUInt32(At + OffsetEntry));
-    Out.VertexRows  = Channel.ReadUInt32(At + OffsetRows);
+    Out.VertexRows  = Channel.ReadUInt32(At + EffectFrameOffsetRows);
     Out.bHasCamera  = Channel.ReadUInt32(At + OffsetHasCamera) != 0;
     Channel.ReadBytes(At + OffsetCamera, reinterpret_cast<uint8*>(Out.CameraBlock), sizeof(Out.CameraBlock));
 

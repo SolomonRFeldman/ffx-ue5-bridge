@@ -16,8 +16,8 @@ namespace
     constexpr int32 CastTargets      = 12;
     constexpr int32 CastHits         = CastTargets + MaxSpellTargets;
     constexpr int32 CastStride       = CastHits + FFXEffectHitLayout::Size;
-    constexpr int32 OffCharacters    = OffCasts + MaxCasts * CastStride;
-    constexpr int32 SpellSectionSize = OffCharacters + FFXBattleCharacterLayout::Size;
+    constexpr int32 SpellCastOffCharacters    = OffCasts + MaxCasts * CastStride;
+    constexpr int32 SpellSectionSize = SpellCastOffCharacters + FFXBattleCharacterLayout::Size;
 
     bool IsPhase(uint8 Phase)
     {
@@ -79,7 +79,7 @@ bool FFXSpellCastChannel::Decode(TArray<FFFXSpellCast>& Out, TArray<FFFXBattleCh
         FFXEffectHitLayout::Read(Reader, At + CastHits, Cast.HitCount, Cast.Hits);
     }
 
-    FFXBattleCharacterLayout::ReadAll(Reader, OffCharacters, OutCharacters);
+    FFXBattleCharacterLayout::ReadAll(Reader, SpellCastOffCharacters, OutCharacters);
     return true;
 }
 

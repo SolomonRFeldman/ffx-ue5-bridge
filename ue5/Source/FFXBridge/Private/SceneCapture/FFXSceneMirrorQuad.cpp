@@ -20,7 +20,7 @@
 namespace
 {
     const TCHAR* MirrorMaterialPath   = TEXT("/Game/Materials/M_FFXSceneOpaque.M_FFXSceneOpaque");
-    const TCHAR* QuadMeshPath         = TEXT("/Engine/BasicShapes/Plane.Plane");
+    const TCHAR* MirrorQuadMeshPath         = TEXT("/Engine/BasicShapes/Plane.Plane");
 
     // Bot: Draws only while FFX's frame has a mirrored scene, which the render thread learns as the frame arrives, and
     // leaves the quad out of velocity calculations for things like AA.
@@ -58,7 +58,7 @@ UFFXSceneMirrorQuad::UFFXSceneMirrorQuad()
 
     PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
 
-    static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(QuadMeshPath);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(MirrorQuadMeshPath);
     if (PlaneMesh.Succeeded())
     {
         SetStaticMesh(PlaneMesh.Object);
