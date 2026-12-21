@@ -43,6 +43,9 @@ $projectName = [IO.Path]::GetFileNameWithoutExtension($Project)
 $installedGame = Join-Path $packaged "Windows\$projectName"
 New-Item -ItemType Directory -Force (Join-Path $installedGame "Mods") | Out-Null
 
+$repoRoot = Split-Path $PSScriptRoot
+Copy-Item (Join-Path $repoRoot "LICENSE"), (Join-Path $repoRoot "EXCEPTIONS.md") $archivedPlatform
+
 # Bot: Code mods (ue5-tools/code-mods/README.md): the symbol table and stand-in DLLs ship beside the exe, and the SDK
 # that mods link against stays with the release metadata, for build_mod.ps1.
 $exeName = if ($Configuration -eq "Development") { $projectName } else { "$projectName-Win64-$Configuration" }
