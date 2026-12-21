@@ -7,7 +7,6 @@ import traceback
 import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import anim_blueprints
 import content_list
@@ -20,7 +19,7 @@ import skeletons
 SCRIPTS = ("create_menu_input", "generate_battle_look_function", "generate_realized_weapon_material", "generate_room_fog_material",
            "generate_room_shade_light_function", "generate_scene_opaque_material", "generate_scene_transparent_material")
 
-steps = [(name, lambda name=name: runpy.run_path(os.path.join(TOOLS, name + ".py"), run_name="__main__")) for name in SCRIPTS]
+steps = [(name, lambda name=name: runpy.run_path(os.path.join(HERE, name + ".py"), run_name="__main__")) for name in SCRIPTS]
 steps.append((content_list.METAHUMAN_SKELETON,
               lambda: skeletons.generate(content_list.METAHUMAN_SKELETON, content_source.read(content_list.METAHUMAN_SKELETON))))
 steps.append((content_list.HUMANOID_RIG, lambda: ik_rigs.generate(content_list.HUMANOID_RIG)))

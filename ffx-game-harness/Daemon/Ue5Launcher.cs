@@ -13,7 +13,7 @@ public sealed record Ue5Start(int Pid, bool AlreadyRunning, double BootSeconds, 
 // playing that source with the same UE5 mods already, else restarts it. It never stops an editor it didn't start. Ready means FFXBridge's trace channel answers from a play world,
 // and, for the standalone game, that the FFX it launches itself has started.
 internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership, OwnedProcessStopper stopper,
-                                  Ue5PluginInstaller plugins, Ue5Builder builder,
+                                  Ue5PluginInstaller plugins, Ue5Builder builder, Ue5ContentGenerator content,
                                   GameHarnessTraceClient trace, FfxLauncher ffx, DaemonLog log)
 {
     private const string ProcessName = "UnrealEditor";
@@ -49,6 +49,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
         DesktopSession.Require("the UE5 editor");
         await plugins.InstallAsync(checkout, ct);
         await builder.BuildAsync(config, checkout, mods, ct);
+        await content.GenerateAsync(checkout, ct);
         GameLaunchedFfx? gameFfx = gameFfxBuild != null ? await ffx.PrepareForGameLaunchAsync(checkout, gameFfxBuild, ct) : null;
 
         var clock = Stopwatch.StartNew();

@@ -56,7 +56,7 @@ internal static class HarnessDaemon
                                           new FahrenheitInstaller(paths, loggedProcess, log), new ModDeployer(paths, log), autoSave,
                                           driver, frameGate, log);
         var ue5Launcher = new Ue5Launcher(paths, ownership, stopper, new Ue5PluginInstaller(paths, loggedProcess),
-                                          new Ue5Builder(paths, loggedProcess), trace,
+                                          new Ue5Builder(paths, loggedProcess), new Ue5ContentGenerator(paths, loggedProcess), trace,
                                           ffxLauncher, log);
         var ffmpeg   = new Ffmpeg();
         var recorder = new RecordingService(paths, processes, ffx, ffmpeg, new ShareEncoder(ffmpeg), new FrameStrip(ffmpeg));

@@ -122,9 +122,9 @@ Notes that matter:
   wrapped terminator is the FFX character look; UE's Lambert will read harsher.
 - **Fog is in the material**, with a hand-tuned piecewise curve on the fog colour and a per-material
   strength (`fgEff`). FFX Room Lights applies the same fog, curve included, to UE5's own pixels through its
-  post process (`PP_FFXRoomFog`, from `ue5-tools/generate_room_fog_material.py`), without `fgEff`. Its key lights
+  post process (`PP_FFXRoomFog`, from `ue5-tools/content/generate_room_fog_material.py`), without `fgEff`. Its key lights
   take the walkmesh's shade through a light function (`LF_FFXRoomShade`, from
-  `ue5-tools/generate_room_shade_light_function.py`).
+  `ue5-tools/content/generate_room_shade_light_function.py`).
 - `ALPHA_ENABLED` variants clip alpha below `AlphaThreshold`. Variants without it never clip.
 - Only three per-material knobs are read: `MaterialColour`, `fgEff`, `GrayScaleParam`
   (plus `AlphaThreshold` where present). The rest of the 1.5 KB constant buffer is `[unused]`.

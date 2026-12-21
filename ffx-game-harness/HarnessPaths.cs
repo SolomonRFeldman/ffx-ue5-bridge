@@ -28,6 +28,7 @@ internal sealed class HarnessPaths
     public string PreviousCallJournal => Path.Combine(RunDir, "calls.1.jsonl");
     public string Ue5PluginInstallLog => Path.Combine(RunDir, "ue5-plugin-install.log");
     public string Ue5BuildLog   => Path.Combine(RunDir, "ue5-build.log");
+    public string Ue5ContentLog => Path.Combine(RunDir, "ue5-content.log");
     public string ModBuildLog   => Path.Combine(RunDir, "mod-build.log");
     public string FahrenheitInstallLog => Path.Combine(RunDir, "fahrenheit-install.log");
 
