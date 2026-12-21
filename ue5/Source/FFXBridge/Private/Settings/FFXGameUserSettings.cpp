@@ -1,13 +1,38 @@
 #include "Settings/FFXGameUserSettings.h"
 
-#include "DLSSLibrary.h"
+#include "DynamicRHI.h"
 #include "Engine/Engine.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/CoreDelegates.h"
 #include "Modules/ModuleManager.h"
 
 namespace
 {
-    const FName DlssModule(TEXT("DLSS"));
+    const FName FsrModule(TEXT("FFXFSRTemporalUpscaling"));
+    const TCHAR* const FsrEnabledVariable = TEXT("r.FidelityFX.FSR.Enabled");
+    const TCHAR* const FsrQualityModeVariable = TEXT("r.FidelityFX.FSR.QualityMode");
+
+    void SetVariable(const TCHAR* Name, int32 Value)
+    {
+        if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name))
+        {
+            Variable->Set(Value, ECVF_SetByGameSetting);
+        }
+    }
+
+    // Bot: r.FidelityFX.FSR.QualityMode's values.
+    int32 FsrQualityModeOf(EFFXUpscalerQuality Quality)
+    {
+        switch (Quality)
+        {
+        case EFFXUpscalerQuality::Native: return 0;
+        case EFFXUpscalerQuality::Quality: return 1;
+        case EFFXUpscalerQuality::Balanced: return 2;
+        case EFFXUpscalerQuality::Performance: return 3;
+        case EFFXUpscalerQuality::UltraPerformance: return 4;
+        }
+        return 1;
+    }
 }
 
 UFFXGameUserSettings* UFFXGameUserSettings::GetFFXGameUserSettings()
@@ -21,9 +46,9 @@ UFFXGameUserSettings* UFFXGameUserSettings::GetFFXGameUserSettings()
     return Settings;
 }
 
-bool UFFXGameUserSettings::IsDlssSupported()
+bool UFFXGameUserSettings::IsFsrSupported()
 {
-    return FModuleManager::Get().IsModuleLoaded(DlssModule) && UDLSSLibrary::IsDLSSSupported();
+    return FModuleManager::Get().IsModuleLoaded(FsrModule) && GDynamicRHI && RHIGetInterfaceType() == ERHIInterfaceType::D3D12;
 }
 
 float UFFXGameUserSettings::ScreenPercentageOf(EFFXUpscalerQuality Quality)
@@ -41,7 +66,7 @@ float UFFXGameUserSettings::ScreenPercentageOf(EFFXUpscalerQuality Quality)
 
 EFFXUpscaler UFFXGameUserSettings::GetUpscaler() const
 {
-    return Upscaler == EFFXUpscaler::Dlss && !IsDlssSupported() ? EFFXUpscaler::Tsr : Upscaler;
+    return Upscaler == EFFXUpscaler::Fsr && IsFsrSupported() ? EFFXUpscaler::Fsr : EFFXUpscaler::Tsr;
 }
 
 int32 UFFXGameUserSettings::GetVolume(EFFXVolume Volume) const
@@ -86,7 +111,7 @@ void UFFXGameUserSettings::SetToDefaults()
 {
     Super::SetToDefaults();
     FrameRateLimit = DefaultFrameRateLimit;
-    Upscaler = EFFXUpscaler::Dlss;
+    Upscaler = EFFXUpscaler::Fsr;
     UpscalerQuality = DefaultUpscalerQuality;
     MasterVolume = MusicVolume = VoiceVolume = SfxVolume = FullVolume;
     FFXKeyBindings.Reset();
@@ -112,9 +137,9 @@ void UFFXGameUserSettings::ApplyNonResolutionSettings()
 
 void UFFXGameUserSettings::ApplyUpscaler()
 {
-    if (!FModuleManager::Get().IsModuleLoaded(DlssModule))
+    if (!FModuleManager::Get().IsModuleLoaded(FsrModule) && !GIsRunning)
     {
-        // Bot: A standalone game applies these settings as its engine starts, before it loads the DLSS module.
+        // Bot: A standalone game applies these settings as its engine starts, before it may have loaded FSR's module.
         if (!UpscalerWaitHandle.IsValid())
         {
             UpscalerWaitHandle = FCoreDelegates::OnFEngineLoopInitComplete.AddUObject(this, &UFFXGameUserSettings::ApplyUpscaler);
@@ -124,11 +149,12 @@ void UFFXGameUserSettings::ApplyUpscaler()
     FCoreDelegates::OnFEngineLoopInitComplete.Remove(UpscalerWaitHandle);
     UpscalerWaitHandle.Reset();
 
-    if (Upscaler == EFFXUpscaler::Dlss && !UDLSSLibrary::IsDLSSSupported() && !bWarnedDlssUnsupported)
+    if (Upscaler == EFFXUpscaler::Fsr && !IsFsrSupported() && !bWarnedFsrUnsupported)
     {
-        bWarnedDlssUnsupported = true;
-        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: DLSS was chosen but isn't supported here (%s); TSR upscales."),
-            *UEnum::GetValueAsString(UDLSSLibrary::QueryDLSSSupport()));
+        bWarnedFsrUnsupported = true;
+        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: FSR was chosen but can't run here (it needs the FSR plugin and D3D12); TSR upscales."));
     }
-    UDLSSLibrary::EnableDLSS(GetUpscaler() == EFFXUpscaler::Dlss);
+
+    SetVariable(FsrEnabledVariable, GetUpscaler() == EFFXUpscaler::Fsr ? 1 : 0);
+    SetVariable(FsrQualityModeVariable, FsrQualityModeOf(UpscalerQuality));
 }

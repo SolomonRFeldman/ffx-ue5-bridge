@@ -14,10 +14,10 @@ $archives = @(
         Plugins = @{ glTFRuntime = "20260826" }
     }
     @{
-        Url     = "https://developer.nvidia.com/downloads/assets/gameworks/downloads/secure/dlss/UE-DLSS-5.8/8.7.2/2026.07.21_UE5.8_DLSS4.5Plugin_v8.7.2.zip"
-        Sha256  = "caec541ce620ca60e455151e905e0e17cf01bd7337708ff5d3cae24fc9038bef"
-        Folder  = "Plugins/"
-        Plugins = @{ DLSS = "8.7.2-NGX310.6.0"; StreamlineNGXCommon = "8.7.2" }
+        Url     = "https://download.amd.com/gpuopen/UE-FSR-4_1_2.zip"
+        Sha256  = "9d9b012cbd71cf72b2dd117b9f405cab149aa0701efd6d1d0b582abb51daefe0"
+        Folder  = "UE-FSR-4_1_2/FSR-580/"
+        Plugins = @{ FSR = "4.1.2" }
     }
 )
 $installed = Join-Path $PSScriptRoot "..\ue5\Plugins"
