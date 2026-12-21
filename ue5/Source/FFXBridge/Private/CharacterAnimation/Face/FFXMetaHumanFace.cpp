@@ -1,7 +1,9 @@
 #include "CharacterAnimation/Face/FFXMetaHumanFace.h"
 
 #include "AnimationRuntime.h"
+#include "DNA.h"
 #include "DNAAsset.h"
+#include "DNAAssetUserData.h"
 #include "DNAReader.h"
 #include "Engine/SkeletalMesh.h"
 #include "RigInstance.h"
@@ -10,6 +12,14 @@
 
 namespace
 {
+    // Bot: A face's rig as FAnimNode_RigLogic finds it: the Creator's DNA data, else the legacy DNA asset.
+    TSharedPtr<FSharedRigRuntimeContext> RigOf(USkeletalMesh& Mesh)
+    {
+        if (const UDNAAssetUserData* Data = Mesh.GetAssetUserData<UDNAAssetUserData>()) return Data->DNAAsset ? Data->DNAAsset->GetRigRuntimeContext() : nullptr;
+        UDNAAsset* Legacy = Mesh.GetAssetUserData<UDNAAsset>();
+        return Legacy ? Legacy->GetRigRuntimeContext() : nullptr;
+    }
+
     // Bot: RigLogic gives ten values per joint: translation, quaternion, scale.
     constexpr int32 AttributesPerJoint = 10;
 
@@ -29,8 +39,7 @@ namespace
 
 TSharedPtr<FFFXMetaHumanFace> FFFXMetaHumanFace::Load(USkeletalMesh& Mesh)
 {
-    UDNAAsset* Dna = Cast<UDNAAsset>(Mesh.GetAssetUserDataOfClass(UDNAAsset::StaticClass()));
-    const TSharedPtr<FSharedRigRuntimeContext> Context = Dna ? Dna->GetRigRuntimeContext() : nullptr;
+    const TSharedPtr<FSharedRigRuntimeContext> Context = RigOf(Mesh);
     if (!Context || !Context->RigLogic || !Context->DNAReader) return nullptr;
 
     TSharedPtr<FFFXMetaHumanFace> Face = MakeShareable(new FFFXMetaHumanFace());
