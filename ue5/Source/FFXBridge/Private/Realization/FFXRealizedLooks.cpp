@@ -5,7 +5,7 @@
 namespace
 {
     constexpr uint32 LookPayloadMagic   = 0x4B4C5846; // 'FXLK'
-    constexpr uint16 LookPayloadVersion = 2;
+    constexpr uint16 LookPayloadVersion = 3;
 }
 
 bool FFXRealizedLookPayload::Parse(const TArray<uint8>& Bytes, uint32& OutSession, FFFXRealizedLooks& Out, FString& Error)
@@ -42,6 +42,7 @@ bool FFXRealizedLookPayload::Parse(const TArray<uint8>& Bytes, uint32& OutSessio
         Look.MaterialColour.G = Reader.Read<float>();
         Look.MaterialColour.B = Reader.Read<float>();
         Look.MaterialColour.A = Reader.Read<float>();
+        Look.bBlends          = Reader.Read<int32>() != 0;
 
         for (FFFXTexturePatch& Patch : Look.Patches)
         {

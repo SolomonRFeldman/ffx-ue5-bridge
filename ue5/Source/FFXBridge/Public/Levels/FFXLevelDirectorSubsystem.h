@@ -22,6 +22,11 @@ public:
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override;
 
+    // FFX's own name for the room it is in now, e.g. "map/bsil/bsil05" or, in battle, "btlmap/bsil/bsil05_a"; empty while
+    // no FFX runs. Known before the room's UE5 levels load.
+    UFUNCTION(BlueprintPure, Category = "FFX|Levels")
+    FString GetRoomName();
+
     // Bot: Whether a field script holds the player: a scene, a talk or a chest. Never in battle.
     bool IsScriptTakeover() const { return bScriptTakeover; }
 

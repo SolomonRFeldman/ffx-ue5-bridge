@@ -4,6 +4,7 @@
 #include "Engine/Blueprint.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameDelegates.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
 #include "MotionReplacement/FFXMotionSet.h"
 
@@ -22,12 +23,14 @@ void UFFXReplacementSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     Registry.OnAssetAdded().AddUObject(this, &UFFXReplacementSubsystem::PublishIfReplacementSource);
     Registry.OnAssetRemoved().AddUObject(this, &UFFXReplacementSubsystem::PublishIfReplacementSource);
     Registry.OnAssetUpdated().AddUObject(this, &UFFXReplacementSubsystem::PublishIfReplacementSource);
+    FGameDelegates::Get().GetEndPlayMapDelegate().AddUObject(this, &UFFXReplacementSubsystem::ForgetClaiming);
 
     Publish();
 }
 
 void UFFXReplacementSubsystem::Deinitialize()
 {
+    FGameDelegates::Get().GetEndPlayMapDelegate().RemoveAll(this);
     if (IAssetRegistry* Registry = IAssetRegistry::Get())
     {
         Registry->OnFilesLoaded().RemoveAll(this);
@@ -41,13 +44,20 @@ void UFFXReplacementSubsystem::Deinitialize()
 void UFFXReplacementSubsystem::Publish()
 {
     StandIns = FFXStandInDiscovery::Gather();
-    Effective = FFXEffectiveReplacements::Merge(StandIns, FFXRoomLevelDiscovery::FindAll());
+    RoomLevels = FFXRoomLevelDiscovery::FindAll();
 
     PublishedSummaries.Reset();
     CheckedStandIns.Reset();
     for (const FFXStandInAsset& StandIn : StandIns) PublishedSummaries.Add(StandIn.Class.ToSoftObjectPath(), StandIn.Summary);
 
     MotionReplacements.Gather();
+    PublishClaiming();
+}
+
+void UFFXReplacementSubsystem::PublishClaiming()
+{
+    Effective = FFXEffectiveReplacements::Merge(
+        StandIns.FilterByPredicate([this](const FFXStandInAsset& StandIn) { return IsClaiming(StandIn.Class.ToSoftObjectPath(), StandIn.Summary); }), RoomLevels);
 
     TArray<FSoftObjectPath> StandInClasses = Effective.FieldEffectRules.SpawnedClasses();
     for (const FSoftObjectPath& Class : Effective.SpellRules.SpawnedClasses()) StandInClasses.AddUnique(Class);
@@ -65,6 +75,55 @@ void UFFXReplacementSubsystem::Publish()
 #if WITH_EDITOR
     GatherAuthoring();
 #endif
+}
+
+void UFFXReplacementSubsystem::SetStandInClaiming(TSubclassOf<AActor> StandIn, bool bClaiming)
+{
+    if (!IsStandIn(StandIn) || IsStandInClaiming(StandIn) == bClaiming) return;
+
+    ClaimingSet.Add(FSoftObjectPath(StandIn), bClaiming);
+    PublishClaimingNextFrame();
+}
+
+bool UFFXReplacementSubsystem::IsStandInClaiming(TSubclassOf<AActor> StandIn) const
+{
+    const FSoftObjectPath Path(StandIn);
+    return IsStandIn(StandIn) && IsClaiming(Path, PublishedSummaries.FindChecked(Path));
+}
+
+bool UFFXReplacementSubsystem::IsClaiming(const FSoftObjectPath& StandIn, const FFXStandInSummary& Summary) const
+{
+    const bool* Set = ClaimingSet.Find(StandIn);
+    return Set ? *Set : Summary.Claims.bClaimsAtStart;
+}
+
+bool UFFXReplacementSubsystem::IsStandIn(const UClass* Class) const
+{
+    if (PublishedSummaries.Contains(FSoftObjectPath(Class))) return true;
+
+    UE_LOG(LogTemp, Error, TEXT("FFXBridge: [stand-ins] %s isn't a stand-in of the project or a listed mod, so it can't be turned on or off"),
+           *GetPathNameSafe(Class));
+    return false;
+}
+
+void UFFXReplacementSubsystem::PublishClaimingNextFrame()
+{
+    // Bot: A stand-in can call this as it spawns, while a hub still reads the rules a publish replaces.
+    if (PendingPublish.IsValid()) return;
+    PendingPublish = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+    {
+        PendingPublish.Reset();
+        PublishClaiming();
+        return false;
+    }));
+}
+
+void UFFXReplacementSubsystem::ForgetClaiming()
+{
+    if (ClaimingSet.IsEmpty()) return;
+
+    ClaimingSet.Reset();
+    PublishClaiming();
 }
 
 void UFFXReplacementSubsystem::CheckLoadedStandIn(const UClass& Loaded)

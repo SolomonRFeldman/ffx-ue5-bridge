@@ -14,7 +14,8 @@ struct FFFXTexturePatch
 };
 
 // Bot: How FFX last drew one segment of a realized model: its texture, the alpha below which it discards pixels
-// (0: never), its MaterialColour (the tint and fade FFX multiplies every pixel by) and its texture patches.
+// (0: never), its MaterialColour (the tint and fade FFX multiplies every pixel by), whether its alpha lets what is
+// behind show through, and its texture patches.
 struct FFFXRealizedSegmentLook
 {
     static constexpr int32 PatchCount = 6;
@@ -22,6 +23,7 @@ struct FFFXRealizedSegmentLook
     int32        TextureId      = INDEX_NONE;
     float        AlphaThreshold = 0.0f;
     FLinearColor MaterialColour = FLinearColor::White;
+    bool         bBlends        = false;
 
     TStaticArray<FFFXTexturePatch, PatchCount> Patches;
 };
@@ -29,9 +31,9 @@ struct FFFXRealizedSegmentLook
 // Bot: Only segments FFX has drawn since the model was realized.
 using FFFXRealizedLooks = TMap<FFFXSegmentId, FFFXRealizedSegmentLook>;
 
-// Bot: The 'FXLK' v2 payload the mod's RealizedLookCapture.cs writes, little-endian: u32 magic, u16 version, u16 patch
+// Bot: The 'FXLK' v3 payload the mod's RealizedLookCapture.cs writes, little-endian: u32 magic, u16 version, u16 patch
 // count, u32 session, i32 segment count, then per segment u16 mesh, u16 segment, i32 texture id, f32 alpha threshold, f32 x4
-// MaterialColour and, per patch, i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the
+// MaterialColour, i32 blends and, per patch, i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the
 // FFX_GPU_Texture_<session>_<id> shares; -1 is none.
 namespace FFXRealizedLookPayload
 {

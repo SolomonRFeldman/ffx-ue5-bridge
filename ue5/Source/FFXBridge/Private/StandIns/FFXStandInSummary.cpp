@@ -57,6 +57,7 @@ TOptional<FFXStandInSummary> FFXStandInSummary::Of(const UClass& ActorClass)
         bMixesRoles |= Summary->Claims.Role != Claims.Role;
 
         FFFXStandInClaims& Merged = Summary->Claims;
+        Merged.bClaimsAtStart &= Claims.bClaimsAtStart;
         AppendUnique(Merged.Models, Claims.Models);
         AppendUnique(Merged.FieldEffectEntries, Claims.FieldEffectEntries);
         AppendUnique(Merged.SpellMagicIds, Claims.SpellMagicIds);
