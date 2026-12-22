@@ -31,7 +31,9 @@ FString FFXGameProcess::Start(const FFXInstall& Install)
 
     const FString Stage0     = FPaths::ConvertRelativePathToFull(Install.Stage0());
     const FString WorkingDir = FPaths::ConvertRelativePathToFull(Install.FahrenheitBin());
-    FString CommandLine = FString::Printf(TEXT("\"%s\" ..\\..\\FFX.exe"), *Stage0);
+    FString FfxExe           = FPaths::ConvertRelativePathToFull(Install.FfxExe());
+    FPaths::MakePlatformFilename(FfxExe);
+    FString CommandLine      = FString::Printf(TEXT("\"%s\" \"%s\""), *Stage0, *FfxExe);
 
     // Bot: Fahrenheit 1.0.0 attaches its crash handler as a debugger, and Windows gives a debugged FFX its slow debug heap
     // unless this is set; stage0 and FFX inherit it.
