@@ -6,7 +6,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: An FFX with no display of its own waits at its first frame step until UE5 plays or something that needs it running
+// Bot: An FFX with no display of its own waits at its first frame until UE5 plays or something that needs it running
 // (ffx-game-harness, an editor tool) releases it, so it never runs its intro with nobody watching or driving it. Each FFX holds under a new generation, so a release
 // written for an earlier one never matches.
 internal sealed class BootHold(bool displayHidden)

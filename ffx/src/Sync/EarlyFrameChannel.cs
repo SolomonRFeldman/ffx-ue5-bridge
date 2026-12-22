@@ -6,9 +6,9 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: What UE5 needs of a game update before FFX draws it, published at PostUpdate: the gate's step
-// count, the update's frameId (its Present stamps the same one on the mirror pixels), and its camera. Read by the
-// plugin's FFXEarlyFrameChannel. The serial brackets the record; odd means mid-write.
+// Bot: What UE5 needs of a game update before FFX draws it, published at PostUpdate, or as a pass of FFX's opening
+// begins: the gate's step count, the update's frameId (its Present stamps the same one on the mirror pixels), and its
+// camera. Read by the plugin's FFXEarlyFrameChannel. The serial brackets the record; odd means mid-write.
 internal sealed class EarlyFrameChannel
 {
     public const string MmfName = "FFX_UE5_EarlyFrame";

@@ -33,6 +33,7 @@ public sealed unsafe class SceneCaptureModule : FhModule
         RenderingEvents.PresentBound.Subscribe(on_present_bound);
         RenderingEvents.PresentCalled.Subscribe(on_present_called);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
+        OpeningSequenceModule.FrameStarted += _capture.PublishEarlyFrame;
         return true;
     }
 

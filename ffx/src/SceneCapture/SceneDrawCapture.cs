@@ -165,8 +165,9 @@ internal sealed unsafe class SceneDrawCapture
         FfxUiRooms.OnFrame(_sceneGeneration.Current);
     }
 
-    // Bot: Game thread, at PostUpdate. Placements are final by now (measured equal to Present's), and the camera
-    // comes from game state, so UE5 takes both under this update's frameId before FFX draws it.
+    // Bot: Game thread, at PostUpdate or as a pass of FFX's opening begins. Placements are final by now (measured equal
+    // to Present's), and the camera comes from game state, so UE5 takes both under this update's frameId before FFX
+    // draws it.
     public void PublishEarlyFrame()
     {
         uint frameId = FrameSequence.Current;
