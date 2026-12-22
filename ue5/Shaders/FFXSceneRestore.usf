@@ -13,6 +13,7 @@
 Texture2D    FFXColour;
 Texture2D    FFXDepth;
 Texture2D    FFXTransparentDepth;
+Texture2D    FFXWaterOverWhite;   // Bot: no alpha where FFX fades a draw
 SamplerState FFXSampler;
 float3       FFXDepthMapping;   // Bot: a and b of FFX's ndc = b - a / distance, and UE5's units per FFX's
 
@@ -91,6 +92,7 @@ void FindShownPS(float4 SvPosition : SV_POSITION, out float4 OutShown : SV_Targe
         // Bot: A painted room, blended throughout, which the transparent quad draws whole over whatever UE5 has behind it.
         const float SurfaceDistance = FFXDistance(FFXTransparentDepth, FfxUv);
         if (SurfaceDistance <= 0.0f || SceneDistance < SurfaceDistance * (1.0f - DistanceTolerance)) return;
+        if (FFXWaterOverWhite.Load(TexelAt(FFXWaterOverWhite, FfxUv)).a <= 0.0f) return;
     }
 
     const float4 Separate = SeparateTranslucency.SampleLevel(
@@ -235,6 +237,13 @@ void RestorePS(
     const float Distance = FFXDistance(FFXDepth, Uv);
     OutDeviceZ = !Mirror.bShown ? SceneDepth.Load(int3(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy, 0)).r
                : Distance > 0.0f ? ConvertToDeviceZ(Distance) : 0.0f;
+
+    // Bot: What FFX fades still hides the effects behind it.
+    const float FadingDistance = FFXDistance(FFXTransparentDepth, Uv);
+    if (FadingDistance > 0.0f && FFXWaterOverWhite.Load(TexelAt(FFXWaterOverWhite, Uv)).a <= 0.0f)
+    {
+        OutDeviceZ = max(OutDeviceZ, ConvertToDeviceZ(FadingDistance));
+    }
 #endif
     const float Kept = smoothstep(ThinOverlay, ThickOverlay, Mirror.Overlaid);
     if (!Mirror.bShown || Kept >= 1.0f) return;

@@ -267,6 +267,9 @@ there; but the upscaler flickers and softens FFX's edges. So `FFXSceneRestore` p
 FFX blends whole characters, weapons and plants for their soft edges. The mirror replays their solid pixels into its opaque depth
 too (`SolidPixelConstants`), or UE5 would take them for see-through layers.
 
+A draw FFX fades whole (`MaterialColour.a` below 0.9, `MaterialFade`) has no solid pixels, and the mirror marks where
+it is. In a room UE5 replaced there is only the clear colour behind it, so UE5 blends it over its own surfaces there.
+
 UE5 takes the scene mirror's depth as both its coverage and its distance, so a mirrored draw that tests depth without
 writing it would vanish: Besaid's sea is one (a Water draw). The mirror replays such draws writing depth into its own
 depth buffer; FFX's render is untouched. Character shadows (`Chry0shadow`) are left out, as they lie on other surfaces.

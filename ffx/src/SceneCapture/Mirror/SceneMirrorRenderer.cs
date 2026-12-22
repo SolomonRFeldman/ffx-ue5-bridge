@@ -19,6 +19,7 @@ internal sealed unsafe class SceneMirrorRenderer
     private readonly CoverageBlendStateCache _transparentBlendStates;
     private readonly SceneMirrorRefraction _refraction;
     private readonly SolidPixelConstants _solidPixels;
+    private readonly MaterialFade _materialFade;
     private readonly Dictionary<nint, TargetBlend> _targetBlendByBlendState = new();
     private readonly Dictionary<nint, nint> _unblendedByBlendState = new();
 
@@ -26,16 +27,18 @@ internal sealed unsafe class SceneMirrorRenderer
     private const byte ColourChannels = 0x07;
     private const byte AlphaChannel   = 0x08;
 
+    private ID3D11BlendState* _erasesAlpha;
     private bool _isReplaying;
     private int _framesDrawnForAnother;
 
-    public SceneMirrorRenderer(FhLogger logger, GameClearColours clearColours, SolidPixelConstants solidPixels)
+    public SceneMirrorRenderer(FhLogger logger, GameClearColours clearColours, SolidPixelConstants solidPixels, MaterialFade materialFade)
     {
         _logger = logger;
         _target = new SceneMirrorTarget(logger);
         _depthWrites = new SceneMirrorDepthWrites(logger);
         _clearColours = clearColours;
         _solidPixels = solidPixels;
+        _materialFade = materialFade;
         _transparentBlendStates = new CoverageBlendStateCache(logger, additiveKeepsCoverage: true);
         _refraction = new SceneMirrorRefraction(logger);
     }
@@ -149,16 +152,62 @@ internal sealed unsafe class SceneMirrorRenderer
         Issue(deviceContext, draw);
 
         ID3D11Device* device = DeviceOf(deviceContext);
+        bool fades = drawsOwnSurface && _materialFade.IsFading(pixelShader);
+        if (fades) MarkFading(deviceContext, device, borrowed, gameDepthStencilState, stencilRef, draw);
+
         borrowed.BindMirror(_target.TransparentRenderTargetView, _target.LayerDepthStencilView,
             _transparentBlendStates.GetOrCreate(device, borrowed.GameBlendState));
         Issue(deviceContext, draw);
 
         if (drawsOwnSurface)
         {
-            ReplaySolidPixels(deviceContext, device, borrowed, gameDepthStencilState, stencilRef, pixelShader, draw);
+            if (!fades) ReplaySolidPixels(deviceContext, device, borrowed, gameDepthStencilState, stencilRef, pixelShader, draw);
             ReplayTransparentSurface(deviceContext, borrowed, gameDepthStencilState, stencilRef, draw);
         }
         FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
+    }
+
+    // Bot: Where FFX has nothing behind something it fades, its scene holds that over the clear colour, so UE5 is
+    // told to lay the layer over its own surfaces there instead. The mark is no alpha in the water over white, whose alpha
+    // is 1 everywhere else.
+    private void MarkFading(
+        ID3D11DeviceContext* deviceContext, ID3D11Device* device, in MirrorDrawScope borrowed, nint gameDepthStencilState,
+        uint stencilRef, in MirroredDraw draw)
+    {
+        if (!EnsureErasesAlpha(device)) return;
+
+        borrowed.BindMirror(_target.WaterOverWhiteRenderTargetView, _target.LayerDepthStencilView, _erasesAlpha);
+        SetDepthStencilState(deviceContext, _depthWrites.TestOnlyStateFor(deviceContext, gameDepthStencilState), stencilRef);
+        Issue(deviceContext, draw);
+        SetDepthStencilState(deviceContext, gameDepthStencilState, stencilRef);
+    }
+
+    private bool EnsureErasesAlpha(ID3D11Device* device)
+    {
+        if (_erasesAlpha != null) return true;
+
+        D3D11_BLEND_DESC desc = default;
+        desc.RenderTarget.AsSpan()[0] = new D3D11_RENDER_TARGET_BLEND_DESC
+        {
+            BlendEnable           = true,
+            SrcBlend              = D3D11_BLEND.D3D11_BLEND_ZERO,
+            DestBlend             = D3D11_BLEND.D3D11_BLEND_ONE,
+            BlendOp               = D3D11_BLEND_OP.D3D11_BLEND_OP_ADD,
+            SrcBlendAlpha         = D3D11_BLEND.D3D11_BLEND_ZERO,
+            DestBlendAlpha        = D3D11_BLEND.D3D11_BLEND_ZERO,
+            BlendOpAlpha          = D3D11_BLEND_OP.D3D11_BLEND_OP_ADD,
+            RenderTargetWriteMask = AlphaChannel,
+        };
+        nint created = 0;
+        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateBlendState(device).fnptr!(device, &desc, &created);
+        if (hr != HRESULT.S_OK || created == 0)
+        {
+            _logger.Warning($"[scene-mirror] could not make the fade mark's blend state: 0x{(uint)hr:X8}");
+            return false;
+        }
+
+        _erasesAlpha = (ID3D11BlendState*)created;
+        return true;
     }
 
     // Bot: FFX blends whole characters, weapons and plants for the sake of their soft edges. Where such a draw is solid it is an

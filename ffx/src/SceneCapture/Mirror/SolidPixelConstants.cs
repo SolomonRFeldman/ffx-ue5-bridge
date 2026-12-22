@@ -31,16 +31,12 @@ internal sealed unsafe class SolidPixelConstants
         _parameters = parameters;
     }
 
-    // Bot: False, with nothing bound, for a draw whose solid pixels can't be told apart, or that has none because its
-    // whole material is faded. FFX's room shader tests only its texture's alpha, so a strip blending one ground into
-    // another by its vertices' alpha counts as solid throughout.
+    // Bot: False, with nothing bound, for a draw whose solid pixels can't be told apart. FFX's room shader tests only its
+    // texture's alpha, so a strip blending one ground into another by its vertices' alpha counts as solid throughout.
     public bool TryBind(ID3D11DeviceContext* deviceContext, ID3D11Device* device, nint pixelShader)
     {
         if (!_parameters.TryGetDiscardThresholdOffset(pixelShader, out uint thresholdOffset)) return false;
         if (!_constants.TryOpen(out PixelConstants constants)) return false;
-        if (_parameters.TryGetMaterialColourOffset(pixelShader, out uint colourOffset)
-            && constants.TryRead(colourOffset + 3 * sizeof(float), out float materialAlpha)
-            && materialAlpha < SolidAlpha) return false;
 
         nint gameBuffer = _pipeline.PixelConstantBuffer;
         uint bytes = ByteWidthOf(gameBuffer);

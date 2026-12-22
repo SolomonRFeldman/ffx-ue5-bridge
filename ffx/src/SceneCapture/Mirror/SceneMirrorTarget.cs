@@ -13,10 +13,10 @@ namespace FfxUe5;
 // draws them, for where UE5 shows FFX's own surfaces, and into the entry's transparent textures, for where they lie over
 // UE5's: premultiplied colour with its coverage in alpha, and the nearest transparent surface's depth, which starts as
 // the opaque depth. Refraction water goes into the water textures instead of the transparent colour: its colour over
-// black and over white. The opaque depth is set aside as the first of them begins, as they go on testing against and
-// writing into it as FFX's own do; opaque draws that come after them (a painted room's characters) are added to it. The
-// layers' replays test and write a copy of it of their own, the same way, so each draw's replay into the colour can hide
-// its own far side from itself as FFX's does.
+// black and over white, whose alpha is 0 where a draw fades. The opaque depth is set aside as the first of them
+// begins, as they go on testing against and writing into it as FFX's own do; opaque draws that come after them (a
+// painted room's characters) are added to it. The layers' replays test and write a copy of it of their own, the same
+// way, so each draw's replay into the colour can hide its own far side from itself as FFX's does.
 internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 {
     private const int Colour            = 0;
@@ -150,7 +150,8 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         float* uncovered = stackalloc float[4] { 0.0f, 0.0f, 0.0f, 0.0f };
         _pool.Clear(deviceContext, _entry, TransparentColour, uncovered);
         _pool.Clear(deviceContext, _entry, WaterOverBlack, uncovered);
-        _pool.Clear(deviceContext, _entry, WaterOverWhite, uncovered);
+        float* noneFading = stackalloc float[4] { 0.0f, 0.0f, 0.0f, 1.0f };
+        _pool.Clear(deviceContext, _entry, WaterOverWhite, noneFading);
         _transparentBegun = false;
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_ClearDepthStencilView(deviceContext)
             .fnptr!(deviceContext, _depthStencilView, ClearDepthOnly, FarDepth, 0);
