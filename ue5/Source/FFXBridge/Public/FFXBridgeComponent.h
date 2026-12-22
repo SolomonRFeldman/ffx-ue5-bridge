@@ -81,6 +81,7 @@ private:
 
     FFXStreamCamera SelectedCamera;
     uint32 SelectedFrameId = 0;
-    uint64 FreshOnFrame = 0;
+    // Bot: No frame yet: a packaged game's first frame is number 0.
+    uint64 FreshOnFrame = MAX_uint64;
     bool bHasSelectedCamera = false;
 };
