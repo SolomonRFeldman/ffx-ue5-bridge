@@ -4,6 +4,7 @@
 #include "ActorReplacement/FFXActorMotionCache.h"
 #include "ActorReplacement/FFXModelPath.h"
 #include "CharacterAnimation/Pose/FFXActorPoseSource.h"
+#include "CharacterAnimation/Pose/FFXWornClaws.h"
 #include "CharacterAnimation/Skeleton/FFXModelBasis.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -261,6 +262,7 @@ bool UFFXActorHub::TryGetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPla
     const FFFXActorPlacement& Raw = FramePlacements[FfxActor.Slot];
     Placement.Transform       = ToUnreal(Raw.RenderMatrix);
     Placement.bDrawn          = Raw.bDrawn;
+    Placement.Cloth           = Raw.Cloth;
     Placement.FrameId         = PlacementFrameId;
     Placement.AttachedTo      = OccupantHandle(Raw.AttachedToSlot);
     Placement.AttachedToPoint = static_cast<EFFXModelPoint>(Raw.AttachedToPoint);
@@ -336,9 +338,21 @@ TSharedPtr<FFFXActorPoseSource> UFFXActorHub::MakePoseSource(const FFFXActorHand
     const TSharedPtr<const FFFXCharacterSource> Source = GetCharacterSource(FfxActor.ModelId, Profile, Reference);
     if (!Source) return nullptr;
 
+    FFFXActorPoseSource::FWearerPose WearerPose;
+    if (FFXWornClaws::IsClaws(FfxActor.ModelId))
+    {
+        WearerPose = [WeakHub = TWeakObjectPtr<UFFXActorHub>(this), FfxActor](FFFXActorClipPose& OutPose)
+        {
+            UFFXActorHub* Hub = WeakHub.Get();
+            FFFXActorPlacementState Placement;
+            return Hub && Hub->TryGetPlacement(FfxActor, Placement) && Placement.AttachedTo.IsSet() && Hub->TryGetClipPose(Placement.AttachedTo, OutPose);
+        };
+    }
+
     EnsureClipFeed(FfxActor, Source->Library.ToSharedRef());
     return MakeShared<FFFXActorPoseSource>(Source->SourceMesh, Source->PoseMapper.ToSharedRef(),
-                                           [SharedFeed = Slots[FfxActor.Slot].ClipFeed.ToSharedRef()]() -> const FFFXActorClipPose& { return SharedFeed->CurrentPose(); });
+                                           [SharedFeed = Slots[FfxActor.Slot].ClipFeed.ToSharedRef()]() -> const FFFXActorClipPose& { return SharedFeed->CurrentPose(); },
+                                           MoveTemp(WearerPose));
 }
 
 bool UFFXActorHub::SampleJointPose(const FFFXActorHandle& FfxActor, TArray<FTransform>& OutComponentPose)

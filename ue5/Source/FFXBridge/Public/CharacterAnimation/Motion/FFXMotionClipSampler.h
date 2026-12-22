@@ -22,9 +22,10 @@ public:
     // arc: less than a millimetre off at most speeds, for much less work.
     void SampleJointPositions(int32 FrameA, int32 FrameB, float Alpha, TArray<FVector>& OutPositions, const TArray<FMatrix>& Held, const TArray<int32>& Joints) const;
 
-    // Bot: A component-space joint pose as each joint relative to its FFX parent, and the blend from such a pose to a
+    // Bot: A component-space joint pose as each joint relative to its FFX parent, the way back, and the blend from such a pose to a
     // component-space one, in place. Parent-relative, so bone lengths hold.
     void ToLocal(const TArray<FTransform>& ComponentPose, TArray<FTransform>& OutLocal, const TArray<int32>* Joints = nullptr) const;
+    void ToComponent(const TArray<FTransform>& LocalPose, TArray<FTransform>& OutComponentPose) const;
     void BlendFrom(const TArray<FTransform>& FromLocal, float Weight, TArray<FTransform>& InOutComponentPose, const TArray<int32>* Joints = nullptr) const;
 
     // Bot: Writes the joints this clip drives into Held as they stand at Frame: what FFX leaves in them

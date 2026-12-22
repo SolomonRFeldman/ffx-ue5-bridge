@@ -30,6 +30,9 @@ namespace
     constexpr uint8 FlagEnabled  = 1 << 0;
     constexpr uint8 FlagDrawn    = 1 << 1;
     constexpr uint8 FlagAttached = 1 << 2;
+    constexpr uint8 FlagClothRuns = 1 << 3;
+    constexpr uint8 FlagClothInBattle = 1 << 4;
+    constexpr uint8 FlagClothOnFloor  = 1 << 5;
 }
 
 FFXActorPlacementChannel::FFXActorPlacementChannel()
@@ -55,6 +58,7 @@ bool FFXActorPlacementChannel::ReadFrame(uint32 FrameId, TArray<FFFXActorPlaceme
         Placement.ModelId  = Records.ReadUInt16(At + PlacementModelId);
         Placement.bEnabled = (Flags & FlagEnabled) != 0;
         Placement.bDrawn   = (Flags & FlagDrawn) != 0;
+        Placement.Cloth = { (Flags & FlagClothRuns) != 0, (Flags & FlagClothInBattle) != 0, (Flags & FlagClothOnFloor) != 0 };
         for (int32 Row = 0; Row < 4; ++Row)
         {
             for (int32 Column = 0; Column < 4; ++Column) Placement.RenderMatrix.M[Row][Column] = Matrix[Row * 4 + Column];

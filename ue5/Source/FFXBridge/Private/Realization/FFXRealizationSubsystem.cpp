@@ -132,7 +132,7 @@ UFFXRealizationSubsystem::FPrepared UFFXRealizationSubsystem::Prepare(uint16 Mod
     TArray<FFFXMeshSegment> Segments;
     FFFXClothModel Cloth;
     if (!FFFXSkeletonFile::ParseModel(Payload, Model, Skeleton, Segments, Out.Error)
-        || !FFXRealizedMeshBuilder::Prepare(Segments, Skeleton.Joints, Source, SourceSkeleton, Out.LOD, Cloth, Out.Error))
+        || !FFXRealizedMeshBuilder::Prepare(Segments, Skeleton, Source, SourceSkeleton, Out.LOD, Cloth, Out.Error))
     {
         Out.Error = FString::Printf(TEXT("can't realize %s: %s"), *Model, *Out.Error);
         return Out;

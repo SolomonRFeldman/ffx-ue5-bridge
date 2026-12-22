@@ -278,6 +278,12 @@ with its index as `m_modeIndex`, or else the instance at its list index: skinned
 ones at `bone+0x88 · root`. The last part to place an instance wins. So rigid vertices are bone-local.
 s031's meshes 1 and 2 are placed by no part.
 
+FFX hides a whole part by a byte at +0x14 of each of its PMeshSegments (`FUN_0063bc80`, when `Ch_ModelSetAlpha`,
+`FUN_0082ae30`, sets its alpha to 0). Every actor of the model shares it. Read live in bsil05 (2026-12-18): Auron's part 2
+(c003, a spare sleeve and lining) and Rikku's part 1 (c007, a spare arm), while the parts' own alphas (+0x14 of the 0x38
+record at `actor+0x1BC`) stayed 1. The 'FXLK' looks carry the byte, and a realized model shows only the segments FFX has
+drawn and doesn't hide.
+
 **Attachment**: `actor+0x19C` (an actor) and `+0x1A0` (a bone) set the root to that bone's `+0x88`, scaled
 by `+0x1B4`, offset by `+0x1A4..+0x1AC`. Tidus's w007 rides his bone 50. Weapons are rigid or skinned.
 
@@ -462,7 +468,7 @@ Built on that API:
 - A weapon model's points share the numbering but not the meaning: on every weapon with a trail, point 14 is the
   trail's base partway up the blade and point 1 its tip (both on bone 0 with an offset, Rikku's claws on bone 3).
   A weapon names them `FFX_TrailStart` and `FFX_TrailEnd` (`FFXPointSockets::ForWeaponPoint`), never
-  `FFX_WeaponHand`/`FFX_Head`; nothing reads a weapon's other points. The mod's FXSK v5 carries each model's table
+  `FFX_WeaponHand`/`FFX_Head`; nothing reads a weapon's other points. The mod's FXSK carries each model's table
   (`ChrPoint`: point, bone, offset in model units = raw x 10000 / s9[0x0C]^2 x s9[0x20] / 1000, as `FUN_008350f0`
   adds it after scaling the bone's translation by 1000), and a realized weapon's mesh carries those two as
   components on their bones (`UFFXRealizedMeshComponent`). See ffx-effect-replacement.md, Weapon trail points.
@@ -504,6 +510,8 @@ above; the holder poses its hands:
   the joint 6.3 cm out of his palm, his sword clips 1.8 cm, so a sphere centred on the point rests against the palm with no
   offset of its own. Rikku's `weapon_r` stays at rest: FFX hangs her claws off the shoulder, while a stand-in's
   default weapon point is on `weapon_r`, so her claws sit wrong until her stand-in authors `FFX_WeaponHand` on the arm.
+  FFX turns the claws with the arm: after the clip, FUN_00838c90 copies the rotations of the holder's joints 9 to 11 onto
+  joints 1 to 3 of models 0x403D to 0x4041 (w061 to w065), and `FFXWornClaws` does the same for a realized pair.
 - `FFFXAnimNode_WeaponGrip` (FFX Weapon Grip) in the holder's Animation Blueprint, after FFX Pose, with no wiring, reaches
   the left hand to the weapon. Before each anim update, on the game thread, its `FFFXHandsOnWeapon` finds the weapon
   itself: the FFX actor FFX attaches to its character's weapon hand (`UFFXActorHub::GetAttachedActors`), and that weapon's
@@ -736,7 +744,7 @@ The **Dump FFX** toolbar button asks the running game over `FFX_UE5_DevDump` (la
 - Every motion bank on disk into `motion/` with `motion_names.tsv`: each model's own banks, every room's event groups
   (`m<owner>_room<r>_emg<n>`) and the resident `regmot` (`m<owner>_regmot`).
 - Every model's cluster loaded with the vertex capture armed (`ModelSkeletonDump`, one model per update) into
-  `skeletons/chr_<kind>_<model>.fxsk` (FXSK v5: model id, CHRDATA from disk with its point table, meshes with each segment's
+  `skeletons/chr_<kind>_<model>.fxsk` (FXSK v10: model id, CHRDATA from disk with its point table, meshes with each segment's
   `m_modeIndex`; skinned meshes first).
 - `loadPCluster` returns null for a cluster FFX already holds, so its geometry is read back from the GPU
   (`GpuBufferReadback`): the game thread AddRefs the buffers, and the copies run inside FFX's next

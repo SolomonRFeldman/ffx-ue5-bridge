@@ -122,7 +122,10 @@ Notes that matter:
   post process (`PP_FFXRoomFog`, from `ue5-tools/content/generate_room_fog_material.py`), without `fgEff`. Its key lights
   take the walkmesh's shade through a light function (`LF_FFXRoomShade`, from
   `ue5-tools/content/generate_room_shade_light_function.py`).
-- `ALPHA_ENABLED` variants clip alpha below `AlphaThreshold`. Variants without it never clip.
+- `ALPHA_ENABLED` variants clip alpha below `AlphaThreshold`. Variants without it never clip in the shader, but
+  FFX draws solid segments with holes (the lattice on Tidus's shorts, c001 segment 7; many of Yuna's) with those variants,
+  blending off and alpha to coverage on. `AlphaThreshold` is set for them all the same (0.5 and 0.35 there), though
+  reflection marks it unused.
 - Only three per-material knobs are read: `MaterialColour`, `fgEff`, `GrayScaleParam`
   (plus `AlphaThreshold` where present). The rest of the 1.5 KB constant buffer is `[unused]`.
 

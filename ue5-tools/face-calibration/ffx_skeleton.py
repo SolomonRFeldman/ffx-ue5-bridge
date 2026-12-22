@@ -1,11 +1,11 @@
-"""Reads a Dump FFX model (FXSK v5: bones, skinned meshes) and motion clip (FXMC), and poses the skeleton the way
+"""Reads a Dump FFX model (FXSK v5 or v10: bones, skinned meshes; v10 ends with cloth, unread here) and motion clip (FXMC), and poses the skeleton the way
 FFXBridge's FFFXMotionClipSampler does: row-vector S * Rx * Ry * Rz locals, joints past the clip's bones at rest."""
 import math
 import struct
 
 import numpy as np
 
-FXSK_MAGIC, FXSK_VERSION = 0x4B535846, 5
+FXSK_MAGIC, FXSK_VERSIONS = 0x4B535846, (5, 10)
 
 
 class _Reader:
@@ -156,7 +156,8 @@ def _rest_trs(rest, bindable):
 
 def _read_fxsk(path):
     r = _Reader(open(path, 'rb').read())
-    assert r.read('II') == (FXSK_MAGIC, FXSK_VERSION), path
+    magic, version = r.read('II')
+    assert magic == FXSK_MAGIC and version in FXSK_VERSIONS, path
     r.string()
     r.read('H')
     bones = []

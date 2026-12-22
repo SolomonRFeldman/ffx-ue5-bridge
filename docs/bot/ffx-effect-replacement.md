@@ -747,7 +747,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
   - In UE5 a trail runs between the weapon's own points: `FFX_TrailStart` (point 14) and `FFX_TrailEnd` (point 1)
     on the actor showing the weapon FFX holds at the drawn-on character's Weapon Hand (`FFXWeaponTrailPoints`,
     through `FFXPointSockets`). A stand-in weapon authors them as sockets or components; a realized FFX weapon
-    (`AFFXRealizedWeapon`) gets them as components from its model's point table (FXSK v5 carries it). The context's
+    (`AFFXRealizedWeapon`) gets them as components from its model's point table (FXSK carries it). The context's
     `TrailStart`/`TrailEnd` take them at each FFX update, and `UFFXEffectNiagaraComponent` reads them again every
     UE5 frame for `FFXTrailStart` and the rest. A weapon without either point keeps FFX's. `bHasTrail` and the
     colour stay FFX's.

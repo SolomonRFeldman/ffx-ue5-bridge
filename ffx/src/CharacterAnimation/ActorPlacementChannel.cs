@@ -17,6 +17,7 @@ internal sealed class ActorPlacementChannel
 
     private readonly GenerationalSection _section = new(AnchorName, LayoutVersion);
     private readonly ActorModelLooks _looks;
+    private readonly ActorClothRuns _cloth;
 
     private (nint Base, int Count)? _actorArray;
     private nint[] _models = [];
@@ -24,11 +25,16 @@ internal sealed class ActorPlacementChannel
     public ActorPlacementChannel(FhLogger logger)
     {
         _looks = new ActorModelLooks(logger);
+        _cloth = new ActorClothRuns(logger);
     }
 
     public void Open(FhLogger logger) => _section.Open(logger);
 
-    public void Install(FhModule owner) => _looks.Install(owner);
+    public void Install(FhModule owner)
+    {
+        _looks.Install(owner);
+        _cloth.Install(owner);
+    }
 
     // Bot: Game thread at PostUpdate, under the frameId this step will present.
     public void Publish(uint frameId)
@@ -41,10 +47,11 @@ internal sealed class ActorPlacementChannel
         for (int slot = 0; slot < actorCount; slot++)
         {
             ForgetReplacedModel(slot);
-            ActorPlacement placement = ActorPlacementReader.Read(slot, _looks);
+            ActorPlacement placement = ActorPlacementReader.Read(slot, _looks, _cloth);
             _section.WriteStruct(OffSlots + slot * ActorPlacement.Size, ref placement);
         }
         _section.WriteUInt32(OffFrameId, frameId);
+        _cloth.NextPublish();
     }
 
     private void ForgetReplacedModel(int slot)

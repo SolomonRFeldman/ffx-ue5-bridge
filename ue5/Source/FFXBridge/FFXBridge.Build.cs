@@ -37,6 +37,7 @@ public class FFXBridge : ModuleRules
             "glTFRuntime",
             "MikkTSpace",
             "Chaos",
+            "ChaosCore",
             "AnimationCore",
             "Slate",
             "SlateCore",

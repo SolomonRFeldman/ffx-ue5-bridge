@@ -6,7 +6,7 @@
 struct FFFXModelSkeleton;
 
 // Bot: The skeletons of models FFX holds, as the mod's ActorSkeletonMirror.cs mirrors them (geometry-free
-// 'FXSK' v5), keyed by model id. A skeleton is mirrored once an actor of its model is enabled. Game thread only.
+// 'FXSK'), keyed by model id. A skeleton is mirrored once an actor of its model is enabled. Game thread only.
 class FFXBRIDGE_API FFXActorSkeletonMirror
 {
 public:

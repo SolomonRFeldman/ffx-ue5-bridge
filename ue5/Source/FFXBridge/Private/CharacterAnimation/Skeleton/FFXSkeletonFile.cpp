@@ -1,6 +1,7 @@
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 
 #include "CharacterAnimation/Skeleton/FFXChrData.h"
+#include "CharacterAnimation/Skeleton/FFXFxskCloth.h"
 #include "CharacterAnimation/Skeleton/FFXFxskMesh.h"
 #include "CharacterAnimation/Skeleton/FFXFxskReader.h"
 #include "CharacterAnimation/Skeleton/FFXPartPlacement.h"
@@ -11,7 +12,9 @@
 namespace
 {
     constexpr uint32 FxskMagic   = 0x4B535846; // 'FXSK'
-    constexpr uint32 FxskVersion = 5;
+    // Bot: The current version closes with the model's cloth; older dev dumps have none.
+    constexpr uint32 FxskVersion      = 10;
+    constexpr uint32 FxskClothless    = 5;
 
     // Bot: Holds the leading CHRDATA of a model with a few hundred bones; a longer one is read whole.
     constexpr int64 LeadingChrDataBytes = 16 * 1024;
@@ -149,9 +152,11 @@ namespace
         TArray<TPair<int32, TArray<FFFXMeshSegment>>> RigidParts;
     };
 
-    bool ReadLeadingChrData(FFXFxsk::FReader& Reader, const FString& Path, uint16& OutModelId, FFXFxsk::FChrData& OutChr, FString& Error)
+    bool ReadLeadingChrData(FFXFxsk::FReader& Reader, const FString& Path, uint16& OutModelId, FFXFxsk::FChrData& OutChr, FString& Error, uint32* OutVersion = nullptr)
     {
-        if (Reader.Read<uint32>() != FxskMagic || Reader.Read<uint32>() != FxskVersion)
+        const uint32 Magic = Reader.Read<uint32>(), Version = Reader.Read<uint32>();
+        if (OutVersion) *OutVersion = Version;
+        if (Magic != FxskMagic || (Version != FxskVersion && Version != FxskClothless))
         {
             Error = FString::Printf(TEXT("%s is not an FXSK v%u dump"), *Path, FxskVersion);
             return false;
@@ -171,8 +176,9 @@ namespace
     {
         FFXFxsk::FReader Reader{ Bytes };
         uint16 ModelId = 0;
+        uint32 Version = 0;
         FFXFxsk::FChrData Chr;
-        if (!ReadLeadingChrData(Reader, Path, ModelId, Chr, Error)) return false;
+        if (!ReadLeadingChrData(Reader, Path, ModelId, Chr, Error, &Version)) return false;
 
         for (const FFXFxsk::FChrData::FPoint& Point : Chr.Points)
         {
@@ -211,6 +217,11 @@ namespace
         }
 
         Model.Finish(ModelId, OutSkeleton, OutSegments);
+        if (Version == FxskVersion && !FFXFxsk::ReadCloth(Reader, OutSkeleton.Cloth))
+        {
+            Error = FString::Printf(TEXT("%s's cloth is cut short"), *Path);
+            return false;
+        }
         return true;
     }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "CharacterAnimation/Skeleton/FFXClothData.h"
 #include "Effects/FFXModelPoint.h"
 
 // Bot: CHRDATA bone N, named SkeletonNode_N. Poses are parent-relative, row-vector, FFX model units.
@@ -36,7 +37,7 @@ struct FFFXSkeletonPoint
 };
 
 // Bot: An FFX model as FFX animates it: its joints, the models whose clips it plays besides its own,
-// the factor taking clip translation channels to model units (FUN_00838f70), and the points its CHRDATA places.
+// the factor taking clip translation channels to model units (FUN_00838f70), the points its CHRDATA places and its cloth.
 struct FFXBRIDGE_API FFFXModelSkeleton
 {
     uint16 ModelId = 0;
@@ -44,6 +45,7 @@ struct FFXBRIDGE_API FFFXModelSkeleton
     TArray<FFFXClipRelation>  Relations;
     double TranslationFactor = 0.0;
     TArray<FFFXSkeletonPoint> Points;
+    FFFXClothData Cloth;
 
     // Bot: Per joint, the bone of ClipOwner's clip that drives it, or INDEX_NONE. Own clips map bone to
     // joint (FUN_00839980), another model's through its relation (FUN_00838f70); FFX plays no others.
@@ -68,8 +70,7 @@ struct FFFXSegmentId
 
 // Bot: One segment of an FFX mesh in its bind pose, in FFX model space. Each vertex names up to four
 // joints by index into the skeleton, with matching weights. Indices is a triangle list. UVs are zero
-// for a model that declares none. ClothFree is empty where FFX runs no cloth on the segment, else true for
-// each vertex its cloth moves.
+// for a model that declares none.
 struct FFFXMeshSegment
 {
     TArray<FVector3f>   Positions;
@@ -78,12 +79,11 @@ struct FFFXMeshSegment
     TArray<FIntVector4> Joints;
     TArray<FVector4f>   Weights;
     TArray<uint16>      Indices;
-    TArray<bool>        ClothFree;
 
     FFFXSegmentId Id;
 };
 
-// Bot: Reads an 'FXSK' v5 payload: a file from the mod's dev dump (DevDumpModule), or a geometry-free
+// Bot: Reads an 'FXSK' (or older clothless) payload: a file from the mod's dev dump (DevDumpModule), or a geometry-free
 // entry from its skeleton store (ActorSkeletonMirror). Both carry the same model, so the editor and
 // runtime build the same skeleton.
 class FFXBRIDGE_API FFFXSkeletonFile

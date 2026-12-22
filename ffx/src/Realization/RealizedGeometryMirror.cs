@@ -128,7 +128,10 @@ internal sealed class RealizedGeometryMirror
             return;
         }
 
-        _store.Publish(RealizedStoreKeys.Geometry(modelId), CharacterSkeletonWriter.ToBytes(cluster, modelId, chr, meshes));
+        ChrCloth? cloth = ChrClothReader.ReadLive(ActorArray.Address(pending.ActorSlot), modelId, meshes, out string? clothError);
+        if (cloth == null) _logger.Error($"[realized] {cluster}: its cloth can't be read ({clothError}); it stays rigid.");
+
+        _store.Publish(RealizedStoreKeys.Geometry(modelId), CharacterSkeletonWriter.ToBytes(cluster, modelId, chr, meshes, cloth));
         _clusterObjectsByModel[modelId] = pending.ClusterObjects;
         IndexSegments(modelId, meshes);
         changed.Add(modelId);

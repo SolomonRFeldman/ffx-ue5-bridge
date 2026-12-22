@@ -11,6 +11,7 @@ struct FFFXActorPlacement
     uint16  ModelId = 0;
     bool    bEnabled = false;
     bool    bDrawn = false;
+    FFFXActorCloth Cloth;
     FMatrix RenderMatrix = FMatrix::Identity;
     // Bot: For an actor FFX attached to another's model point (a weapon in a hand): that actor's slot; else INDEX_NONE.
     int32   AttachedToSlot = INDEX_NONE;
