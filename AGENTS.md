@@ -23,6 +23,13 @@ which needs the user's explicit yes.
 
 # Build & Deployment Commands
 
+## Build a release
+```powershell
+.\build-release.ps1
+```
+Builds everything a player downloads into `release/FFX-UE5-Bridge-<version>.zip`: the mod, the packaged game and INSTALL.md. The
+version is the one in `ffx/ffx-ue5.csproj`.
+
 ## Build Mod (ffx-ue5)
 ```powershell
 .\ffx\build.ps1

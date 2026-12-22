@@ -1,3 +1,5 @@
+[Install](INSTALL.md)
+
 ## Contact
 
 Email: `ffxue5bridge@gmail.com`
