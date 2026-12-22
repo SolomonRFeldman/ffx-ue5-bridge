@@ -19,7 +19,7 @@ public:
     static TArray<TSet<FName>> Leaving(const TArray<FFXRoomLevelAsset>& Levels);
 
     // Bot: Every room's (level, shape) pairs its kept claims hide: what UE5 stops drawing. A kept
-    // backdrop is one pair with no shape name.
+    // backdrop is one pair with no shape name; kept character shadows are one named ChrY0Shadow.
     static TArray<TPair<FString, FString>> KeptShapes(const TArray<FFXRoomLevelAsset>& RoomLevels);
 
     static void RemoveLeaving(ULevel& Level, const TSet<FName>& Leaving);

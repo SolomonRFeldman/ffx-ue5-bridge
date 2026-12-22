@@ -43,6 +43,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly ActorPlacementChannel _actorPlacement;
     private readonly NativeDrawGate _nativeDraws;
     private readonly EffectReplacement _effectReplacement;
+    private readonly CharacterShadowReplacement _characterShadows = new();
     private readonly RealizedModelMirror _realizedModels;
     private readonly ChrTextureAnimationCapture _textureAnimation;
 
@@ -132,6 +133,7 @@ internal sealed unsafe class SceneDrawCapture
     public void ApplySuppression(SuppressionSnapshot snapshot)
     {
         _geometryIdentity.SetSuppression(snapshot.Shapes);
+        _characterShadows.SetSuppression(snapshot.Shapes);
         _effectReplacement.ApplySuppression(snapshot);
         _sceneGeneration.Bump();
     }
@@ -161,7 +163,9 @@ internal sealed unsafe class SceneDrawCapture
         // everything re-resolves from live observations.
         if (_sceneGeneration.Current != previousGeneration) _geometryIdentity.Reset();
 
-        _effectReplacement.OnGameUpdate(SceneIdentitySource.ReadLevelName());
+        string level = SceneIdentitySource.ReadLevelName();
+        _effectReplacement.OnGameUpdate(level);
+        _characterShadows.OnGameUpdate(level);
         _realizedModels.Sync();
 
         FfxUiRooms.OnFrame(_sceneGeneration.Current);
@@ -240,7 +244,7 @@ internal sealed unsafe class SceneDrawCapture
             // carry a cb0 of another layout that passes for a camera.
             _camera.CaptureFrom(deviceContext);
 
-            if (!DrawsReplacedMesh())
+            if (!DrawsReplacedMesh() && !(main == FfxMainShader.Chry0shadow && _characterShadows.IsActive))
             {
                 _mirror.Replay(
                     deviceContext, _pipeline.RenderTargetView, _pipeline.DepthStencilState, _pipeline.StencilRef,
