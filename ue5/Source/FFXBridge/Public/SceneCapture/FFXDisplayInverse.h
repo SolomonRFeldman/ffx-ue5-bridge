@@ -11,6 +11,16 @@ class FTextureResource;
 class UMaterialInstanceDynamic;
 class UTextureRenderTargetVolume;
 
+// Bot: What a shader needs to turn an FFX display colour into the scene light UE5 shows as it (FFXDisplayInverse.ush).
+struct FFXDisplayInverseInputs
+{
+    FTextureResource* Inverse           = nullptr;
+    float             VignetteIntensity = 0.0f;
+    FVector2f         VignetteCentre    = FVector2f(0.5f, 0.5f);
+    FLinearColor      VignetteColour    = FLinearColor::Black;
+    FLinearColor      SceneColourTint   = FLinearColor::White;
+};
+
 // Bot: Turns FFX's display-ready colours back into the scene light UE5's post processing shows as them, so FFX's pixels
 // come out of UE5's grading and tone curve as FFX drew them. Whenever the view's resolved post process settings change
 // it rebuilds a volume texture from display colour to the LUT-encoded scene colour the tonemapper shows as it; the scene
@@ -22,6 +32,9 @@ public:
 
     // Bot: Sets the material's inverse inputs; false until the view's colour path is one it has inverted.
     bool ApplyTo(UMaterialInstanceDynamic& Material) const;
+
+    // Bot: The same inputs for a global shader; no Inverse while ApplyTo would fail.
+    FFXDisplayInverseInputs GetInputs() const;
 
     virtual void SetupViewFamily(FSceneViewFamily& InViewFamily) override {}
     virtual void SetupView(FSceneViewFamily& InViewFamily, FSceneView& InView) override;
@@ -38,24 +51,16 @@ private:
         uint32 Key             = 0;
     };
 
-    struct FLensTerms
-    {
-        float        VignetteIntensity = 0.0f;
-        FVector2f    VignetteCentre    = FVector2f(0.5f, 0.5f);
-        FLinearColor VignetteColour    = FLinearColor::Black;
-        FLinearColor SceneColourTint   = FLinearColor::White;
-    };
-
     static FString UnsupportedReason(const FSceneViewFamily& Family, const FSceneView& View);
     static FColourPath ReadColourPath(const FSceneViewFamily& Family, const FSceneView& View);
-    static FLensTerms ReadLensTerms(const FSceneView& View);
+    static FFXDisplayInverseInputs ReadLensTerms(const FSceneView& View);
 
     void EnsureTexture();
 
     TStrongObjectPtr<UTextureRenderTargetVolume> Texture;
     FTextureResource* TextureResource = nullptr;
 
-    FLensTerms Lens;
+    FFXDisplayInverseInputs Lens;
     bool       bHasColourPath = false;
     FString    WarnedReason;
 

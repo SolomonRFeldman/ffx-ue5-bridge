@@ -1,0 +1,25 @@
+// Bot: The display inverse's lookup, shared by the mirror's materials (ue5-tools/content/ffx_display_inverse_node.py) and
+// FFXSceneRestore.usf, which must agree on the light a mirrored pixel is.
+
+#pragma once
+
+// Bot: The scene light UE5's post processing shows as an sRGB-encoded FFX colour at ViewUv, before exposure. The display
+// inverse holds UE5's LUT encoding of scene colour (LinToLog of colour + LogToLin(0)), indexed by display colour on texel
+// centres. The vignette is the tonemapper's cosine fourth law one.
+float3 FFXSceneLight(
+	float3 Shown, float2 ViewUv, float ViewAspect, Texture3D Inverse, SamplerState InverseSampler,
+	float VignetteIntensity, float2 VignetteCentre, float3 VignetteColour, float3 SceneColourTint)
+{
+	uint Width, Height, Depth;
+	Inverse.GetDimensions(Width, Height, Depth);
+	const float3 Uvw     = saturate(Shown) * ((Width - 1.0f) / Width) + 0.5f / Width;
+	const float3 Encoded = Inverse.SampleLevel(InverseSampler, Uvw, 0).rgb;
+	const float3 Light   = (exp2((Encoded - 444.0f / 1023.0f) * 14.0f) - exp2(-444.0f / 1023.0f * 14.0f)) * 0.18f;
+
+	float2 Lens = (ViewUv * 2.0f - 1.0f) * float2(1.0f, -ViewAspect) * (sqrt(2.0f) / sqrt(1.0f + ViewAspect * ViewAspect));
+	Lens = (Lens - (VignetteCentre - 0.5f)) * VignetteIntensity;
+	const float  Falloff  = VignetteIntensity > 0.0f ? Square(rcp(dot(Lens, Lens) + 1.0f)) : 1.0f;
+	const float3 Vignette = lerp(VignetteColour, 1.0f, Falloff);
+
+	return Light / max(Vignette * SceneColourTint, 1e-4f);
+}

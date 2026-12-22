@@ -76,6 +76,13 @@ bool FFXDisplayInverse::ApplyTo(UMaterialInstanceDynamic& Material) const
     return true;
 }
 
+FFXDisplayInverseInputs FFXDisplayInverse::GetInputs() const
+{
+    FFXDisplayInverseInputs Inputs = Lens;
+    Inputs.Inverse = bHasColourPath && bBuilt ? TextureResource : nullptr;
+    return Inputs;
+}
+
 FString FFXDisplayInverse::UnsupportedReason(const FSceneViewFamily& Family, const FSceneView& View)
 {
     const FPostProcessSettings& Grading = GradingSettings(Family, View);
@@ -176,11 +183,11 @@ FFXDisplayInverse::FColourPath FFXDisplayInverse::ReadColourPath(const FSceneVie
     return Path;
 }
 
-FFXDisplayInverse::FLensTerms FFXDisplayInverse::ReadLensTerms(const FSceneView& View)
+FFXDisplayInverseInputs FFXDisplayInverse::ReadLensTerms(const FSceneView& View)
 {
     const FPostProcessSettings& Settings = View.FinalPostProcessSettings;
 
-    FLensTerms Terms;
+    FFXDisplayInverseInputs Terms;
     Terms.VignetteIntensity = Settings.VignetteIntensity;
     Terms.VignetteCentre    = Settings.VignetteCenter;
     Terms.VignetteColour    = Settings.VignetteColor;

@@ -10,24 +10,12 @@ SCALARS = ("VignetteIntensity",)
 VECTORS = ("VignetteCentre", "VignetteColour", "SceneColourTint")
 INPUTS = ("Colour", TEXTURE) + SCALARS + VECTORS
 
-# Bot: The display inverse holds UE5's LUT encoding of scene colour (LinToLog of colour + LogToLin(0)), indexed by the
-# sRGB-encoded display colour on texel centres. The vignette is the tonemapper's cosine fourth law one.
+INCLUDE = "/FFXBridge/FFXDisplayInverse.ush"
 CODE = """float3 Shown = saturate(Colour);
 Shown = lerp(1.055f * pow(Shown, 1.0f / 2.4f) - 0.055f, Shown * 12.92f, step(Shown, 0.0031308f));
-
-uint Width, Height, Depth;
-DisplayInverse.GetDimensions(Width, Height, Depth);
-const float3 Uvw = Shown * ((Width - 1.0f) / Width) + 0.5f / Width;
-const float3 Encoded = Texture3DSampleLevel(DisplayInverse, DisplayInverseSampler, Uvw, 0).rgb;
-const float3 Light = (exp2((Encoded - 444.0f / 1023.0f) * 14.0f) - exp2(-444.0f / 1023.0f * 14.0f)) * 0.18f;
-
-const float Aspect = ResolvedView.ViewSizeAndInvSize.y * ResolvedView.ViewSizeAndInvSize.z;
-float2 Lens = (GetViewportUV(Parameters) * 2.0f - 1.0f) * float2(1.0f, -Aspect) * (sqrt(2.0f) / sqrt(1.0f + Aspect * Aspect));
-Lens = (Lens - (VignetteCentre.xy - 0.5f)) * VignetteIntensity;
-const float Falloff = VignetteIntensity > 0.0f ? Square(rcp(dot(Lens, Lens) + 1.0f)) : 1.0f;
-const float3 Vignette = lerp(VignetteColour.rgb, 1.0f, Falloff);
-
-return Light / max(Vignette * SceneColourTint.rgb, 1e-4f);"""
+return FFXSceneLight(
+    Shown, GetViewportUV(Parameters), ResolvedView.ViewSizeAndInvSize.y * ResolvedView.ViewSizeAndInvSize.z,
+    DisplayInverse, DisplayInverseSampler, VignetteIntensity, VignetteCentre.xy, VignetteColour.rgb, SceneColourTint.rgb);"""
 
 DEFAULT_TEXTURE = "/Engine/EngineResources/DefaultVolumeTexture"
 
@@ -57,6 +45,7 @@ def shape(node):
     node.set_editor_property("description", DESCRIPTION)
     node.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     node.set_editor_property("inputs", [_named_input(name) for name in INPUTS])
+    node.set_editor_property("include_file_paths", [INCLUDE])
     node.set_editor_property("code", CODE)
 
 
