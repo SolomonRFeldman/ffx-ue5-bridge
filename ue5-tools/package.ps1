@@ -8,10 +8,12 @@ param(
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "ue5-project.ps1")
+. (Join-Path $PSScriptRoot "package-licenses.ps1")
 if (-not $Project) { $Project = Get-Ue5Project }
 if (-not $Engine) { $Engine = Get-Ue5Engine }
 
 $projectDir = Split-Path $Project
+$thirdPartyLicenses = Get-ThirdPartyLicenses $projectDir $Engine
 $packaged = Join-Path $projectDir "Saved\Packaged"
 $log = Join-Path $projectDir "Saved\package-$Version.log"
 $sdkDir = Join-Path $projectDir "Releases\$Version\CodeModSdk"
@@ -44,7 +46,8 @@ $installedGame = Join-Path $packaged "Windows\$projectName"
 New-Item -ItemType Directory -Force (Join-Path $installedGame "Mods") | Out-Null
 
 $repoRoot = Split-Path $PSScriptRoot
-Copy-Item (Join-Path $repoRoot "LICENSE"), (Join-Path $repoRoot "EXCEPTIONS.md"), (Join-Path $repoRoot "THIRD-PARTY-NOTICES.md") $archivedPlatform
+Copy-Item (Join-Path $repoRoot "LICENSE"), (Join-Path $repoRoot "EXCEPTIONS.md"), (Join-Path $repoRoot "README.md") $archivedPlatform
+Copy-ThirdPartyLicenses $thirdPartyLicenses (Join-Path $archivedPlatform "Licenses")
 
 # Bot: Code mods (ue5-tools/code-mods/README.md): the symbol table and stand-in DLLs ship beside the exe, and the SDK
 # that mods link against stays with the release metadata, for build_mod.ps1.

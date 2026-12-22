@@ -5,7 +5,8 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference    = "SilentlyContinue"
 
-# Bot: Folder is where the zip holds the plugins; each is named with the VersionName of its .uplugin.
+# Bot: Folder is where the zip holds the plugins; each is named with the VersionName of its .uplugin. License is the
+# plugins' license in the zip, where their own folders lack it.
 $archives = @(
     @{
         Url     = "https://github.com/rdeioris/glTFRuntime/releases/download/20260826/glTFRuntime_20260826_ue58.zip"
@@ -17,6 +18,7 @@ $archives = @(
         Url     = "https://download.amd.com/gpuopen/UE-FSR-4_1_2.zip"
         Sha256  = "9d9b012cbd71cf72b2dd117b9f405cab149aa0701efd6d1d0b582abb51daefe0"
         Folder  = "UE-FSR-4_1_2/FSR-580/"
+        License = "UE-FSR-4_1_2/FSR-580/LICENSE.txt"
         Plugins = @{ FSR = "4.1.2" }
     }
 )
@@ -49,7 +51,7 @@ function Get-Archive([string] $url, [string] $sha256) {
 }
 
 # Bot: Intermediate stays behind: it's from the maker's own build, and ours makes its own.
-function Expand-Plugin([string] $zip, [string] $folder, [string] $plugin) {
+function Expand-Plugin([string] $zip, [string] $folder, [string] $plugin, [string] $license) {
     $incoming = Join-Path $installed "$plugin.incoming"
     Remove-Item -LiteralPath $incoming -Recurse -Force -ErrorAction Ignore
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
@@ -63,6 +65,9 @@ function Expand-Plugin([string] $zip, [string] $folder, [string] $plugin) {
             New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $file)
         }
+        if ($license) {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($license), (Join-Path $incoming (Split-Path $license -Leaf)))
+        }
     }
     finally { $archive.Dispose() }
     Move-Item -LiteralPath $incoming (Join-Path $installed $plugin)
@@ -74,7 +79,7 @@ try {
         if (-not $missing) { continue }
         $zip = Get-Archive $archive.Url $archive.Sha256
         foreach ($plugin in $missing) {
-            Expand-Plugin $zip $archive.Folder $plugin.Key
+            Expand-Plugin $zip $archive.Folder $plugin.Key $archive.License
             Write-Host "installed $($plugin.Key) $($plugin.Value)"
         }
     }
