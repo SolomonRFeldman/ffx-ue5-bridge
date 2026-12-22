@@ -22,13 +22,10 @@ namespace
     // Bot: The mod reads a realized model back and publishes it within a few ticks of the request.
     constexpr int32 MeshWaitWarningTicks = 300;
 
+    const FName FfxTextureParameter     = TEXT("FFXTexture");
     const FName AlphaThresholdParameter = TEXT("AlphaThreshold");
     const FName MaterialColourParameter = TEXT("MaterialColour");
     const FName BlendsParameter         = TEXT("Blends");
-    const FName SolidAlphaParameter     = TEXT("SolidAlpha");
-
-    // Bot: Alpha below this shows nothing worth a place in front of the rest of the model.
-    constexpr float LeastVisibleAlpha = 0.02f;
 
     FBox BoxOfBones(const TArray<FTransform>& Pose)
     {
@@ -136,47 +133,32 @@ void UFFXRealizedMeshComponent::Show(const FFFXRealizedMesh& Realized)
     AppliedLooksRevision.Reset();
 
     SectionMaterials.Reset();
-    SectionMaterials.SetNum(Sections.Num());
-    for (int32 Section = 0; Section < Sections.Num(); ++Section) SetMaterial(Section, AddMaterial(Section, *Material));
-    if (SeeThroughMaterial) ShowSeeThrough();
-    for (int32 Section = 0; Section < Sections.Num(); ++Section) ShowSection(Section, false);
+    for (UMaterialInterface* SectionMaterial : MaterialsBySection())
+    {
+        const int32 Section = SectionMaterials.Add(UMaterialInstanceDynamic::Create(SectionMaterial, this));
+        SetMaterial(Section, SectionMaterials[Section]);
+        ShowMaterialSection(Section, Section, false, 0);
+    }
 
     PlayFfxAnimations(Realized);
     PlacePoints(Realized);
 }
 
-void UFFXRealizedMeshComponent::ShowSeeThrough()
+TArray<UMaterialInterface*> UFFXRealizedMeshComponent::MaterialsBySection() const
 {
-    if (!NearestSurface)
+    TArray<UMaterialInterface*> Materials;
+    Materials.Init(Material, Sections.Num());
+
+    const FString Model = FFXModelPath::Describe(FfxActor.ModelId);
+    for (const FFFXMaterialSlot& Slot : Slots)
     {
-        NearestSurface = NewObject<USkeletalMeshComponent>(GetOwner(), NAME_None, RF_Transient);
-        NearestSurface->SetupAttachment(this);
-        NearestSurface->SetRenderInMainPass(false);
-        NearestSurface->SetRenderInDepthPass(false);
-        NearestSurface->SetRenderCustomDepth(true);
-        NearestSurface->SetCastShadow(false);
-        NearestSurface->SetVisibleInRayTracing(false);
-        NearestSurface->SetAffectDynamicIndirectLighting(false);
-        NearestSurface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        NearestSurface->RegisterComponent();
-        NearestSurface->SetLeaderPoseComponent(this);
-        NearestSurface->bUseAttachParentBound = true;
+        if (Slot.Model != Model || !Slot.Material) continue;
+
+        const int32 Section = Sections.IndexOfByPredicate([&Slot](const FFFXSegmentId& Id) { return Id.Mesh == Slot.Mesh && Id.Segment == Slot.Part; });
+        if (Section != INDEX_NONE) Materials[Section] = Slot.Material;
+        else UE_LOG(LogTemp, Error, TEXT("[realized] %s: %s has no mesh %d part %d, so that slot's material shows nowhere"), *GetNameSafe(GetOwner()), *Model, Slot.Mesh, Slot.Part);
     }
-
-    NearestSurface->SetSkeletalMeshAsset(GetSkeletalMeshAsset());
-    for (int32 Section = 0; Section < Sections.Num(); ++Section)
-    {
-        SetOverlayMaterial(AddMaterial(Section, *SeeThroughMaterial), true, Section);
-
-        UMaterialInstanceDynamic* Nearest = AddMaterial(Section, *Material);
-        Nearest->SetScalarParameterValue(SolidAlphaParameter, LeastVisibleAlpha);
-        NearestSurface->SetMaterial(Section, Nearest);
-    }
-}
-
-UMaterialInstanceDynamic* UFFXRealizedMeshComponent::AddMaterial(int32 Section, UMaterialInterface& Parent)
-{
-    return SectionMaterials[Section].Materials.Add_GetRef(UMaterialInstanceDynamic::Create(&Parent, this));
+    return Materials;
 }
 
 void UFFXRealizedMeshComponent::PlacePoints(const FFFXRealizedMesh& Realized)
@@ -231,19 +213,12 @@ void UFFXRealizedMeshComponent::ApplyLooks(const FFFXRealizedModelLooks& Looks)
     for (int32 Section = 0; Section < Sections.Num(); ++Section)
     {
         const FFFXRealizedSegmentLook* Look = Looks.Looks.Find(Sections[Section]);
-        ShowSection(Section, Look && !Look->bHidden);
-        if (!Look) continue;
-        for (UMaterialInstanceDynamic* SectionMaterial : SectionMaterials[Section].Materials) bComplete &= ApplyLook(*SectionMaterial, *Look);
+        ShowMaterialSection(Section, Section, Look && !Look->bHidden, 0);
+        if (Look) bComplete &= ApplyLook(*SectionMaterials[Section], *Look);
     }
 
     // Bot: A texture FFX has only just shared may not open yet; left unapplied, the looks are applied again next tick.
     if (bComplete) AppliedLooksRevision = Looks.Revision;
-}
-
-void UFFXRealizedMeshComponent::ShowSection(int32 Section, bool bShow)
-{
-    ShowMaterialSection(Section, Section, bShow, 0);
-    if (NearestSurface) NearestSurface->ShowMaterialSection(Section, Section, bShow, 0);
 }
 
 bool UFFXRealizedMeshComponent::ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look)
@@ -254,7 +229,7 @@ bool UFFXRealizedMeshComponent::ApplyLook(UMaterialInstanceDynamic& SectionMater
 
     bool bComplete = true;
     UFFXMirrorTexture* BaseTexture = OpenTexture(Look.TextureId);
-    if (BaseTexture) SectionMaterial.SetTextureParameterValue(TextureParameter, BaseTexture);
+    if (BaseTexture) SectionMaterial.SetTextureParameterValue(FfxTextureParameter, BaseTexture);
     bComplete &= BaseTexture != nullptr || Look.TextureId == INDEX_NONE;
 
     for (int32 Patch = 0; Patch < FFFXRealizedSegmentLook::PatchCount; ++Patch)
