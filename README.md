@@ -1,3 +1,7 @@
+## Contact
+
+Email: `ffxue5bridge@gmail.com`
+
 ## License
 
 Copyright (C) 2026 Solomon Raphael Feldman. Licensed under the GNU GPL, version 3 or later, with the additional
