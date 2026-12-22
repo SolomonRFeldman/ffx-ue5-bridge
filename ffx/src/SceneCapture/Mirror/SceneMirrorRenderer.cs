@@ -19,11 +19,12 @@ internal sealed unsafe class SceneMirrorRenderer
     private readonly CoverageBlendStateCache _transparentBlendStates;
     private readonly SceneMirrorRefraction _refraction;
     private readonly SolidPixelConstants _solidPixels;
-    private readonly Dictionary<nint, D3D11_BLEND> _destBlendByBlendState = new();
+    private readonly Dictionary<nint, TargetBlend> _targetBlendByBlendState = new();
     private readonly Dictionary<nint, nint> _unblendedByBlendState = new();
 
-    private const byte AllChannels  = 0x0F;
-    private const byte AlphaChannel = 0x08;
+    private const byte AllChannels    = 0x0F;
+    private const byte ColourChannels = 0x07;
+    private const byte AlphaChannel   = 0x08;
 
     private bool _isReplaying;
     private int _framesDrawnForAnother;
@@ -70,6 +71,7 @@ internal sealed unsafe class SceneMirrorRenderer
         try
         {
             using var borrowed = MirrorDrawScope.Capture(deviceContext);
+            drawsOwnSurface &= TargetBlendOf(borrowed.GameBlendState).WritesColour;
             if (refracts)
             {
                 ReplayRefraction(deviceContext, borrowed, frameId, width, height, gameDepthStencilState, stencilRef,
@@ -96,23 +98,28 @@ internal sealed unsafe class SceneMirrorRenderer
     private bool IsTransparent(ID3D11BlendState* gameBlendState) =>
         FrameLayerMarkers.CurrentKind == FrameLayerKind.Transparent || Blends(gameBlendState);
 
-    private bool Blends(ID3D11BlendState* blendState) => DestBlendOf(blendState) != D3D11_BLEND.D3D11_BLEND_ZERO;
+    private bool Blends(ID3D11BlendState* blendState) => TargetBlendOf(blendState).Dest != D3D11_BLEND.D3D11_BLEND_ZERO;
 
-    // Bot: What of the target a draw keeps: zero for one that replaces it, as an unblended one does.
-    private D3D11_BLEND DestBlendOf(ID3D11BlendState* blendState)
+    // Bot: What a draw does to its target. Dest is what it keeps of it: zero for one that replaces it, as an unblended one
+    // does. One that writes no colour is no surface: Besaid's sea first writes only alpha, a mask its refraction reads.
+    private readonly record struct TargetBlend(D3D11_BLEND Dest, bool WritesColour);
+
+    private TargetBlend TargetBlendOf(ID3D11BlendState* blendState)
     {
-        if (blendState == null) return D3D11_BLEND.D3D11_BLEND_ZERO;
-        if (_destBlendByBlendState.TryGetValue((nint)blendState, out D3D11_BLEND destBlend)) return destBlend;
+        if (blendState == null) return new TargetBlend(D3D11_BLEND.D3D11_BLEND_ZERO, WritesColour: true);
+        if (_targetBlendByBlendState.TryGetValue((nint)blendState, out TargetBlend targetBlend)) return targetBlend;
 
         D3D11_BLEND_DESC desc = default;
         FfxD3D11Calls.D3D11_ID3D11BlendState_GetDesc((nint)blendState).fnptr!((nint)blendState, &desc);
         D3D11_RENDER_TARGET_BLEND_DESC rt0 = desc.RenderTarget.AsSpan()[0];
-        destBlend = rt0.BlendEnable ? rt0.DestBlend : D3D11_BLEND.D3D11_BLEND_ZERO;
+        targetBlend = new TargetBlend(
+            rt0.BlendEnable ? rt0.DestBlend : D3D11_BLEND.D3D11_BLEND_ZERO,
+            WritesColour: (rt0.RenderTargetWriteMask & ColourChannels) != 0);
 
         // Bot: Held so D3D can't recycle the address for a state of another desc while it keys the cache.
         FfxD3D11Calls.ComAddRef((nint)blendState).fnptr!((nint)blendState);
-        _destBlendByBlendState[(nint)blendState] = destBlend;
-        return destBlend;
+        _targetBlendByBlendState[(nint)blendState] = targetBlend;
+        return targetBlend;
     }
 
     private void ReplayOpaque(
@@ -162,7 +169,7 @@ internal sealed unsafe class SceneMirrorRenderer
     {
         if (SceneEffectClassifier.DepthUseOf(gameDepthStencilState) != SceneEffectClassifier.EffectDepthUse.Writes) return;
 
-        D3D11_BLEND destBlend = DestBlendOf(borrowed.GameBlendState);
+        D3D11_BLEND destBlend = TargetBlendOf(borrowed.GameBlendState).Dest;
         bool replacesTarget = destBlend == D3D11_BLEND.D3D11_BLEND_ZERO;
         if (!replacesTarget)
         {
