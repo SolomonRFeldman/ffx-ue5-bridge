@@ -24,10 +24,11 @@ namespace
 
     ALevelInstance* SpawnPreview(UWorld& World, const FString& PackageName)
     {
+        const FString Label = TEXT("Preview ") + FPackageName::GetShortName(PackageName);
         FActorSpawnParameters Params;
         Params.ObjectFlags = RF_Transient;
         Params.bHideFromSceneOutliner = true;
-        Params.InitialActorLabel = TEXT("Preview ") + FPackageName::GetShortName(PackageName);
+        Params.InitialActorLabel = Label;
 
         // Bot: Spawning registers the instance with no world asset yet, so it asks for no load; ask once the asset is set.
         ALevelInstance* Preview = World.SpawnActor<ALevelInstance>(Params);
