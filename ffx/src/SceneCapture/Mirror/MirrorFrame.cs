@@ -53,6 +53,9 @@ internal static unsafe class MirrorFrame
     // targets (character shadow maps at 4096x4096) with mirrored shaders.
     public static bool IsScreenSized(uint width, uint height) => width == ScreenWidth && height == ScreenHeight;
 
+    public static bool IsPartOfPicture(nint renderTargetView) =>
+        ViewedTexture.TryDescribe(renderTargetView, out D3D11_TEXTURE2D_DESC target) && IsScreenSized(target.Width, target.Height);
+
     // Bot: Every layer requires it, so it exists from FFX's first mirror draw, whichever layer that is.
     public static bool EnsureFenceCreated(FhLogger logger, ID3D11Device* device)
     {

@@ -240,7 +240,7 @@ internal sealed unsafe class SceneDrawCapture
             // carry a cb0 of another layout that passes for a camera.
             _camera.CaptureFrom(deviceContext);
 
-            if (!_geometryIdentity.IsSuppressed(_drawScope.CurrentSegment))
+            if (!DrawsReplacedMesh())
             {
                 _mirror.Replay(
                     deviceContext, _pipeline.RenderTargetView, _pipeline.DepthStencilState, _pipeline.StencilRef,
@@ -254,7 +254,7 @@ internal sealed unsafe class SceneDrawCapture
             return;
         }
 
-        if (_geometryIdentity.IsSuppressed(_drawScope.CurrentSegment) || _effectReplacement.CurrentDrawSuppressed)
+        if (DrawsReplacedMesh() || _effectReplacement.CurrentDrawSuppressed)
             _nativeDraws.MarkSuppressed();
 
         if (!TryAppendDrawAndLeaveBindingsSet(
@@ -264,6 +264,10 @@ internal sealed unsafe class SceneDrawCapture
             ClearOwnStreamOutBindings(deviceContext);
         }
     }
+
+    // Bot: A replaced character still draws into FFX's shadow map: FFX's ground takes no shadow from UE5.
+    private bool DrawsReplacedMesh() =>
+        _geometryIdentity.IsSuppressed(_drawScope.CurrentSegment) && MirrorFrame.IsPartOfPicture(_pipeline.RenderTargetView);
 
     private static void ClearOwnStreamOutBindings(ID3D11DeviceContext* deviceContext)
     {
