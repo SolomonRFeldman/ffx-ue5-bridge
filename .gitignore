@@ -37,6 +37,9 @@ ffx-game-harness/harness.local.json
 # Compiled shader bytecode - generated from the .hlsl by the mod's build
 *.cso
 
+# build-release.ps1's output
+/release/
+
 # The ffx-ue5 mod's build
 /ffx/bin/
 /ffx/obj/
