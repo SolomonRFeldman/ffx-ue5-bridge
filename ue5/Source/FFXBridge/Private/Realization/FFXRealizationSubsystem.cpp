@@ -9,6 +9,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Realization/FFXRealizedMeshBuilder.h"
+#include "Realization/FFXRealizedMeshFactory.h"
+#include "Tasks/Task.h"
 
 bool UFFXRealizationSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
@@ -18,6 +20,8 @@ bool UFFXRealizationSubsystem::DoesSupportWorldType(const EWorldType::Type World
 void UFFXRealizationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+    Factory = NewObject<UFFXRealizedMeshFactory>(this);
+    if (!Factory->Start(this)) Fail(TEXT("glTFRuntime couldn't start a parser"));
     PublishRequests();
 }
 
@@ -37,7 +41,9 @@ void UFFXRealizationSubsystem::AddReferencedObjects(UObject* InThis, FReferenceC
 {
     Super::AddReferencedObjects(InThis, Collector);
 
-    for (TPair<uint16, FRealizedModel>& Realized : CastChecked<UFFXRealizationSubsystem>(InThis)->Models)
+    UFFXRealizationSubsystem* This = CastChecked<UFFXRealizationSubsystem>(InThis);
+    Collector.AddReferencedObject(This->Factory);
+    for (TPair<uint16, FRealizedModel>& Realized : This->Models)
     {
         if (Realized.Value.Mesh) Collector.AddReferencedObject(Realized.Value.Mesh->Mesh);
     }
@@ -60,6 +66,8 @@ void UFFXRealizationSubsystem::Unrealize(uint16 ModelId)
 
 void UFFXRealizationSubsystem::Tick(float DeltaTime)
 {
+    BuildPrepared();
+
     if (!bMirrorOpen) bMirrorOpen = Mirror.Open();
     if (!bMirrorOpen || Models.IsEmpty()) return;
 
@@ -69,6 +77,7 @@ void UFFXRealizationSubsystem::Tick(float DeltaTime)
         if (Changes.Geometry.Contains(Realized.Key))
         {
             Realized.Value.Mesh.Reset();
+            Realized.Value.BuildTicket = 0;
             Realized.Value.bGeometryRejected = false;
         }
         if (Changes.Looks.Contains(Realized.Key)) Realized.Value.bLooksStale = true;
@@ -81,7 +90,7 @@ const FFFXRealizedMesh* UFFXRealizationSubsystem::FindMesh(uint16 ModelId)
     FRealizedModel* Realized = Models.Find(ModelId);
     if (!ensureMsgf(Realized, TEXT("%s's mesh asked for while it isn't realized"), *FFXModelPath::Describe(ModelId))) return nullptr;
 
-    if (!Realized->Mesh && !Realized->bGeometryRejected && bMirrorOpen) TryBuild(ModelId, *Realized);
+    if (!Realized->Mesh && !Realized->BuildTicket && !Realized->bGeometryRejected && bMirrorOpen) StartBuild(ModelId, *Realized);
     return Realized->Mesh.GetPtrOrNull();
 }
 
@@ -91,7 +100,7 @@ const FFFXRealizedModelLooks* UFFXRealizationSubsystem::FindLooks(uint16 ModelId
     return Realized ? Realized->Looks.GetPtrOrNull() : nullptr;
 }
 
-void UFFXRealizationSubsystem::TryBuild(uint16 ModelId, FRealizedModel& Realized)
+void UFFXRealizationSubsystem::StartBuild(uint16 ModelId, FRealizedModel& Realized)
 {
     TArray<uint8> Payload;
     if (!Mirror.CopyGeometry(ModelId, Payload)) return;
@@ -99,34 +108,41 @@ void UFFXRealizationSubsystem::TryBuild(uint16 ModelId, FRealizedModel& Realized
     // Bot: The skeleton mirror publishes a model as soon as an actor of it is enabled, well before the mod reads the
     // geometry back; until then the hub has nothing and reports why.
     UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
-    const TSharedPtr<const FFFXCharacterSource> Source = Hub->GetCharacterSource(ModelId, *GetDefault<UFFXVanillaSkeletonProfile>());
+    TSharedPtr<const FFFXCharacterSource> Source = Hub->GetCharacterSource(ModelId, *GetDefault<UFFXVanillaSkeletonProfile>());
     if (!Source) return;
+
+    const uint32 Ticket = Realized.BuildTicket = ++LastTicket;
+    FReferenceSkeleton SourceSkeleton = Source->SourceMesh->GetRefSkeleton();
+    UE::Tasks::Launch(UE_SOURCE_LOCATION,
+        [Queue = Prepared, ModelId, Ticket, Payload = MoveTemp(Payload), Source = MoveTemp(Source), SourceSkeleton = MoveTemp(SourceSkeleton)]
+        {
+            Queue->Enqueue(Prepare(ModelId, Ticket, Payload, *Source, SourceSkeleton));
+        });
+}
+
+UFFXRealizationSubsystem::FPrepared UFFXRealizationSubsystem::Prepare(uint16 ModelId, uint32 Ticket, const TArray<uint8>& Payload,
+                                                                      const FFFXCharacterSource& Source, const FReferenceSkeleton& SourceSkeleton)
+{
+    FPrepared Out;
+    Out.ModelId = ModelId;
+    Out.Ticket = Ticket;
 
     const FString Model = FFXModelPath::Describe(ModelId);
     FFFXModelSkeleton Skeleton;
     TArray<FFFXMeshSegment> Segments;
-    FString Error;
-    USkeletalMesh* Mesh = nullptr;
     FFFXClothModel Cloth;
-    if (FFFXSkeletonFile::ParseModel(Payload, Model, Skeleton, Segments, Error))
+    if (!FFFXSkeletonFile::ParseModel(Payload, Model, Skeleton, Segments, Out.Error)
+        || !FFXRealizedMeshBuilder::Prepare(Segments, Skeleton.Joints, Source, SourceSkeleton, Out.LOD, Cloth, Out.Error))
     {
-        Mesh = FFXRealizedMeshBuilder::Build(Segments, Skeleton.Joints, *Source, this, Cloth, Error);
+        Out.Error = FString::Printf(TEXT("can't realize %s: %s"), *Model, *Out.Error);
+        return Out;
     }
 
-    if (!Mesh)
-    {
-        Fail(FString::Printf(TEXT("can't realize %s: %s"), *Model, *Error));
-        Realized.bGeometryRejected = true;
-        return;
-    }
-
-    FFFXRealizedMesh& Built = Realized.Mesh.Emplace();
-    Built.Mesh = Mesh;
-    if (!Cloth.IsEmpty()) Built.Cloth = MakeShared<const FFFXClothModel>(MoveTemp(Cloth));
-    for (const FFFXMeshSegment& Segment : Segments) Built.Sections.Add(Segment.Id);
+    if (!Cloth.IsEmpty()) Out.Mesh.Cloth = MakeShared<const FFFXClothModel>(MoveTemp(Cloth));
+    for (const FFFXMeshSegment& Segment : Segments) Out.Mesh.Sections.Add(Segment.Id);
 
     // Bot: Other kinds of model use the weapon points' numbers for points of their own.
-    if (FFXModelPath::KindOf(ModelId) != FFXModelPath::WeaponKind) return;
+    if (FFXModelPath::KindOf(ModelId) != FFXModelPath::WeaponKind) return Out;
 
     // Bot: The mesh's bones rest at the joints' bind poses (UFFXVanillaSkeletonProfile).
     const TArray<FMatrix> BindWorld = FFFXSkeletonFile::BindWorldPoses(Skeleton.Joints);
@@ -137,8 +153,56 @@ void UFFXRealizationSubsystem::TryBuild(uint16 ModelId, FRealizedModel& Realized
 
         const FMatrix& Joint = BindWorld[Point.Joint];
         const FVector OnMesh = FFXModelBasis::PointMatrix().TransformPosition(Joint.TransformPosition(Point.Offset));
-        Built.Points.Add({ Name, FName(Skeleton.Joints[Point.Joint].Name), FFXModelBasis::ToUnreal(Joint).InverseTransformPosition(OnMesh) });
+        Out.Mesh.Points.Add({ Name, FName(Skeleton.Joints[Point.Joint].Name), FFXModelBasis::ToUnreal(Joint).InverseTransformPosition(OnMesh) });
     }
+    return Out;
+}
+
+void UFFXRealizationSubsystem::BuildPrepared()
+{
+    FPrepared Ready;
+    while (Prepared->Dequeue(Ready))
+    {
+        FRealizedModel* Realized = FindBuilding(Ready.ModelId, Ready.Ticket);
+        if (!Realized) continue;
+
+        if (!Ready.Error.IsEmpty())
+        {
+            Fail(Ready.Error);
+            Realized->BuildTicket = 0;
+            Realized->bGeometryRejected = true;
+            continue;
+        }
+
+        Factory->Build(MoveTemp(Ready.LOD),
+            [Self = TWeakObjectPtr<UFFXRealizationSubsystem>(this), ModelId = Ready.ModelId, Ticket = Ready.Ticket, Built = MoveTemp(Ready.Mesh)](USkeletalMesh* Mesh) mutable
+            {
+                if (Self.IsValid()) Self->Finish(ModelId, Ticket, Mesh, MoveTemp(Built));
+            });
+    }
+}
+
+void UFFXRealizationSubsystem::Finish(uint16 ModelId, uint32 Ticket, USkeletalMesh* Mesh, FFFXRealizedMesh Built)
+{
+    FRealizedModel* Realized = FindBuilding(ModelId, Ticket);
+    if (!Realized) return;
+    Realized->BuildTicket = 0;
+
+    if (!Mesh)
+    {
+        Fail(FString::Printf(TEXT("can't realize %s: glTFRuntime couldn't build the mesh (its errors are in the log)"), *FFXModelPath::Describe(ModelId)));
+        Realized->bGeometryRejected = true;
+        return;
+    }
+
+    Built.Mesh = Mesh;
+    Realized->Mesh = MoveTemp(Built);
+}
+
+UFFXRealizationSubsystem::FRealizedModel* UFFXRealizationSubsystem::FindBuilding(uint16 ModelId, uint32 Ticket)
+{
+    FRealizedModel* Realized = Models.Find(ModelId);
+    return Realized && Realized->BuildTicket == Ticket ? Realized : nullptr;
 }
 
 void UFFXRealizationSubsystem::ReadLooks(uint16 ModelId, FRealizedModel& Realized)

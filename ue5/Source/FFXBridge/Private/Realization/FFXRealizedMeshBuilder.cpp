@@ -3,17 +3,13 @@
 #include "ActorReplacement/FFXCharacterSource.h"
 #include "CharacterAnimation/Skeleton/FFXBoundSegments.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
-#include "Engine/SkeletalMesh.h"
+#include "Realization/FFXMikkTangents.h"
 #include "Realization/Cloth/FFXClothModel.h"
 #include "Realization/Cloth/FFXClothModelBuilder.h"
-#include "glTFRuntimeAsset.h"
-#include "glTFRuntimeFunctionLibrary.h"
+#include "ReferenceSkeleton.h"
 
 namespace
 {
-    // Bot: glTFRuntime builds runtime meshes as a method of a parsed asset; an empty one is enough.
-    const TCHAR* EmptyAsset = TEXT("{\"asset\":{\"version\":\"2.0\"}}");
-
     TArray<FglTFRuntimeBone> ToBones(const FFFXCharacterSource& Source)
     {
         TArray<FglTFRuntimeBone> Bones;
@@ -33,6 +29,7 @@ namespace
         Primitive.Indices = Segment.Indices;
         // Bot: 8-bit skin weights truncate without renormalising, which sinks every blended vertex toward the mesh origin.
         Primitive.bHighPrecisionWeights = true;
+        Primitive.Tangents = FFXMikkTangents::Compute(Segment.Positions, Segment.Normals, Segment.UVs, Segment.Indices);
 
         TArray<FVector2D>& UVs = Primitive.UVs.AddDefaulted_GetRef();
         TArray<FglTFRuntimeUInt16Vector4>& Joints = Primitive.Joints.AddDefaulted_GetRef();
@@ -58,36 +55,21 @@ namespace
     }
 }
 
-USkeletalMesh* FFXRealizedMeshBuilder::Build(const TArray<FFFXMeshSegment>& Segments, const TArray<FFFXSkeletonJoint>& FfxJoints,
-                                             const FFFXCharacterSource& Source, UObject* Outer, FFFXClothModel& OutCloth, FString& Error)
+bool FFXRealizedMeshBuilder::Prepare(const TArray<FFFXMeshSegment>& Segments, const TArray<FFFXSkeletonJoint>& FfxJoints, const FFFXCharacterSource& Source,
+                                     const FReferenceSkeleton& SourceSkeleton, FglTFRuntimeMeshLOD& OutLOD, FFFXClothModel& OutCloth, FString& Error)
 {
-    TArray<FglTFRuntimeMeshLOD> LODs;
-    FglTFRuntimeMeshLOD& LOD = LODs.AddDefaulted_GetRef();
-    LOD.Skeleton    = ToBones(Source);
-    LOD.bHasNormals = true;
-    LOD.bHasUV      = true;
+    OutLOD.Skeleton    = ToBones(Source);
+    OutLOD.bHasNormals = true;
+    OutLOD.bHasUV      = true;
 
-    TArray<FFXBoundSegments::FSegment> Bound = FFXBoundSegments::Bind(Segments, FfxJoints, *Source.PoseMapper, Source.SourceMesh->GetRefSkeleton());
-    OutCloth = FFXClothModelBuilder::Build(Segments, Bound, LOD.Skeleton);
-    for (const FFXBoundSegments::FSegment& Segment : Bound) LOD.Primitives.Add(ToPrimitive(Segment));
+    TArray<FFXBoundSegments::FSegment> Bound = FFXBoundSegments::Bind(Segments, FfxJoints, *Source.PoseMapper, SourceSkeleton);
+    OutCloth = FFXClothModelBuilder::Build(Segments, Bound, OutLOD.Skeleton);
+    for (const FFXBoundSegments::FSegment& Segment : Bound) OutLOD.Primitives.Add(ToPrimitive(Segment));
 
-    if (LOD.Primitives.IsEmpty())
+    if (OutLOD.Primitives.IsEmpty())
     {
         Error = TEXT("no segments");
-        return nullptr;
+        return false;
     }
-
-    UglTFRuntimeAsset* Asset = UglTFRuntimeFunctionLibrary::glTFLoadAssetFromString(EmptyAsset, FglTFRuntimeConfig());
-    if (!Asset)
-    {
-        Error = TEXT("glTFRuntime couldn't start a parser");
-        return nullptr;
-    }
-
-    FglTFRuntimeSkeletalMeshConfig Config;
-    Config.Outer = Outer;
-
-    USkeletalMesh* Mesh = Asset->LoadSkeletalMeshFromRuntimeLODs(LODs, INDEX_NONE, Config);
-    if (!Mesh) Error = TEXT("glTFRuntime couldn't build the mesh (its errors are in the log)");
-    return Mesh;
+    return true;
 }
