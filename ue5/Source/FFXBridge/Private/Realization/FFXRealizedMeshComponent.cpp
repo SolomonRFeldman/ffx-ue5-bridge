@@ -3,6 +3,7 @@
 #include "ActorReplacement/FFXActorHub.h"
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXPointSockets.h"
+#include "AnimationRuntime.h"
 #include "CharacterAnimation/Pose/FFXActorPoseSource.h"
 #include "CharacterAnimation/Pose/FFXClipAnimInstance.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXVanillaSkeletonProfile.h"
@@ -28,6 +29,23 @@ namespace
 
     // Bot: Alpha below this shows nothing worth a place in front of the rest of the model.
     constexpr float LeastVisibleAlpha = 0.02f;
+
+    FBox BoxOfBones(const TArray<FTransform>& Pose)
+    {
+        FBox Box(ForceInit);
+        for (const FTransform& Bone : Pose) Box += Bone.GetTranslation();
+        return Box;
+    }
+
+    double ReachPastBones(const USkeletalMesh& Mesh)
+    {
+        const FReferenceSkeleton& Skeleton = Mesh.GetRefSkeleton();
+        TArray<FTransform> Rest;
+        FAnimationRuntime::FillUpComponentSpaceTransforms(Skeleton, Skeleton.GetRefBonePose(), Rest);
+
+        const FBox Bones = BoxOfBones(Rest), Surface = Mesh.GetBounds().GetBox();
+        return FVector::Max3(Bones.Min - Surface.Min, Surface.Max - Bones.Max, FVector::ZeroVector).Size();
+    }
 
     FName PatchParameter(int32 Patch, const TCHAR* Field) { return FName(FString::Printf(TEXT("Patch%d%s"), Patch + 1, Field)); }
 }
@@ -73,6 +91,13 @@ void UFFXRealizedMeshComponent::EndPlay(const EEndPlayReason::Type Reason)
 
 void UFFXRealizedMeshComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
+    if (ClothRig)
+    {
+        FFFXActorPlacementState Placement;
+        const UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
+        if (Hub) Hub->TryGetPlacement(FfxActor, Placement);
+        ClothRig->SetScene(Hub ? Hub->GetTick() : 0, Placement.Cloth, Placement.AttachedTo.IsSet());
+    }
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
     // Bot: USkeletalMeshComponent turns ticking on by itself, even when BeginPlay refused to realize.
@@ -96,8 +121,16 @@ void UFFXRealizedMeshComponent::TickComponent(float DeltaTime, ELevelTick TickTy
     if (Looks && AppliedLooksRevision != Looks->Revision) ApplyLooks(*Looks);
 }
 
+FBoxSphereBounds UFFXRealizedMeshComponent::CalcBounds(const FTransform& LocalToWorld) const
+{
+    const TArray<FTransform>& Pose = GetComponentSpaceTransforms();
+    if (!GetSkeletalMeshAsset() || Pose.IsEmpty()) return Super::CalcBounds(LocalToWorld);
+    return FBoxSphereBounds(BoxOfBones(Pose).ExpandBy(SurfaceReach)).TransformBy(LocalToWorld);
+}
+
 void UFFXRealizedMeshComponent::Show(const FFFXRealizedMesh& Realized)
 {
+    SurfaceReach = ReachPastBones(*Realized.Mesh);
     SetSkeletalMeshAsset(Realized.Mesh);
     Sections = Realized.Sections;
     AppliedLooksRevision.Reset();
@@ -106,6 +139,7 @@ void UFFXRealizedMeshComponent::Show(const FFFXRealizedMesh& Realized)
     SectionMaterials.SetNum(Sections.Num());
     for (int32 Section = 0; Section < Sections.Num(); ++Section) SetMaterial(Section, AddMaterial(Section, *Material));
     if (SeeThroughMaterial) ShowSeeThrough();
+    for (int32 Section = 0; Section < Sections.Num(); ++Section) ShowSection(Section, false);
 
     PlayFfxAnimations(Realized);
     PlacePoints(Realized);
@@ -126,6 +160,7 @@ void UFFXRealizedMeshComponent::ShowSeeThrough()
         NearestSurface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         NearestSurface->RegisterComponent();
         NearestSurface->SetLeaderPoseComponent(this);
+        NearestSurface->bUseAttachParentBound = true;
     }
 
     NearestSurface->SetSkeletalMeshAsset(GetSkeletalMeshAsset());
@@ -180,7 +215,8 @@ void UFFXRealizedMeshComponent::PlayFfxAnimations(const FFFXRealizedMesh& Realiz
     SetAnimInstanceClass(UFFXClipAnimInstance::StaticClass());
     UFFXClipAnimInstance* Animation = CastChecked<UFFXClipAnimInstance>(GetAnimInstance());
     Animation->SetPoseSource(PoseSource.ToSharedRef(), nullptr);
-    Animation->SetCloth(Realized.Cloth ? MakeShared<FFFXClothRig>(Realized.Cloth.ToSharedRef(), Cloth) : TSharedPtr<FFFXClothRig>());
+    ClothRig = Realized.Cloth ? MakeShared<FFFXClothRig>(Realized.Cloth.ToSharedRef(), Cloth) : TSharedPtr<FFFXClothRig>();
+    Animation->SetCloth(ClothRig);
 }
 
 void UFFXRealizedMeshComponent::ApplyLooks(const FFFXRealizedModelLooks& Looks)
@@ -195,12 +231,19 @@ void UFFXRealizedMeshComponent::ApplyLooks(const FFFXRealizedModelLooks& Looks)
     for (int32 Section = 0; Section < Sections.Num(); ++Section)
     {
         const FFFXRealizedSegmentLook* Look = Looks.Looks.Find(Sections[Section]);
+        ShowSection(Section, Look && !Look->bHidden);
         if (!Look) continue;
         for (UMaterialInstanceDynamic* SectionMaterial : SectionMaterials[Section].Materials) bComplete &= ApplyLook(*SectionMaterial, *Look);
     }
 
     // Bot: A texture FFX has only just shared may not open yet; left unapplied, the looks are applied again next tick.
     if (bComplete) AppliedLooksRevision = Looks.Revision;
+}
+
+void UFFXRealizedMeshComponent::ShowSection(int32 Section, bool bShow)
+{
+    ShowMaterialSection(Section, Section, bShow, 0);
+    if (NearestSurface) NearestSurface->ShowMaterialSection(Section, Section, bShow, 0);
 }
 
 bool UFFXRealizedMeshComponent::ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look)

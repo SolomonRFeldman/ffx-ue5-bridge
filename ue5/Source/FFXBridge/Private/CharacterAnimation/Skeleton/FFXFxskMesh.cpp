@@ -14,11 +14,6 @@ namespace
     constexpr uint32 UVStride     = 8;
     constexpr uint8  UVStreamType = 1;
 
-    // Bot: FFX's cloth paint: a vertex any component marks is the cloth's, the rest of a painted segment is pinned.
-    constexpr uint32 PaintStride     = 16;
-    constexpr uint8  PaintStreamType = 3;
-    constexpr float  PaintThreshold  = 0.3f;
-
     struct FVertexBlocks
     {
         int32 Position = INDEX_NONE;
@@ -26,7 +21,6 @@ namespace
         int32 UV       = INDEX_NONE;
         int32 Weights  = INDEX_NONE;
         int32 Slots    = INDEX_NONE;
-        int32 Paint    = INDEX_NONE;
     };
 
     struct FBlockRecord
@@ -59,27 +53,11 @@ namespace
 
         FVertexBlocks Found = { 0, 1, INDEX_NONE, bSkinned ? Last - 1 : INDEX_NONE, bSkinned ? Last : INDEX_NONE };
         const int32 SkinStart = bSkinned ? Last - 1 : Record.Blocks.Num();
-        const auto FindBetweenNormalAndSkin = [&Record, SkinStart](uint32 Stride, uint8 StreamType)
+        for (int32 Block = 2; Block < SkinStart && Found.UV == INDEX_NONE; ++Block)
         {
-            for (int32 Block = 2; Block < SkinStart; ++Block)
-            {
-                if (Record.Blocks[Block].Stride == Stride && Record.Blocks[Block].StreamType == StreamType) return Block;
-            }
-            return int32(INDEX_NONE);
-        };
-        Found.UV    = FindBetweenNormalAndSkin(UVStride, UVStreamType);
-        Found.Paint = FindBetweenNormalAndSkin(PaintStride, PaintStreamType);
+            if (Record.Blocks[Block].Stride == UVStride && Record.Blocks[Block].StreamType == UVStreamType) Found.UV = Block;
+        }
         return Found;
-    }
-
-    void DecodePaint(const TArray<uint8>& Bytes, int64 Offset, int32 VertexCount, TArray<bool>& OutClothFree)
-    {
-        TArray<FVector4f> Paint;
-        CopyElements(Bytes, Offset, VertexCount, Paint);
-
-        TArray<bool> Free;
-        for (const FVector4f& Vertex : Paint) Free.Add(FVector3f(Vertex).GetAbsMax() > PaintThreshold);
-        if (Free.Contains(true)) OutClothFree = MoveTemp(Free);
     }
 
     void DecodeSegment(const TArray<uint8>& Bytes, const FSegmentRecord& Record, FFFXMeshSegment& Out)
@@ -94,7 +72,6 @@ namespace
         if (Found.UV != INDEX_NONE) CopyElements(Bytes, Record.Blocks[Found.UV].Offset, VertexCount, Out.UVs);
         else                        Out.UVs.Init(FVector2f::ZeroVector, VertexCount);
 
-        if (Found.Paint != INDEX_NONE) DecodePaint(Bytes, Record.Blocks[Found.Paint].Offset, VertexCount, Out.ClothFree);
         if (Found.Slots == INDEX_NONE) return;
 
         CopyElements(Bytes, Record.Blocks[Found.Weights].Offset, VertexCount, Out.Weights);

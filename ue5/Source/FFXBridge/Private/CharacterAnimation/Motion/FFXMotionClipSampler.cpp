@@ -79,6 +79,18 @@ void FFFXMotionClipSampler::ToLocal(const TArray<FTransform>& ComponentPose, TAr
     }
 }
 
+void FFFXMotionClipSampler::ToComponent(const TArray<FTransform>& LocalPose, TArray<FTransform>& OutComponentPose) const
+{
+    check(LocalPose.Num() == FfxParents.Num());
+
+    OutComponentPose.SetNumUninitialized(FfxParents.Num());
+    for (const int32 Joint : AllJoints)
+    {
+        const int32 Parent = FfxParents[Joint];
+        OutComponentPose[Joint] = Parent != INDEX_NONE ? LocalPose[Joint] * OutComponentPose[Parent] : LocalPose[Joint];
+    }
+}
+
 void FFFXMotionClipSampler::BlendFrom(const TArray<FTransform>& FromLocal, float Weight, TArray<FTransform>& InOutComponentPose, const TArray<int32>* Joints) const
 {
     TArray<FTransform> ToLocalPose;

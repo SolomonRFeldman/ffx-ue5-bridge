@@ -11,11 +11,15 @@ namespace FfxUe5;
 // Bot: Records how FFX draws each segment of the models UE5 realizes and mirrors it as the model's 'FXLK' looks, read
 // by the plugin's FFXRealizedLooks.h. UE5 hides a realized model's draws, but FFX still makes them, so its texture,
 // AlphaThreshold, MaterialColour, blending and CHR_TEXTURE_ANIMATION patches are read from each one. Only main-pass draws:
-// FFX draws characters a second time, depth test off, into its shadow map.
+// FFX draws characters a second time, depth test off, into its shadow map. A part FFX hides it stops drawing, so each
+// segment's hidden flag is read apart from its draws.
 internal sealed unsafe class RealizedLookCapture
 {
     private const uint   PayloadMagic   = 0x4B4C5846; // 'FXLK'
-    private const ushort PayloadVersion = 3;
+    private const ushort PayloadVersion = 4;
+
+    // Bot: In a PMeshSegment: FFX sets it on every segment of a part it hides (FUN_0063bc80).
+    private const int SegmentHidden = 0x14;
 
     // Bot: A segment's look in its payload layout: i32 texture id, f32 alpha threshold, f32 x4 MaterialColour,
     // i32 1 where FFX blends it or 0, then per patch i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the
@@ -36,6 +40,7 @@ internal sealed unsafe class RealizedLookCapture
 
     private readonly ConcurrentDictionary<RealizedSegment, byte[]> _looks = new();
     private readonly ConcurrentDictionary<ushort, byte>            _changedModels = new();
+    private readonly HashSet<RealizedSegment>                      _hidden = new();
 
     public RealizedLookCapture(RealizedGeometryMirror geometry, PipelineStateShadow pipeline, BoundPixelConstants constants,
                                SceneMaterialParameters materialParameters, ChrTextureAnimationCapture textureAnimation,
@@ -77,11 +82,18 @@ internal sealed unsafe class RealizedLookCapture
         {
             if (segment.ModelId == modelId) _looks.TryRemove(segment, out _);
         }
+        _hidden.RemoveWhere(segment => segment.ModelId == modelId);
     }
 
-    // Bot: Game thread. Republishes the looks of each published model drawn differently since the last call.
+    // Bot: Game thread. Republishes the looks of each published model drawn differently, or hidden, since the last call.
     public void Publish(MirrorStore store)
     {
+        foreach ((nint address, RealizedSegment segment) in _geometry.SegmentsByAddress)
+        {
+            bool hidden = *(byte*)(address + SegmentHidden) != 0;
+            if (hidden ? _hidden.Add(segment) : _hidden.Remove(segment)) _changedModels[segment.ModelId] = 0;
+        }
+
         foreach (ushort modelId in _changedModels.Keys)
         {
             _changedModels.TryRemove(modelId, out _);
@@ -90,7 +102,7 @@ internal sealed unsafe class RealizedLookCapture
     }
 
     // Bot: u32 magic, u16 version, u16 patch count, u32 session, i32 segment count, then per segment u16 mesh, u16
-    // segment and its look.
+    // segment, i32 1 where FFX hides it or 0, and its look.
     private byte[] Payload(ushort modelId)
     {
         List<(RealizedSegment Segment, byte[] Look)> entries = new();
@@ -110,11 +122,19 @@ internal sealed unsafe class RealizedLookCapture
         {
             writer.Write(segment.Mesh);
             writer.Write(segment.Segment);
+            writer.Write(_hidden.Contains(segment) ? 1 : 0);
             writer.Write(look);
         }
         writer.Flush();
         return stream.ToArray();
     }
+
+    // Bot: FFX cuts holes in a blended segment by the shader's discard, and in a solid one by alpha to coverage, whose
+    // shader never reads the AlphaThreshold FFX still sets.
+    private bool TryGetCutoffOffset(nint pixelShader, out uint byteOffset) =>
+        _blendStates.CutsOut(_pipeline.BlendState)
+            ? _materialParameters.TryGetAlphaThresholdOffset(pixelShader, out byteOffset)
+            : _materialParameters.TryGetDiscardThresholdOffset(pixelShader, out byteOffset);
 
     private bool TryWriteLook(Span<byte> look, ID3D11DeviceContext* deviceContext, ID3D11Device* device, nint textureView, nint pixelShader)
     {
@@ -123,7 +143,7 @@ internal sealed unsafe class RealizedLookCapture
         if (!constants.TryRead(colourOffset, out Vector4 colour)) return false;
 
         float threshold = 0.0f;
-        if (_materialParameters.TryGetDiscardThresholdOffset(pixelShader, out uint thresholdOffset)
+        if (TryGetCutoffOffset(pixelShader, out uint thresholdOffset)
          && !constants.TryRead(thresholdOffset, out threshold)) return false;
 
         BitConverter.TryWriteBytes(look,       ResolveTextureId(textureView, deviceContext, device));

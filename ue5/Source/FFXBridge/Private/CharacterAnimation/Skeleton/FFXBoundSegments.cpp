@@ -29,7 +29,7 @@ namespace
         return Carries;
     }
 
-    void GatherInfluences(const FFFXMeshSegment& Segment, int32 Vertex, const TArray<int32>& BoneByFfxJoint, FInfluences& Out)
+    void GatherInfluences(const FFFXMeshSegment& Segment, int32 Vertex, const FFXBoundSegments::FCarrier& Carrier, FInfluences& Out)
     {
         Out.Reset();
         float Total = 0.0f;
@@ -37,7 +37,7 @@ namespace
         for (int32 Influence = 0; Influence < 4; ++Influence)
         {
             const float Weight = Segment.Weights[Vertex][Influence];
-            const int32 Bone   = BoneByFfxJoint[Segment.Joints[Vertex][Influence]];
+            const int32 Bone   = Carrier.BoneOf(Segment.Joints[Vertex][Influence]);
             if (Weight <= 0.0f) continue;
 
             if (FFXBoundSegments::FInfluence* Existing = Out.FindByPredicate([Bone](const FFXBoundSegments::FInfluence& Found) { return Found.Bone == Bone; }))
@@ -55,13 +55,37 @@ namespace
     }
 }
 
+FFXBoundSegments::FCarrier::FCarrier(const TArray<FFFXSkeletonJoint>& FfxJoints, const FFFXSourcePoseMapper& PoseMapper, const FReferenceSkeleton& Skeleton)
+    : ToComponent(FFXModelBasis::PointMatrix())
+    , Carries(RestCarries(FfxJoints, PoseMapper, Skeleton))
+    , BoneByFfxJoint(PoseMapper.GetBoneByFfxJoint())
+{
+}
+
+FVector FFXBoundSegments::FCarrier::Carry(const FVector& FfxPosition, TConstArrayView<FInfluence> Influences) const
+{
+    const FVector Position = ToComponent.TransformPosition(FfxPosition);
+    FVector Carried = FVector::ZeroVector;
+    for (const FInfluence& Influence : Influences) Carried += Carries[Influence.Bone].TransformPosition(Position) * Influence.Weight;
+    return Carried;
+}
+
+FVector FFXBoundSegments::FCarrier::CarryDirection(const FVector& FfxDirection, TConstArrayView<FInfluence> Influences) const
+{
+    const FVector Direction = ToComponent.TransformVector(FfxDirection);
+    FVector Carried = FVector::ZeroVector;
+    for (const FInfluence& Influence : Influences) Carried += Carries[Influence.Bone].TransformVectorNoScale(Direction) * Influence.Weight;
+    return Carried.GetSafeNormal();
+}
+
 TArray<FFXBoundSegments::FSegment> FFXBoundSegments::Bind(const TArray<FFFXMeshSegment>& Segments, const TArray<FFFXSkeletonJoint>& FfxJoints,
                                                           const FFFXSourcePoseMapper& PoseMapper, const FReferenceSkeleton& Skeleton)
 {
-    const TArray<FTransform> Carries = RestCarries(FfxJoints, PoseMapper, Skeleton);
-    const TArray<int32>& BoneByFfxJoint = PoseMapper.GetBoneByFfxJoint();
-    const FMatrix ToComponent = FFXModelBasis::PointMatrix();
+    return Bind(Segments, FCarrier(FfxJoints, PoseMapper, Skeleton));
+}
 
+TArray<FFXBoundSegments::FSegment> FFXBoundSegments::Bind(const TArray<FFFXMeshSegment>& Segments, const FCarrier& Carrier)
+{
     TArray<FSegment> Bound;
     Bound.Reserve(Segments.Num());
 
@@ -79,22 +103,10 @@ TArray<FFXBoundSegments::FSegment> FFXBoundSegments::Bind(const TArray<FFFXMeshS
         for (int32 Vertex = 0; Vertex < VertexCount; ++Vertex)
         {
             FInfluences& Influences = Out.Influences[Vertex];
-            GatherInfluences(Segment, Vertex, BoneByFfxJoint, Influences);
+            GatherInfluences(Segment, Vertex, Carrier, Influences);
 
-            const FVector Position = ToComponent.TransformPosition(FVector(Segment.Positions[Vertex]));
-            const FVector Normal   = ToComponent.TransformVector(FVector(Segment.Normals[Vertex]));
-
-            FVector BoundPosition = FVector::ZeroVector;
-            FVector BoundNormal   = FVector::ZeroVector;
-            for (const FInfluence& Influence : Influences)
-            {
-                const FTransform& Carry = Carries[Influence.Bone];
-                BoundPosition += Carry.TransformPosition(Position) * Influence.Weight;
-                BoundNormal   += Carry.TransformVectorNoScale(Normal) * Influence.Weight;
-            }
-
-            Out.Positions[Vertex] = FVector3f(BoundPosition);
-            Out.Normals[Vertex]   = FVector3f(BoundNormal.GetSafeNormal());
+            Out.Positions[Vertex] = FVector3f(Carrier.Carry(FVector(Segment.Positions[Vertex]), Influences));
+            Out.Normals[Vertex]   = FVector3f(Carrier.CarryDirection(FVector(Segment.Normals[Vertex]), Influences));
         }
     }
     return Bound;

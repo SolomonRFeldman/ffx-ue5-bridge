@@ -55,15 +55,16 @@ namespace
     }
 }
 
-bool FFXRealizedMeshBuilder::Prepare(const TArray<FFFXMeshSegment>& Segments, const TArray<FFFXSkeletonJoint>& FfxJoints, const FFFXCharacterSource& Source,
+bool FFXRealizedMeshBuilder::Prepare(const TArray<FFFXMeshSegment>& Segments, const FFFXModelSkeleton& Skeleton, const FFFXCharacterSource& Source,
                                      const FReferenceSkeleton& SourceSkeleton, FglTFRuntimeMeshLOD& OutLOD, FFFXClothModel& OutCloth, FString& Error)
 {
     OutLOD.Skeleton    = ToBones(Source);
     OutLOD.bHasNormals = true;
     OutLOD.bHasUV      = true;
 
-    TArray<FFXBoundSegments::FSegment> Bound = FFXBoundSegments::Bind(Segments, FfxJoints, *Source.PoseMapper, SourceSkeleton);
-    OutCloth = FFXClothModelBuilder::Build(Segments, Bound, OutLOD.Skeleton);
+    const FFXBoundSegments::FCarrier Carrier(Skeleton.Joints, *Source.PoseMapper, SourceSkeleton);
+    TArray<FFXBoundSegments::FSegment> Bound = FFXBoundSegments::Bind(Segments, Carrier);
+    OutCloth = FFXClothModelBuilder::Build(Skeleton.Cloth, Skeleton.Joints, Segments, Carrier, Bound, OutLOD.Skeleton);
     for (const FFXBoundSegments::FSegment& Segment : Bound) OutLOD.Primitives.Add(ToPrimitive(Segment));
 
     if (OutLOD.Primitives.IsEmpty())

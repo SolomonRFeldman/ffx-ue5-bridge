@@ -36,6 +36,10 @@ internal sealed class ExtractedSkinBinding
     public required int  MatrixIndex   { get; init; }
     public required int  ModeIndex     { get; init; }
 
+    // Bot: The cloth patch FFX moves its painted vertices with, both 0xFFFF for none.
+    public required ushort ClothPart { get; init; }
+    public required ushort ClothCode { get; init; }
+
     public required (ushort Hierarchy, ushort Skeleton)[] SkinBones { get; init; }
 
     public int    VertexCount { get; set; }
@@ -78,6 +82,8 @@ internal sealed unsafe class CharacterSkeletonExtractor
     private const int SegmentMatrixIndex    = 0x04;
     private const int SegmentSkinBones      = 0x08; // PArray<PSkinBoneRemap>
     private const int SegmentModeIndex      = 0x18;
+    private const int SegmentClothPart      = 0x20;
+    private const int SegmentClothCode      = 0x24;
     private const int SegmentVertexData     = 0x28; // PArray<PDataBlockD3D11>
     private const int SegmentIndexElemCount = 0x38; // m_indexData.m_elementCount
     private const int SegmentIndexBuffersMu = 0x48; // &m_indexData.m_buffers.m_u
@@ -272,6 +278,8 @@ internal sealed unsafe class CharacterSkeletonExtractor
                 MaterialIndex = *(uint*)(segment + SegmentMaterialIndex),
                 MatrixIndex   = *(int*)(segment + SegmentMatrixIndex),
                 ModeIndex     = *(int*)(segment + SegmentModeIndex),
+                ClothPart     = *(ushort*)(segment + SegmentClothPart),
+                ClothCode     = *(ushort*)(segment + SegmentClothCode),
                 SkinBones     = skinBones,
             };
             if (readBuffer != null) ReadGeometry(segment, name, s, readBuffer, binding);

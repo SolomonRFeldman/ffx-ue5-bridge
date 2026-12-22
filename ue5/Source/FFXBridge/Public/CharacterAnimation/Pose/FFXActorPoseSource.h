@@ -14,7 +14,11 @@ public:
     // Bot: Called in PreUpdate, on the game thread: the actor's FFFXActorClipPlayer pose, brought up to date.
     using FCurrentPose = TFunction<const FFFXActorClipPose&()>;
 
-    FFFXActorPoseSource(USkeletalMesh* InSourceMesh, TSharedRef<const FFFXSourcePoseMapper> InPoseMapper, FCurrentPose InCurrentPose);
+    // Bot: Called in PreUpdate too, for a model worn on another actor's arm: that actor's pose, or false while nobody wears it.
+    using FWearerPose = TFunction<bool(FFFXActorClipPose&)>;
+
+    // Bot: InWearerPose is empty for any model but Rikku's claws.
+    FFFXActorPoseSource(USkeletalMesh* InSourceMesh, TSharedRef<const FFFXSourcePoseMapper> InPoseMapper, FCurrentPose InCurrentPose, FWearerPose InWearerPose);
 
     virtual const USkeletalMesh* GetMesh() const override;
     virtual void PreUpdate() override;
@@ -35,7 +39,10 @@ private:
     TObjectPtr<USkeletalMesh> SourceMesh;
     TSharedRef<const FFFXSourcePoseMapper> PoseMapper;
     FCurrentPose CurrentPose;
+    FWearerPose WearerPose;
 
     FFFXActorClipPose ActorPose;
+    FFFXActorClipPose Wearer;
+    bool bWorn = false;
     TArray<FTransform> JointPose;
 };

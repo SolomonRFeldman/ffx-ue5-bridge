@@ -1,15 +1,17 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Numerics;
 using System.Text;
 
 namespace FfxUe5;
 
-// Bot: The 'FXSK' v5 payload read by the plugin's FFFXSkeletonFile, little-endian in Write's order.
-// Strings are u16-length-prefixed UTF-8; a joints-only payload has no vertex blocks or indices.
+// Bot: The 'FXSK' payload read by the plugin's FFFXSkeletonFile, little-endian in Write's order.
+// Strings are u16-length-prefixed UTF-8; a joints-only payload has no vertex blocks or indices. The model's cloth
+// (ChrClothReader) closes it, empty where none was read.
 internal static class CharacterSkeletonWriter
 {
     private const uint Magic   = 0x4B535846; // 'FXSK'
-    private const uint Version = 5;
+    private const uint Version = 10;
 
     private const int IndexStride = 2;
     private const int MatrixBytes = 0x40;
@@ -23,14 +25,14 @@ internal static class CharacterSkeletonWriter
         Write(stream, clusterPath, modelId, chr, meshes);
     }
 
-    public static byte[] ToBytes(string clusterPath, ushort modelId, ChrData chr, List<ExtractedMesh> meshes)
+    public static byte[] ToBytes(string clusterPath, ushort modelId, ChrData chr, List<ExtractedMesh> meshes, ChrCloth? cloth = null)
     {
         using MemoryStream stream = new();
-        Write(stream, clusterPath, modelId, chr, meshes);
+        Write(stream, clusterPath, modelId, chr, meshes, cloth);
         return stream.ToArray();
     }
 
-    private static void Write(Stream stream, string clusterPath, ushort modelId, ChrData chr, List<ExtractedMesh> meshes)
+    private static void Write(Stream stream, string clusterPath, ushort modelId, ChrData chr, List<ExtractedMesh> meshes, ChrCloth? cloth = null)
     {
         using BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true);
 
@@ -94,6 +96,8 @@ internal static class CharacterSkeletonWriter
                 }
             }
         }
+
+        WriteCloth(writer, cloth ?? ChrCloth.None);
     }
 
     private static void WriteChrData(BinaryWriter writer, ChrData chr)
@@ -131,6 +135,92 @@ internal static class CharacterSkeletonWriter
             writer.Write(point.Offset.Y);
             writer.Write(point.Offset.Z);
         }
+    }
+
+    private static void WriteCloth(BinaryWriter writer, ChrCloth cloth)
+    {
+        writer.Write(cloth.TrailVertical);
+        writer.Write(cloth.TrailHorizontal);
+        writer.Write(cloth.TrailLimit);
+
+        writer.Write((ushort)cloth.Colliders.Count);
+        foreach (ChrClothCollider collider in cloth.Colliders)
+        {
+            writer.Write(collider.Shape);
+            writer.Write(collider.Bone);
+            writer.Write(collider.Radius);
+            writer.Write(collider.AxisFactor);
+            WriteVector(writer, collider.Centre);
+            WriteVector(writer, collider.Axis);
+        }
+
+        writer.Write((ushort)cloth.Patches.Count);
+        foreach (ChrClothPatch patch in cloth.Patches)
+        {
+            writer.Write(patch.Part);
+            writer.Write(patch.Bone);
+            writer.Write(patch.Gravity);
+            writer.Write(patch.Retention);
+            writer.Write(patch.ColliderScale);
+            writer.Write(patch.Tail);
+            writer.Write(patch.Pinned);
+
+            writer.Write((ushort)patch.Particles.Count);
+            foreach (Vector3 particle in patch.Particles) WriteVector(writer, particle);
+            foreach (List<ChrInfluence> influences in patch.Skin)
+            {
+                writer.Write((byte)influences.Count);
+                foreach (ChrInfluence influence in influences)
+                {
+                    writer.Write(influence.Bone);
+                    writer.Write(influence.Weight);
+                }
+            }
+
+            writer.Write((ushort)patch.BonePoints.Count);
+            foreach (ChrClothBonePoint point in patch.BonePoints)
+            {
+                writer.Write(point.Bone);
+                WriteVector(writer, point.Offset);
+            }
+
+            writer.Write((ushort)patch.Colliders.Count);
+            foreach (ushort collider in patch.Colliders) writer.Write(collider);
+
+            writer.Write((ushort)patch.Links.Count);
+            foreach (ChrClothLink link in patch.Links)
+            {
+                writer.Write(link.Type);
+                writer.Write(link.A);
+                writer.Write(link.B);
+                writer.Write(link.Length);
+            }
+
+            writer.Write((ushort)patch.Triangles.Count);
+            foreach ((ushort a, ushort b, ushort c) in patch.Triangles)
+            {
+                writer.Write(a);
+                writer.Write(b);
+                writer.Write(c);
+            }
+        }
+
+        writer.Write((ushort)cloth.Segments.Count);
+        foreach (ChrClothSegment segment in cloth.Segments)
+        {
+            writer.Write(segment.Mesh);
+            writer.Write(segment.Segment);
+            writer.Write(segment.Patch);
+            writer.Write((ushort)segment.Triangles.Count);
+            foreach (ushort triangle in segment.Triangles) writer.Write(triangle);
+        }
+    }
+
+    private static void WriteVector(BinaryWriter writer, Vector3 value)
+    {
+        writer.Write(value.X);
+        writer.Write(value.Y);
+        writer.Write(value.Z);
     }
 
     private static void WriteString(BinaryWriter writer, string value)

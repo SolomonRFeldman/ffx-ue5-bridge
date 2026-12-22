@@ -263,7 +263,7 @@ or segment can be called see-through as a whole. Each pixel decides, from what F
 | Blended, alpha 0.9 or more | Solid |
 | Blended, alpha below that | Real transparency at FFX's alpha, the model's nearest surface only |
 
-The mod publishes whether FFX blends each segment ('FXLK' v3), and the component passes it to its materials as `Blends`. A
+The mod publishes whether FFX blends each segment ('FXLK' v4), and the component passes it to its materials as `Blends`. A
 `See Through Material` on the component is drawn over `Material` as a per-slot overlay with the same texture, patches and
 tint; a copy of the mesh in custom depth alone tells it the nearest surface. Empty, the component draws as before, so weapons
 are unchanged. The two materials exist only in the throwaway `SwapTest` mod (`Tools/make.py`).

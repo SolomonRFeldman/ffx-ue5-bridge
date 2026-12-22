@@ -102,7 +102,29 @@ internal static unsafe class ChrDataReader
         }
     }
 
-    public static ChrData? ReadLive(nint actor) => Read(*(nint*)(*(nint*)(actor + ActorModelData) + ModelDataContainer));
+    public static ChrData? ReadLive(nint actor) => Read(LiveContainer(actor));
+
+    public const int HeaderPartCountOffset = HeaderPartCount;
+    public const int HeaderPartsOffset     = HeaderParts;
+
+    // Bot: The live CHRDATA's skeleton header (section 0) with the base its pointers are stored against; 0 without one.
+    public static nint LiveSkeletonHeader(nint actor, out uint headerBase, out ushort version)
+    {
+        nint container = LiveContainer(actor);
+        headerBase = 0;
+        version    = 0;
+        if (*(uint*)(container + ContainerSectionCount) <= SkeletonSection) return 0;
+
+        uint stored = *(uint*)(container + ContainerSections + SkeletonSection * SectionStride);
+        if (stored == 0) return 0;
+
+        nint header = container + (int)(stored - *(uint*)(container + ContainerBase));
+        headerBase = *(uint*)(header + HeaderBase);
+        version    = *(ushort*)(header + HeaderVersion);
+        return header;
+    }
+
+    private static nint LiveContainer(nint actor) => *(nint*)(*(nint*)(actor + ActorModelData) + ModelDataContainer);
 
     private static ChrData? Read(nint container)
     {
@@ -201,5 +223,5 @@ internal static unsafe class ChrDataReader
     }
 
     // Bot: FUN_00828be0.
-    private static int PartStride(ushort version) => version is > 0x830 and < 0x1314 ? 0x18 : 0x28;
+    public static int PartStride(ushort version) => version is > 0x830 and < 0x1314 ? 0x18 : 0x28;
 }

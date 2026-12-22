@@ -7,6 +7,7 @@
 #include "Realization/FFXClothSettings.h"
 #include "FFXRealizedMeshComponent.generated.h"
 
+class FFFXClothRig;
 class UFFXMirrorTexture;
 class UFFXRealizationSubsystem;
 class UMaterialInstanceDynamic;
@@ -25,7 +26,7 @@ struct FFFXRealizedSectionMaterials
 };
 
 // Bot: Shows this stand-in's FFX model with a material of the stand-in's own: FFX's geometry, built in UE5 and posed by
-// FFX's animations, each segment given the texture FFX draws it with and FFX's live texture patches. Gives a weapon's
+// FFX's animations, each segment given the texture FFX draws it with and FFX's live texture patches, and shown only while FFX draws it. Gives a weapon's
 // owner FFX_TrailStart and FFX_TrailEnd components where FFX's point table puts the weapon's points 14 and 1.
 UCLASS(ClassGroup=(FFX), meta=(BlueprintSpawnableComponent))
 class FFXBRIDGE_API UFFXRealizedMeshComponent : public USkeletalMeshComponent
@@ -59,6 +60,9 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
+    // Bot: Around the posed bones: FFX's clips can carry the body metres from its actor, where the engine's bounds stay.
+    virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
+
 private:
     void Show(const FFFXRealizedMesh& Realized);
     void ShowSeeThrough();
@@ -66,12 +70,18 @@ private:
     void PlayFfxAnimations(const FFFXRealizedMesh& Realized);
     void PlacePoints(const FFFXRealizedMesh& Realized);
     void ApplyLooks(const FFFXRealizedModelLooks& Looks);
+    void ShowSection(int32 Section, bool bShow);
     bool ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look);
     UFFXMirrorTexture* OpenTexture(int32 TextureId);
 
     FFFXActorHandle FfxActor;
     UFFXRealizationSubsystem* Realization = nullptr;
     int32 TicksWithoutMesh = 0;
+
+    // Bot: How far the mesh's surface reaches outside the box of its bones, at rest.
+    double SurfaceReach = 0.0;
+
+    TSharedPtr<FFFXClothRig> ClothRig;
 
     TArray<FFFXSegmentId> Sections;
     TOptional<uint32> AppliedLooksRevision;

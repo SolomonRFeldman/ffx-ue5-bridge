@@ -28,6 +28,27 @@ namespace FFXBoundSegments
         TArray<uint32> Indices;
     };
 
+    // Bot: Takes FFX model-space points into component space as Bind takes vertices: through the basis change, then by
+    // each influence's bone from where FFX's bind puts it to its rest.
+    class FCarrier
+    {
+    public:
+        FCarrier(const TArray<FFFXSkeletonJoint>& FfxJoints, const FFFXSourcePoseMapper& PoseMapper, const FReferenceSkeleton& Skeleton);
+
+        FVector Carry(const FVector& FfxPosition, TConstArrayView<FInfluence> Influences) const;
+        FVector CarryDirection(const FVector& FfxDirection, TConstArrayView<FInfluence> Influences) const;
+
+        // Bot: The source bone an FFX joint's vertices ride.
+        int32 BoneOf(int32 FfxJoint) const { return BoneByFfxJoint[FfxJoint]; }
+
+    private:
+        FMatrix ToComponent;
+        TArray<FTransform> Carries;
+        TArray<int32> BoneByFfxJoint;
+    };
+
+    TArray<FSegment> Bind(const TArray<FFFXMeshSegment>& Segments, const FCarrier& Carrier);
+
     TArray<FSegment> Bind(const TArray<FFFXMeshSegment>& Segments, const TArray<FFFXSkeletonJoint>& FfxJoints,
                           const FFFXSourcePoseMapper& PoseMapper, const FReferenceSkeleton& Skeleton);
 }

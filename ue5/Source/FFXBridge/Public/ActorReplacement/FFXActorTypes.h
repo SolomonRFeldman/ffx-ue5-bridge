@@ -30,12 +30,22 @@ struct FFXBRIDGE_API FFFXActorLook
     bool operator==(const FFFXActorLook&) const = default;
 };
 
+// Bot: Whether FFX runs an actor's cloth this frame, whether by its battle rules, and whether the cloth rests on the ground
+// at the actor's feet.
+struct FFXBRIDGE_API FFFXActorCloth
+{
+    bool bRuns = false;
+    bool bInBattle = false;
+    bool bOnFloor = false;
+};
+
 // Bot: Where FFX draws an actor in the frame the bridge camera shows. Transform places a root whose
 // meshes sit unrotated under it, as a MetaHuman Blueprint lays out its body.
 struct FFXBRIDGE_API FFFXActorPlacementState
 {
     FTransform Transform;
     bool       bDrawn = false;
+    FFFXActorCloth Cloth;
     uint32     FrameId = 0;
 
     // Bot: The FFX actor whose model point FFX attached this one to (a weapon in a hand), and the point; unset if none.
