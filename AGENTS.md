@@ -84,7 +84,7 @@ zip's SHA-256 (the release page shows it); nothing else names a version.
 ## Build UE5 project
 With the editor closed (Live Coding blocks the build), from PowerShell:
 ```powershell
-& "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" FinalFantasyXEditor Win64 Development "-Project=<checkout>\ue5\FinalFantasyX.uproject" -WaitMutex
+& "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" FFXUE5BridgeEditor Win64 Development "-Project=<checkout>\ue5\FFXUE5Bridge.uproject" -WaitMutex
 ```
 
 ## Logs

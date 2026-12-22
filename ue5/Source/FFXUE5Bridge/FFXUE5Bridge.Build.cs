@@ -1,8 +1,8 @@
 using UnrealBuildTool;
 
-public class FinalFantasyX : ModuleRules
+public class FFXUE5Bridge : ModuleRules
 {
-	public FinalFantasyX(ReadOnlyTargetRules Target) : base(Target)
+	public FFXUE5Bridge(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	

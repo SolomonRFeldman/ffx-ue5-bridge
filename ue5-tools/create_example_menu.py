@@ -1,7 +1,7 @@
 """Builds Mods/ExampleMenuMod's WBP_ExampleMenu: a widget Blueprint made from UFFXMenu, with no C++.
 
 Run headless with Epic's UMG toolset and the mod enabled:
-UnrealEditor-Cmd.exe FinalFantasyX.uproject -run=pythonscript -script=<this file> -EnablePlugins=UMGToolSet,ExampleMenuMod -unattended -nullrhi
+UnrealEditor-Cmd.exe FFXUE5Bridge.uproject -run=pythonscript -script=<this file> -EnablePlugins=UMGToolSet,ExampleMenuMod -unattended -nullrhi
 """
 import unreal
 

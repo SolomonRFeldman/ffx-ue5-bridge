@@ -25,7 +25,7 @@
 			"LoadingPhase": "Default"
 		},
 		{
-			"Name": "FinalFantasyX",
+			"Name": "FFXUE5Bridge",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
 		}
