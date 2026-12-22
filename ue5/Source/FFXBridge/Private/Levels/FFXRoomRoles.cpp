@@ -12,14 +12,17 @@ namespace
     FString PartKey(const FString& Part) { return TEXT("part ") + Part; }
     FString ActorKey(const FString& Path) { return TEXT("actor ") + Path; }
 
-    bool ClaimsBackdrop(const FFXRoomActorClaims& Claims)
+    bool ClaimsPart(const FFXRoomActorClaims& Claims, EFFXRoomPart Part)
     {
-        return Claims.RoomParts.Contains(FFXRoomReplacementSummary::PartName(EFFXRoomPart::Backdrop));
+        return Claims.RoomParts.Contains(FFXRoomReplacementSummary::PartName(Part));
     }
 
     // Bot: FFX keeps a room's painted layers in their own cluster under the room's "2d" folder; an empty shape name tells
     // the mod to match everything in it.
     TPair<FString, FString> BackdropOf(const FString& LevelName) { return { LevelName / TEXT("2d"), FString() }; }
+
+    // Bot: FFX draws everyone's shadow as one mesh, which has no name of its own; the mod knows it by its shader's.
+    TPair<FString, FString> CharacterShadowsOf(const FString& LevelName) { return { LevelName, TEXT("ChrY0Shadow") }; }
 
     // Bot: One actor and what it claims. Claims is null for an actor with no FFX Replacement that another mod replaces.
     struct FClaimant
@@ -167,10 +170,15 @@ namespace
             }
 
             const FString Room = FFXRoomLevelDiscovery::FFXLevelNameOf(Levels[Claimant.LevelIndex].PackageName);
-            if (!Room.IsEmpty() && ClaimsBackdrop(*Claimant.Claims) && !Lost.Contains(PartKey(FFXRoomReplacementSummary::PartName(EFFXRoomPart::Backdrop))))
-            {
-                Settlement.Hidden.AddUnique(BackdropOf(Room));
-            }
+            if (Room.IsEmpty()) return;
+
+            if (KeepsPart(Claimant, Lost, EFFXRoomPart::Backdrop)) Settlement.Hidden.AddUnique(BackdropOf(Room));
+            if (KeepsPart(Claimant, Lost, EFFXRoomPart::CharacterShadows)) Settlement.Hidden.AddUnique(CharacterShadowsOf(Room));
+        }
+
+        static bool KeepsPart(const FClaimant& Claimant, const TArray<FString>& Lost, EFFXRoomPart Part)
+        {
+            return ClaimsPart(*Claimant.Claims, Part) && !Lost.Contains(PartKey(FFXRoomReplacementSummary::PartName(Part)));
         }
     };
 }
@@ -196,7 +204,10 @@ TArray<TPair<FString, FString>> FFXRoomRoles::KeptShapes(const TArray<FFXRoomLev
         for (const FFXRoomActorClaims& Claims : *Level.Claims)
         {
             if (!Claims.ShapeNames.IsEmpty()) Rooms.Add(Claims.LevelName);
-            if (ClaimsBackdrop(Claims)) Rooms.Add(FFXRoomLevelDiscovery::FFXLevelNameOf(Level.PackageName));
+            if (ClaimsPart(Claims, EFFXRoomPart::Backdrop) || ClaimsPart(Claims, EFFXRoomPart::CharacterShadows))
+            {
+                Rooms.Add(FFXRoomLevelDiscovery::FFXLevelNameOf(Level.PackageName));
+            }
         }
     }
 

@@ -13,14 +13,18 @@ enum class EFFXRoomPart : uint8
 
     // FFX's painted scene: every flat layer of every painting in the room. The room's 3D shapes stay.
     // Some 3D rooms keep only an overlay here, such as the travel map; leave it unclaimed to keep that.
-    Backdrop
+    Backdrop,
+
+    // The shadows FFX draws under characters. They only show on FFX's own ground, so claim them once UE5 replaces all the
+    // ground characters stand on.
+    CharacterShadows
 };
 
 // Says which of FFX's things in its room its actor stands in for: shapes, parts of the room such as its lighting, and
 // other mods' actors. For each of them, the highest mod in the load order to claim it keeps it. An actor stays only if
 // its mod keeps everything it claims, and otherwise leaves as its level loads; an actor with nothing to show (no
-// components but this and its root) just gives up what it lost. Kept shapes and a kept backdrop stop drawing
-// in UE5.
+// components but this and its root) just gives up what it lost. Kept shapes, a kept backdrop and
+// kept character shadows stop drawing in UE5.
 UCLASS(ClassGroup = (FFX), DisplayName = "FFX Replacement", meta = (BlueprintSpawnableComponent),
        hidecategories = (Activation, AssetUserData, Collision, ComponentReplication, Cooking, Navigation, Replication, Tags))
 class FFXBRIDGE_API UFFXRoomReplacementComponent : public UActorComponent
@@ -42,7 +46,7 @@ public:
     UPROPERTY(EditAnywhere, Category = "FFX")
     TArray<FString> ShapeNames;
 
-    // Takes its shapes and backdrop from lower mods without hiding them, so FFX draws them again.
+    // Takes its shapes, backdrop and character shadows from lower mods without hiding them, so FFX draws them again.
     UPROPERTY(EditAnywhere, Category = "FFX")
     bool bKeepFFXDrawing = false;
 
