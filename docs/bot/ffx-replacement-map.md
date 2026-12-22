@@ -156,28 +156,13 @@ the room file the player's own game loads:
 - The walk enumerates the cluster's own instances, so actors never appear and culling is
   irrelevant — the room is complete, with authored normals the SO stream cannot carry.
 - Everything lives in the mod (`src/LevelExtract/`); always on — idle cost is one MMF poll per
-  tick and a disarmed bool check per CreateBuffer. The only fahrenheit-src addition is
-  `FhClusterMap.objects_of`, the inverse of `try_get_source`.
+  tick and a disarmed bool check per CreateBuffer.
 - UE5 side: the "FFX Proxies" toolbar button derives the room from the open level's name, requests
   the payload, and spawns transient one-actor-per-PMeshInstance proxies tagged
   (FFXProxy, level name, shape name) — the click surface for authoring ReplacementMap entries.
 
 World VFX (see known holes) never appear in this import; their authoring surface is a live effect
 draw list keyed by texture path, not clickable proxies.
-
-## Sequencing
-
-1. **First slice:** level name onto the wire → per-scene level auto-load → one ReplacementMap entry:
-   the Besaid skydome (suppress + placed sky/weather actor). Proves every mechanism —
-   identity, MMF snapshot, mod-side suppression, level persistence.
-   *Partially built 2026-08-19: the `FFX_UE5_Scene` identity channel (level name + display name)
-   and `UFFXLevelDirectorSubsystem` (streams `/Game/FFX/Levels/RoomBase` under the room's own
-   `<Place>_<folder>` levels, which are made in the editor and never at play time; field kept through battle) exist; the
-   ReplacementMap itself and mod-side suppression are still open.*
-2. **The actor tier** (built 2026-10-19, once clip playback existed): `ActorReplacements` (model →
-   class, or empty to delete), consumed by the actor hub. See "Actor hub" in `ffx-character-animation.md`.
-3. Out of scope and unaffected: effects (keyed by magic id, own pipeline), UI mirror, screen
-   filters.
 
 ## Known holes and pending verifications
 

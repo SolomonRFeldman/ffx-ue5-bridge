@@ -39,10 +39,7 @@ A one-off diagnostic walked every distinct instance-list type name across 62 sam
 `PAnimationClipBinding`, `PAnimationController`, or any other `Phyre::PAnimation::*` type.**
 This rules out the hypothesis that a character's animation clips are bundled into the same
 cluster as its mesh (unlike sibling textures, which *are* cross-referenced from the mesh
-cluster - see `enumerate_sibling_texture_cluster_paths`). Wherever animation clips live, it's a
-separate file this survey hasn't located yet - `chr/skl/kNNN/` (shared skeleton folders) remains
-the most promising unexplored lead, though the `.dae.phyre` files found there so far only carry
-the same mesh/skeleton types as above, not animation ones.
+cluster). Clips live in FFX's own motion banks: see "Motion files on disk" in `ffx-character-animation.md`.
 
 ## Types already structurally mapped
 
@@ -51,17 +48,6 @@ or `petypes.g.cs` (source-generated from the game's own class descriptors - see 
 header comment for how, and note its fields are commented out until manually verified and moved
 to `petypes.cs`). Nothing here required new reverse engineering to name; the survey only needed a
 list of *which* of the already-known types actually show up together in a mesh cluster.
-
-## Related: animation types are already mapped too, just not sourced from here
-
-`petypes.g.cs` already carries a full, source-generated field layout for the entire
-`Phyre::PAnimation` namespace - `PAnimationClip` (`m_channels`, `m_constantChannels`, `m_binding`,
-`m_name`), `PAnimationChannel` (`m_times` + `m_valueKeys`, i.e. a keyframe time array and a
-parallel value array), `PAnimationChannelTarget` (`m_name` - likely the target bone/property name -
-plus `m_type`/`m_index`), and the rest of the clip/channel/binding graph. None of this came from a
-`.dae.phyre` cluster (see above) - it's static, from the class descriptor generation pass - but it
-means that once the actual animation-clip file is located, decoding it is a struct-field read, not
-a new binary format to reverse-engineer from scratch.
 
 ## Which PMeshInstance fields are actually populated (measured 2026-08-16)
 

@@ -11,13 +11,12 @@ So `chr_id` isn't a scene-local slot index — it's the same ID space as the mod
 constants. This means any `Actor*` can be correlated with its loaded mesh asset path by reading
 `chr_id`, looking up the matching `*ModelElementId` constant (`PcModelId` for party members;
 presumably `NpcModelElementId`/`MonsterModelElementId`/`SummonModelElementId` for other actor
-kinds, unverified), and matching that code against `FhApi.Clusters.snapshot()`'s resident paths.
+kinds, unverified).
 
 ## `chr_optpos_vec_0..25` (offsets 0x524-0x6C4)
 
 **Confirmed live per-frame world-space limb/joint tracking (2026-08-02).** Logged all 26 vectors for
-c001 every 15 frames while standing still and while walking (`DataSyncModule.log_optpos_probe`,
-`fahrenheit/logs/20260802_022634/FfxUe5.DataSyncModule.log`):
+c001 every 15 frames while standing still and while walking:
 
 - `optpos[0]` == `chr_pos_vec` exactly, every sample — it's the root/pelvis point.
 - The other 25 are independent world-space points (`w=1.0`, same coordinate frame as `chr_pos_vec` —
@@ -35,9 +34,7 @@ space, and needs no clone-pointer hunting. Good candidate for driving limb-accur
 (including a live ground/foot reference instead of a static per-model offset) without full skinned
 animation streaming.
 
-Not yet identified: which index is which body part (head/hands/feet/weapon tip/etc). Next step
-would be triggering specific animations (weapon draw, attack, item pickup) and watching which
-index moves distinctively to label them.
+Not yet identified: which index is which body part (head/hands/feet/weapon tip/etc).
 
 ## `chr_resource_handle` (offset 0x1C4, not yet in `actor.cs`)
 
@@ -63,8 +60,4 @@ functions these come from):
 [FieldOffset(0x74C)] public void*  motion_active_fcurve_list;   // linked list of channels needing per-frame keyframe evaluation
 ```
 
-Not yet added to `actor.cs` itself - documented here and in `ffx-chr-format.md` first since the per-frame
-pose-evaluation function (whatever advances `motion_current_frame` and walks
-`motion_active_fcurve_list`) hasn't been found yet, so the exact meaning of `motion_channel_pool`'s
-per-entry output value isn't confirmed beyond "an IEEE float at the struct's `+0x1C`
-for constant/fixed channels".
+The evaluator that advances the frame and drives the channels is in `ffx-character-animation.md`, "Evaluator".

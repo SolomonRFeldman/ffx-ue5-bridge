@@ -54,26 +54,8 @@ every frame, not in deduplication.
 Walking Phyre for indices (`PMeshSegmentD3D11 +0x30 m_indexData`, `PIndexDataBlockBufferD3D11`
 descriptor RVA `0x8B1088`) is unnecessary while the D3D getter works.
 
-## The normals exist, and we are currently discarding them
+## Normals
 
-`SoGeometryShaderCache.cs:16` says *"no FFX shader declares a NORMAL semantic"*. That is true of the
-**stream-output path only** — the vertex shader consumes the normal from slot 1 and never exports it, so the SO stream
-cannot carry it. The authored normals are in the asset the whole time.
-
-The pipeline currently generates normals from welded stream positions instead. Authored normals are
-strictly better: no welding-threshold artefacts, correct hard/soft edges, correct on flat or degenerate
-geometry.
-
-### Getting real normals into the per-frame stream (unproven)
-
-The source buffers are already created with `D3D11_BIND_SHADER_RESOURCE`, so they can be bound as SRVs
-without recreating anything. A route exists but is not validated:
-
-- the SO geometry shader has `SV_PrimitiveID`, not a vertex index, so it cannot index slot 1 directly
-- it would need the index buffer as an SRV plus the draw's `startIndexLocation` / `baseVertexLocation`
-  (both already available at `OnDrawIndexed`) to resolve primitive -> three source vertices
-- source normals are **local space** while streamed positions are world space, so they need the draw's
-  world matrix — likely obtainable from the captured cb0, but not located yet
-
-Open questions before attempting it: does every scene draw bind a normal to slot 1, and does the same
-approach survive skinned draws where the VS deforms the mesh?
+No FFX vertex shader exports a normal, so stream output cannot carry one: the vertex shader consumes it from
+slot 1. The authored normals, hard and soft edges included, are only in the asset's own buffers, in
+**local space** where streamed positions are world space.

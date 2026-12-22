@@ -763,10 +763,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
   removed): the gate skipped 8 more draws a frame while the rule was on, none drawn or kept for stream output, and
   went back to the room's suppressed shapes alone when it was removed.
 
-## To test before the branch is done
-
-A running tally. Strike
-an item when it has been seen working live.
+## Not yet tested live
 
 - Field effects:
   - The waterfall mist (programs 1/2/6/9) as a rule.

@@ -127,7 +127,6 @@ nor the magic DLLs, so dump the bytecode at `CreateVertexShader`/`CreatePixelSha
   API macro on the class (C2487).
 - UE5 renders in **translated world space**. Use `GetTranslatedWorldToClip()` and add
   `GetPreViewTranslation()` to the positions; absolute world drifts as the camera leaves the origin.
-- Deploy **`Shaders/` as well as `Source/`**, or `/FFXBridge/FFXEffect.usf` resolves to nothing.
 - **FFX's depth linearisation doesn't carry over to UE.** It assumes
   FFX's *forward-Z* buffer (near=0, far=1) and returns `viewZ/near`. UE's buffer is **reverse-Z**, so
   feeding it in inverts the mapping and flips the sign of `sceneLinear - pixelLinear` — the fade
@@ -160,12 +159,7 @@ nor the magic DLLs, so dump the bytecode at `CreateVertexShader`/`CreatePixelSha
    the *vertex generation* instead would mean the PS2 particle VM across 581 DLLs. The running game
    already generates the vertices, so it is the expensive route to where Niagara arrives more cheaply.
 
-## Rebuilding
-
-```powershell
-.\ffx\build.ps1        # mod -> ffx/bin
-# then the harness's start_ffx deploys the mod and start_ue5 builds the UE5 project (AGENTS.md)
-```
+## Motion
 
 Effect geometry updates at FFX's tick rate — particle *motion* steps even though camera motion is
 smooth, because positions are re-projected with UE's camera every frame.

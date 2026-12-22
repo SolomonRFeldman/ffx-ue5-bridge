@@ -73,7 +73,7 @@ the start of the file (0 = section absent); `aux` is usually an element count fo
 | 1 | 172160 (0x2A180) | 2 | Unknown - post-fixup hook calls `FUN_0083cba0(ptr)`, the **same function used elsewhere to register/upload texture data** - likely embedded texture references, `aux`=2 plausibly meaning "2 textures" |
 | 2 | 112 | 19 | Unidentified |
 | 3 | 0 (absent) | 0 | Unidentified |
-| 4 | 0 (absent in c001.chr; **128, aux=1 in _c001.chr**) | 0 / 1 | **Array of `aux` sub-pointers**, each independently relocated (see below) - shape matches an animation clip/channel array. Only `_c001.chr` populates it for Tidus. |
+| 4 | 0 (absent in c001.chr; **128, aux=1 in _c001.chr**) | 0 / 1 | **Clip relations**: an array of `aux` sub-pointers, one table per source model whose clips this model can play (see "Clip relations and held channels" in `ffx-character-animation.md`). Only `_c001.chr` populates it for Tidus. |
 | 5 | 416 (0x1A0) | 5 | Unidentified |
 | 6 | 436 (0x1B4) | 216 | Unidentified. `sec7.offset - sec6.offset = 864 = 216 * 4` - if contiguous, this is an array of 216 4-byte elements immediately followed by section 7. Unconfirmed. |
 | 7 | 1300 (0x514) | 4 | Unidentified |
@@ -97,11 +97,6 @@ in place, exactly once. Sections 0, 1, and 4 get additional post-fixup hooks (se
 
 Takes section 4's entry once its `offset` is a pointer. That leads to `aux` 32-bit values, each a file-relative
 offset of its own, which are moved into pointers the same way.
-
-One level of indirection deeper than every other section: section 4 is a pointer to an array of
-`aux` more pointers, each independently relocated. This is the strongest structural lead toward
-an animation clip list found so far - the shape (array of N sub-object pointers) matches what
-you'd expect for "N animation clips", but nothing has confirmed the semantic meaning yet.
 
 ## Skeleton binding (`Actor+0x1C0` / `Actor+0x1BC`)
 
@@ -190,24 +185,20 @@ fields on the `Actor` (start/end/current frame, loop flag) and calls `Ch_MotionS
 the resolved clip pointer. `Ch_MotionGetFrame` (`FUN_008398e0`) is trivial - just returns
 `actor+0x740`, the cached current-frame value that `Ch_SetMotionSeq` writes.
 
-**Where the clip pointer comes from is still open.** One caller (`FUN_00828440`) is a dev/debug-only
+Clips come from motion banks, not loose files: see "Motion data" in `ffx-character-animation.md`. One caller (`FUN_00828440`) is a dev/debug-only
 path: gated behind a per-handle debug byte (`chr_handle+0xF8`), it builds a path
 `/ffx/proj2/chr/data/<mtype>/<mname>/anm/<fname>.anm` and loads it via `FUN_0083aeb0` (a tiny
 generic "load file, then call `FUN_0083c560`\[likely a generic fixup pass, distinct from the
 `.chr`-specific one\]" helper) - **confirming `.anm` genuinely is the skeletal-clip file format**,
 distinct from the menu/effect `.anm` files found elsewhere in the legacy data root (same extension,
 different subsystem/content). No file matching this
-`chr/data/*/anm/*.anm` dev-tree path exists anywhere in that root, though - the
-dev tree (`/ffx/proj2/...`) wasn't shipped, so retail almost certainly resolves clips through the
-same resource-ID async streaming path `.chr` itself uses, not a loose file. That resolution path
-hasn't been traced yet.
+`chr/data/*/anm/*.anm` dev-tree path exists anywhere in that root: the dev tree wasn't shipped.
 
-**Confirmed live (2026-08-02) - the practical shortcut worked, no compression decoding needed.**
+**Element positions, confirmed live (2026-08-02).**
 `Ch_ElemGetPos` (`FUN_00833d90`, cdecl `void(Actor*, int element_index, int use_matrix_ref, float*
 out_vec3)`, verified via raw disassembly - plain `RET`, no operand, matching the auto-generated
-stub's `Cdecl` label) was called directly from the mod (`DataSyncModule.log_elem_probe`, its own
-address resolved via `FhMethodHandle`/`FhMethodLocation` - the auto-generated `call_5.g.cs` delegate
-stubs have empty/wrong signatures and weren't used) for every element index of a live Tidus, every
+stub's `Cdecl` label) was called directly from the mod
+for every element index of a live Tidus, every
 15 frames:
 
 - `element_count` (skeleton descriptor `+0xA`) reads `136` for c001 - covers all bones plus
@@ -218,41 +209,6 @@ stubs have empty/wrong signatures and weren't used) for every element index of a
   frame-to-frame as the character walks - real animated per-bone positions.
 - The same "several indices always identical" pattern seen in `chr_optpos_vec` recurs here (e.g.
   `elem[1]==elem[2]==elem[3]`, `elem[8]==elem[9]`) - almost certainly shared attachment slots.
-
-So **we never need to crack the bit-packed keyframe compression at all** - the game has already
-decoded it by the time `Ch_ElemGetPos`/`Ch_ElemGetMatrix`/`Ch_GetRootGlobalMatrix` are callable.
-Streaming real per-bone animated pose to UE5 is now an engineering task (call these per actor per
-element every frame, same pattern as the probe above), not a reverse-engineering one.
-
-## Open questions / next steps
-
-- Sections 0, 1 (probably textures), 2, 3, 5, 6, 7, 8 of the raw `.chr` file are structurally
-  located but not semantically identified - no code read so far names what any of them actually
-  holds. Given the clip-resolution finding above, section 4's sub-pointer array may or may not
-  still be the animation-clip-list candidate - worth revisiting once the retail (non-debug)
-  clip-resolution path is found.
-- The small 0x12C-byte (300-byte) handle struct pointed to by `Actor+0x1C4` still has most of its
-  fields unmapped beyond what's referenced above (`+0x4` skeleton sub-pointer, `+0xF8` debug flag,
-  `+0xFC`/`+0x100`/`+0x104`/`+0x110`/`+0x114` motion-name-lookup fields seen in `FUN_00828440`,
-  `+0x6C` raw blob pointer).
-- ~~Find the per-frame update function that advances `actor+0x740` and walks the `actor+0x74C`
-  fcurve list to produce evaluated bone transforms~~ - moot: `Ch_ElemGetPos` already exposes the
-  evaluated result directly, live-verified against Tidus (see "Animation clips" above). No need to
-  find or understand the evaluator internals to consume its output.
-- **Next concrete step**: engineering, not reverse-engineering - stream `Ch_ElemGetPos`/
-  `Ch_ElemGetMatrix` output for every live actor's every element into the shared MMF each frame
-  (mirroring `DataSyncModule.log_elem_probe`'s call pattern), and drive `FFXActorSyncComponent`'s
-  skeletal mesh bones from it on the UE5 side. Still open: map `element_count`'s 136 indices to
-  actual bone names (trigger specific animations - weapon draw, attack - and watch which index
-  moves distinctively, same method already proposed for `chr_optpos_vec` in `ffx-actor.md`), and decide
-  whether `Ch_ElemGetPos` (translation only) or `Ch_ElemGetMatrix` (full rotation/scale) is the
-  right call for skeletal driving.
-- Map `Actor+0x328`'s 0x160-byte-stride rest-pose table and `FUN_006ed4a0`'s copy semantics to
-  actually extract bind-pose transform values (translation is at output-object `+0x30/+0x34/+0x38`,
-  scaled by 1000; rotation/other fields of the 0x4C-byte output object and the 0x160-byte source
-  record are still unmapped).
-- Find the retail (non-debug) clip-resolution path - how a `chr_id` + motion name/index resolves to
-  a clip pointer without a loose `.anm` file, mirroring `.chr`'s own async resource-ID streaming.
 
 ## Function address reference (FFX.exe)
 
