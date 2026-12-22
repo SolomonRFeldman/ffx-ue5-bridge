@@ -15,7 +15,7 @@ NextTabAction=/Game/FFXBridge/Input/IA_FFXNextTab.IA_FFXNextTab
 PreviousTabAction=/Game/FFXBridge/Input/IA_FFXPreviousTab.IA_FFXPreviousTab
 
 Run headless:
-UnrealEditor-Cmd.exe FinalFantasyX.uproject -run=pythonscript -script=<this file> -unattended -nullrhi
+UnrealEditor-Cmd.exe FFXUE5Bridge.uproject -run=pythonscript -script=<this file> -unattended -nullrhi
 """
 import unreal
 

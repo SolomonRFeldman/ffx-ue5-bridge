@@ -6,7 +6,7 @@ namespace FfxGameHarness;
 // Bot: A copy of the repo an agent builds in: the main checkout, or a git worktree of it.
 internal sealed class Checkout
 {
-    public const string Ue5ProjectFile = "FinalFantasyX.uproject";
+    public const string Ue5ProjectFile = "FFXUE5Bridge.uproject";
 
     private Checkout(string root) => Root = root;
 

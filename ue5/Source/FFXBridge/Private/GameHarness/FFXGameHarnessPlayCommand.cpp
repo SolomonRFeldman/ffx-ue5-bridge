@@ -26,7 +26,7 @@ namespace FFXGameHarnessPlayCommand
 
         TSharedRef<SWindow> Window = SNew(SWindow)
             // Bot: ffx-game-harness's capture finds the window by this title's " Preview [NetMode: ", which PIE's own windows have too.
-            .Title(FText::FromString(TEXT("FinalFantasyX Preview [NetMode: Standalone]")))
+            .Title(FText::FromString(TEXT("FFXUE5Bridge Preview [NetMode: Standalone]")))
             .ClientSize(FVector2D(ViewportWidth, ViewportHeight))
             .ScreenPosition(FVector2D::ZeroVector)
             .AutoCenter(EAutoCenter::None)
