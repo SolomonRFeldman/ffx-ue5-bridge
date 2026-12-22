@@ -157,4 +157,10 @@ void UFFXGameUserSettings::ApplyUpscaler()
 
     SetVariable(FsrEnabledVariable, GetUpscaler() == EFFXUpscaler::Fsr ? 1 : 0);
     SetVariable(FsrQualityModeVariable, FsrQualityModeOf(UpscalerQuality));
+
+    if (GetUpscaler() == EFFXUpscaler::Tsr)
+    {
+        // Bot: FSR's plugin writes the screen percentage at this priority, also as it turns off, so UE5's own scalability write is lost.
+        IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->Set(ScreenPercentageOf(UpscalerQuality), ECVF_SetByCode);
+    }
 }
