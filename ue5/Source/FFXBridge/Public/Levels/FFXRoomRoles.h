@@ -22,5 +22,9 @@ public:
     // backdrop is one pair with no shape name; kept character shadows are one named ChrY0Shadow.
     static TArray<TPair<FString, FString>> KeptShapes(const TArray<FFXRoomLevelAsset>& RoomLevels);
 
+    // Bot: Every room whose actors a kept FFX Realized Actors realizes, by FFX's name for it, with the models it leaves
+    // to FFX.
+    static TMap<FString, TSet<FString>> RealizedRooms(const TArray<FFXRoomLevelAsset>& RoomLevels);
+
     static void RemoveLeaving(ULevel& Level, const TSet<FName>& Leaving);
 };

@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
 #include "Levels/FFXRoomReplacementComponent.h"
+#include "Realization/FFXRealizedActors.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -23,6 +24,7 @@ namespace
     const TCHAR* ShapesField     = TEXT("shapes");
     const TCHAR* ReplacesField   = TEXT("replaces");
     const TCHAR* KeepField       = TEXT("keepFFX");
+    const TCHAR* LeftToFFXField  = TEXT("leftToFFX");
     const TCHAR* RoomClaimsOnlyField = TEXT("claimsOnly");
 
     // Bot: Only a bare root and FFX Replacements; editor-only sprites don't count.
@@ -81,6 +83,7 @@ TArray<FFXRoomActorClaims> FFXRoomReplacementSummary::Of(const ULevel& Level)
             }
             Claim.bKeepFFXDrawing |= Component->bKeepFFXDrawing;
         }
+        if (const AFFXRealizedActors* RealizedActors = Cast<AFFXRealizedActors>(Actor)) Claim.ModelsLeftToFFX = RealizedActors->LeaveToFFX;
         Claim.RoomParts.Sort();
         Claim.ShapeNames.Sort();
         Claim.ReplacedActors.Sort();
@@ -105,6 +108,7 @@ FString FFXRoomReplacementSummary::Write(const TArray<FFXRoomActorClaims>& Claim
         Entry->SetStringField(LevelField, Claim.LevelName);
         Entry->SetArrayField(ShapesField, ToJson(Claim.ShapeNames));
         Entry->SetArrayField(ReplacesField, ToJson(Claim.ReplacedActors));
+        Entry->SetArrayField(LeftToFFXField, ToJson(Claim.ModelsLeftToFFX));
         Entry->SetBoolField(KeepField, Claim.bKeepFFXDrawing);
         Entry->SetBoolField(RoomClaimsOnlyField, Claim.bClaimsOnly);
         Entries.Add(MakeShared<FJsonValueObject>(Entry));
@@ -148,6 +152,7 @@ TOptional<TArray<FFXRoomActorClaims>> FFXRoomReplacementSummary::Read(const FAss
         Claim.LevelName = Entry->GetStringField(LevelField);
         Claim.ShapeNames = FromJson(*Entry, ShapesField);
         Claim.ReplacedActors = FromJson(*Entry, ReplacesField);
+        Claim.ModelsLeftToFFX = FromJson(*Entry, LeftToFFXField);
         Claim.bKeepFFXDrawing = Entry->GetBoolField(KeepField);
         Claim.bClaimsOnly = Entry->GetBoolField(RoomClaimsOnlyField);
     }

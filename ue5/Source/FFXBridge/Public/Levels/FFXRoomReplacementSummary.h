@@ -16,6 +16,8 @@ struct FFXRoomActorClaims
     // Bot: Object paths of other mods' actors.
     TArray<FString> ReplacedActors;
     bool bKeepFFXDrawing = false;
+    // Bot: FFX Realized Actors' models that stay FFX's own.
+    TArray<FString> ModelsLeftToFFX;
     // Bot: Nothing to show but its claims, so losing one costs it only that one.
     bool bClaimsOnly = false;
 
@@ -23,7 +25,7 @@ struct FFXRoomActorClaims
     {
         return Actor == Other.Actor && RoomParts == Other.RoomParts && LevelName == Other.LevelName
             && ShapeNames == Other.ShapeNames && ReplacedActors == Other.ReplacedActors
-            && bKeepFFXDrawing == Other.bKeepFFXDrawing && bClaimsOnly == Other.bClaimsOnly;
+            && ModelsLeftToFFX == Other.ModelsLeftToFFX && bKeepFFXDrawing == Other.bKeepFFXDrawing && bClaimsOnly == Other.bClaimsOnly;
     }
 };
 

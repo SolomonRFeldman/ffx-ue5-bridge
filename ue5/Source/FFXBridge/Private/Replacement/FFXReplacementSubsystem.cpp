@@ -64,17 +64,32 @@ void UFFXReplacementSubsystem::PublishClaiming()
     for (const FSoftObjectPath& Class : Effective.BattleEffectRules.SpawnedClasses()) StandInClasses.AddUnique(Class);
     StandInPreloader.Preload(StandInClasses);
 
-    TMap<FString, TArray<uint16>> FieldEffectEntriesByLevel;
-    for (const FFFXFieldEffectEntry& Entry : Effective.FieldEffectRules.HiddenKeys())
-    {
-        FieldEffectEntriesByLevel.FindOrAdd(Entry.LevelName).Add(static_cast<uint16>(Entry.Entry));
-    }
-    Channel.Publish(Effective.Suppression, FieldEffectEntriesByLevel, Effective.SpellRules.HiddenKeys(), Effective.BattleEffectRules.HiddenKeys());
+    PublishSuppression();
     ++Revision;
 
 #if WITH_EDITOR
     GatherAuthoring();
 #endif
+}
+
+void UFFXReplacementSubsystem::PublishSuppression()
+{
+    TMap<FString, TArray<uint16>> FieldEffectEntriesByLevel;
+    for (const FFFXFieldEffectEntry& Entry : Effective.FieldEffectRules.HiddenKeys())
+    {
+        FieldEffectEntriesByLevel.FindOrAdd(Entry.LevelName).Add(static_cast<uint16>(Entry.Entry));
+    }
+    TArray<TPair<FString, FString>> Shapes = Effective.Suppression;
+    for (const FString& Model : ShownRealizedModels) Shapes.AddUnique(TPair<FString, FString>(Model, FString()));
+    Channel.Publish(Shapes, FieldEffectEntriesByLevel, Effective.SpellRules.HiddenKeys(), Effective.BattleEffectRules.HiddenKeys());
+}
+
+void UFFXReplacementSubsystem::SetShownRealizedModels(const TSet<FString>& Models)
+{
+    if (Models.Num() == ShownRealizedModels.Num() && ShownRealizedModels.Includes(Models)) return;
+
+    ShownRealizedModels = Models;
+    PublishSuppression();
 }
 
 void UFFXReplacementSubsystem::SetStandInClaiming(TSubclassOf<AActor> StandIn, bool bClaiming)

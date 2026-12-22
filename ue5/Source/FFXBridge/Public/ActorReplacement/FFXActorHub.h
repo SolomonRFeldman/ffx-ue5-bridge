@@ -21,7 +21,8 @@ struct FFFXActorClipPose;
 
 // Reads FFX's actor state in a play world at the start of each frame that selects a new FFX update, before any actor
 // ticks, and holds it until the next one. Spawns the stand-ins claiming each FFX actor's model on it, replacements and
-// additions, and answers queries by handle. An occupancy's end retires them (FFXStandInRetirement). A spawned actor that destroys
+// additions, or else, in a room whose actors are realized, FFX's own model lit by UE5 (AFFXRealizedActor), which counts
+// as FFX's own in every query; and answers queries by handle. An occupancy's end retires them (FFXStandInRetirement). A spawned actor that destroys
 // itself isn't respawned.
 UCLASS()
 class FFXBRIDGE_API UFFXActorHub : public UWorldSubsystem
@@ -117,6 +118,7 @@ private:
     {
         int32  ModelId = INDEX_NONE;
         uint32 Generation = 0;
+        TArray<FModelStandIn> StandIns;
         TArray<TWeakObjectPtr<AActor>> Spawned;
         TArray<TWeakObjectPtr<AActor>> Replacing;
         TSharedPtr<FFFXActorClipFeed> ClipFeed;
@@ -135,8 +137,13 @@ private:
     // Bot: Rebuilds StandInsByModel when the stand-ins have changed, reporting bad model paths once.
     void RefreshReplacementIndex();
     void IndexStandIns(const TArray<FFFXActorStandIn>& StandIns, bool bReplaces);
+    // Bot: The room's own name, kept while FFX names none between two rooms.
+    void FollowRoom();
+    TArray<FModelStandIn> StandInsOf(int32 ModelId) const;
     // Bot: Ends the slots whose model's stand-ins changed, so their next update spawns the new ones.
-    void EndOccupanciesOfChangedModels(const TMap<uint16, TArray<FModelStandIn>>& Previous);
+    void EndOccupanciesOfChangedModels();
+    // Bot: Hands on the realized models that show, whose FFX actors can stop drawing.
+    void PublishShownRealizedModels() const;
     void SpawnReplacements(int32 Slot, const FFFXActorPlacement& Placement);
     FFFXActorHandle HandleFor(int32 Slot) const;
     FFFXActorClipFeed& EnsureClipFeed(const FFFXActorHandle& FfxActor, TSharedRef<FFFXMotionClipLibrary> Library);
@@ -155,6 +162,7 @@ private:
     FFXBridgeLink Bridge;
 
     uint32 IndexedRevision = 0;
+    FString Room;
     TMap<uint16, TArray<FModelStandIn>> StandInsByModel;
     TSet<uint16> ReplacedModels;
 

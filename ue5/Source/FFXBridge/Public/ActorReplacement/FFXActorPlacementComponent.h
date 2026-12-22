@@ -16,6 +16,11 @@ class FFXBRIDGE_API UFFXActorPlacementComponent : public UActorComponent
     GENERATED_BODY()
 
 public:
+    // Bot: Off, it stays exactly where FFX puts its FFX actor, whatever stands in for the holder: where FFX's own
+    // effects on it play.
+    UPROPERTY()
+    bool bAttachesToStandIns = true;
+
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 

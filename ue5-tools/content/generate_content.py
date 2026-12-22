@@ -16,8 +16,9 @@ import levels
 import retargeters
 import skeletons
 
-SCRIPTS = ("create_menu_input", "generate_battle_look_function", "generate_realized_weapon_material", "generate_room_fog_material",
-           "generate_room_shade_light_function", "generate_scene_opaque_material", "generate_scene_transparent_material")
+SCRIPTS = ("create_menu_input", "generate_battle_look_function", "generate_realized_weapon_material",
+           "generate_realized_model_materials", "generate_room_fog_material", "generate_room_shade_light_function",
+           "generate_scene_opaque_material", "generate_scene_transparent_material")
 
 steps = [(name, lambda name=name: runpy.run_path(os.path.join(HERE, name + ".py"), run_name="__main__")) for name in SCRIPTS]
 steps.append((content_list.METAHUMAN_SKELETON,
