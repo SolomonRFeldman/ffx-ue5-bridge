@@ -18,6 +18,10 @@ NAME = "M_FFXSceneOpaque"
 # not move with the jitter, so TSR would un-jitter samples that never moved and shift the mirrored image every frame.
 SAMPLE_UV_CODE = """float2 Uv = GetViewportUV(Parameters);
 return Uv - ResolvedView.TemporalAAJitter.xy * float2(0.5f, -0.5f);"""
+# Bot: One texel, never a blend: between two surfaces a filtered depth is a distance neither of them is at.
+DEPTH_CODE = """uint Width, Height;
+MirrorDepth.GetDimensions(Width, Height);
+return MirrorDepth.Load(int3(min(uint2(saturate(UV) * float2(Width, Height)), uint2(Width - 1, Height - 1)), 0)).r;"""
 COVERAGE_CODE = "return D < 0.999999f ? 1.0f : 0.0f;"
 
 lib = unreal.EditorAssetLibrary
@@ -64,9 +68,11 @@ def make_material():
 
     uv = custom("FFXMirrorSampleUV", SAMPLE_UV_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT2, -2100, 500)
     colour = node(unreal.MaterialExpressionTextureSampleParameter2D, -1300, 0, [(uv, "", "UVs")], parameter_name="MirrorColour", group="Mirror")
-    depth = node(unreal.MaterialExpressionTextureSampleParameter2D, -1820, 500, [(uv, "", "UVs")], parameter_name="MirrorDepth", group="Mirror",
-                 texture=unreal.load_asset("/Engine/EngineMaterials/Good64x64TilingNoiseHighFreq"),
-                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
+    depth_texture = node(unreal.MaterialExpressionTextureObjectParameter, -2100, 700, parameter_name="MirrorDepth", group="Mirror",
+                         texture=unreal.load_asset("/Engine/EngineMaterials/Good64x64TilingNoiseHighFreq"),
+                         sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
+    depth = custom("FFXMirrorDepth", DEPTH_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT1, -1820, 500,
+                   [(uv, "", "UV"), (depth_texture, "", "MirrorDepth")])
 
     light = ffx_display_inverse_node.make_node(material, -1040, 0)
     if not mel.connect_material_expressions(colour, "RGB", light, "Colour"):
@@ -75,9 +81,9 @@ def make_material():
                                                               (node(unreal.MaterialExpressionConstant, -1300, 338, r=0.0001), "", "B")])
     unexposed = node(unreal.MaterialExpressionDivide, -780, 0, [(light, "", "A"), (exposure, "", "B")])
     emissive = node(unreal.MaterialExpressionMultiply, -520, 0, [(unexposed, "", "A"), (scalar("ColourScale", 1.0, "Colour", -780, 162), "", "B")])
-    coverage = custom("FFXMirrorCoverage", COVERAGE_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT1, -520, 162, [(depth, "R", "D")])
+    coverage = custom("FFXMirrorCoverage", COVERAGE_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT1, -520, 162, [(depth, "", "D")])
 
-    denominator = node(unreal.MaterialExpressionSubtract, -1560, 662, [(scalar("DepthMappingB", 0.0, "Depth", -1820, 676), "", "A"), (depth, "R", "B")])
+    denominator = node(unreal.MaterialExpressionSubtract, -1560, 662, [(scalar("DepthMappingB", 0.0, "Depth", -1820, 676), "", "A"), (depth, "", "B")])
     distance = node(unreal.MaterialExpressionDivide, -1300, 500, [(scalar("DepthMappingA", 0.0, "Depth", -1560, 500), "", "A"), (denominator, "", "B")])
     ahead = node(unreal.MaterialExpressionMax, -1040, 324, [(distance, "", "A")], const_b=0.0)
     scaled = node(unreal.MaterialExpressionMultiply, -780, 324, [(ahead, "", "A"), (scalar("DistanceScale", 10.0, "Depth", -1040, 486), "", "B")])
