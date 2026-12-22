@@ -9,6 +9,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "FFXBridgeComponent.h"
+#include "Levels/FFXLevelDirectorSubsystem.h"
+#include "Realization/FFXRealizedActor.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 #include "Replacement/FFXStandInRetirement.h"
 #include "SceneCapture/FFXWorldTransform.h"
@@ -45,6 +47,7 @@ void UFFXActorHub::Initialize(FSubsystemCollectionBase& Collection)
 void UFFXActorHub::Deinitialize()
 {
     FWorldDelegates::OnWorldPreActorTick.Remove(PreActorTickHandle);
+    UFFXReplacementSubsystem::Get().SetShownRealizedModels({});
     Super::Deinitialize();
 }
 
@@ -60,6 +63,7 @@ bool UFFXActorHub::ReadFrame()
     const UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
     if (!BridgeComponent || !BridgeComponent->IsFrameFresh() || !EnsureChannels()) return false;
 
+    FollowRoom();
     RefreshReplacementIndex();
     Motion->Sync();
     FollowChannels();
@@ -82,6 +86,7 @@ bool UFFXActorHub::ReadFrame()
         const FFFXActorPlacement& Placement = FramePlacements[Slot];
         UpdateOccupant(Slot, Placement.bEnabled ? Placement.ModelId : INDEX_NONE, Placement);
     }
+    PublishShownRealizedModels();
     return true;
 }
 
@@ -113,6 +118,7 @@ void UFFXActorHub::EndOccupancy(int32 Slot)
     {
         if (AActor* Actor = Spawned.Get()) FFXStandInRetirement::Retire(*Actor);
     }
+    Slots[Slot].StandIns.Reset();
     Slots[Slot].Spawned.Reset();
     Slots[Slot].Replacing.Reset();
     Slots[Slot].ClipFeed.Reset();
@@ -123,18 +129,27 @@ void UFFXActorHub::EndOccupancy(int32 Slot)
     }
 }
 
+void UFFXActorHub::FollowRoom()
+{
+    UFFXLevelDirectorSubsystem* LevelDirector = GetWorld()->GetSubsystem<UFFXLevelDirectorSubsystem>();
+    const FString Now = LevelDirector ? LevelDirector->GetRoomName() : FString();
+    if (Now.IsEmpty() || Now == Room) return;
+
+    Room = Now;
+    EndOccupanciesOfChangedModels();
+}
+
 void UFFXActorHub::RefreshReplacementIndex()
 {
     const UFFXReplacementSubsystem& Replacements = UFFXReplacementSubsystem::Get();
     if (Replacements.GetRevision() == IndexedRevision) return;
 
     IndexedRevision = Replacements.GetRevision();
-    const TMap<uint16, TArray<FModelStandIn>> Previous = MoveTemp(StandInsByModel);
     StandInsByModel.Reset();
     ReplacedModels.Reset();
     IndexStandIns(Replacements.GetActorReplacements(), true);
     IndexStandIns(Replacements.GetActorAdditions(), false);
-    EndOccupanciesOfChangedModels(Previous);
+    EndOccupanciesOfChangedModels();
 }
 
 void UFFXActorHub::IndexStandIns(const TArray<FFFXActorStandIn>& StandIns, bool bReplaces)
@@ -150,31 +165,51 @@ void UFFXActorHub::IndexStandIns(const TArray<FFFXActorStandIn>& StandIns, bool 
     }
 }
 
-void UFFXActorHub::EndOccupanciesOfChangedModels(const TMap<uint16, TArray<FModelStandIn>>& Previous)
+TArray<UFFXActorHub::FModelStandIn> UFFXActorHub::StandInsOf(int32 ModelId) const
 {
-    const TArray<FModelStandIn> None;
+    TArray<FModelStandIn> StandIns = StandInsByModel.FindRef(static_cast<uint16>(ModelId));
+    FString Model;
+    if (FFXModelPath::ToPath(static_cast<uint16>(ModelId), Model) && UFFXReplacementSubsystem::Get().IsRealizedInRoom(Room, Model))
+    {
+        StandIns.Add({ AFFXRealizedActor::StaticClass(), false });
+    }
+    return StandIns;
+}
+
+void UFFXActorHub::EndOccupanciesOfChangedModels()
+{
     for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
     {
         const int32 ModelId = Slots[Slot].ModelId;
-        if (ModelId == INDEX_NONE) continue;
-
-        const TArray<FModelStandIn>* Before = Previous.Find(static_cast<uint16>(ModelId));
-        const TArray<FModelStandIn>* After  = StandInsByModel.Find(static_cast<uint16>(ModelId));
-        if ((Before ? *Before : None) == (After ? *After : None)) continue;
+        if (ModelId == INDEX_NONE || Slots[Slot].StandIns == StandInsOf(ModelId)) continue;
 
         EndOccupancy(Slot);
         Slots[Slot].ModelId = INDEX_NONE;
     }
 }
 
+void UFFXActorHub::PublishShownRealizedModels() const
+{
+    TSet<FString> Shown;
+    for (const FSlotOccupant& Occupant : Slots)
+    {
+        for (const TWeakObjectPtr<AActor>& Spawned : Occupant.Spawned)
+        {
+            const AFFXRealizedActor* Realized = Cast<AFFXRealizedActor>(Spawned.Get());
+            FString Model;
+            if (Realized && Realized->IsShown() && FFXModelPath::ToPath(static_cast<uint16>(Occupant.ModelId), Model)) Shown.Add(Model);
+        }
+    }
+    UFFXReplacementSubsystem::Get().SetShownRealizedModels(Shown);
+}
+
 void UFFXActorHub::SpawnReplacements(int32 Slot, const FFFXActorPlacement& Placement)
 {
-    const TArray<FModelStandIn>* StandIns = StandInsByModel.Find(static_cast<uint16>(Slots[Slot].ModelId));
-    if (!StandIns) return;
+    Slots[Slot].StandIns = StandInsOf(Slots[Slot].ModelId);
 
     const FTransform Initial = ToUnreal(Placement.RenderMatrix);
 
-    for (const FModelStandIn& StandIn : *StandIns)
+    for (const FModelStandIn& StandIn : Slots[Slot].StandIns)
     {
         UClass* ActorClass = StandIn.Class.LoadSynchronous();
         if (!ActorClass)

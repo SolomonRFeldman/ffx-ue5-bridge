@@ -12,6 +12,13 @@
 #include "Realization/FFXRealizedMeshFactory.h"
 #include "Tasks/Task.h"
 
+namespace
+{
+    // Bot: Valefor, whose blended parts look solid, has at most 9% of any part sheer; the parts of Shiva that look
+    // see-through, her lace, hair tips and skirt, have at least 50%, and the ice of her entrance 30%.
+    constexpr float SheerPartShare = 0.25f;
+}
+
 bool UFFXRealizationSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
     return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
@@ -61,6 +68,7 @@ void UFFXRealizationSubsystem::Unrealize(uint16 ModelId)
     if (--Realized->Users > 0) return;
 
     Models.Remove(ModelId);
+    if (Models.IsEmpty()) TextureAlphas.Forget();
     PublishRequests();
 }
 
@@ -79,6 +87,7 @@ void UFFXRealizationSubsystem::Tick(float DeltaTime)
             Realized.Value.Mesh.Reset();
             Realized.Value.BuildTicket = 0;
             Realized.Value.bGeometryRejected = false;
+            Realized.Value.SheerParts.Reset();
         }
         if (Changes.Looks.Contains(Realized.Key)) Realized.Value.bLooksStale = true;
         if (Realized.Value.bLooksStale) ReadLooks(Realized.Key, Realized.Value);
@@ -98,6 +107,28 @@ const FFFXRealizedModelLooks* UFFXRealizationSubsystem::FindLooks(uint16 ModelId
 {
     const FRealizedModel* Realized = Models.Find(ModelId);
     return Realized ? Realized->Looks.GetPtrOrNull() : nullptr;
+}
+
+TOptional<bool> UFFXRealizationSubsystem::IsSheer(uint16 ModelId, FFFXSegmentId Part)
+{
+    FRealizedModel* Realized = Models.Find(ModelId);
+    if (!Realized || !Realized->Mesh || !Realized->Looks) return NullOpt;
+    if (const bool* Known = Realized->SheerParts.Find(Part)) return *Known;
+
+    const FFFXRealizedSegmentLook* Look = Realized->Looks->Looks.Find(Part);
+    const int32 Section = Realized->Mesh->Sections.IndexOfByKey(Part);
+    if (!Look || Section == INDEX_NONE) return NullOpt;
+
+    float Share = 0.0f;
+    if (Look->TextureId != INDEX_NONE)
+    {
+        const FFFXTextureAlpha* Alpha = TextureAlphas.Find(Realized->Looks->Session, Look->TextureId);
+        if (!Alpha) return NullOpt;
+        Share = Realized->Mesh->Surfaces[Section].SheerShare(*Alpha, Look->AlphaThreshold);
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[realized] %s mesh %d part %d: %.0f%% sheer"), *FFXModelPath::Describe(ModelId), Part.Mesh, Part.Segment, Share * 100.0f);
+    return Realized->SheerParts.Add(Part, Share > SheerPartShare);
 }
 
 void UFFXRealizationSubsystem::StartBuild(uint16 ModelId, FRealizedModel& Realized)
@@ -139,7 +170,11 @@ UFFXRealizationSubsystem::FPrepared UFFXRealizationSubsystem::Prepare(uint16 Mod
     }
 
     if (!Cloth.IsEmpty()) Out.Mesh.Cloth = MakeShared<const FFFXClothModel>(MoveTemp(Cloth));
-    for (const FFFXMeshSegment& Segment : Segments) Out.Mesh.Sections.Add(Segment.Id);
+    for (const FFFXMeshSegment& Segment : Segments)
+    {
+        Out.Mesh.Sections.Add(Segment.Id);
+        Out.Mesh.Surfaces.Add(FFFXPartSurface::Of(Segment));
+    }
 
     // Bot: Other kinds of model use the weapon points' numbers for points of their own.
     if (FFXModelPath::KindOf(ModelId) != FFXModelPath::WeaponKind) return Out;

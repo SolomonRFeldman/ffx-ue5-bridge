@@ -22,6 +22,10 @@ namespace
     // Bot: The mod reads a realized model back and publishes it within a few ticks of the request.
     constexpr int32 MeshWaitWarningTicks = 300;
 
+    // Bot: Built by ue5-tools/content/generate_realized_model_materials.py.
+    const TCHAR* SolidMaterialPath      = TEXT("/Game/Materials/M_FFXRealizedSolid.M_FFXRealizedSolid");
+    const TCHAR* SeeThroughMaterialPath = TEXT("/Game/Materials/M_FFXRealizedSeeThrough.M_FFXRealizedSeeThrough");
+
     const FName FfxTextureParameter     = TEXT("FFXTexture");
     const FName AlphaThresholdParameter = TEXT("AlphaThreshold");
     const FName MaterialColourParameter = TEXT("MaterialColour");
@@ -68,9 +72,11 @@ void UFFXRealizedMeshComponent::BeginPlay()
         return;
     }
 
-    if (!Material)
+    SolidMaterial      = LoadObject<UMaterialInterface>(nullptr, SolidMaterialPath);
+    SeeThroughMaterial = LoadObject<UMaterialInterface>(nullptr, SeeThroughMaterialPath);
+    if (!SolidMaterial || !SeeThroughMaterial)
     {
-        UE_LOG(LogTemp, Error, TEXT("[realized] %s: Material is empty"), *GetNameSafe(GetOwner()));
+        UE_LOG(LogTemp, Error, TEXT("[realized] %s: no %s; run ue5-tools/generate-content.ps1"), *GetNameSafe(GetOwner()), SolidMaterial ? SeeThroughMaterialPath : SolidMaterialPath);
         return;
     }
 
@@ -103,7 +109,8 @@ void UFFXRealizedMeshComponent::TickComponent(float DeltaTime, ELevelTick TickTy
     const FFFXRealizedMesh* Realized = Realization->FindMesh(FfxActor.ModelId);
     if (!Realized)
     {
-        if (++TicksWithoutMesh == MeshWaitWarningTicks)
+        // Bot: A mesh already shown goes at a room's end, a few seconds before the actors do.
+        if (!GetSkeletalMeshAsset() && ++TicksWithoutMesh == MeshWaitWarningTicks)
         {
             UE_LOG(LogTemp, Warning, TEXT("[realized] %s: no mesh for %s after %d ticks; earlier [realized] or [actor-hub] errors say why"),
                    *GetNameSafe(GetOwner()), *FFXModelPath::Describe(FfxActor.ModelId), TicksWithoutMesh);
@@ -111,7 +118,6 @@ void UFFXRealizedMeshComponent::TickComponent(float DeltaTime, ELevelTick TickTy
         return;
     }
 
-    TicksWithoutMesh = 0;
     if (Realized->Mesh != GetSkeletalMeshAsset()) Show(*Realized);
 
     const FFFXRealizedModelLooks* Looks = Realization->FindLooks(FfxActor.ModelId);
@@ -132,21 +138,18 @@ void UFFXRealizedMeshComponent::Show(const FFFXRealizedMesh& Realized)
     Sections = Realized.Sections;
     AppliedLooksRevision.Reset();
 
+    SectionPicks = PickedMaterials();
     SectionMaterials.Reset();
-    for (UMaterialInterface* SectionMaterial : MaterialsBySection())
-    {
-        const int32 Section = SectionMaterials.Add(UMaterialInstanceDynamic::Create(SectionMaterial, this));
-        SetMaterial(Section, SectionMaterials[Section]);
-        ShowMaterialSection(Section, Section, false, 0);
-    }
+    SectionMaterials.SetNum(Sections.Num());
+    for (int32 Section = 0; Section < Sections.Num(); ++Section) ShowMaterialSection(Section, Section, false, 0);
 
     PlayFfxAnimations(Realized);
     PlacePoints(Realized);
 }
 
-TArray<UMaterialInterface*> UFFXRealizedMeshComponent::MaterialsBySection() const
+TArray<TObjectPtr<UMaterialInterface>> UFFXRealizedMeshComponent::PickedMaterials() const
 {
-    TArray<UMaterialInterface*> Materials;
+    TArray<TObjectPtr<UMaterialInterface>> Materials;
     Materials.Init(Material, Sections.Num());
 
     const FString Model = FFXModelPath::Describe(FfxActor.ModelId);
@@ -159,6 +162,27 @@ TArray<UMaterialInterface*> UFFXRealizedMeshComponent::MaterialsBySection() cons
         else UE_LOG(LogTemp, Error, TEXT("[realized] %s: %s has no mesh %d part %d, so that slot's material shows nowhere"), *GetNameSafe(GetOwner()), *Model, Slot.Mesh, Slot.Part);
     }
     return Materials;
+}
+
+UMaterialInterface* UFFXRealizedMeshComponent::MaterialOf(int32 Section, const FFFXRealizedSegmentLook& Look) const
+{
+    if (SectionPicks[Section]) return SectionPicks[Section];
+    if (!Look.bBlends) return SolidMaterial;
+
+    const TOptional<bool> bSheer = Realization->IsSheer(FfxActor.ModelId, Sections[Section]);
+    if (!bSheer) return nullptr;
+    return *bSheer ? SeeThroughMaterial : SolidMaterial;
+}
+
+UMaterialInstanceDynamic& UFFXRealizedMeshComponent::Dress(int32 Section, UMaterialInterface& Worn)
+{
+    TObjectPtr<UMaterialInstanceDynamic>& SectionMaterial = SectionMaterials[Section];
+    if (!SectionMaterial || SectionMaterial->Parent != &Worn)
+    {
+        SectionMaterial = UMaterialInstanceDynamic::Create(&Worn, this);
+        SetMaterial(Section, SectionMaterial);
+    }
+    return *SectionMaterial;
 }
 
 void UFFXRealizedMeshComponent::PlacePoints(const FFFXRealizedMesh& Realized)
@@ -210,15 +234,27 @@ void UFFXRealizedMeshComponent::ApplyLooks(const FFFXRealizedModelLooks& Looks)
     }
 
     bool bComplete = true;
+    TArray<bool> bShows;
+    bShows.SetNumZeroed(Sections.Num());
     for (int32 Section = 0; Section < Sections.Num(); ++Section)
     {
         const FFFXRealizedSegmentLook* Look = Looks.Looks.Find(Sections[Section]);
-        ShowMaterialSection(Section, Section, Look && !Look->bHidden, 0);
-        if (Look) bComplete &= ApplyLook(*SectionMaterials[Section], *Look);
+        UMaterialInterface* Known = Look ? MaterialOf(Section, *Look) : nullptr;
+        bComplete &= Known || !Look;
+
+        // Bot: A part keeps what it wears while its texture is measured.
+        const UMaterialInstanceDynamic* Dressed = SectionMaterials[Section];
+        UMaterialInterface* Worn = Known || !Look || !Dressed ? Known : Dressed->Parent.Get();
+        bShows[Section] = Worn && !Look->bHidden;
+        if (Worn) bComplete &= ApplyLook(Dress(Section, *Worn), *Look);
     }
 
-    // Bot: A texture FFX has only just shared may not open yet; left unapplied, the looks are applied again next tick.
-    if (bComplete) AppliedLooksRevision = Looks.Revision;
+    // Bot: A texture FFX has only just shared may not open, or have been measured, yet; left unapplied, the looks are applied again next tick.
+    // Bot: Looks that show nothing come before FFX first draws the model, so they never make it complete.
+    if (bComplete && bShows.Contains(true)) AppliedLooksRevision = Looks.Revision;
+
+    const bool bMayShow = !bHiddenUntilComplete || IsComplete();
+    for (int32 Section = 0; Section < Sections.Num(); ++Section) ShowMaterialSection(Section, Section, bMayShow && bShows[Section], 0);
 }
 
 bool UFFXRealizedMeshComponent::ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look)

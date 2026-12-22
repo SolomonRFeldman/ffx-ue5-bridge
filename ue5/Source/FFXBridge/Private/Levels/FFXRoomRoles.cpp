@@ -38,6 +38,8 @@ namespace
     {
         TArray<TSet<FName>> Leaving;
         TArray<TPair<FString, FString>> Hidden;
+        // Bot: Set where the room's actors are realized: the models left to FFX.
+        TOptional<TSet<FString>> LeftToFFX;
         TArray<FString> Notes;
     };
 
@@ -161,6 +163,12 @@ namespace
             }
             if (!Claimant.Claims || Claimant.Claims->bKeepFFXDrawing) return;
 
+            if (KeepsPart(Claimant, Lost, EFFXRoomPart::RealizedActors))
+            {
+                if (!Settlement.LeftToFFX) Settlement.LeftToFFX.Emplace();
+                Settlement.LeftToFFX->Append(Claimant.Claims->ModelsLeftToFFX);
+            }
+
             for (const FString& Shape : Claimant.Claims->ShapeNames)
             {
                 if (!Lost.Contains(ShapeKey(Claimant.Claims->LevelName, Shape)))
@@ -181,6 +189,37 @@ namespace
             return ClaimsPart(*Claimant.Claims, Part) && !Lost.Contains(PartKey(FFXRoomReplacementSummary::PartName(Part)));
         }
     };
+
+    // Bot: Every room with a claim that reaches past its own level: what FFX draws there, or how its actors show.
+    TMap<FString, FSettlement> SettleRooms(const TArray<FFXRoomLevelAsset>& RoomLevels)
+    {
+        TSet<FString> Rooms;
+        for (const FFXRoomLevelAsset& Level : RoomLevels)
+        {
+            if (!Level.Claims) continue;
+            for (const FFXRoomActorClaims& Claims : *Level.Claims)
+            {
+                if (!Claims.ShapeNames.IsEmpty()) Rooms.Add(Claims.LevelName);
+                if (ClaimsPart(Claims, EFFXRoomPart::Backdrop) || ClaimsPart(Claims, EFFXRoomPart::CharacterShadows)
+                    || ClaimsPart(Claims, EFFXRoomPart::RealizedActors))
+                {
+                    Rooms.Add(FFXRoomLevelDiscovery::FFXLevelNameOf(Level.PackageName));
+                }
+            }
+        }
+        Rooms.Remove(FString());
+
+        TMap<FString, FSettlement> Settlements;
+        for (const FString& Room : Rooms)
+        {
+            const TArray<FFXRoomLevelAsset> Levels = RoomLevels.FilterByPredicate([&Room](const FFXRoomLevelAsset& Level)
+            {
+                return FFXRoomLevelDiscovery::IsLevelOfRoom(Level.PackageName, Room);
+            });
+            Settlements.Add(Room, FRoomSettler(Levels).Settle());
+        }
+        return Settlements;
+    }
 }
 
 TArray<TSet<FName>> FFXRoomRoles::Resolve(const TArray<FFXRoomLevelAsset>& Levels)
@@ -197,32 +236,22 @@ TArray<TSet<FName>> FFXRoomRoles::Leaving(const TArray<FFXRoomLevelAsset>& Level
 
 TArray<TPair<FString, FString>> FFXRoomRoles::KeptShapes(const TArray<FFXRoomLevelAsset>& RoomLevels)
 {
-    TSet<FString> Rooms;
-    for (const FFXRoomLevelAsset& Level : RoomLevels)
-    {
-        if (!Level.Claims) continue;
-        for (const FFXRoomActorClaims& Claims : *Level.Claims)
-        {
-            if (!Claims.ShapeNames.IsEmpty()) Rooms.Add(Claims.LevelName);
-            if (ClaimsPart(Claims, EFFXRoomPart::Backdrop) || ClaimsPart(Claims, EFFXRoomPart::CharacterShadows))
-            {
-                Rooms.Add(FFXRoomLevelDiscovery::FFXLevelNameOf(Level.PackageName));
-            }
-        }
-    }
-
-    Rooms.Remove(FString());
-
     TArray<TPair<FString, FString>> Shapes;
-    for (const FString& Room : Rooms)
+    for (const TPair<FString, FSettlement>& Room : SettleRooms(RoomLevels))
     {
-        const TArray<FFXRoomLevelAsset> Levels = RoomLevels.FilterByPredicate([&Room](const FFXRoomLevelAsset& Level)
-        {
-            return FFXRoomLevelDiscovery::IsLevelOfRoom(Level.PackageName, Room);
-        });
-        for (const TPair<FString, FString>& Shape : FRoomSettler(Levels).Settle().Hidden) Shapes.AddUnique(Shape);
+        for (const TPair<FString, FString>& Shape : Room.Value.Hidden) Shapes.AddUnique(Shape);
     }
     return Shapes;
+}
+
+TMap<FString, TSet<FString>> FFXRoomRoles::RealizedRooms(const TArray<FFXRoomLevelAsset>& RoomLevels)
+{
+    TMap<FString, TSet<FString>> Rooms;
+    for (const TPair<FString, FSettlement>& Room : SettleRooms(RoomLevels))
+    {
+        if (Room.Value.LeftToFFX) Rooms.Add(Room.Key, *Room.Value.LeftToFFX);
+    }
+    return Rooms;
 }
 
 void FFXRoomRoles::RemoveLeaving(ULevel& Level, const TSet<FName>& Leaving)

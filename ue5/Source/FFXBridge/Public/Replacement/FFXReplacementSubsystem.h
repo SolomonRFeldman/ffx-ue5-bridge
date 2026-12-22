@@ -48,6 +48,12 @@ public:
     const TFFXEffectRules<int32>& GetSpellRules() const { return Effective.SpellRules; }
     const TFFXEffectRules<int32>& GetBattleEffectRules() const { return Effective.BattleEffectRules; }
 
+    // Bot: Whether FFX's own actor of the model shows lit by UE5 in the room FFX calls Room.
+    bool IsRealizedInRoom(const FString& Room, const FString& Model) const { return Effective.IsRealizedInRoom(Room, Model); }
+
+    // Bot: The models realized for the room that show now, so FFX's own stop drawing in UE5. No change of what plays.
+    void SetShownRealizedModels(const TSet<FString>& Models);
+
     const FFXMotionReplacements& GetMotionReplacements() const { return MotionReplacements; }
 
     // Bot: Reports once, as an error, a loaded stand-in class whose defaults no longer claim what its saved summary
@@ -78,6 +84,7 @@ private:
 
     // Bot: Merges the stand-ins claiming now and hands the result to the mod.
     void PublishClaiming();
+    void PublishSuppression();
     bool IsStandIn(const UClass* Class) const;
     bool IsClaiming(const FSoftObjectPath& StandIn, const FFXStandInSummary& Summary) const;
 
@@ -86,6 +93,7 @@ private:
     FFXMotionReplacements MotionReplacements;
     uint32 Revision = 0;
     FFXEffectiveReplacements Effective;
+    TSet<FString> ShownRealizedModels;
     TMap<FSoftObjectPath, FFXStandInSummary> PublishedSummaries;
     TSet<FSoftObjectPath> CheckedStandIns;
     TArray<FFXStandInAsset> StandIns;

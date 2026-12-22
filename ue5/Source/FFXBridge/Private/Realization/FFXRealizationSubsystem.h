@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Realization/Cloth/FFXClothModel.h"
+#include "Realization/FFXPartSurface.h"
 #include "Realization/FFXRealizationRequestChannel.h"
 #include "Realization/FFXRealizedLooks.h"
 #include "Realization/FFXRealizedModelMirror.h"
+#include "Realization/FFXTextureAlphaReader.h"
 #include "Containers/Queue.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "glTFRuntimeParser.h"
@@ -30,6 +32,7 @@ struct FFFXRealizedMesh
 {
     TObjectPtr<USkeletalMesh> Mesh;
     TArray<FFFXSegmentId> Sections;
+    TArray<FFFXPartSurface> Surfaces;
     TArray<FFFXRealizedPoint> Points;
     TSharedPtr<const FFFXClothModel> Cloth;
 };
@@ -74,6 +77,10 @@ public:
     // Bot: Null until the mod has published the model's looks.
     const FFFXRealizedModelLooks* FindLooks(uint16 ModelId) const;
 
+    // Bot: Whether the part shows what is behind it over much of its area where FFX blends it, measured once from the
+    // first texture FFX draws it with. Unset while that texture is on its way.
+    TOptional<bool> IsSheer(uint16 ModelId, FFFXSegmentId Part);
+
 private:
     struct FRealizedModel
     {
@@ -84,6 +91,7 @@ private:
         bool bGeometryRejected = false;
         TOptional<FFFXRealizedModelLooks> Looks;
         bool bLooksStale = true;
+        TMap<FFFXSegmentId, bool> SheerParts;
     };
 
     // Bot: A worker's output for one build: the LOD for the factory, the rest of the mesh, or why it failed.
@@ -110,6 +118,7 @@ private:
 
     FFXRealizedModelMirror Mirror;
     FFXRealizationRequestChannel Requests;
+    FFXTextureAlphaReader TextureAlphas;
     bool bMirrorOpen = false;
 
     TMap<uint16, FRealizedModel> Models;

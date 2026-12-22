@@ -29,8 +29,9 @@ Realization (on main since 2026-11-24) streams the mesh:
 
 - `RealizedGeometryMirror` (mod) reads a model's vertex buffers back from the GPU once per model, without a blocking
   Map, and publishes 'FXSK'. It withdraws it when FFX releases the cluster.
-- `FFXRealizedMeshBuilder` (plugin) builds a `USkeletalMesh` with `LoadSkeletalMeshFromRuntimeLODs`: one section per
-  FFX segment, FFX's skeleton, positions, normals, one UV set, 4 influences, 16-bit weights. It passes no tangents and
+- `FFXRealizedMeshBuilder` (plugin) prepares the mesh and `UFFXRealizedMeshFactory` builds it as a `USkeletalMesh` with
+  `LoadSkeletalMeshFromRuntimeLODsAsync`: one section per
+  FFX segment, FFX's skeleton, positions, normals, one UV set, 4 influences, 16-bit weights. It passes MikkTSpace tangents and
   no vertex colour.
 - `UFFXRealizedMeshComponent` puts one MID per section, for any FFX model. Weapons no mod replaces use it through
   `AFFXRealizedWeapon`; a mod's stand-in uses it directly.
@@ -252,6 +253,16 @@ Not checked: turning an effect's or a spell's stand-in on or off.
 
 ### Materials and slots (2026-12-22)
 
+With `Material` left empty the component dresses each part itself, in one of two materials the framework ships (built by
+`ue5-tools/content/generate_realized_model_materials.py`):
+
+- `M_FFXRealizedSolid`: masked, with FFX's alpha dithered below 0.9. Every part FFX doesn't blend, and blended ones that
+  are mostly opaque.
+- `M_FFXRealizedSeeThrough`: translucent at FFX's alpha. Blended parts with more than a quarter of their area sheer.
+
+A part's sheer share is measured once, from FFX's live texture over the part's UVs, and logged as `[realized] ... % sheer`.
+A picked `Material` or filled slot always wins.
+
 `Material` goes on the whole model. `Slots` gives single parts their own, as on any UE5 mesh; an empty slot wears `Material`.
 A slot names the model, the mesh and the part, a part being one FFX segment. **Pull Slots** on the component lists the parts
 of the claimed models from Dump FFX's files and keeps the slots already filled. The dump is read in the editor only; a filled
@@ -267,11 +278,8 @@ Share of each part's area that FFX draws sheer (blended, alpha below 0.9), from 
 | Water Flan (m016) | 98-99% in all; FFX draws part 1 unblended, so solid |
 | Shiva's ice and shawl (s017-s019) | 30-47%, mixed within the parts |
 
-Two materials, only in the throwaway `SwapTest` and `RealizeTest` mods (`Tools/make.py`): `M_Solid`, masked, with FFX's
-alpha dithered below 0.9, and `M_SeeThrough`, translucent at FFX's alpha, opaque where FFX doesn't blend. Both take
-`MF_FFXBattleColour` and `MF_FFXBattleLookClassic`.
-
-Compared by eye with FFX's window in bsil05_00, recorded at DLSS 58%:
+Compared by eye with FFX's window in bsil05_00, recorded at DLSS 58%, with the parts picked by hand (the automatic pick
+gives Shiva the same three see-through parts):
 
 - Shiva, solid with parts 1, 4 and 8 see-through: skirt and lace sheer without grain, skin and hair solid. The skirt is a
   little fainter, and the gold rings on its hem hang together where FFX's hang one per leg (cloth; same before slots).
@@ -282,6 +290,31 @@ Limits: UE5 doesn't sort layers within a translucent part, and translucent parts
 
 Shiva's summon still differs from FFX: an ice Shiva on the way down is missing, and FFX repeats her face across the
 shards where ours shows one. The repeated faces are missing mirrored too (2026-12-17).
+
+### Everyone in a room (2026-12-22)
+
+One **FFX Realized Actors** actor in a room's level realizes every FFX actor there that no stand-in replaces, with the
+automatic materials, each where FFX has it. A battle map is a room of its own and needs its own.
+
+- **Leave to FFX** lists the models that keep FFX's own look, e.g. `chr/mon/m009`. An entry that isn't a model logs an error.
+- **To change one actor**, make an ordinary stand-in Blueprint with `FFX Realized Mesh`. Its claim beats the room's default.
+- **They still count as FFX's own.** Hands On Item, weapon trails and effect points treat a default-realized actor as FFX's,
+  and it never attaches to a stand-in, so a held item stays with the effect FFX draws on it.
+- **FFX draws a model until its mesh and all its materials are ready.** One that can't be realized stays FFX's.
+- **Several mods**: the highest one with the actor in that room decides. Rooms of equal priority join their lists.
+
+Checked live 2026-12-22, beside FFX's window, with ExampleRoomMod:
+
+| Check | Result |
+|---|---|
+| bsil05 field and bsil05_00 battle, sun and rain | Lit by the room; ExampleRoomMod's own stand-ins keep their models |
+| Dingo in Leave to FFX | Keeps FFX's look, everyone else realized |
+| Kilika sphere, Tidus replaced | Sphere, its glow and the hand stay together |
+| Kilika sphere, Tidus realized | Same |
+| bsil01 arrival, frame by frame | Nobody missing or doubled |
+| bsil01 treasure chest and save sphere | Match, the save sphere's glow in place |
+| Water Flan, Dingo | Dissolve when killed |
+| Shiva's entrance | The two faults above remain |
 
 ### Next, when something needs it
 

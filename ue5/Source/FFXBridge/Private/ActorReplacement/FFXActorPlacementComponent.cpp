@@ -52,7 +52,7 @@ void UFFXActorPlacementComponent::Apply(const UFFXActorHub& Hub, const FFFXActor
 
 bool UFFXActorPlacementComponent::TryAttach(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement)
 {
-    if (!Placement.AttachedTo.IsSet()) return false;
+    if (!bAttachesToStandIns || !Placement.AttachedTo.IsSet()) return false;
 
     // Bot: FFX's own holder shows, and FFX draws what it holds there.
     const TArray<AActor*> Holders = Hub.GetReplacingActors(Placement.AttachedTo);

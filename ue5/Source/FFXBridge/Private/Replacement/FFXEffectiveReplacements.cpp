@@ -52,6 +52,16 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
     TEffectRuleMerge<int32> BattleEffects;
 
     Effective.Suppression = FFXRoomRoles::KeptShapes(RoomLevels);
+    Effective.RealizedRooms = FFXRoomRoles::RealizedRooms(RoomLevels);
+    for (const TPair<FString, TSet<FString>>& Room : Effective.RealizedRooms)
+    {
+        for (const FString& Model : Room.Value)
+        {
+            uint16 ModelId = 0;
+            if (FFXModelPath::ToModelId(Model, ModelId)) continue;
+            UE_LOG(LogTemp, Error, TEXT("FFXBridge: [realized] %s's FFX Realized Actors leaves '%s' to FFX, which isn't an FFX model, e.g. chr/mon/m016"), *Room.Key, *Model);
+        }
+    }
     TSet<FString> ReplacedModels;
 
     for (int32 Index = 0; Index < StandIns.Num(); ++Index)
@@ -90,6 +100,12 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
     Effective.SpellRules        = MoveTemp(Spells.Merged);
     Effective.BattleEffectRules = MoveTemp(BattleEffects.Merged);
     return Effective;
+}
+
+bool FFXEffectiveReplacements::IsRealizedInRoom(const FString& Room, const FString& Model) const
+{
+    const TSet<FString>* LeftToFFX = RealizedRooms.Find(Room);
+    return LeftToFFX && !LeftToFFX->Contains(Model) && !Suppression.Contains(TPair<FString, FString>(Model, FString()));
 }
 
 void FFXEffectiveReplacements::AddOwnedModels(const TSet<FString>& ReplacedModels)

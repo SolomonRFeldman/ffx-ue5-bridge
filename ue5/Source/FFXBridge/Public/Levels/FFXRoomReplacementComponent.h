@@ -17,7 +17,10 @@ enum class EFFXRoomPart : uint8
 
     // The shadows FFX draws under characters. They only show on FFX's own ground, so claim them once UE5 replaces all the
     // ground characters stand on.
-    CharacterShadows
+    CharacterShadows,
+
+    // The actors no stand-in claims, realized. FFX Realized Actors claims it.
+    RealizedActors UMETA(Hidden)
 };
 
 // Says which of FFX's things in its room its actor stands in for: shapes, parts of the room such as its lighting, and
