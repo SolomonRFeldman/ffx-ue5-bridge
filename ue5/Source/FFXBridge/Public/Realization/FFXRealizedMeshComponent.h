@@ -5,6 +5,7 @@
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Realization/FFXClothSettings.h"
+#include "Realization/FFXMaterialSlot.h"
 #include "FFXRealizedMeshComponent.generated.h"
 
 class FFFXClothRig;
@@ -14,16 +15,6 @@ class UMaterialInstanceDynamic;
 struct FFFXRealizedMesh;
 struct FFFXRealizedModelLooks;
 struct FFFXRealizedSegmentLook;
-
-// Bot: One section's materials, each given the same FFX look: the one it is drawn with, then those of its see-through pass.
-USTRUCT()
-struct FFFXRealizedSectionMaterials
-{
-    GENERATED_BODY()
-
-    UPROPERTY(Transient)
-    TArray<TObjectPtr<UMaterialInstanceDynamic>> Materials;
-};
 
 // Bot: Shows this stand-in's FFX model with a material of the stand-in's own: FFX's geometry, built in UE5 and posed by
 // FFX's animations, each segment given the texture FFX draws it with and FFX's live texture patches, and shown only while FFX draws it. Gives a weapon's
@@ -36,21 +27,16 @@ class FFXBRIDGE_API UFFXRealizedMeshComponent : public USkeletalMeshComponent
 public:
     UFFXRealizedMeshComponent();
 
-    // Applied to every segment. Receives the segment's FFX texture in Texture Parameter, AlphaThreshold (FFX discards
-    // pixels whose alpha is below it), MaterialColour (FFX's tint and fade) and, per patch n = 1..6, PatchnTexture,
-    // PatchnRect (translate u, v, scale u, v) and PatchnWeight; and Blends, 1 where FFX lets what is behind show through.
+    // Worn by every part of the model without a material in its slot. Each part's receives FFX's texture in FFXTexture,
+    // AlphaThreshold (FFX discards pixels whose alpha is below it), MaterialColour (FFX's tint and fade) and, per patch
+    // n = 1..6, PatchnTexture, PatchnRect (translate u, v, scale u, v) and PatchnWeight; and Blends, 1 where FFX lets
+    // what is behind show through.
     UPROPERTY(EditAnywhere, Category = "FFX")
     TObjectPtr<UMaterialInterface> Material;
 
-    // Translucent, drawn over Material with the same parameters, for pixels FFX lets what is behind show through. Custom
-    // depth holds the model's nearest surface, drawn with Material at a SolidAlpha of 0.02: the alpha from which it
-    // draws a blended pixel. Empty for none.
-    UPROPERTY(EditAnywhere, Category = "FFX")
-    TObjectPtr<UMaterialInterface> SeeThroughMaterial;
-
-    // The texture parameter of Material that receives each segment's FFX texture.
-    UPROPERTY(EditAnywhere, Category = "FFX")
-    FName TextureParameter = TEXT("Texture");
+    // The model's parts, each with its own material where it needs one. Pull Slots lists those of the claimed models.
+    UPROPERTY(EditAnywhere, Category = "FFX", meta = (TitleProperty = "{Model} mesh {Mesh} part {Part}"))
+    TArray<FFFXMaterialSlot> Slots;
 
     // How the model's cloth moves, where FFX gives it any.
     UPROPERTY(EditAnywhere, Category = "FFX")
@@ -65,12 +51,10 @@ public:
 
 private:
     void Show(const FFFXRealizedMesh& Realized);
-    void ShowSeeThrough();
-    UMaterialInstanceDynamic* AddMaterial(int32 Section, UMaterialInterface& Parent);
+    TArray<UMaterialInterface*> MaterialsBySection() const;
     void PlayFfxAnimations(const FFFXRealizedMesh& Realized);
     void PlacePoints(const FFFXRealizedMesh& Realized);
     void ApplyLooks(const FFFXRealizedModelLooks& Looks);
-    void ShowSection(int32 Section, bool bShow);
     bool ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look);
     UFFXMirrorTexture* OpenTexture(int32 TextureId);
 
@@ -87,11 +71,7 @@ private:
     TOptional<uint32> AppliedLooksRevision;
 
     UPROPERTY(Transient)
-    TArray<FFFXRealizedSectionMaterials> SectionMaterials;
-
-    // Bot: The model again, in custom depth alone, which tells the see-through pass its nearest surface.
-    UPROPERTY(Transient)
-    TObjectPtr<USkeletalMeshComponent> NearestSurface;
+    TArray<TObjectPtr<UMaterialInstanceDynamic>> SectionMaterials;
 
     UPROPERTY(Transient)
     TMap<FName, TObjectPtr<USceneComponent>> PointComponents;

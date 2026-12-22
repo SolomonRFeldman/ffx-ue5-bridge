@@ -165,7 +165,7 @@ models (weapons included) in the editor, untextured and transient. Room geometry
 ## Textures: new, or FFX's live one
 
 A swap's material can sample its own textures, or FFX's live one. Realization already shares FFX's texture per segment
-and sets it on the material's `Texture` parameter, so a mod can build on FFX's art without shipping it.
+and sets it on the material's `FFXTexture` parameter, so a mod can build on FFX's art without shipping it.
 
 - **FFX's patches come with it.** The flan's stomach acid is a flipbook stamped on its texture; the weapon material
   already stamps these patches, a still copy of the texture can't show them.
@@ -208,11 +208,9 @@ import and FFX's texture unedited (pixel-identical to `m016.dds.phyre`). As a sw
 |---|---|
 | FFX Stand-In | claims `chr/mon/m016` |
 | FFX Actor Placement | none |
-| Streamed mesh `Body` | Material: core. Overlay Material: jelly |
-| Streamed mesh `JellyDepth` | Material: depth. Custom depth only, as today |
+| FFX Realized Mesh | Material: see-through. One slot, mesh 0 part 1 (stomach and mouth): solid |
 
-The mod then ships three materials and the core mask, and no FFX mesh or texture. Both streamed meshes share one
-built `USkeletalMesh` (the subsystem builds each model once).
+The mod then ships two materials and no FFX mesh or texture.
 
 ### What is already there
 
@@ -252,68 +250,45 @@ so where a mod lights the room, fell back to ExampleRoomMod's in bsil07_00. That
 
 Not checked: turning an effect's or a spell's stand-in on or off.
 
-### See-through
+### Materials and slots (2026-12-22)
 
-FFX blends both the flan and Valefor, mostly at threshold 0, and Shiva's veils share a texture with her skin, so no creature
-or segment can be called see-through as a whole. Each pixel decides, from what FFX draws live:
+`Material` goes on the whole model. `Slots` gives single parts their own, as on any UE5 mesh; an empty slot wears `Material`.
+A slot names the model, the mesh and the part, a part being one FFX segment. **Pull Slots** on the component lists the parts
+of the claimed models from Dump FFX's files and keeps the slots already filled. The dump is read in the editor only; a filled
+slot naming a part the live model lacks logs an error. Whether a part is solid or see-through is its material's own Blend
+Mode. The component adds no overlay and no depth copy: a mod that needs one makes it in its Blueprint.
 
-| Pixel | Drawn |
+Share of each part's area that FFX draws sheer (blended, alpha below 0.9), from the dump's UVs and textures:
+
+| Model | Parts |
 |---|---|
-| In a segment FFX doesn't blend (the flan's stomach) | Solid |
-| Blended, alpha 0.9 or more | Solid |
-| Blended, alpha below that | Real transparency at FFX's alpha, the model's nearest surface only |
+| Shiva (s004) | 1: 96%, 8: 93%, 4: 50%, 9: 5%, the rest 0-1% |
+| Valefor (s001) | at most 9% in any part |
+| Water Flan (m016) | 98-99% in all; FFX draws part 1 unblended, so solid |
+| Shiva's ice and shawl (s017-s019) | 30-47%, mixed within the parts |
 
-The mod publishes whether FFX blends each segment ('FXLK' v4), and the component passes it to its materials as `Blends`. A
-`See Through Material` on the component is drawn over `Material` as a per-slot overlay with the same texture, patches and
-tint; a copy of the mesh in custom depth alone tells it the nearest surface. Empty, the component draws as before, so weapons
-are unchanged. The two materials exist only in the throwaway `SwapTest` mod (`Tools/make.py`).
+Two materials, only in the throwaway `SwapTest` and `RealizeTest` mods (`Tools/make.py`): `M_Solid`, masked, with FFX's
+alpha dithered below 0.9, and `M_SeeThrough`, translucent at FFX's alpha, opaque where FFX doesn't blend. Both take
+`MF_FFXBattleColour` and `MF_FFXBattleLookClassic`.
 
-Checked in bsil05_a, DLSS at 58%: Water Flan, Valefor and Shiva's summon, same two materials, no grain and no wing drawn over
-the tail. Dither was tried first: good on Valefor, a visible mesh on the flan and on Shiva's veils.
+Compared by eye with FFX's window in bsil05_00, recorded at DLSS 58%:
 
-Side by side with FFX's window in FFX's own bsil05_a (2026-12-17): the standing flan, Valefor and Shiva are close, the flan's
-jelly a little thinner. Shiva's summon differs, causes not traced: FFX draws her as clear ice while she comes down, ours
-keeps her textures (without the battle look nodes, see below); an ice Shiva on the crystal is missing from ours; FFX's ice breaks her face into refracted copies, ours
-only lies over it. Valefor's white flash blows out further in UE5, sky included.
+- Shiva, solid with parts 1, 4 and 8 see-through: skirt and lace sheer without grain, skin and hair solid. The skirt is a
+  little fainter, and the gold rings on its hem hang together where FFX's hang one per leg (cloth; same before slots).
+- Valefor, dithered solid throughout: close to FFX, no grain seen in the video.
+- Water Flan as in the table above: right without a depth copy, the jelly a little denser and the stomach fainter.
 
-Limits: where see-through layers overlap only the front one shows. Custom depth is shared, so behind another see-through
-creature a creature loses its see-through pixels there (not seen yet, follows from how it works). See-through pixels cast no
-shadow, and the flan's mouth, seen between its teeth, is darker than FFX's.
+Limits: UE5 doesn't sort layers within a translucent part, and translucent parts cast no shadow by default.
 
-Both materials take FFX's battle look: `MF_FFXBattleColour` in place of `M_FFXRealizedWeapon`'s own tint (both carry
-MaterialColour, so keeping both tints twice) and `MF_FFXBattleLookClassic` on the mask and opacity. Petrify turns
-see-through pixels solid, where FFX's flan stays faintly see-through. Checked beside FFX in bsil05_a: Petrify Grenade on the
-flan and Dingo, Threaten's sweep on the flan. The fade at the end of a death happened off screen, so it is unchecked.
-In Shiva's summon the nodes hide our textured Shiva on the way down, where FFX shows only the ice one. Nothing draws the ice
-one yet, so the sky is empty there. Without the nodes the textured Shiva was visible. Read from the two clips, not traced.
-
-Shiva not streamed, in ExampleRoomMod's lit bsil05_a (2026-12-17): FFX's entrance comes through mirrored, ice Shiva on the
-way down included. Two gaps that aren't streaming's: the refracted face copies are missing even mirrored (so not lost by
-streaming, as first thought), and for about three seconds inside the crystal the room's hillside covers FFX's crystal.
-`M_FFXRealizedWeapon` itself still takes none of it.
-
-### The mod picks the material (2026-12-17)
-
-Whoever lights a room picks each streamed creature's material, so nothing guesses per pixel for every creature, and
-FFX's creatures aren't streamed by default: with the mirror's exposure divide they keep FFX's brightness in a lit room.
-Three starting materials, in `SwapTest` for now (where they should ship is open). `M_Solid`, the default, is masked:
-blended pixels below 0.9 are FFX's alpha as UE5's blue-noise dithered coverage (Dither Opacity Mask, clip 0.5), so they
-keep shadows and depth. `M_SeeThrough` is the overlay of the table above, and `M_SolidUnderSeeThrough` the body under
-it, which leaves those pixels to the overlay; the component needs no switch between them.
-
-`SwapTest`, on only in bsil05_a through `BP_RoomSwaps` in its room level: the flan with see-through jelly; the Dingo
-(m009), the Condor (m028), Valefor (s001) and Kimahri (c004, c104 in HD) solid alone. With ExampleRoomMod, at
-DLSS 58%: feather and fur edges clean in stills, motion not judged. Seen from below against the bright sky, Valefor and
-the Condor are near-black silhouettes, where FFX lights them from its camera, and in that battle camera the room's grass
-stands in front of the lens. Kimahri backlit is dark too.
+Shiva's summon still differs from FFX: an ice Shiva on the way down is missing, and FFX repeats her face across the
+shards where ours shows one. The repeated faces are missing mirrored too (2026-12-17).
 
 ### Next, when something needs it
 
 - **`MF_FFXTexture`**: FFX's live colour and alpha with the patches stamped, taken out of
   `generate_realized_weapon_material.py`, so a modder can drop it into any material. Without it blinks and flipbooks
   on the texture don't show.
-- **A material per segment**, overriding `Material`. Needs a way to see segment numbers in the editor (the Source
-  Library shows chr meshes there). The flan doesn't need it: its mask separates core from jelly.
+- **Showing which part is which** in the editor. Slots carry numbers only.
 - **Full mip chain** in the texture share.
 - **Weapons.** The turn onto the standard grip lives in `AFFXRealizedWeapon`, so a Blueprint using only the component
   would sit wrong in the hand.

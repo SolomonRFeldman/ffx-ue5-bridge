@@ -40,7 +40,7 @@ def make_material():
 
     uv = mel.create_material_expression(material, unreal.MaterialExpressionTextureCoordinate, -1200, -400)
     base = mel.create_material_expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -1200, -250)
-    base.set_editor_property("parameter_name", "Texture")
+    base.set_editor_property("parameter_name", "FFXTexture")
 
     stamps = []
     inputs = [named_input("UV"), named_input("Base")]

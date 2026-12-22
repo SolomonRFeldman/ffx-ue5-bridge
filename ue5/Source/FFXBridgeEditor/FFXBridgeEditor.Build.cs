@@ -27,6 +27,7 @@ public class FFXBridgeEditor : ModuleRules
             "MetaHumanCharacter",
             "MetaHumanCharacterEditor",
             "MetaHumanCharacterPalette",
+            "PropertyEditor",
             "Slate",
             "SlateCore",
             "UnrealEd",

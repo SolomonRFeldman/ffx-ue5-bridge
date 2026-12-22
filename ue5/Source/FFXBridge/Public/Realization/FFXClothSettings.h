@@ -10,7 +10,7 @@ struct FFXBRIDGE_API FFFXClothSettings
 {
     GENERATED_BODY()
 
-    // Share of the world's gravity the cloth feels.
+    // How hard the cloth is pulled down: 1 as hard as FFX pulls it, 0 not at all.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cloth")
     float GravityScale = 1.0f;
 
