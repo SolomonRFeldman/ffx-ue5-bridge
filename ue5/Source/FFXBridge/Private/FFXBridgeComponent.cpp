@@ -74,7 +74,7 @@ void UFFXBridgeComponent::ShowFrame(float DeltaSeconds)
     UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>();
     if (!Effects) return;
 
-    Effects->ShowFrame(SelectedFrameId, DeltaSeconds);
+    Effects->ShowFrame(SelectedFrameId, GetFrameCamera().GetDepthMapping(), DeltaSeconds);
 }
 
 void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)

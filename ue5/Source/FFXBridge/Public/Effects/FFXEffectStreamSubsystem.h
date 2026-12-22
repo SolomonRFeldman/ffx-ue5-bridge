@@ -28,7 +28,7 @@ public:
     virtual void Deinitialize() override;
 
     // Bot: Once per UE5 frame, as soon as it picks the FFX frame it shows.
-    void ShowFrame(uint32 FrameId, float DeltaSeconds);
+    void ShowFrame(uint32 FrameId, const FVector2f& DepthMapping, float DeltaSeconds);
 
     // Bot: The FFX session last drawn; 0 before any.
     uint32 GetShownSession() const;

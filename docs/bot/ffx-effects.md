@@ -68,7 +68,8 @@ sends in the pack texture's row 1 (`EffectShadingConstants`). The models still d
    vertices, the FFX->UE world transform, then UE5's camera. Tint is unpacked in the same shader.
 8. Batched by blend + texture into `FFXEffectRenderer::FFrameData`.
 9. `FFXEffectRenderer` draws them for `FFXLayerCompositor` (an `FSceneViewExtension` after the
-   tonemapper), layer by layer in FFX's order, depth-tested against UE5's scene depth. A volatile
+   tonemapper), layer by layer in FFX's order, depth-tested against FFX's own depth where its
+   mirrored scene shows and UE5's elsewhere (`FFXSceneRestore`). A volatile
    vertex buffer per pass, a PSO per distinct blend state, non-indexed triangle lists (stream
    output already de-indexed them). Positions are absolute world; the vertex shader adds UE's
    pre-view translation.

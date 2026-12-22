@@ -1,0 +1,254 @@
+// Bot: Puts FFX's own full resolution pixels back where UE5 shows FFX's mirrored scene. UE5 draws the mirror at its render
+// resolution, jittered for the upscaler, which gives it depth among UE5's surfaces but unsteady edges; its picture is
+// already finished, so the upscaler has nothing to add to it.
+//
+// FindShownPS runs before the upscaler, a pixel per rendered pixel: whether the mirror is the surface UE5 shows there, and
+// the light UE5 laid over it (fog, water, particles), known exactly since the mirror's own light is. RestorePS runs on the
+// upscaled scene, before UE5's glow and tonemapper, which then treat FFX's pixels as the rest of the scene's.
+
+#include "/Engine/Private/Common.ush"
+#include "/Engine/Private/GammaCorrectionCommon.ush"
+#include "/FFXBridge/FFXDisplayInverse.ush"
+
+Texture2D    FFXColour;
+Texture2D    FFXDepth;
+Texture2D    FFXTransparentDepth;
+SamplerState FFXSampler;
+float3       FFXDepthMapping;   // Bot: a and b of FFX's ndc = b - a / distance, and UE5's units per FFX's
+
+static const float FarDepth = 0.999999f;
+
+int3 TexelAt(Texture2D Source, float2 Uv)
+{
+    uint Width, Height;
+    Source.GetDimensions(Width, Height);
+    return int3(min(uint2(saturate(Uv) * float2(Width, Height)), uint2(Width - 1, Height - 1)), 0);
+}
+
+// Bot: 0 where FFX drew nothing.
+float FFXDistance(Texture2D Depth, float2 Uv)
+{
+    const float DeviceZ = Depth.Load(TexelAt(Depth, Uv)).r;
+    return DeviceZ >= FarDepth ? 0.0f : max(FFXDepthMapping.x / (FFXDepthMapping.y - DeviceZ), 0.0f) * FFXDepthMapping.z;
+}
+
+// Bot: M_FFXSceneOpaque and M_FFXSceneTransparent sample FFX's textures this far from their pixel.
+float2 JitterUv()
+{
+    return View.TemporalAAJitter.xy * float2(0.5f, -0.5f);
+}
+
+// Bot: FFX's picture as it wrote it; its texture is read through an sRGB view.
+float3 FFXPicture(float2 Uv)
+{
+    return LinearToSrgb(FFXColour.SampleLevel(FFXSampler, Uv, 0).rgb);
+}
+
+Texture3D    DisplayInverse;
+SamplerState DisplayInverseSampler;
+float        VignetteIntensity;
+float2       VignetteCentre;
+float3       VignetteColour;
+float3       SceneColourTint;
+StructuredBuffer<float4> EyeAdaptation;
+
+// Bot: The pre-exposed scene light the mirror's materials emit for FFX's picture.
+float3 MirrorLight(float3 Picture, float2 ViewUv)
+{
+    const float  Aspect = View.ViewSizeAndInvSize.y * View.ViewSizeAndInvSize.z;
+    const float3 Light  = FFXSceneLight(
+        Picture, ViewUv, Aspect, DisplayInverse, DisplayInverseSampler, VignetteIntensity, VignetteCentre, VignetteColour, SceneColourTint);
+    return Light * View.PreExposure / max(EyeAdaptation[0].x, 1e-4f);
+}
+
+Texture2D    SceneDepth;
+Texture2D    SceneColour;
+Texture2D    SeparateTranslucency;
+SamplerState SeparateTranslucencySampler;
+float4       SeparateTranslucencyUvScaleBias;
+
+static const float DistanceTolerance = 0.001f;
+static const float DarkestCompared   = 0.02f;   // Bot: of pre-exposed colour, so noise in black doesn't count
+
+// Bot: rgb is the light UE5 added to the mirror's, negative where it dimmed it; alpha is 0 where the mirror isn't shown, else
+// 1 + the share of the light here that isn't the mirror's.
+void FindShownPS(float4 SvPosition : SV_POSITION, out float4 OutShown : SV_Target0)
+{
+    OutShown = 0.0f;
+
+    const float2 ViewUv = SvPosition.xy * View.ViewSizeAndInvSize.zw;
+    const float2 FfxUv  = ViewUv - JitterUv();
+    const int3   Texel  = int3(SvPosition.xy + View.ViewRectMin.xy, 0);
+
+    const float SceneDistance  = ConvertFromDeviceZ(SceneDepth.Load(Texel).r);
+    const float OpaqueDistance = FFXDistance(FFXDepth, FfxUv);
+    if (OpaqueDistance > 0.0f)
+    {
+        if (abs(SceneDistance - OpaqueDistance) > DistanceTolerance * OpaqueDistance) return;
+    }
+    else
+    {
+        // Bot: A painted room, blended throughout, which the transparent quad draws whole over whatever UE5 has behind it.
+        const float SurfaceDistance = FFXDistance(FFXTransparentDepth, FfxUv);
+        if (SurfaceDistance <= 0.0f || SceneDistance < SurfaceDistance * (1.0f - DistanceTolerance)) return;
+    }
+
+    const float4 Separate = SeparateTranslucency.SampleLevel(
+        SeparateTranslucencySampler, ViewUv * SeparateTranslucencyUvScaleBias.xy + SeparateTranslucencyUvScaleBias.zw, 0);
+    const float3 Mirror = MirrorLight(FFXPicture(FfxUv), ViewUv);
+    const float3 Scene  = SceneColour.Load(Texel).rgb * Separate.a + Separate.rgb;
+    const float3 Change = abs(Scene - Mirror) / max(max(Scene, Mirror), DarkestCompared);
+
+    OutShown = float4(Scene - Mirror, 1.0f + saturate(max3(Change.x, Change.y, Change.z)));
+}
+
+float2       OutputInvSize;
+int2         UpscaledRectMin;
+Texture2D    Upscaled;
+Texture2D    Shown;
+
+float FFXLuma(float2 Uv)
+{
+    return dot(FFXPicture(Uv), float3(0.299f, 0.587f, 0.114f));
+}
+
+// Bot: FFX's scene is drawn a sample per pixel, so its edges are smoothed along their direction, as FXAA does.
+float3 SmoothedFFXPicture(float2 Uv, float2 Pixel)
+{
+    const float3 Centre = FFXPicture(Uv);
+    const float M  = dot(Centre, float3(0.299f, 0.587f, 0.114f));
+    const float NW = FFXLuma(Uv + Pixel * float2(-0.5f, -0.5f));
+    const float NE = FFXLuma(Uv + Pixel * float2( 0.5f, -0.5f));
+    const float SW = FFXLuma(Uv + Pixel * float2(-0.5f,  0.5f));
+    const float SE = FFXLuma(Uv + Pixel * float2( 0.5f,  0.5f));
+
+    const float Low  = min(M, min(min(NW, NE), min(SW, SE)));
+    const float High = max(M, max(max(NW, NE), max(SW, SE)));
+    if (High - Low < max(0.04f, High * 0.125f)) return Centre;
+
+    float2 Along = float2((SW + SE) - (NW + NE), (NW + SW) - (NE + SE));
+    const float Flatness = max((NW + NE + SW + SE) * 0.03125f, 1.0f / 128.0f);
+    Along = clamp(Along / (min(abs(Along.x), abs(Along.y)) + Flatness), -8.0f, 8.0f) * Pixel;
+
+    const float3 Near = 0.5f * (FFXPicture(Uv - Along / 6.0f) + FFXPicture(Uv + Along / 6.0f));
+    const float3 Far  = 0.5f * Near + 0.25f * (FFXPicture(Uv - Along * 0.5f) + FFXPicture(Uv + Along * 0.5f));
+    const float FarLuma = dot(Far, float3(0.299f, 0.587f, 0.114f));
+    return FarLuma < Low || FarLuma > High ? Near : Far;
+}
+
+float4 ShownAt(int2 Texel)
+{
+    return Shown.Load(int3(clamp(Texel, 0, int2(View.ViewSizeAndInvSize.xy) - 1), 0));
+}
+
+float SceneDistanceAt(int2 RenderedTexel)
+{
+    const int2 Texel = clamp(RenderedTexel, 0, int2(View.ViewSizeAndInvSize.xy) - 1) + int2(View.ViewRectMin.xy);
+    return ConvertFromDeviceZ(SceneDepth.Load(int3(Texel, 0)).r);
+}
+
+struct FFFXShownMirror
+{
+    bool   bShown;
+    bool   bBorder;    // Bot: UE5's surface behind FFX's shows beside it, so this is FFX's silhouette
+    float3 Added;
+    float  Overlaid;
+};
+
+// Bot: Whether FFX's pixel is the one to see here, by every rendered pixel the upscaler may have drawn it from: each shows
+// the mirror, or something of UE5's behind FFX's surface.
+FFFXShownMirror FindMirror(float2 Uv)
+{
+    const float2 Position = (Uv + JitterUv()) * View.ViewSizeAndInvSize.xy;
+    const int2   Centre   = int2(Position);
+    const float  Distance = FFXDistance(FFXDepth, Uv);
+
+    FFFXShownMirror Mirror = (FFFXShownMirror)0;
+    float Weights = 0.0f;
+    for (int Y = -1; Y <= 1; ++Y)
+    {
+        for (int X = -1; X <= 1; ++X)
+        {
+            const int2   Texel    = Centre + int2(X, Y);
+            const float4 Rendered = ShownAt(Texel);
+            if (Rendered.a < 1.0f)
+            {
+                if (Distance <= 0.0f || SceneDistanceAt(Texel) <= Distance) return Mirror;
+                Mirror.bBorder = true;
+                continue;
+            }
+            const float2 Away   = Texel + 0.5f - Position;
+            const float  Weight = exp(-1.5f * dot(Away, Away));
+            Mirror.Added   += Rendered.rgb * Weight;
+            Mirror.Overlaid = max(Mirror.Overlaid, Rendered.a - 1.0f);
+            Weights        += Weight;
+        }
+    }
+    Mirror.bShown = Weights > 0.0f;
+    Mirror.Added /= max(Weights, 1e-4f);
+    return Mirror;
+}
+
+// Bot: How much of the pixels around here FFX's surfaces cover.
+float SilhouetteCoverage(float2 Uv, float2 Pixel)
+{
+    float Covered = 0.0f;
+    for (int Y = -1; Y <= 1; ++Y)
+    {
+        for (int X = -1; X <= 1; ++X)
+        {
+            Covered += FFXDistance(FFXDepth, Uv + float2(X, Y) * Pixel) > 0.0f ? 1.0f : 0.0f;
+        }
+    }
+    return saturate(Covered / 6.0f);   // Bot: a straight edge's own pixels have six of the nine
+}
+
+// Bot: Mixed as the tonemapper will show them, near enough, so an edge against bright light stays smooth.
+float3 MixLight(float3 A, float3 B, float Share)
+{
+    const float WeightA = (1.0f - Share) / (1.0f + Luminance(A));
+    const float WeightB = Share / (1.0f + Luminance(B));
+    return (A * WeightA + B * WeightB) / (WeightA + WeightB);
+}
+
+// Bot: The depth FFX's effects are tested against is FFX's own where its scene shows, so the effects end exactly at its
+// silhouettes, and UE5's elsewhere.
+void RestorePS(
+    float4 SvPosition : SV_POSITION,
+    out float4 OutColour : SV_Target0
+#if WRITES_DEPTH
+    , out float OutDeviceZ : SV_Target1
+#endif
+)
+{
+    // Bot: Under anything UE5 covers the mirror with to a real degree, its picture is the upscaler's to show.
+    static const float ThinOverlay  = 0.10f;
+    static const float ThickOverlay = 0.25f;
+
+    const float2 Pixel = OutputInvSize;
+    const float2 Uv    = SvPosition.xy * Pixel;
+
+    OutColour = Upscaled.Load(int3(int2(SvPosition.xy) + UpscaledRectMin, 0));
+
+    const FFFXShownMirror Mirror = FindMirror(Uv);
+#if WRITES_DEPTH
+    const float Distance = FFXDistance(FFXDepth, Uv);
+    OutDeviceZ = !Mirror.bShown ? SceneDepth.Load(int3(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy, 0)).r
+               : Distance > 0.0f ? ConvertToDeviceZ(Distance) : 0.0f;
+#endif
+    const float Kept = smoothstep(ThinOverlay, ThickOverlay, Mirror.Overlaid);
+    if (!Mirror.bShown || Kept >= 1.0f) return;
+
+    // Bot: Beyond the silhouette FFX's picture holds no scene to smooth it with; the frame does.
+    const float3 Picture  = Mirror.bBorder ? FFXPicture(Uv) : SmoothedFFXPicture(Uv, Pixel);
+    const float  Coverage = Mirror.bBorder ? SilhouetteCoverage(Uv, Pixel) : 1.0f;
+    const float3 Light    = max(MirrorLight(Picture, Uv) + Mirror.Added, 0.0f);
+    OutColour.rgb = MixLight(OutColour.rgb, Light, Coverage * (1.0f - Kept));
+}
+
+// Bot: The effects' depth on a frame with no mirror to restore: UE5's.
+void ResolveDepthPS(float4 SvPosition : SV_POSITION, out float OutDeviceZ : SV_Target0)
+{
+    const float2 Uv = SvPosition.xy * OutputInvSize;
+    OutDeviceZ = SceneDepth.Load(int3(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy, 0)).r;
+}

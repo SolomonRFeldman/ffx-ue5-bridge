@@ -220,7 +220,6 @@ void FFXEffectRenderer::DrawBatches(
     Parameters->FFXSamplesHeldFrame     = 0.0f;
     Parameters->FFXSceneBeforeEffects   = SceneBeforeEffects ? SceneBeforeEffects : GSystemTextures.GetBlackDummy(GraphBuilder);
     Parameters->FFXSceneDepth           = Target.SceneDepth;
-    Parameters->View                    = View.ViewUniformBuffer;
     Parameters->RenderTargets[0]        = FRenderTargetBinding(Target.Output.Texture, Target.Output.LoadAction);
 
     const ERHIFeatureLevel::Type FeatureLevel = View.GetFeatureLevel();

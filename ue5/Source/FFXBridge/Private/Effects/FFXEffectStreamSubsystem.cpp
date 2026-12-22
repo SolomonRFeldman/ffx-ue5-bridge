@@ -4,6 +4,8 @@
 #include "FFXMirrorTexture.h"
 #include "RenderUtils.h"
 #include "RenderingThread.h"
+#include "SceneCapture/FFXDisplayInverse.h"
+#include "SceneCapture/FFXSceneMirrorQuad.h"
 #include "SceneViewExtension.h"
 #include "TextureResource.h"
 
@@ -42,13 +44,17 @@ void UFFXEffectStreamSubsystem::Deinitialize()
     Super::Deinitialize();
 }
 
-void UFFXEffectStreamSubsystem::ShowFrame(uint32 FrameId, float DeltaSeconds)
+void UFFXEffectStreamSubsystem::ShowFrame(uint32 FrameId, const FVector2f& DepthMapping, float DeltaSeconds)
 {
     if (!Compositor.IsValid()) return;
 
-    ENQUEUE_RENDER_COMMAND(FFXShowFrame)([Compositor = Compositor, FrameId, DeltaSeconds](FRHICommandListImmediate&)
+    const UFFXSceneMirrorSubsystem* Mirror = GetWorld()->GetSubsystem<UFFXSceneMirrorSubsystem>();
+    const TSharedPtr<FFXDisplayInverse, ESPMode::ThreadSafe> Inverse = Mirror ? Mirror->GetDisplayInverse() : nullptr;
+    const FFXDisplayInverseInputs InverseInputs = Inverse ? Inverse->GetInputs() : FFXDisplayInverseInputs();
+
+    ENQUEUE_RENDER_COMMAND(FFXShowFrame)([Compositor = Compositor, FrameId, DepthMapping, InverseInputs, DeltaSeconds](FRHICommandListImmediate&)
     {
-        Compositor->BeginFrame_RenderThread(FrameId, DeltaSeconds);
+        Compositor->BeginFrame_RenderThread(FrameId, DepthMapping, InverseInputs, DeltaSeconds);
     });
 }
 

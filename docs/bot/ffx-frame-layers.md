@@ -252,6 +252,18 @@ and complexity. Without it a shot that is almost all FFX can push exposure towar
 pixels would pop when the camera cuts back; not seen in bsil05_a, Shiva's crystal close-ups included. The divide
 doesn't undo local exposure: mirrored hair stays lighter than FFX's there.
 
+The mirror's quads are drawn in UE5's base pass, at UE5's render resolution and with the upscaler's jitter. That gives
+FFX's scene its depth in UE5's world, and Single Layer Water, which copies the scene right after the base pass, needs it
+there; but the upscaler flickers and softens FFX's edges. So `FFXSceneRestore` puts FFX's own full resolution pixels back:
+- Before depth of field, `FindShown` finds the rendered pixels that show the mirror, and subtracts the light the mirror's
+  materials emitted from the scene's to get exactly what UE5 laid over it (fog, rain, water).
+- Right after the upscaler, ahead of glow and the tonemapper, `Restore` writes FFX's pixels plus that light, and the
+  depth FFX's effects are tested against. Where UE5 covers the mirror by more than a haze, the upscaled frame stays.
+- It uses the exposure the base pass used, the frame before's, so FFX's pixels lag while auto exposure moves.
+- 1440p, 2026-12-21: 0.21 ms in a painted room (guad02), 0.13 ms in ExampleRoomMod's bsil05 battle, the glow downsample
+  it makes UE5 redo included. Restoring after the tonemapper instead cost about twice that, and had to estimate the fog.
+- Where UE5's depth of field is on, nothing is restored: FFX's sharp pixels would undo the blur.
+
 FFX blends whole characters, weapons and plants for their soft edges. The mirror replays their solid pixels into its opaque depth
 too (`SolidPixelConstants`), or UE5 would take them for see-through layers.
 

@@ -35,7 +35,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(FFFXEffectParameters, FFXBRIDGESHADERS_API)
     // Bot: The frame as it stood before any effect drew, for SubtractTarget's TargetTexture.
     SHADER_PARAMETER_RDG_TEXTURE(Texture2D, FFXSceneBeforeEffects)
     SHADER_PARAMETER_RDG_TEXTURE(Texture2D, FFXSceneDepth)
-    SHADER_PARAMETER_STRUCT_REF(FViewUniformShaderParameters, View)
     RENDER_TARGET_BINDING_SLOTS()
 END_SHADER_PARAMETER_STRUCT()
 

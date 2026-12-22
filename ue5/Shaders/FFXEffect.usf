@@ -51,12 +51,11 @@ float3 FFXSceneBeforeEffectsAt(float2 PixelUv)
     return FFXSceneBeforeEffects.SampleLevel(FFXEffectSampler, saturate(PixelUv * Placement.xy + Offset), 0).xyz;
 }
 
-Texture2D FFXSceneDepth;
+Texture2D FFXSceneDepth;   // Bot: a texel per pixel of the target's rect
 
 int2 FFXSceneDepthTexel(float2 TargetPixel)
 {
-    const float2 Uv = (TargetPixel - FFXTargetRectMinAndInvSize.xy) * FFXTargetRectMinAndInvSize.zw;
-    return (int2)(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy);
+    return (int2)(TargetPixel - FFXTargetRectMinAndInvSize.xy);
 }
 
 struct FFXEffectInterpolants
