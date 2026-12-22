@@ -62,8 +62,8 @@ const bool bWater = Black.a > 0.0f;
 if (!bWater && Layer.a <= 0.0f && all(Layer.rgb <= 0.0f)) return 0.0f;
 
 const float Tolerance = 0.001f;
-// Bot: Filtered as M_FFXSceneOpaque samples it, so this is the very distance the plate's Pixel Depth Offset wrote.
-const float PlateDistance = Ffx.Distance(Texture2DSample(PlateDepth, PlateDepthSampler, UV).r, DepthMappingA, DepthMappingB, DistanceScale);
+// Bot: The texel M_FFXSceneOpaque loads, so this is the very distance the plate's Pixel Depth Offset wrote.
+const float PlateDistance = Ffx.Distance(PlateDepth.Load(Texel).r, DepthMappingA, DepthMappingB, DistanceScale);
 const float SurfaceDistance = Ffx.Distance(LayerDepth.Load(Texel).r, DepthMappingA, DepthMappingB, DistanceScale);
 const bool bShowsPlate = PlateDistance > 0.0f && abs(SceneDistance - PlateDistance) <= Tolerance * PlateDistance;
 if (bShowsPlate || (SurfaceDistance > 0.0f && SceneDistance < SurfaceDistance * (1.0f - Tolerance))) return 0.0f;
