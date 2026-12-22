@@ -265,7 +265,8 @@ there; but the upscaler flickers and softens FFX's edges. So `FFXSceneRestore` p
 - Where UE5's depth of field is on, nothing is restored: FFX's sharp pixels would undo the blur.
 
 FFX blends whole characters, weapons and plants for their soft edges. The mirror replays their solid pixels into its opaque depth
-too (`SolidPixelConstants`), or UE5 would take them for see-through layers.
+too (`SolidPixelConstants`), or UE5 would take them for see-through layers. A room's painting is blended as well, but writes
+FFX's depth throughout, so all of it goes in; its glow layers, which only add light, don't.
 
 A draw FFX fades whole (`MaterialColour.a` below 0.9, `MaterialFade`) has no solid pixels, and the mirror marks where
 it is. In a room UE5 replaced there is only the clear colour behind it, so UE5 blends it over its own surfaces there.
