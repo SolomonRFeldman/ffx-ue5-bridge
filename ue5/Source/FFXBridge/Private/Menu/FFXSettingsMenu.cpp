@@ -1,4 +1,4 @@
-#include "Menu/FFXDefaultMenu.h"
+#include "Menu/FFXSettingsMenu.h"
 
 #include "Async/Async.h"
 #include "Blueprint/WidgetTree.h"
@@ -26,7 +26,7 @@
 #include "Settings/FFXSettingsSubsystem.h"
 #include "Styling/CoreStyle.h"
 
-#define LOCTEXT_NAMESPACE "FFXDefaultMenu"
+#define LOCTEXT_NAMESPACE "FFXSettingsMenu"
 
 namespace
 {
@@ -53,26 +53,26 @@ void UFFXMenuTabButton::Pick()
     OnPicked.ExecuteIfBound(Index);
 }
 
-void UFFXDefaultMenu::NativeOnInitialized()
+void UFFXSettingsMenu::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
     Registry = UFFXSettingsSubsystem::Get(this);
     if (const UInputAction* Apply = UFFXMenuInputSettings::Apply())
     {
-        RegisterUIActionBinding(FBindUIActionArgs(Apply, false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::ApplyPending)));
+        RegisterUIActionBinding(FBindUIActionArgs(Apply, false, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::ApplyPending)));
     }
     if (const UInputAction* Next = UFFXMenuInputSettings::NextTab())
     {
-        RegisterUIActionBinding(FBindUIActionArgs(Next, false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::StepTab, 1)));
+        RegisterUIActionBinding(FBindUIActionArgs(Next, false, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::StepTab, 1)));
     }
     if (const UInputAction* Previous = UFFXMenuInputSettings::PreviousTab())
     {
-        RegisterUIActionBinding(FBindUIActionArgs(Previous, false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::StepTab, -1)));
+        RegisterUIActionBinding(FBindUIActionArgs(Previous, false, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::StepTab, -1)));
     }
     if (const UInputAction* Click = ICommonInputModule::GetSettings().GetEnhancedInputClickAction())
     {
-        RegisterUIActionBinding(FBindUIActionArgs(Click, false, FSimpleDelegate::CreateUObject(this, &UFFXDefaultMenu::HandleSelectAction)));
+        RegisterUIActionBinding(FBindUIActionArgs(Click, false, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::HandleSelectAction)));
     }
     else
     {
@@ -82,7 +82,7 @@ void UFFXDefaultMenu::NativeOnInitialized()
 
     UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
     Title->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 32));
-    Title->SetText(LOCTEXT("Paused", "Paused"));
+    Title->SetText(LOCTEXT("Settings", "Settings"));
 
     TabBar = WidgetTree->ConstructWidget<UHorizontalBox>();
 
@@ -98,7 +98,7 @@ void UFFXDefaultMenu::NativeOnInitialized()
     ApplyLabel->SetText(LOCTEXT("Apply", "Apply"));
     ApplyButton = WidgetTree->ConstructWidget<UButton>();
     ApplyButton->SetContent(ApplyLabel);
-    ApplyButton->OnClicked.AddDynamic(this, &UFFXDefaultMenu::ApplyPending);
+    ApplyButton->OnClicked.AddDynamic(this, &UFFXSettingsMenu::ApplyPending);
 
     UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
     Column->AddChildToVerticalBox(Title)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 16.0f));
@@ -125,7 +125,7 @@ void UFFXDefaultMenu::NativeOnInitialized()
     SetIsFocusable(true);
 }
 
-void UFFXDefaultMenu::NativeOnActivated()
+void UFFXSettingsMenu::NativeOnActivated()
 {
     Super::NativeOnActivated();
     Pending.Reset();
@@ -133,19 +133,25 @@ void UFFXDefaultMenu::NativeOnActivated()
     ShowTab(ActiveTab);
 }
 
-void UFFXDefaultMenu::NativeOnDeactivated()
+void UFFXSettingsMenu::NativeOnDeactivated()
 {
     StopListening();
     Super::NativeOnDeactivated();
 }
 
-void UFFXDefaultMenu::NativeDestruct()
+bool UFFXSettingsMenu::NativeOnHandleBackAction()
+{
+    DeactivateWidget();
+    return true;
+}
+
+void UFFXSettingsMenu::NativeDestruct()
 {
     StopListening();
     Super::NativeDestruct();
 }
 
-void UFFXDefaultMenu::HandleSelectAction()
+void UFFXSettingsMenu::HandleSelectAction()
 {
     if (ApplyButton->HasAnyUserFocus())
     {
@@ -156,7 +162,7 @@ void UFFXDefaultMenu::HandleSelectAction()
     if (RowWidgets.IsValidIndex(FocusedRow)) ActivateRow(FocusedRow, RowWidgets[FocusedRow]->GetSelectedColumn());
 }
 
-void UFFXDefaultMenu::ActivateRow(int32 Row, int32 Column)
+void UFFXSettingsMenu::ActivateRow(int32 Row, int32 Column)
 {
     const FFFXSettingDefinition& Definition = Column > 0 && RowSeconds[Row] ? *RowSeconds[Row] : RowDefinitions[Row];
     if (!IsShownAvailable(Definition)) return;
@@ -173,11 +179,11 @@ void UFFXDefaultMenu::ActivateRow(int32 Row, int32 Column)
     }
 }
 
-void UFFXDefaultMenu::StartListening(FName Key)
+void UFFXSettingsMenu::StartListening(FName Key)
 {
     StopListening();
     ListeningKey = Key;
-    KeyCapture = MakeShared<FFXKeyCapture>([WeakThis = TWeakObjectPtr<UFFXDefaultMenu>(this)](const FKey& Pressed)
+    KeyCapture = MakeShared<FFXKeyCapture>([WeakThis = TWeakObjectPtr<UFFXSettingsMenu>(this)](const FKey& Pressed)
     {
         if (WeakThis.IsValid()) WeakThis->HandleCapturedKey(Pressed);
     });
@@ -185,7 +191,7 @@ void UFFXDefaultMenu::StartListening(FName Key)
     RefreshRows();
 }
 
-void UFFXDefaultMenu::HandleCapturedKey(const FKey& Pressed)
+void UFFXSettingsMenu::HandleCapturedKey(const FKey& Pressed)
 {
     if (ListeningKey.IsNone()) return;
     const FFFXSettingDefinition* Definition = AllDefinitions.FindByPredicate([this](const FFFXSettingDefinition& Each) { return Each.Key == ListeningKey; });
@@ -195,7 +201,7 @@ void UFFXDefaultMenu::HandleCapturedKey(const FKey& Pressed)
     RefreshRows();
 }
 
-void UFFXDefaultMenu::StopListening()
+void UFFXSettingsMenu::StopListening()
 {
     ListeningKey = NAME_None;
     if (!KeyCapture.IsValid()) return;
@@ -206,14 +212,14 @@ void UFFXDefaultMenu::StopListening()
     });
 }
 
-bool UFFXDefaultMenu::IsPauseKey(const FKey& Key) const
+bool UFFXSettingsMenu::IsPauseKey(const FKey& Key) const
 {
     const UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetOwningLocalPlayer());
     const UInputAction* Pause = UFFXMenuInputSettings::Pause();
     return Input && Pause && Input->QueryKeysMappedToAction(Pause).Contains(Key);
 }
 
-UWidget* UFFXDefaultMenu::NativeGetDesiredFocusTarget() const
+UWidget* UFFXSettingsMenu::NativeGetDesiredFocusTarget() const
 {
     for (int32 Index = 0; Index < RowDefinitions.Num(); ++Index)
     {
@@ -222,13 +228,13 @@ UWidget* UFFXDefaultMenu::NativeGetDesiredFocusTarget() const
     return nullptr;
 }
 
-FReply UFFXDefaultMenu::NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent)
+FReply UFFXSettingsMenu::NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent)
 {
     UWidget* Target = NativeGetDesiredFocusTarget();
     return Target ? FReply::Handled().SetUserFocus(Target->TakeWidget(), InFocusEvent.GetCause()) : FReply::Unhandled();
 }
 
-void UFFXDefaultMenu::BuildTabs()
+void UFFXSettingsMenu::BuildTabs()
 {
     const TOptional<FFXMenuTab> Shown = Tabs.IsValidIndex(ActiveTab) ? Tabs[ActiveTab] : TOptional<FFXMenuTab>();
     Tabs.Reset();
@@ -270,17 +276,17 @@ void UFFXDefaultMenu::BuildTabs()
         Button->SetBackgroundColor(FLinearColor::Transparent);
         Button->SetContent(Label);
         Button->Index = Index;
-        Button->OnPicked.BindUObject(this, &UFFXDefaultMenu::ShowTab);
+        Button->OnPicked.BindUObject(this, &UFFXSettingsMenu::ShowTab);
         TabBar->AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.0f, 0.0f, 12.0f, 0.0f));
     }
 }
 
-void UFFXDefaultMenu::StepTab(int32 Direction)
+void UFFXSettingsMenu::StepTab(int32 Direction)
 {
     if (!Tabs.IsEmpty()) ShowTab((ActiveTab + Direction + Tabs.Num()) % Tabs.Num());
 }
 
-void UFFXDefaultMenu::ShowTab(int32 Index)
+void UFFXSettingsMenu::ShowTab(int32 Index)
 {
     StopListening();
     ActiveTab = Tabs.IsValidIndex(Index) ? Index : 0;
@@ -293,7 +299,7 @@ void UFFXDefaultMenu::ShowTab(int32 Index)
     if (UWidget* Target = NativeGetDesiredFocusTarget()) Target->SetFocus();
 }
 
-void UFFXDefaultMenu::BuildRows()
+void UFFXSettingsMenu::BuildRows()
 {
     List->ClearChildren();
     RowWidgets.Reset();
@@ -318,7 +324,7 @@ void UFFXDefaultMenu::BuildRows()
     RefreshRows();
 }
 
-void UFFXDefaultMenu::AddOwner(FName Owner)
+void UFFXSettingsMenu::AddOwner(FName Owner)
 {
     AddHeading(FText::FromName(Owner), 22);
 
@@ -333,7 +339,7 @@ void UFFXDefaultMenu::AddOwner(FName Owner)
     }
 }
 
-void UFFXDefaultMenu::AddRows(TConstArrayView<FFFXSettingDefinition> Settings)
+void UFFXSettingsMenu::AddRows(TConstArrayView<FFFXSettingDefinition> Settings)
 {
     TSet<FName> Seconds;
     for (const FFFXSettingDefinition& Each : Settings) Seconds.Add(Each.SecondKey);
@@ -355,7 +361,7 @@ void UFFXDefaultMenu::AddRows(TConstArrayView<FFFXSettingDefinition> Settings)
     }
 }
 
-void UFFXDefaultMenu::AddColumnHeadings()
+void UFFXSettingsMenu::AddColumnHeadings()
 {
     UFFXSettingRow* Headings = CreateWidget<UFFXSettingRow>(this, UFFXSettingRow::StaticClass());
     Headings->SetSteppable(false);
@@ -365,7 +371,7 @@ void UFFXDefaultMenu::AddColumnHeadings()
     List->AddChild(Headings);
 }
 
-void UFFXDefaultMenu::AddHeading(const FText& Heading, int32 Size)
+void UFFXSettingsMenu::AddHeading(const FText& Heading, int32 Size)
 {
     UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
     Text->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", Size));
@@ -373,7 +379,7 @@ void UFFXDefaultMenu::AddHeading(const FText& Heading, int32 Size)
     Cast<UScrollBoxSlot>(List->AddChild(Text))->SetPadding(FMargin(0.0f, 14.0f, 0.0f, 4.0f));
 }
 
-void UFFXDefaultMenu::AddRow(const FFFXSettingDefinition& Definition, const FFFXSettingDefinition* Second)
+void UFFXSettingsMenu::AddRow(const FFFXSettingDefinition& Definition, const FFFXSettingDefinition* Second)
 {
     UFFXSettingRow* Row = CreateWidget<UFFXSettingRow>(this, UFFXSettingRow::StaticClass());
     Row->SetName(Definition.DisplayName);
@@ -388,7 +394,7 @@ void UFFXDefaultMenu::AddRow(const FFFXSettingDefinition& Definition, const FFFX
     RowSeconds.Add(Second ? TOptional<FFFXSettingDefinition>(*Second) : TOptional<FFFXSettingDefinition>());
 }
 
-void UFFXDefaultMenu::RefreshRows()
+void UFFXSettingsMenu::RefreshRows()
 {
     for (int32 Index = 0; Index < RowDefinitions.Num(); ++Index)
     {
@@ -399,25 +405,25 @@ void UFFXDefaultMenu::RefreshRows()
     ApplyButton->SetIsEnabled(!Pending.IsEmpty());
 }
 
-FFFXSettingValue UFFXDefaultMenu::ShownValue(FName Key) const
+FFFXSettingValue UFFXSettingsMenu::ShownValue(FName Key) const
 {
     if (const FFFXSettingValue* Waiting = Pending.Find(Key)) return *Waiting;
     return Registry.IsValid() ? Registry->GetValue(Key) : FFFXSettingValue();
 }
 
-FText UFFXDefaultMenu::ShownText(const FFFXSettingDefinition& Definition) const
+FText UFFXSettingsMenu::ShownText(const FFFXSettingDefinition& Definition) const
 {
     if (Definition.Key == ListeningKey) return LOCTEXT("PressAKey", "Press a key");
     return UFFXSettingEntry::ValueText(Definition, ShownValue(Definition.Key));
 }
 
-bool UFFXDefaultMenu::IsShownAvailable(const FFFXSettingDefinition& Definition) const
+bool UFFXSettingsMenu::IsShownAvailable(const FFFXSettingDefinition& Definition) const
 {
     const FFFXSettingCondition& Condition = Definition.AvailableWhen;
     return Condition.Key.IsNone() || Condition.Choices.Contains(ShownValue(Condition.Key).Choice);
 }
 
-void UFFXDefaultMenu::Step(const FFFXSettingDefinition& Definition, int32 Direction)
+void UFFXSettingsMenu::Step(const FFFXSettingDefinition& Definition, int32 Direction)
 {
     if (!Registry.IsValid() || !IsShownAvailable(Definition)) return;
 
@@ -425,7 +431,7 @@ void UFFXDefaultMenu::Step(const FFFXSettingDefinition& Definition, int32 Direct
     SetPending(Definition, UFFXSettingEntry::Stepped(Definition, ShownValue(Definition.Key), Current, Direction));
 }
 
-void UFFXDefaultMenu::SetPending(const FFFXSettingDefinition& Definition, const FFFXSettingValue& Next)
+void UFFXSettingsMenu::SetPending(const FFFXSettingDefinition& Definition, const FFFXSettingValue& Next)
 {
     const FFFXSettingValue Current = Registry->GetValue(Definition.Key);
     if (UFFXSettingEntry::SameValue(Definition, Next, Current))
@@ -448,7 +454,7 @@ void UFFXDefaultMenu::SetPending(const FFFXSettingDefinition& Definition, const 
     RefreshRows();
 }
 
-void UFFXDefaultMenu::ApplyPending()
+void UFFXSettingsMenu::ApplyPending()
 {
     const int32 FocusedRow = RowWidgets.IndexOfByPredicate([](const UFFXSettingRow* Row) { return Row->HasAnyUserFocus(); });
     const FName FocusedKey = RowDefinitions.IsValidIndex(FocusedRow) ? RowDefinitions[FocusedRow].Key : NAME_None;

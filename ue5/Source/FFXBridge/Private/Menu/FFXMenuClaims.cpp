@@ -2,7 +2,7 @@
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Blueprint/BlueprintSupport.h"
-#include "Menu/FFXDefaultMenu.h"
+#include "Menu/FFXPauseMenu.h"
 #include "Menu/FFXMenu.h"
 #include "Misc/PackageName.h"
 #include "Mods/FFXModLoadOrder.h"
@@ -77,9 +77,9 @@ TSubclassOf<UFFXMenu> FFXMenuClaims::Winner()
         {
             UE_LOG(LogTemp, Error, TEXT("FFXBridge: [mods] %s and %s both claim the menu slot from '%s'; the plain menu shows instead."),
                    *Shown[0]->GetPathName(), *Shown[1]->GetPathName(), *FFXModLoadOrder::MountRootOf(Shown[0]->GetPackage()->GetName()));
-            return UFFXDefaultMenu::StaticClass();
+            return UFFXPauseMenu::StaticClass();
         }
         return Shown[0];
     }
-    return UFFXDefaultMenu::StaticClass();
+    return UFFXPauseMenu::StaticClass();
 }
