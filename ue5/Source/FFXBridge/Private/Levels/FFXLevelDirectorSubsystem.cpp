@@ -46,6 +46,12 @@ void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
         ActiveLevelName = Key.LevelName;
 }
 
+FString UFFXLevelDirectorSubsystem::GetRoomName()
+{
+    FFXSceneIdentity Identity;
+    return IdentityReader.Poll(Identity) ? Identity.LevelName : FString();
+}
+
 TArray<FFXRoomLevelAsset> UFFXLevelDirectorSubsystem::ResolveLevels(const FSceneKey& Key)
 {
     TArray<FFXRoomLevelAsset> Levels = FFXRoomLevelDiscovery::FindBase();

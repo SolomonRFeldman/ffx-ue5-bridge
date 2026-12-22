@@ -10,17 +10,18 @@ namespace FfxUe5;
 
 // Bot: Records how FFX draws each segment of the models UE5 realizes and mirrors it as the model's 'FXLK' looks, read
 // by the plugin's FFXRealizedLooks.h. UE5 hides a realized model's draws, but FFX still makes them, so its texture,
-// AlphaThreshold, MaterialColour and CHR_TEXTURE_ANIMATION patches are read from each one. Only main-pass draws:
+// AlphaThreshold, MaterialColour, blending and CHR_TEXTURE_ANIMATION patches are read from each one. Only main-pass draws:
 // FFX draws characters a second time, depth test off, into its shadow map.
 internal sealed unsafe class RealizedLookCapture
 {
     private const uint   PayloadMagic   = 0x4B4C5846; // 'FXLK'
-    private const ushort PayloadVersion = 2;
+    private const ushort PayloadVersion = 3;
 
-    // Bot: A segment's look in its payload layout: i32 texture id, f32 alpha threshold, f32 x4 MaterialColour, then
-    // per patch i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the
+    // Bot: A segment's look in its payload layout: i32 texture id, f32 alpha threshold, f32 x4 MaterialColour,
+    // i32 1 where FFX blends it or 0, then per patch i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the
     // FFX_GPU_Texture_<session>_<id> shares; a missing texture is -1, and a patch without one weighs 0.
-    private const int PatchesAt  = sizeof(int) + 5 * sizeof(float);
+    private const int BlendsAt   = sizeof(int) + 5 * sizeof(float);
+    private const int PatchesAt  = BlendsAt + sizeof(int);
     private const int PatchBytes = sizeof(int) + 5 * sizeof(float);
     private const int LookBytes  = PatchesAt + ChrTextureAnimationCapture.PatchCount * PatchBytes;
 
@@ -31,6 +32,7 @@ internal sealed unsafe class RealizedLookCapture
     private readonly ChrTextureAnimationCapture _textureAnimation;
     private readonly SceneMaterialProbe         _materialProbe;
     private readonly SceneTextureShare          _textureShare;
+    private readonly BlendStateUse              _blendStates = new();
 
     private readonly ConcurrentDictionary<RealizedSegment, byte[]> _looks = new();
     private readonly ConcurrentDictionary<ushort, byte>            _changedModels = new();
@@ -130,6 +132,7 @@ internal sealed unsafe class RealizedLookCapture
         BitConverter.TryWriteBytes(look[12..], colour.Y);
         BitConverter.TryWriteBytes(look[16..], colour.Z);
         BitConverter.TryWriteBytes(look[20..], colour.W);
+        BitConverter.TryWriteBytes(look[BlendsAt..], _blendStates.Blends(_pipeline.BlendState) ? 1 : 0);
 
         Span<ChrTexturePatch> patches = stackalloc ChrTexturePatch[ChrTextureAnimationCapture.PatchCount];
         bool animated = _textureAnimation.TryRead(pixelShader, patches);

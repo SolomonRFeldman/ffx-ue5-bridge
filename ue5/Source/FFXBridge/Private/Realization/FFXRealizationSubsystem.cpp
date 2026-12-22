@@ -125,6 +125,9 @@ void UFFXRealizationSubsystem::TryBuild(uint16 ModelId, FRealizedModel& Realized
     if (!Cloth.IsEmpty()) Built.Cloth = MakeShared<const FFFXClothModel>(MoveTemp(Cloth));
     for (const FFFXMeshSegment& Segment : Segments) Built.Sections.Add(Segment.Id);
 
+    // Bot: Other kinds of model use the weapon points' numbers for points of their own.
+    if (FFXModelPath::KindOf(ModelId) != FFXModelPath::WeaponKind) return;
+
     // Bot: The mesh's bones rest at the joints' bind poses (UFFXVanillaSkeletonProfile).
     const TArray<FMatrix> BindWorld = FFFXSkeletonFile::BindWorldPoses(Skeleton.Joints);
     for (const FFFXSkeletonPoint& Point : Skeleton.Points)

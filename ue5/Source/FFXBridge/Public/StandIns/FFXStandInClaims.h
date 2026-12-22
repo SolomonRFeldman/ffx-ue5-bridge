@@ -22,6 +22,10 @@ struct FFXBRIDGE_API FFFXStandInClaims
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
     EFFXStandInRole Role = EFFXStandInRole::Replaces;
 
+    // Whether it claims as play starts, until Set Stand In Claiming says otherwise.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
+    bool bClaimsAtStart = true;
+
     // Spawned on every FFX actor of these models (e.g. chr/pc/c001), in any room, bound to it for as long as it lives.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
     TArray<FString> Models;
@@ -40,7 +44,7 @@ struct FFXBRIDGE_API FFFXStandInClaims
 
     bool operator==(const FFFXStandInClaims& Other) const
     {
-        return Role == Other.Role && Models == Other.Models && FieldEffectEntries == Other.FieldEffectEntries
+        return Role == Other.Role && bClaimsAtStart == Other.bClaimsAtStart && Models == Other.Models && FieldEffectEntries == Other.FieldEffectEntries
             && SpellMagicIds == Other.SpellMagicIds && BattleEffects == Other.BattleEffects;
     }
 };

@@ -63,7 +63,7 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
         {
             if (!bReplaces)
             {
-                if (!StandIn.Summary.bClaimsOnly) Effective.ActorAdditions.Add({ Model, StandIn.Class, StandIn.Class });
+                Effective.ActorAdditions.Add({ Model, StandIn.Class, StandIn.Class });
                 continue;
             }
             if (!ModelOwners.Owns(Model, StandIn.Priority)) continue;

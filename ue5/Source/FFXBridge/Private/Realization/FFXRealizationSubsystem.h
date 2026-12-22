@@ -18,9 +18,9 @@ struct FFFXRealizedPoint
     FVector Location = FVector::ZeroVector;
 };
 
-// Bot: A realized model's FFX geometry as a mesh on its character source's skeleton, one section per segment, and
-// the points its CHRDATA places that have a weapon point name (FFXPointSockets::ForWeaponPoint). Cloth is null for
-// a model without any.
+// Bot: A realized model's FFX geometry as a mesh on its character source's skeleton, one section per segment, and, for
+// a weapon, the points its CHRDATA places that have a weapon point name (FFXPointSockets::ForWeaponPoint). Cloth is
+// null for a model without any.
 struct FFFXRealizedMesh
 {
     TObjectPtr<USkeletalMesh> Mesh;

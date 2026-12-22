@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Containers/Ticker.h"
 #include "CoreMinimal.h"
 #include "Subsystems/EngineSubsystem.h"
 #include "Mods/FFXModLoadOrder.h"
@@ -14,7 +15,7 @@ struct FAssetData;
 
 // Bot: Merges the stand-ins and motion sets of the project and listed mods, and the shapes their room levels' replacements claim, and
 // keeps the mod's suppression snapshot in sync: published on startup, when stand-ins, motion sets or room levels appear, go or are
-// saved. One instance spans editor and PIE sessions.
+// saved, and when a stand-in starts or stops claiming. One instance spans editor and PIE sessions.
 UCLASS()
 class FFXBRIDGE_API UFFXReplacementSubsystem : public UEngineSubsystem
 {
@@ -28,10 +29,19 @@ public:
 
     void Publish();
 
-    // Bot: Bumped on every Publish, so readers can tell what plays changed.
+    // Turns a stand-in on or off until play ends, from the next frame. While it is off, what it claims goes to the next mod
+    // that claims it, or back to FFX's own. Everything standing in for an FFX actor whose claims changed spawns afresh,
+    // additions included. To decide it wherever its creature appears, call it from a second stand-in that Adds to that model.
+    UFUNCTION(BlueprintCallable, Category = "FFX|Stand-Ins")
+    void SetStandInClaiming(TSubclassOf<AActor> StandIn, bool bClaiming);
+
+    UFUNCTION(BlueprintPure, Category = "FFX|Stand-Ins")
+    bool IsStandInClaiming(TSubclassOf<AActor> StandIn) const;
+
+    // Bot: Bumped on every Publish and change of what claims, so readers can tell what plays changed.
     uint32 GetRevision() const { return Revision; }
 
-    // Bot: Every stand-in merged by load order, as of the last Publish. What plays.
+    // Bot: Every stand-in merged by load order, of those claiming. What plays.
     const TArray<FFFXActorStandIn>& GetActorReplacements() const { return Effective.ActorReplacements; }
     const TArray<FFFXActorStandIn>& GetActorAdditions() const { return Effective.ActorAdditions; }
     const TFFXEffectRules<FFFXFieldEffectEntry>& GetFieldEffectRules() const { return Effective.FieldEffectRules; }
@@ -63,6 +73,13 @@ public:
 
 private:
     void PublishIfReplacementSource(const FAssetData& Asset);
+    void ForgetClaiming();
+    void PublishClaimingNextFrame();
+
+    // Bot: Merges the stand-ins claiming now and hands the result to the mod.
+    void PublishClaiming();
+    bool IsStandIn(const UClass* Class) const;
+    bool IsClaiming(const FSoftObjectPath& StandIn, const FFXStandInSummary& Summary) const;
 
     FFXSuppressionChannel Channel;
     FFXStandInPreloader StandInPreloader;
@@ -72,6 +89,10 @@ private:
     TMap<FSoftObjectPath, FFXStandInSummary> PublishedSummaries;
     TSet<FSoftObjectPath> CheckedStandIns;
     TArray<FFXStandInAsset> StandIns;
+    TArray<FFXRoomLevelAsset> RoomLevels;
+    // Bot: The stand-ins Set Stand In Claiming was called for; the rest claim as they were saved to at the start.
+    TMap<FSoftObjectPath, bool> ClaimingSet;
+    FTSTicker::FDelegateHandle PendingPublish;
 
 #if WITH_EDITOR
     void GatherAuthoring();
