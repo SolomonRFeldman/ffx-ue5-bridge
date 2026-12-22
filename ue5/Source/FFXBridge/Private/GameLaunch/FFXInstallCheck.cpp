@@ -23,7 +23,8 @@ TOptional<FText> FFXInstallCheck::FirstProblem(const FFXInstall& Install)
         return FText::Format(LOCTEXT("NoFfx", "FFX.exe isn't in {0}.\nPoint -FFXGameDirectory at the FINAL FANTASY X/X-2 HD Remaster folder."), Directory);
 
     if (!FPaths::FileExists(Install.Stage0()))
-        return FText::Format(LOCTEXT("NoFahrenheit", "Fahrenheit isn't installed in {0}.\nInstall it following its guide: {1}"), Directory, FText::FromString(FahrenheitInstallGuide));
+        return FText::Format(LOCTEXT("NoFahrenheit", "Fahrenheit wasn't found.\nInstall it following its guide, {0}, and put the {1} folder, this game included, in its mods folder."),
+                             FText::FromString(FahrenheitInstallGuide), FText::FromString(FFXInstall::ModName));
 
     if (!FPaths::FileExists(Install.ModDll()))
         return FText::Format(LOCTEXT("NoMod", "The {0} mod isn't installed.\nPut it in {1}."), FText::FromString(FFXInstall::ModName),
