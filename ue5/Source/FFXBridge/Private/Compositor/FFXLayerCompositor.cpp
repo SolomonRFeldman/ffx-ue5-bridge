@@ -40,6 +40,12 @@ namespace
         UE_LOG(LogTemp, Warning, TEXT("FFXBridge: FFX's layer %d reads held frame %d, which holds nothing yet or isn't mapped; the layer is skipped"),
             static_cast<int32>(Kind), static_cast<int32>(Frame));
     }
+
+    // Bot: FFX's frame is the player's view; editor viewports and scene captures show UE5's world alone.
+    bool IsPlayersView(const FSceneView& View)
+    {
+        return View.bIsGameView && !View.bIsSceneCapture;
+    }
 }
 
 FFXLayerCompositor::FFXLayerCompositor(const FAutoRegister& AutoRegister, TSharedRef<FFXShownScene> InScene)
@@ -48,11 +54,14 @@ FFXLayerCompositor::FFXLayerCompositor(const FAutoRegister& AutoRegister, TShare
 {
 }
 
-void FFXLayerCompositor::BeginFrame_RenderThread(uint32 InFrameId, float InDeltaSeconds)
+void FFXLayerCompositor::BeginFrame_RenderThread(
+    uint32 InFrameId, const FVector2f& InDepthMapping, const FFXDisplayInverseInputs& InInverseInputs, float InDeltaSeconds)
 {
     // Bot: A UE5 frame that wasn't rendered leaves its time to the next.
     DeltaSeconds = bFrameDue ? DeltaSeconds + InDeltaSeconds : InDeltaSeconds;
     FrameId = InFrameId;
+    DepthMapping = InDepthMapping;
+    InverseInputs = InInverseInputs;
     bFrameDue = true;
 }
 
@@ -70,7 +79,9 @@ void FFXLayerCompositor::ShowFrame_RenderThread(FRHICommandListImmediate& RHICmd
 
     LayerWait.Take(FrameId, [this] { return LayerSource.TryShow(FrameId); });
     Composition = LayerSource.Compose(DeltaSeconds, FPlatformTime::Seconds());
-    Scene->Show_RenderThread(RHICmdList, LayerSource.GetShownScene());
+    const FFXMirroredScene Mirrored = LayerSource.GetShownScene();
+    Scene->Show_RenderThread(RHICmdList, Mirrored);
+    SceneRestore.BeginFrame(Mirrored, DepthMapping, InverseInputs);
 
     if (const FFXFrameLayerList* Shown = LayerSource.GetShown())
     {
@@ -90,19 +101,50 @@ void FFXLayerCompositor::TakeEffects_RenderThread()
     if (Taken.IsSet()) Effects.SetFrame(MoveTemp(Taken.GetValue()));
 }
 
+void FFXLayerCompositor::PostRenderBasePassDeferred_RenderThread(
+    FRDGBuilder& GraphBuilder, FSceneView& InView, const FRenderTargetBindingSlots& RenderTargets,
+    TRDGUniformBufferRef<FSceneTextureUniformParameters> SceneTextures)
+{
+    if (IsPlayersView(InView)) SceneRestore.AfterBasePass(GraphBuilder, InView);
+}
+
 void FFXLayerCompositor::SubscribeToPostProcessingPass(
     EPostProcessingPass Pass, const FSceneView& View, FAfterPassCallbackDelegateArray& InOutPassCallbacks, bool bIsPassEnabled)
 {
+    if (Pass == EPostProcessingPass::BeforeDOF && IsPlayersView(View))
+    {
+        InOutPassCallbacks.Add(FAfterPassCallbackDelegate::CreateRaw(this, &FFXLayerCompositor::BeforeDof_RenderThread));
+        return;
+    }
+    // Bot: Runs whether or not motion blur does: the first place after the upscaler, ahead of glow.
+    if (Pass == EPostProcessingPass::MotionBlur && IsPlayersView(View))
+    {
+        InOutPassCallbacks.Add(FAfterPassCallbackDelegate::CreateRaw(this, &FFXLayerCompositor::AfterUpscale_RenderThread));
+        return;
+    }
     if (Pass != EPostProcessingPass::Tonemap || !bIsPassEnabled) return;
 
     InOutPassCallbacks.Add(FAfterPassCallbackDelegate::CreateRaw(this, &FFXLayerCompositor::AfterTonemap_RenderThread));
 }
 
+FScreenPassTexture FFXLayerCompositor::BeforeDof_RenderThread(
+    FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs)
+{
+    SceneRestore.BeforeUpscale(GraphBuilder, View, Inputs);
+    return Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
+}
+
+FScreenPassTexture FFXLayerCompositor::AfterUpscale_RenderThread(
+    FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs)
+{
+    const FScreenPassTexture Restored = SceneRestore.AfterUpscale(GraphBuilder, View, Inputs, Effects.HasEffects());
+    return Restored.IsValid() ? Restored : Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
+}
+
 FScreenPassTexture FFXLayerCompositor::AfterTonemap_RenderThread(
     FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs)
 {
-    // Bot: FFX's frame is the player's view; editor viewports and scene captures show UE5's world alone.
-    const bool bComposesFfxFrame = View.bIsGameView && !View.bIsSceneCapture && !Composition.IsWorldAlone();
+    const bool bComposesFfxFrame = IsPlayersView(View) && !Composition.IsWorldAlone();
 
     if (!Effects.HasEffects() && !bComposesFfxFrame)
     {
@@ -135,7 +177,9 @@ FScreenPassTexture FFXLayerCompositor::AfterTonemap_RenderThread(
         Output = FScreenPassRenderTarget(SceneColour, ERenderTargetLoadAction::ELoad);
     }
 
-    const FFXEffectRenderer::FTarget Target{ View, SceneDepth, Output };
+    FRDGTextureRef OutputDepth = Effects.HasEffects() ? SceneRestore.TakeDepth(GraphBuilder, View, SceneDepth, Output) : nullptr;
+
+    const FFXEffectRenderer::FTarget Target{ View, OutputDepth, Output };
     if (bComposesFfxFrame)
     {
         Compose(GraphBuilder, Target);

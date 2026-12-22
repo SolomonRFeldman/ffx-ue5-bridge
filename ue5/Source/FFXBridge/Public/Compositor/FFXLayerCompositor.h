@@ -5,6 +5,7 @@
 #include "Compositor/FFXFrameLayerSource.h"
 #include "Compositor/FFXFrameWait.h"
 #include "Compositor/FFXHeldFrames.h"
+#include "Compositor/FFXSceneRestore.h"
 #include "Effects/FFXEffectRenderer.h"
 #include "Effects/FFXEffectSource.h"
 #include "SceneViewExtension.h"
@@ -22,8 +23,10 @@ class FFXBRIDGE_API FFXLayerCompositor : public FSceneViewExtensionBase
 public:
     FFXLayerCompositor(const FAutoRegister& AutoRegister, TSharedRef<FFXShownScene> InScene);
 
-    // Bot: Once per UE5 frame, before it renders: the FFX frame it shows, and UE5's time since the last.
-    void BeginFrame_RenderThread(uint32 InFrameId, float InDeltaSeconds);
+    // Bot: Once per UE5 frame, before it renders: the FFX frame it shows, its camera's FFXStreamCamera::GetDepthMapping,
+    // the light UE5 shows as FFX's colours, and UE5's time since the last.
+    void BeginFrame_RenderThread(
+        uint32 InFrameId, const FVector2f& InDepthMapping, const FFXDisplayInverseInputs& InInverseInputs, float InDeltaSeconds);
 
     // Bot: Any thread: the FFX session last drawn; 0 before any.
     uint32 GetShownSession() const { return ShownSession; }
@@ -35,11 +38,18 @@ public:
     virtual void SetupView(FSceneViewFamily& InViewFamily, FSceneView& InView) override {}
     virtual void BeginRenderViewFamily(FSceneViewFamily& InViewFamily) override {}
     virtual void PreRenderViewFamily_RenderThread(FRDGBuilder& GraphBuilder, FSceneViewFamily& InViewFamily) override;
+    virtual void PostRenderBasePassDeferred_RenderThread(
+        FRDGBuilder& GraphBuilder, FSceneView& InView, const FRenderTargetBindingSlots& RenderTargets,
+        TRDGUniformBufferRef<FSceneTextureUniformParameters> SceneTextures) override;
     virtual void SubscribeToPostProcessingPass(
         EPostProcessingPass Pass, const FSceneView& View, FAfterPassCallbackDelegateArray& InOutPassCallbacks,
         bool bIsPassEnabled) override;
 
 private:
+    FScreenPassTexture BeforeDof_RenderThread(
+        FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs);
+    FScreenPassTexture AfterUpscale_RenderThread(
+        FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs);
     FScreenPassTexture AfterTonemap_RenderThread(
         FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs);
     void ShowFrame_RenderThread(FRHICommandListImmediate& RHICmdList);
@@ -67,6 +77,7 @@ private:
     bool FeedsBack(int32 BlendIndex) const;
 
     FFXHeldFrames HeldFrames;
+    FFXSceneRestore SceneRestore;
     FFXEffectRenderer Effects;
     FFXFrameComposition Composition;
 
@@ -78,6 +89,8 @@ private:
     FFXMirrorReadTracker MirrorReads;
 
     uint32 FrameId = 0;
+    FVector2f DepthMapping = FVector2f::ZeroVector;
+    FFXDisplayInverseInputs InverseInputs;
     float DeltaSeconds = 0.0f;
     bool bFrameDue = false;
 
