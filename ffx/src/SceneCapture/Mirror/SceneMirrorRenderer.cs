@@ -59,7 +59,7 @@ internal sealed unsafe class SceneMirrorRenderer
 
     public void Replay(
         ID3D11DeviceContext* deviceContext, nint gameRenderTargetView,
-        nint gameDepthStencilState, uint stencilRef, nint pixelShader, bool drawsOwnSurface, bool refracts,
+        nint gameDepthStencilState, uint stencilRef, nint pixelShader, bool isPainting, bool drawsOwnSurface, bool refracts,
         uint indexCount, uint startIndexLocation, int baseVertexLocation)
     {
         if (!MirrorFrame.TryGetFrame(out uint frameId)) return;
@@ -82,7 +82,8 @@ internal sealed unsafe class SceneMirrorRenderer
             }
             else if (IsTransparent(borrowed.GameBlendState))
             {
-                ReplayTransparent(deviceContext, borrowed, gameDepthStencilState, stencilRef, pixelShader, drawsOwnSurface, draw);
+                ReplayTransparent(
+                    deviceContext, borrowed, gameDepthStencilState, stencilRef, pixelShader, isPainting, drawsOwnSurface, draw);
             }
             else
             {
@@ -143,7 +144,7 @@ internal sealed unsafe class SceneMirrorRenderer
     // own depth into the transparent colour, accumulating coverage for UE5 to lay it over its own.
     private void ReplayTransparent(
         ID3D11DeviceContext* deviceContext, in MirrorDrawScope borrowed, nint gameDepthStencilState, uint stencilRef,
-        nint pixelShader, bool drawsOwnSurface, in MirroredDraw draw)
+        nint pixelShader, bool isPainting, bool drawsOwnSurface, in MirroredDraw draw)
     {
         _target.BeginTransparent(deviceContext);
 
@@ -161,7 +162,11 @@ internal sealed unsafe class SceneMirrorRenderer
 
         if (drawsOwnSurface)
         {
-            if (!fades) ReplaySolidPixels(deviceContext, device, borrowed, gameDepthStencilState, stencilRef, pixelShader, draw);
+            if (!fades)
+            {
+                ReplaySolidPixels(
+                    deviceContext, device, borrowed, gameDepthStencilState, stencilRef, pixelShader, isPainting, draw);
+            }
             ReplayTransparentSurface(deviceContext, borrowed, gameDepthStencilState, stencilRef, draw);
         }
         FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
@@ -210,27 +215,27 @@ internal sealed unsafe class SceneMirrorRenderer
         return true;
     }
 
-    // Bot: FFX blends whole characters, weapons and plants for the sake of their soft edges. Where such a draw is solid it is an
-    // opaque surface like any other, so it goes into the opaque depth, and only its faded pixels are left as a layer.
+    // Bot: FFX blends whole characters, weapons and plants for the sake of their soft edges. Where such a draw is solid it
+    // is an opaque surface like any other, so it goes into the opaque depth, and only its faded pixels are left as a layer.
+    // A room's painting is solid throughout, as FFX's own depth has it.
     private void ReplaySolidPixels(
         ID3D11DeviceContext* deviceContext, ID3D11Device* device, in MirrorDrawScope borrowed, nint gameDepthStencilState,
-        uint stencilRef, nint pixelShader, in MirroredDraw draw)
+        uint stencilRef, nint pixelShader, bool isPainting, in MirroredDraw draw)
     {
         if (SceneEffectClassifier.DepthUseOf(gameDepthStencilState) != SceneEffectClassifier.EffectDepthUse.Writes) return;
 
         D3D11_BLEND destBlend = TargetBlendOf(borrowed.GameBlendState).Dest;
         bool replacesTarget = destBlend == D3D11_BLEND.D3D11_BLEND_ZERO;
-        if (!replacesTarget)
-        {
-            if (destBlend != D3D11_BLEND.D3D11_BLEND_INV_SRC_ALPHA) return;
-            if (!_solidPixels.TryBind(deviceContext, device, pixelShader)) return;
-        }
+        if (!replacesTarget && destBlend != D3D11_BLEND.D3D11_BLEND_INV_SRC_ALPHA) return;
+
+        bool solidThroughout = replacesTarget || isPainting;
+        if (!solidThroughout && !_solidPixels.TryBind(deviceContext, device, pixelShader)) return;
 
         borrowed.BindMirror(null, _target.OpaqueDepthStencilView, null);
         SetDepthStencilState(deviceContext, gameDepthStencilState, stencilRef);
         Issue(deviceContext, draw);
 
-        if (!replacesTarget) _solidPixels.Restore(deviceContext);
+        if (!solidThroughout) _solidPixels.Restore(deviceContext);
     }
 
     // Bot: FFX's refraction water writes an opaque pixel: its own colour mixed with FFX's copy of its frame by how much of
