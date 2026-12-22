@@ -86,7 +86,8 @@ internal sealed unsafe class SceneDrawCapture
             _materialProbe, _textureShare);
         _backdropDepth = new BackdropDepthCapture(_shadow);
         _backdropCamera = new BackdropCamera();
-        _mirror = new SceneMirrorRenderer(logger, _clearColours);
+        _mirror = new SceneMirrorRenderer(
+            logger, _clearColours, new SolidPixelConstants(logger, _pipeline, pixelConstants, _materialParameters));
         _effects = new EffectFrame(logger, _drawnCamera);
         _effectReplacement = new EffectReplacement(logger);
         _actorPlacement = new ActorPlacementChannel(logger);
@@ -242,7 +243,7 @@ internal sealed unsafe class SceneDrawCapture
             {
                 _mirror.Replay(
                     deviceContext, _pipeline.RenderTargetView, _pipeline.DepthStencilState, _pipeline.StencilRef,
-                    drawsOwnSurface: main != FfxMainShader.Chry0shadow, refracts: _mainResolver.Refracts(pixelShader),
+                    pixelShader, drawsOwnSurface: main != FfxMainShader.Chry0shadow, refracts: _mainResolver.Refracts(pixelShader),
                     indexCount, startIndexLocation, baseVertexLocation);
             }
             else

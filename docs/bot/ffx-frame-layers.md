@@ -252,6 +252,9 @@ and complexity. Without it a shot that is almost all FFX can push exposure towar
 pixels would pop when the camera cuts back; not seen in bsil05_a, Shiva's crystal close-ups included. The divide
 doesn't undo local exposure: mirrored hair stays lighter than FFX's there.
 
+FFX blends whole characters, weapons and plants for their soft edges. The mirror replays their solid pixels into its opaque depth
+too (`SolidPixelConstants`), or UE5 would take them for see-through layers.
+
 UE5 takes the scene mirror's depth as both its coverage and its distance, so a mirrored draw that tests depth without
 writing it would vanish: Besaid's sea is one (a Water draw). The mirror replays such draws writing depth into its own
 depth buffer; FFX's render is untouched. Character shadows (`Chry0shadow`) are left out, as they lie on other surfaces.
