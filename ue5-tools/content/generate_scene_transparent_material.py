@@ -69,7 +69,9 @@ const bool bShowsPlate = PlateDistance > 0.0f && abs(SceneDistance - PlateDistan
 if (bShowsPlate || (SurfaceDistance > 0.0f && SceneDistance < SurfaceDistance * (1.0f - Tolerance))) return 0.0f;
 
 // Bot: A painted room is blended throughout, so this is its whole picture: filtered, for the upscaler's jitter to resolve.
-if (SurfaceDistance > 0.0f && PlateDistance <= 0.0f) return float4(Texture2DSample(PlateColour, PlateColourSampler, UV).rgb, 1.0f);
+// Something fading with nothing of FFX's behind it isn't: the mod marks it with no alpha here.
+const bool bFading = WaterOverWhite.Load(Texel).a <= 0.0f;
+if (SurfaceDistance > 0.0f && PlateDistance <= 0.0f && !bFading) return float4(Texture2DSample(PlateColour, PlateColourSampler, UV).rgb, 1.0f);
 
 const float3 WaterColour = bWater ? Black.rgb : 0.0f;
 const float Transmittance = bWater ? saturate(dot(Ffx.Encode(WaterOverWhite.Load(Texel).rgb) - Black.rgb, 1.0f / 3.0f)) : 1.0f;

@@ -87,7 +87,8 @@ internal sealed unsafe class SceneDrawCapture
         _backdropDepth = new BackdropDepthCapture(_shadow);
         _backdropCamera = new BackdropCamera();
         _mirror = new SceneMirrorRenderer(
-            logger, _clearColours, new SolidPixelConstants(logger, _pipeline, pixelConstants, _materialParameters));
+            logger, _clearColours, new SolidPixelConstants(logger, _pipeline, pixelConstants, _materialParameters),
+            new MaterialFade(pixelConstants, _materialParameters));
         _effects = new EffectFrame(logger, _drawnCamera);
         _effectReplacement = new EffectReplacement(logger);
         _actorPlacement = new ActorPlacementChannel(logger);

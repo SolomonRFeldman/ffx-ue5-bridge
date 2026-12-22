@@ -53,6 +53,7 @@ FFFXMirroredSceneParameters FFXSceneRestore::MirroredSceneParameters(const FScen
     Parameters.FFXDepth  = TextureOf(EFFXSceneTexture::Depth);
     // Bot: A frame with no transparent draws has only its opaque depth.
     Parameters.FFXTransparentDepth = TextureOf(Scene.HasTransparent() ? EFFXSceneTexture::TransparentDepth : EFFXSceneTexture::Depth);
+    Parameters.FFXWaterOverWhite = TextureOf(EFFXSceneTexture::WaterOverWhite);
     Parameters.FFXSampler      = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
     Parameters.FFXDepthMapping = FVector3f(DepthMapping.X, DepthMapping.Y, FMath::Abs(FFXWorldTransform::PositionScale));
 
