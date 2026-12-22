@@ -17,6 +17,9 @@ public sealed unsafe class GameAudioModule : FhModule
     private const int BlockFrames = 256;
     private const int BlockCount  = 4;
 
+    // Bot: Any other channel count makes FMOD drop the speaker mode for raw output, where mono plays left only and pan does nothing.
+    private const int KeepSpeakerMode = 0;
+
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int d_EventSystemInit(nint eventSystem, int maxChannels, uint flags, nint extraDriverData, uint eventFlags);
 
@@ -56,7 +59,7 @@ public sealed unsafe class GameAudioModule : FhModule
         int[] results =
         [
             FmodEx.FMOD_System_SetSpeakerMode(system, FmodEx.SpeakerStereo),
-            FmodEx.FMOD_System_SetSoftwareFormat(system, SampleRate, format, outChannels, maxInChannels, resampler),
+            FmodEx.FMOD_System_SetSoftwareFormat(system, SampleRate, format, KeepSpeakerMode, maxInChannels, resampler),
             FmodEx.FMOD_System_SetDSPBufferSize(system, (uint)BlockFrames, BlockCount),
         ];
         bool formatSet = Array.TrueForAll(results, result => result == FmodEx.Ok);
