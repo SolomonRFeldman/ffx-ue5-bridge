@@ -14,8 +14,8 @@ in the project (20260113); anything not measured is marked so.
   would be authored as a static mesh gets box cards, no distance field, a ray-tracing refit every frame and no Nanite.
   Building it as a runtime static mesh drops the skinning cost but gives no cards at all, so Lumen GI reads it as
   black until we add box cards ourselves.
-- **Normal maps are the biggest material-specific gap.** glTFRuntime's generated tangents aren't MikkTSpace, so normal
-  maps baked in standard tools shade wrong on these meshes. We can fix this in our own builder.
+- **Normal maps need FFX's mesh in the baking tools.** The builder gives these meshes MikkTSpace tangents, as UE's import
+  does, but no export puts FFX's mesh in Substance or Blender yet.
 - **The rest comes from the mesh being FFX's:** its UVs, its low-poly normals, its open backs and one primitive per
   model.
 - **It works for any FFX actor.** A stand-in Blueprint with the streamed mesh component and a material is a swap; the
@@ -115,19 +115,20 @@ glTFRuntimeDistanceField add-on that builds one through the same hook. It isn't 
 
 ## Normal maps and tangents
 
-FFX's meshes carry no tangents (its shaders use no normal maps), so glTFRuntime generates them
-(`glTFRuntimeParserSkeletalMeshes.cpp`, around line 540):
+FFX's meshes carry no tangents (its shaders use no normal maps). `FFXMikkTangents` computes MikkTSpace tangents per
+segment, with the engine's MikkTSpace library, and hands them to glTFRuntime as `Primitive.Tangents`, so its own
+per-triangle guess never runs. The sign follows UE's import (`MikkSetTSpaceBasic`: bitangent = -(sign * cross(N, T))),
+so a map baked against MikkTSpace in Substance, Blender or Marmoset reads as it does on an imported mesh.
 
-- **Per triangle, not averaged.** Each shared vertex takes the tangent of the first triangle that reaches it in a
-  `ParallelFor`, so which triangle wins can change between builds.
-- **Fixed handedness.** The bitangent is `cross(normal, tangent)` times one global sign. It ignores the UV winding, so
-  a mirrored UV island gets its bitangent flipped.
-- **Not MikkTSpace.** Substance, Blender, Marmoset and UE's own import bake against MikkTSpace. A map baked there shows
-  seams and wrong shading on this basis.
+MikkTSpace answers per triangle corner; corners sharing a vertex are summed into it rather than splitting the vertex,
+since cloth and skinning index FFX's vertices. Where MikkTSpace would split (mirrored UV islands meeting), the seam
+gets an averaged tangent.
 
-Fix candidate: compute MikkTSpace tangents in `FFXRealizedMeshBuilder` and pass them as `Primitive.Tangents`.
-glTFRuntime then keeps them. The engine's MikkTSpace module is an external static library with no editor-only guard,
-so the plugin can link it.
+Measured 2026-12-18 in bsil05_a (12 models, weapons included), the stored basis checked per triangle against the
+UVs: tangent along +U on 99.8% or more, bitangent along +V on 96–100% (lowest, 96.2%, on the 7670-triangle model); UE's
+own import of the flan (`SKM_WaterFlan`): 99.1% and 98.6%. The gap is the averaged seams. Cost, on the build's
+worker, once per model build: 0.03–0.5 ms for weapons, 1.2–2.5 ms for 1400–3200-triangle creatures, 6.2 ms for
+Kimahri (c004, 18 segments, 7670 triangles). No normal map has been tried on one.
 
 To bake a normal map against FFX's mesh, a modder needs that exact mesh in their tools. The Source Library mounts chr
 models (weapons included) in the editor, untextured and transient. Room geometry has no such mount.
@@ -150,9 +151,14 @@ models (weapons included) in the editor, untextured and transient. Room geometry
 ## Streaming gaps
 
 - **Nothing precomputes.** The mesh exists only while FFX holds its cluster, so the editor-only builds (distance
-  field, cards, Nanite, MikkTSpace in the mesh build) never run on it. This is the root of most rows above.
-- **Late first show.** The readback takes a few ticks, then the mesh builds on the game thread. A large model may
-  hitch (**not measured**).
+  field, cards, Nanite) never run on it. This is the root of most rows above.
+- **Late first show.** The readback takes a few ticks, then the mesh builds off the game thread
+  (`UFFXRealizationSubsystem`: parse, bind, cloth, tangents and weapon points on a worker; glTFRuntime's async build,
+  one at a time, through `UFFXRealizedMeshFactory`). The game thread keeps the geometry copy and the character source
+  (0.4–2.4 ms, the source built on a model's first use) and glTFRuntime's finish (0.2–2.5 ms). Measured 2026-12-18 in
+  FFX's own bsil05_a, two takes: Kimahri (c004, 7670 triangles) went from 12.3 ms on the game thread to about 3–5 ms,
+  Valefor 4.9 to about 1.6, weapons 0.8 to about 0.6. glTFRuntime's parser start (255 ms, once per process) moved to
+  the world's start.
 - **Rebuilt when FFX reloads the cluster.**
 - **No editor preview for room pieces.** A modder can't see a room segment with their material in the editor.
 
@@ -186,7 +192,7 @@ A new material doesn't get these for free:
 | Authoring | Material + textures on FFX's UVs | Model, UVs, rig, textures |
 | Lighting, skinned things | Same as authored | Same |
 | Lighting, rigid things | No distance field or Nanite; box cards (skeletal) or none until added (static) | Distance field, fitted cards, Nanite |
-| Normal maps | Need MikkTSpace tangents first | Work |
+| Normal maps | MikkTSpace tangents; baking needs FFX's mesh exported | Work |
 | Translucent parts | Mis-sort within the model | Authored as needed |
 
 ## A stand-in Blueprint with a streamed mesh
@@ -303,7 +309,6 @@ stands in front of the lens. Kimahri backlit is dark too.
 
 ### Next, when something needs it
 
-- **MikkTSpace tangents**, before the first swap with a normal map.
 - **`MF_FFXTexture`**: FFX's live colour and alpha with the patches stamped, taken out of
   `generate_realized_weapon_material.py`, so a modder can drop it into any material. Without it blinks and flipbooks
   on the texture don't show.
