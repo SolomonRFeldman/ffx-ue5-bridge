@@ -70,4 +70,5 @@ The project needs two target settings: `WindowsPlatform.bStripUnreferencedSymbol
 | `make_import_libs.py` | The SDK's import libraries |
 | `sdk-drive.ps1` | Maps the SDK to a drive letter for the length of a step |
 
-Needs the Launcher engine, Visual Studio's C++ tools with the Clang tools (for `llvm-pdbutil`), and Python 3.
+Needs the Launcher engine, whose own Python runs the scripts, and Visual Studio's C++ tools with the Clang tools (for
+`llvm-pdbutil`).

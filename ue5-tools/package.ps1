@@ -52,6 +52,7 @@ Copy-ThirdPartyLicenses $thirdPartyLicenses (Join-Path $archivedPlatform "Licens
 $exeName = if ($Configuration -eq "Development") { $projectName } else { "$projectName-Win64-$Configuration" }
 $codeModsDir = Join-Path $installedGame "Binaries\Win64\$exeName.CodeMods"
 $codeModTools = Join-Path $PSScriptRoot "code-mods"
+$python = Join-Path $Engine "Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
 $engineModules = Join-Path $sdkDir "EngineModules.tsv"
 function Invoke-CodeModStep([string] $step, [scriptblock] $command) {
     $stepLog = Join-Path $projectDir "Saved\package-$Version-$step.log"
@@ -64,19 +65,19 @@ Invoke-CodeModStep "editor" {
     & "$Engine\Engine\Build\BatchFiles\Build.bat" "${projectName}Editor" Win64 Development "-Project=$Project" -WaitMutex -NoHotReloadFromIDE
 }
 Invoke-CodeModStep "symbol-table" {
-    python (Join-Path $codeModTools "write_symbol_table.py") --pdb (Join-Path $projectDir "Binaries\Win64\$exeName.pdb") --engine-dir "$Engine\Engine" `
+    & $python (Join-Path $codeModTools "write_symbol_table.py") --pdb (Join-Path $projectDir "Binaries\Win64\$exeName.pdb") --engine-dir "$Engine\Engine" `
         --exports-from "$Engine\Engine\Binaries\Win64" "$Engine\Engine\Plugins" (Join-Path $projectDir "Binaries") (Join-Path $projectDir "Plugins") `
         --out (Join-Path $codeModsDir "Symbols.tsv") --engine-modules-out $engineModules
 }
 Invoke-CodeModStep "stand-ins" {
-    python (Join-Path $codeModTools "make_stand_ins.py") --table (Join-Path $codeModsDir "Symbols.tsv") --engine-modules $engineModules `
+    & $python (Join-Path $codeModTools "make_stand_ins.py") --table (Join-Path $codeModsDir "Symbols.tsv") --engine-modules $engineModules `
         --configuration $Configuration --out-dir $codeModsDir
 }
 . (Join-Path $codeModTools "sdk-drive.ps1")
 Invoke-WithSdkDrive $sdkDir {
     param($sdkDrive)
     Invoke-CodeModStep "code-mod-sdk" {
-        python (Join-Path $codeModTools "make_import_libs.py") --table (Join-Path $codeModsDir "Symbols.tsv") --engine-modules $engineModules `
+        & $python (Join-Path $codeModTools "make_import_libs.py") --table (Join-Path $codeModsDir "Symbols.tsv") --engine-modules $engineModules `
             --configuration $Configuration --sdk-dir $sdkDrive
     }
 }
