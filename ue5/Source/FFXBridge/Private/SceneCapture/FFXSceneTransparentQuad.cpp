@@ -124,6 +124,7 @@ void UFFXSceneTransparentQuad::TickComponent(
     LayerMaterial->SetScalarParameterValue(TEXT("DepthMappingA"), DepthMapping.X);
     LayerMaterial->SetScalarParameterValue(TEXT("DepthMappingB"), DepthMapping.Y);
     LayerMaterial->SetScalarParameterValue(TEXT("DistanceScale"), FMath::Abs(FFXWorldTransform::PositionScale));
+    LayerMaterial->SetScalarParameterValue(TEXT("ShowsClearColour"), Subsystem->ShowsClearColour() ? 1.0f : 0.0f);
 
     SetVisibility(true);
     FFXCameraLockedQuad::FaceCamera(*this);

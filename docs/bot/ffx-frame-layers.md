@@ -276,6 +276,8 @@ writing it would vanish: Besaid's sea is one (a Water draw). The mirror replays 
 depth buffer; FFX's render is untouched. Character shadows (`Chry0shadow`) are left out, as they lie on other surfaces.
 
 The mirror starts each frame from FFX's own clear colour for the scene's target, as FFX's sky fades into it at the
-horizon (Besaid's is pale blue, 0.741/0.827/0.953). The scene layer also renders offscreen: character shadow maps
+horizon (Besaid's is pale blue, 0.741/0.827/0.953). A sky can have a hole that shows it plainly: Gagazet's has no top, seen
+in the Seymour Flux scene (room 285). While the room keeps FFX Room Lights, `M_FFXSceneOpaque` shows it wherever FFX drew
+nothing, behind everything of UE5's. The scene layer also renders offscreen: character shadow maps
 are drawn with `ChrLit` into 4096x4096 targets. Only draws into a target of the swap chain's size are replayed, so
 those stay out of the mirror and never pick its clear colour.
