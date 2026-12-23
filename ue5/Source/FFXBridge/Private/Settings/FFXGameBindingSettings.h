@@ -14,6 +14,9 @@ class FFXGameBindingSettings : public IFFXSettingSource
 public:
     explicit FFXGameBindingSettings(UFFXGameUserSettings& InUserSettings);
 
+    // Bot: The setting that holds one of FFX's binding slots.
+    static FName KeyOf(EFFXBindingDevice Device, int32 Slot);
+
     virtual FName GetOwner() const override;
     virtual TArray<FFFXSettingDefinition> GetSettings() const override;
     virtual bool Has(FName Key) const override;

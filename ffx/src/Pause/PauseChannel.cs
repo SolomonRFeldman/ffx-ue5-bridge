@@ -5,7 +5,7 @@ using Fahrenheit;
 namespace FfxUe5;
 
 // Bot: Mod side of FFX_UE5_Pause, shared with the plugin's UFFXPauseSubsystem. UE5 asks for a pause; FFX says whether
-// a game is in play, where UE5's Start pauses rather than reaching FFX.
+// a game is in play, where UE5's pause keys pause rather than reaching FFX.
 internal sealed class PauseChannel
 {
     private const string MmfName         = "FFX_UE5_Pause";

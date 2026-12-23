@@ -7,7 +7,7 @@ class APlayerController;
 class UFFXPauseSubsystem;
 
 // Bot: The pause action's keys are UE5's pause while a game is in play, through the HUD layout shown for that time, and
-// FFX doesn't get them. Before a game starts they stay FFX's, since Start alone opens the title menu.
+// FFX doesn't get them. Before a game starts Start stays FFX's, since it alone opens the title menu.
 class FFXBRIDGE_API FFXPauseKey
 {
 public:

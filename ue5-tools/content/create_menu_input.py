@@ -1,6 +1,6 @@
-"""Bot: Builds the menus' Enhanced Input assets in /Game/FFXBridge/Input, on the pad buttons' keys in FFX's default
-keyboard layout, but Pause, whose key is Escape: Pause, Apply, Next and Previous Tab, CommonUI's Click (Cross) and
-Back (Circle), their mapping context, and the CommonUI input data naming Click and Back.
+"""Bot: Builds the menus' Enhanced Input assets in /Game/FFXBridge/Input, Pause, Apply, Next and Previous Tab, and
+CommonUI's Click and Back, the mapping context with Pause's keys, and the CommonUI input data naming Click and Back.
+The other actions' keys follow FFX's bindings as the game runs (UFFXMenuKeys).
 Assets already there are updated in place, so what references them keeps working.
 
 The project's DefaultGame.ini names them:
@@ -21,14 +21,8 @@ import unreal
 
 FOLDER = "/Game/FFXBridge/Input"
 
-ACTION_KEYS = {
-    "IA_FFXPause": ["Gamepad_Special_Right", "Escape"],
-    "IA_FFXApply": ["Gamepad_FaceButton_Top", "V"],
-    "IA_FFXNextTab": ["Gamepad_RightShoulder", "D"],
-    "IA_FFXPreviousTab": ["Gamepad_LeftShoulder", "S"],
-    "IA_FFXClick": ["Gamepad_FaceButton_Bottom", "C", "Enter"],
-    "IA_FFXBack": ["Gamepad_FaceButton_Right", "X", "BackSpace"],
-}
+ACTIONS = ["IA_FFXPause", "IA_FFXApply", "IA_FFXNextTab", "IA_FFXPreviousTab", "IA_FFXClick", "IA_FFXBack"]
+PAUSE_KEYS = ["Gamepad_Special_Right", "Escape"]
 
 asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 
@@ -47,7 +41,7 @@ def key(name):
 
 
 actions = {}
-for name in ACTION_KEYS:
+for name in ACTIONS:
     action = load_or_create(name, unreal.InputAction, unreal.InputAction_Factory())
     # Bot: CommonUI reads these keys itself; consuming them would starve the game's own mappings on the same keys.
     action.set_editor_property("consume_input", False)
@@ -55,9 +49,8 @@ for name in ACTION_KEYS:
 
 context = load_or_create("IMC_FFXMenu", unreal.InputMappingContext, unreal.InputMappingContext_Factory())
 context.unmap_all()
-for name, keys in ACTION_KEYS.items():
-    for each in keys:
-        context.map_key(actions[name], key(each))
+for each in PAUSE_KEYS:
+    context.map_key(actions["IA_FFXPause"], key(each))
 
 input_data_path = f"{FOLDER}/B_FFXInputData"
 if unreal.EditorAssetLibrary.does_asset_exist(input_data_path):
