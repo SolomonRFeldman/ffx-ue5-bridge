@@ -1,7 +1,26 @@
-# Bot: This checkout's UE5 project, and the engine that builds it: the one the harness runs.
-. (Join-Path $PSScriptRoot "..\local-settings.ps1")
+# Bot: This checkout's UE5 project, and the engine that builds and runs it, for the scripts and the harness alike.
 
 function Get-Ue5Project { return (Resolve-Path (Join-Path $PSScriptRoot "..\ue5\FFXUE5Bridge.uproject")).Path }
 
-# Bot: ue5_editor is <engine>\Engine\Binaries\Win64\UnrealEditor.exe.
-function Get-Ue5Engine { return (Get-Item (Get-LocalSetting "ue5_editor" "add it, or pass -Engine")).Directory.Parent.Parent.Parent.FullName }
+# Bot: The Epic Games Launcher's list of what it installed. The registry's engine list isn't one: it can lack an engine.
+function Find-LauncherEngine([string] $version) {
+    $list = Join-Path $env:ProgramData "Epic\UnrealEngineLauncher\LauncherInstalled.dat"
+    if (-not (Test-Path -LiteralPath $list)) { return }
+    return (Get-Content -LiteralPath $list -Raw | ConvertFrom-Json).InstallationList |
+        Where-Object AppName -EQ "UE_$version" | Select-Object -First 1 -ExpandProperty InstallLocation
+}
+
+# Bot: Where Unreal lists the engines the launcher didn't install, such as source builds.
+function Find-RegisteredEngine([string] $id) {
+    return (Get-Item "HKCU:\Software\Epic Games\Unreal Engine\Builds" -ErrorAction Ignore)?.GetValue($id)
+}
+
+# Bot: The engine a .uproject names: a version for the launcher's, an id for a registered one.
+function Get-Ue5Engine([string] $project = (Get-Ue5Project)) {
+    $association = (Get-Content -LiteralPath $project -Raw | ConvertFrom-Json).EngineAssociation
+    $engine = (Find-LauncherEngine $association) ?? (Find-RegisteredEngine $association)
+    if (-not $engine -or -not (Test-Path -LiteralPath (Join-Path $engine "Engine\Binaries\Win64\UnrealEditor.exe"))) {
+        throw "Unreal Engine $association isn't installed; install it from the Epic Games Launcher"
+    }
+    return (Get-Item -LiteralPath $engine).FullName
+}

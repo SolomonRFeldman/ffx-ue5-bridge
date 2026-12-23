@@ -36,9 +36,9 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
 
     public async Task<Ue5Start> StartAsync(Checkout checkout, IReadOnlyList<string> requestedMods, bool standalone, CancellationToken ct)
     {
-        HarnessConfig config = HarnessConfig.Load(paths.Settings);
         Ue5ModSelection mods = Ue5ModSelection.Resolve(checkout, requestedMods);
         var build = new RunnerBuild(checkout.Root, Ue5Source.HashOf(checkout), null, mods.Key, standalone ? true : null);
+        Ue5Engine engine = Ue5Engine.Locate(checkout);
         RunnerBuild? gameFfxBuild = standalone ? await ffx.BuildForGameLaunchAsync(checkout, ct) : null;
         if (ownership.Owned(ProcessName) is { } running && running.Build == build
             && (!standalone || ownership.Owned("FFX")?.Build == gameFfxBuild) && await trace.IsPlayingAsync(ct))
@@ -48,7 +48,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
 
         DesktopSession.Require("the UE5 editor");
         await plugins.InstallAsync(checkout, ct);
-        await builder.BuildAsync(config, checkout, mods, ct);
+        await builder.BuildAsync(engine, checkout, mods, ct);
         await content.GenerateAsync(checkout, ct);
         GameLaunchedFfx? gameFfx = gameFfxBuild != null ? await ffx.PrepareForGameLaunchAsync(checkout, gameFfxBuild, ct) : null;
 
@@ -58,7 +58,7 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
         string gameFolder = $"-FFXGameDirectory=\"{paths.GameDir}\"";
         string playArguments = standalone ? $"{StandaloneGame} -ExecCmds=\"{PlayWhileUnfocused}\""
                                           : $"{NoAutoLaunch} -ExecCmds=\"{PlayCommand}, {PlayWhileUnfocused}\"";
-        Process editor = Process.Start(new ProcessStartInfo(config.Ue5Editor, $"\"{checkout.Ue5Project}\"{mods.EditorArgument} {gameFolder} {playArguments}")
+        Process editor = Process.Start(new ProcessStartInfo(engine.Editor, $"\"{checkout.Ue5Project}\"{mods.EditorArgument} {gameFolder} {playArguments}")
         {
             UseShellExecute = true,
         }) ?? throw new HarnessException("the UE5 editor didn't start");
