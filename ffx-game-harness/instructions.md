@@ -1,4 +1,4 @@
-ffx-game-harness drives and observes the live FFX + UE5 pair for the ffx-ue5 mod. FFX is the oracle: checks compare
+ffx-game-harness drives and observes the live FFX + UE5 pair for the ffx-ue5-bridge mod. FFX is the oracle: checks compare
 what UE5 does against what FFX did, frame by frame. Time is game ticks (30 per second), never seconds.
 
 Before your first harness call, load the ffx-game-harness skill (.claude/skills/ffx-game-harness/SKILL.md in the

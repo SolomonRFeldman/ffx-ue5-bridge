@@ -19,8 +19,8 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <AssemblyName>ffx-ue5</AssemblyName>
-        <AssemblyTitle>FFX-UE5 Scene Bridge</AssemblyTitle>
+        <AssemblyName>ffx-ue5-bridge</AssemblyName>
+        <AssemblyTitle>FFX-UE5 Bridge</AssemblyTitle>
         <Description>Captures FFX scene geometry, textures and camera and publishes them to UE5.</Description>
         <Authors>Solomon Raphael Feldman</Authors>
         <RepositoryUrl>https://github.com/SolomonRFeldman/ffx-ue5-bridge</RepositoryUrl>

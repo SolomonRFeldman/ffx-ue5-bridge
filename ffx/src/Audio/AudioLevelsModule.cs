@@ -35,7 +35,7 @@ public sealed unsafe class AudioLevelsModule : FhModule
             return false;
         }
 
-        new Thread(FollowUe5Levels) { IsBackground = true, Name = "ffx-ue5 audio levels" }.Start();
+        new Thread(FollowUe5Levels) { IsBackground = true, Name = "ffx-ue5-bridge audio levels" }.Start();
         return true;
     }
 

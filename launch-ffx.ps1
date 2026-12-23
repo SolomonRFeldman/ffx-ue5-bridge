@@ -8,7 +8,7 @@ param([ValidateSet("display")] [string] $Show)
 
 $ErrorActionPreference = "Stop"
 
-if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "ffx\bin\ffx-ue5.dll"))) {
+if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "ffx\bin\ffx-ue5-bridge.dll"))) {
     & (Join-Path $PSScriptRoot "ffx\build.ps1")
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }

@@ -23,7 +23,7 @@ $archives = @(
     }
 )
 $installed = Join-Path $PSScriptRoot "..\ue5\Plugins"
-$downloads = Join-Path $env:LOCALAPPDATA "ffx-ue5\downloads"
+$downloads = Join-Path $env:LOCALAPPDATA "ffx-ue5-bridge\downloads"
 
 function Test-Installed([string] $plugin, [string] $version) {
     $descriptor = Join-Path $installed "$plugin\$plugin.uplugin"

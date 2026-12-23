@@ -42,7 +42,7 @@ A mod is an Unreal plugin. To make one:
 2. Build the mod, and put it in your installed game:
 
    ```powershell
-   .\ue5-tools\build_mod.ps1 -Mod MyMod -Release 0.1.0 -InstallTo "<Fahrenheit>\mods\ffx-ue5"
+   .\ue5-tools\build_mod.ps1 -Mod MyMod -Release 0.1.0 -InstallTo "<Fahrenheit>\mods\ffx-ue5-bridge"
    ```
 
 3. Add `MyMod` to `loadorder` in that folder's `FFXUE5Bridge\Mods`, and play.

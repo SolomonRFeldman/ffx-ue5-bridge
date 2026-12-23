@@ -1,4 +1,4 @@
-# Bot: Builds the ffx-ue5 mod DLL.
+# Bot: Builds the ffx-ue5-bridge mod DLL.
 #
 # Usage: .\build.ps1           (Release build)
 #        .\build.ps1 -Debug    (Debug build)
@@ -12,8 +12,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 $modDir   = $PSScriptRoot
-$modCs   = Join-Path $modDir "ffx-ue5.csproj"
-$modName = "ffx-ue5"
+$modCs   = Join-Path $modDir "ffx-ue5-bridge.csproj"
+$modName = "ffx-ue5-bridge"
 
 $config = if ($Debug) { "Debug" } else { "Release" }
 

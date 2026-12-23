@@ -15,7 +15,7 @@ internal static unsafe class FmodMixTap
         _ring = ring;
 
         FmodEx.DspDescription description = default;
-        ReadOnlySpan<byte> name = "ffx-ue5 game audio"u8;
+        ReadOnlySpan<byte> name = "ffx-ue5-bridge game audio"u8;
         for (int i = 0; i < name.Length; i++) description.Name[i] = name[i];
         description.Read = (nint)(delegate* unmanaged[Stdcall]<nint, float*, float*, uint, int, int, int>)&Read;
 

@@ -67,7 +67,7 @@ internal static class GameHarnessLayout
     public const int OffBattlePlaces = 304;
     public const int BattlePlaceSize = 12;
 
-    // Bot: Relative to the deployed mod folder (fahrenheit/mods/ffx-ue5).
+    // Bot: Relative to the deployed mod folder (fahrenheit/mods/ffx-ue5-bridge).
     public const string RoomStateFile = "harness/room_state.json";
 
     public static uint[] PackRoomName(string room)

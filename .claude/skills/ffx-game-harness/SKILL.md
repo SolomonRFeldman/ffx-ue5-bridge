@@ -1,11 +1,11 @@
 ---
 name: ffx-game-harness
-description: The procedure for testing ffx-ue5 and FFXBridge changes on the live FFX + UE5 pair through the ffx-game-harness MCP tools (acquire_harness, start_ffx, start_ue5, run_scenario, walk_to, capture, recording...), and the rules for sharing the harness with the user and other agents. Load it before the first harness call of a session.
+description: The procedure for testing ffx-ue5-bridge and FFXBridge changes on the live FFX + UE5 pair through the ffx-game-harness MCP tools (acquire_harness, start_ffx, start_ue5, run_scenario, walk_to, capture, recording...), and the rules for sharing the harness with the user and other agents. Load it before the first harness call of a session.
 ---
 
 # ffx-game-harness
 
-The harness drives and observes the live FFX + UE5 pair for the ffx-ue5 mod. FFX is the oracle: checks compare what
+The harness drives and observes the live FFX + UE5 pair for the ffx-ue5-bridge mod. FFX is the oracle: checks compare what
 UE5 does against what FFX did, frame by frame. Time is game ticks (30 per second), never seconds.
 
 ## The loop, for one feature change

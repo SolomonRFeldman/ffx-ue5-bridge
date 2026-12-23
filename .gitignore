@@ -38,7 +38,7 @@ ffx-game-harness/harness.local.json
 # build-release.ps1's output
 /release/
 
-# The ffx-ue5 mod's build
+# The ffx-ue5-bridge mod's build
 /ffx/bin/
 /ffx/obj/
 /ffx/build-logs/

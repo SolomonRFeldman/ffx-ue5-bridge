@@ -1,7 +1,7 @@
 # Project
 This project's purpose is to use the native Final Fantasy 10 game to emit game state to an Unreal Engine 5 renderer.
 
-This is comprised of two parts, a Fahrenheit mod called 'ffx-ue5' in `ffx/`, which intercepts and emits game events and state,
+This is comprised of two parts, a Fahrenheit mod called 'ffx-ue5-bridge' in `ffx/`, which intercepts and emits game events and state,
 and a UE5 project in `ue5/`, whose FFXBridge modules handle communication on the UE5 side.
 
 First milestone, which is in progress, is to send all asset locations in 3d and 2d space in game, and the file locations on disk,
@@ -10,7 +10,7 @@ to completely render the game in UE5. We will also drive the game's user input f
 Then we will begin replacing assets one by one with ones that take advantage of UE5's capabilities.
 
 # Guidance
-Only change the ffx-ue5 mod. It runs on a stock upstream Fahrenheit release, unmodified; changing Fahrenheit means an upstream PR,
+Only change the ffx-ue5-bridge mod. It runs on a stock upstream Fahrenheit release, unmodified; changing Fahrenheit means an upstream PR,
 which needs the user's explicit yes.
 
 # Where things live
@@ -33,9 +33,9 @@ which needs the user's explicit yes.
 .\build-release.ps1
 ```
 Builds everything a player downloads into `release/FFX-UE5-Bridge-<version>.zip`: the mod, the packaged game and INSTALL.md. The
-version is the one in `ffx/ffx-ue5.csproj`.
+version is the one in `ffx/ffx-ue5-bridge.csproj`.
 
-## Build Mod (ffx-ue5)
+## Build Mod (ffx-ue5-bridge)
 ```powershell
 .\ffx\build.ps1
 # or clean first:
@@ -44,16 +44,16 @@ version is the one in `ffx/ffx-ue5.csproj`.
 Location: `ffx/build.ps1`
 
 - Needs the .NET 11 SDK, as Fahrenheit does
-- Builds `ffx-ue5.csproj` (mod, x86 Release) -> `bin/ffx-ue5.dll`, beside the manifest `Fahrenheit.Sdk` writes from the
+- Builds `ffx-ue5-bridge.csproj` (mod, x86 Release) -> `bin/ffx-ue5-bridge.dll`, beside the manifest `Fahrenheit.Sdk` writes from the
   csproj's properties
-- `launch_fh.bat` and the harness's `start_ffx` copy `bin/` to the Fahrenheit folder's `mods/ffx-ue5`, where Fahrenheit
+- `launch_fh.bat` and the harness's `start_ffx` copy `bin/` to the Fahrenheit folder's `mods/ffx-ue5-bridge`, where Fahrenheit
   loads it. `start_ffx` builds the mod first; `launch_fh.bat` does only when it was never built
 
 ## Fahrenheit's version
 `Directory.Build.props` names the one Fahrenheit release this checkout is for. To upgrade, change its version and its Windows
 zip's SHA-256 (the release page shows it); nothing else names a version.
 - Building: from NuGet, the mod takes that version's `Fahrenheit.Sdk` and the harness its `Fahrenheit` package
-- Running: `install-fahrenheit.ps1` puts that release's `bin` and launcher in the Fahrenheit folder and `ffx-ue5` in its
+- Running: `install-fahrenheit.ps1` puts that release's `bin` and launcher in the Fahrenheit folder and `ffx-ue5-bridge` in its
   load order, where missing, and fails rather than replace a `bin` that isn't one of the
   releases below. `launch_fh.bat` and the harness's `start_ffx` and standalone `start_ue5` run it, so each worktree gets its
   own version

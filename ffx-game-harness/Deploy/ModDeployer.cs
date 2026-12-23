@@ -3,13 +3,13 @@ using System.IO;
 namespace FfxGameHarness;
 
 // Bot: Copies a checkout's mod build (its ffx/bin) out to where Fahrenheit loads it, the
-// Fahrenheit folder's mods/ffx-ue5, as launch-ffx.ps1 does.
+// Fahrenheit folder's mods/ffx-ue5-bridge, as launch-ffx.ps1 does.
 internal sealed class ModDeployer(HarnessPaths paths, DaemonLog log)
 {
-    private static readonly string[] BuildOutputs = ["ffx-ue5.dll", "ffx-ue5.pdb", "ffx-ue5.deps.json", "ffx-ue5.runtimeconfig.json"];
+    private static readonly string[] BuildOutputs = ["ffx-ue5-bridge.dll", "ffx-ue5-bridge.pdb", "ffx-ue5-bridge.deps.json", "ffx-ue5-bridge.runtimeconfig.json"];
 
     // Bot: Missing from a checkout from before the build wrote it; the one already deployed stays.
-    private const string Manifest = "ffx-ue5.manifest.json";
+    private const string Manifest = "ffx-ue5-bridge.manifest.json";
 
     public string BuildHash(Checkout checkout)
     {

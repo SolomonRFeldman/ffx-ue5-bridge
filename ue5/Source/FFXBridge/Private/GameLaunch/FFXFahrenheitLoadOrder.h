@@ -8,6 +8,6 @@ class FFXInstall;
 class FFXFahrenheitLoadOrder
 {
 public:
-    // Bot: Adds ffx-ue5 if it isn't listed, leaving the other mods' lines as they are. False if the file can't be read or written.
+    // Bot: Adds ffx-ue5-bridge if it isn't listed, leaving the other mods' lines as they are. False if the file can't be read or written.
     static bool EnsureModListed(const FFXInstall& Install);
 };

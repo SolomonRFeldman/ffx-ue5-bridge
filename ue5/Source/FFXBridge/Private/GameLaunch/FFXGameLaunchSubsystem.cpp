@@ -146,9 +146,9 @@ void UFFXGameLaunchSubsystem::WatchStart()
     if (FPlatformTime::Seconds() - StartedSeconds > StartTimeoutSeconds)
     {
         Fail(Process
-            ? FText::Format(LOCTEXT("ModSilent", "FFX started, but the ffx-ue5 mod didn't answer within {0} seconds.\nFahrenheit's logs are in {1}."),
+            ? FText::Format(LOCTEXT("ModSilent", "FFX started, but the ffx-ue5-bridge mod didn't answer within {0} seconds.\nFahrenheit's logs are in {1}."),
                             FText::AsNumber(StartTimeoutSeconds), FFXInstall::Shown(LogsDirectory))
-            : LOCTEXT("ForeignFfx", "An FFX is already running without the ffx-ue5 mod.\nClose it, then start the game again."));
+            : LOCTEXT("ForeignFfx", "An FFX is already running without the ffx-ue5-bridge mod.\nClose it, then start the game again."));
     }
 }
 
