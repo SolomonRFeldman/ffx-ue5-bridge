@@ -15,6 +15,11 @@
 			"LoadingPhase": "PostConfigInit"
 		},
 		{
+			"Name": "FFXControllers",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "FFXBridge",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
@@ -117,6 +122,10 @@
 		{
 			"Name": "AlembicHairImporter",
 			"Enabled": true
+		},
+		{
+			"Name": "XInputDevice",
+			"Enabled": false
 		},
 		{
 			"Name": "NNEDenoiser",
