@@ -5,13 +5,13 @@
 class FCodeModLog;
 class FGameSymbolTable;
 
-/** Bot: While a load runs, repoints each mod DLL's imports from the stand-in DLLs to the game's own functions,
- *  inside Windows' loader: after it binds the DLL and before any of the DLL's code runs. A DLL it can't fully bind is
- *  logged at once, since a call into a stand-in ends the process. */
+/** Bot: While a load runs, points each mod DLL's imports from the game at the game's own functions, inside Windows'
+ *  loader: after it binds the DLL's other imports and before any of the DLL's code runs. A DLL it can't fully bind is
+ *  logged at once, since a call through an unbound import crashes the game. */
 class FImportRebinder
 {
 public:
-    FImportRebinder(const FGameSymbolTable& InSymbols, const TSet<FString>& InStandInNames, const TSet<FString>& InModDllPaths, const FCodeModLog& InLog);
+    FImportRebinder(const FGameSymbolTable& InSymbols, const TSet<FString>& InModDllPaths, const FCodeModLog& InLog);
 
     template<typename FLoad>
     void During(FLoad&& Load)
@@ -34,7 +34,6 @@ private:
     void Unregister();
 
     const FGameSymbolTable& Symbols;
-    const TSet<FString>& StandInNames;
     const TSet<FString>& ModDllPaths;
     const FCodeModLog& Log;
     void* Cookie = nullptr;

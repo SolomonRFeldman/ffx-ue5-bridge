@@ -30,8 +30,7 @@ private:
     TArray<FModModule> FindModModules() const;
     void SwitchOff(const FString& PluginName) const;
     TSet<FString> RefuseModsBuildingOn(const TSet<FString>& UnlistedPlugins) const;
-    TSet<FString> FindStandInNames() const;
-    bool ReadGameImports(FModModule& Module, const TSet<FString>& StandInNames) const;
+    bool ReadGameImports(FModModule& Module) const;
     void RegisterWithModuleManager(const FModModule& Module) const;
 
     FString CodeModsDirectory;

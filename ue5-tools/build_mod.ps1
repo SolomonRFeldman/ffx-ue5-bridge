@@ -154,6 +154,11 @@ if ($hasGameCode) {
     $stagedBinaries = Join-Path $staged "Binaries\Win64"
     New-Item -ItemType Directory -Force $stagedBinaries | Out-Null
     foreach ($dll in $builtDlls) { Copy-Item (Join-Path $modBinaries $dll) $stagedBinaries }
+
+    # Bot: Only the staged copies are edited, so the linker's own outputs stay as UBT left them.
+    & "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe" (Join-Path $PSScriptRoot "code-mods\hide_game_imports.py") `
+        --game-dlls (Join-Path $sdkDir "GameDlls.txt") @($builtDlls | ForEach-Object { Join-Path $stagedBinaries $_ })
+    if ($LASTEXITCODE -ne 0) { throw "hiding $Mod's links into the game from Windows failed ($LASTEXITCODE)" }
 }
 Write-Host "Staged $Mod for release $Release at $staged"
 

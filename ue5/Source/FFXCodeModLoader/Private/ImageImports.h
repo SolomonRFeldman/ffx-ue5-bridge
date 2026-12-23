@@ -6,31 +6,37 @@
 #include <Windows.h>
 #include "Windows/HideWindowsPlatformTypes.h"
 
-/** Bot: Walks the import table of a DLL mapped in memory, as Windows loaded it or as an image resource. */
+/** Bot: Walks a mod DLL's imports from the game, in a DLL mapped in memory, as Windows loaded it or as an image resource.
+ *  hide_game_imports.py put them after the empty descriptor that ends the list for Windows. */
 class FImageImports
 {
 public:
     explicit FImageImports(const void* ImageBase);
 
-    /** Bot: Visitor(const char* DllName, const char* FunctionName, ULONGLONG& Slot); imports by ordinal are skipped. */
+    /** Bot: Visitor(const char* FunctionName, ULONGLONG& Slot). */
     template<typename FVisitor>
-    void ForEach(FVisitor&& Visitor) const
+    void ForEachFromGame(FVisitor&& Visitor) const
     {
         const IMAGE_DATA_DIRECTORY& Directory = Headers->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
         if (Directory.Size == 0)
         {
             return;
         }
-        for (const auto* Descriptor = At<IMAGE_IMPORT_DESCRIPTOR>(Directory.VirtualAddress); Descriptor->Name; ++Descriptor)
+        const auto* Descriptor = At<IMAGE_IMPORT_DESCRIPTOR>(Directory.VirtualAddress);
+        const auto* End = Descriptor + Directory.Size / sizeof(IMAGE_IMPORT_DESCRIPTOR);
+        while (Descriptor->Name)
         {
-            const char* DllName = At<char>(Descriptor->Name);
+            ++Descriptor;
+        }
+        for (++Descriptor; Descriptor < End; ++Descriptor)
+        {
             const auto* Lookup = At<IMAGE_THUNK_DATA64>(Descriptor->OriginalFirstThunk);
             auto* Slot = At<IMAGE_THUNK_DATA64>(Descriptor->FirstThunk);
             for (; Lookup->u1.AddressOfData; ++Lookup, ++Slot)
             {
                 if (!IMAGE_SNAP_BY_ORDINAL64(Lookup->u1.Ordinal))
                 {
-                    Visitor(DllName, At<IMAGE_IMPORT_BY_NAME>(static_cast<uint32>(Lookup->u1.AddressOfData))->Name, Slot->u1.Function);
+                    Visitor(At<IMAGE_IMPORT_BY_NAME>(static_cast<uint32>(Lookup->u1.AddressOfData))->Name, Slot->u1.Function);
                 }
             }
         }
