@@ -123,11 +123,15 @@ $log = Join-Path $logs "cook-$Release.log"
 # of copying them into this mod's pak. The list file lives in TEMP because its path can't hold spaces.
 $cookerOptions = @($enableMod)
 if ($dependencies.Count) {
-    $dependencyAssets = Join-Path $env:TEMP "ffx-mod-$Mod-dependency-assets.txt"
-    @($dependencies | ForEach-Object { Get-ChildItem -Recurse -File (Join-Path $modsDir "$_\Content") -Include *.uasset, *.umap } |
-        ForEach-Object FullName) | Set-Content $dependencyAssets
-    $cookerOptions += "-ExtraReleaseVersionAssets=$dependencyAssets"
     Write-Host "Building on: $($dependencies -join ', ')"
+    # Bot: A mod of C++ alone may have no Content folder, and the cooker fails on an empty list.
+    $releasedAssets = @($dependencies | ForEach-Object { Join-Path $modsDir "$_\Content" } | Where-Object { Test-Path $_ } |
+        ForEach-Object { Get-ChildItem -Recurse -File $_ -Include *.uasset, *.umap } | ForEach-Object FullName)
+    if ($releasedAssets) {
+        $dependencyAssets = Join-Path $env:TEMP "ffx-mod-$Mod-dependency-assets.txt"
+        Set-Content $dependencyAssets $releasedAssets
+        $cookerOptions += "-ExtraReleaseVersionAssets=$dependencyAssets"
+    }
 }
 
 & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -platform=Win64 -clientconfig=Development `
