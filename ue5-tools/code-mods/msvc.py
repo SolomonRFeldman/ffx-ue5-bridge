@@ -1,4 +1,4 @@
-"""Bot: Finds the Visual Studio tools the code-mod scripts run (dumpbin, lib, link, cl, llvm-pdbutil) through vswhere."""
+"""Bot: Finds the Visual Studio tools the code-mod scripts run (dumpbin, lib, llvm-pdbutil) through vswhere."""
 import functools
 import os
 import re
@@ -20,10 +20,6 @@ def tool(relative_pattern):
 
 def msvc(name):
     return tool(rf"VC\Tools\MSVC\**\bin\Hostx64\x64\{name}")
-
-
-def msvc_include_dir():
-    return os.path.join(os.path.dirname(msvc("cl.exe")), "..", "..", "..", "include")
 
 
 def pdbutil():
