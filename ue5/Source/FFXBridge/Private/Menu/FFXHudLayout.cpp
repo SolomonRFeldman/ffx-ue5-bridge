@@ -1,8 +1,10 @@
 #include "Menu/FFXHudLayout.h"
 
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXMenuInputSettings.h"
+#include "Menu/FFXMenuKeys.h"
 #include "Pause/FFXPauseSubsystem.h"
 
 UFFXHudLayout::UFFXHudLayout(const FObjectInitializer& ObjectInitializer)
@@ -20,6 +22,7 @@ void UFFXHudLayout::NativeOnInitialized()
     SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
     UFFXMenuInputSettings::AddMappingContext(GetOwningLocalPlayer());
+    GetOwningLocalPlayer()->GetSubsystem<UFFXMenuKeys>()->Activate();
     if (const UInputAction* Pause = UFFXMenuInputSettings::Pause())
     {
         FBindUIActionArgs PauseAction(Pause, false, FSimpleDelegate::CreateUObject(this, &UFFXHudLayout::HandlePauseAction));

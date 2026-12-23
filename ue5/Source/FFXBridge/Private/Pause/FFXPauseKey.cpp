@@ -36,7 +36,7 @@ void FFXPauseKey::Follow(APlayerController& PlayerController, const UFFXPauseSub
     {
         if (!Cast<UCommonGameViewportClient>(PlayerController.GetWorld()->GetGameViewport()))
         {
-            UE_LOG(LogTemp, Error, TEXT("FFXBridge: Start can't pause: CommonUI can't route its input. The project's ")
+            UE_LOG(LogTemp, Error, TEXT("FFXBridge: the pause keys can't pause: CommonUI can't route its input. The project's ")
                 TEXT("DefaultEngine.ini needs GameViewportClientClassName=/Script/CommonUI.CommonGameViewportClient under [/Script/Engine.Engine]."));
         }
         HudLayout = CreateWidget<UFFXHudLayout>(&PlayerController, UFFXHudLayout::StaticClass());

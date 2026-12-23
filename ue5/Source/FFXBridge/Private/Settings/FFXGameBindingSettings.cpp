@@ -12,11 +12,6 @@ namespace
     const FName KeyboardPage(TEXT("keyboard"));
     const FName ControllerPage(TEXT("controller"));
 
-    FName SettingKey(EFFXBindingDevice Device, int32 Slot)
-    {
-        return FName(*FString::Printf(TEXT("ffx.%s.%d"), Device == EFFXBindingDevice::Keyboard ? TEXT("keyboard") : TEXT("controller"), Slot));
-    }
-
     FKey BindingKeyOf(EFFXBindingDevice Device, int32 Code)
     {
         return Device == EFFXBindingDevice::Keyboard ? FFXKeyboardCodes::KeyOf(Code) : FFXPadButtons::KeyOf(Code);
@@ -55,6 +50,11 @@ FFXGameBindingSettings::FFXGameBindingSettings(UFFXGameUserSettings& InUserSetti
     SendToFFX();
 }
 
+FName FFXGameBindingSettings::KeyOf(EFFXBindingDevice Device, int32 Slot)
+{
+    return FName(*FString::Printf(TEXT("ffx.%s.%d"), Device == EFFXBindingDevice::Keyboard ? TEXT("keyboard") : TEXT("controller"), Slot));
+}
+
 FName FFXGameBindingSettings::GetOwner() const
 {
     return UFFXSettingsSubsystem::CoreOwner;
@@ -75,7 +75,7 @@ TArray<FFFXSettingDefinition> FFXGameBindingSettings::GetSettings() const
 
             const bool bSecond = Column > 0;
             FFFXSettingDefinition Setting;
-            Setting.Key = SettingKey(Row.Device, Slot.Slot);
+            Setting.Key = KeyOf(Row.Device, Slot.Slot);
             Setting.Page = Row.Device == EFFXBindingDevice::Keyboard ? KeyboardPage : ControllerPage;
             Setting.Order = Settings.Num();
             Setting.DisplayName = bSecond
@@ -84,7 +84,7 @@ TArray<FFFXSettingDefinition> FFXGameBindingSettings::GetSettings() const
             Setting.Kind = EFFXSettingKind::Key;
             Setting.AcceptedKeys = KeysOf(Row.Device, bSecond);
             Setting.Default = FFFXSettingValue::OfKey(BindingKeyOf(Row.Device, Slot.DefaultCode));
-            if (!bSecond && Row.Slots[1].IsShown()) Setting.SecondKey = SettingKey(Row.Device, Row.Slots[1].Slot);
+            if (!bSecond && Row.Slots[1].IsShown()) Setting.SecondKey = KeyOf(Row.Device, Row.Slots[1].Slot);
             Settings.Add(MoveTemp(Setting));
         }
     }
@@ -135,7 +135,7 @@ TOptional<FFXGameBindingSettings::FBoundSlot> FFXGameBindingSettings::FindSlot(F
     {
         for (const FFXBindingSlot& Slot : Row.Slots)
         {
-            if (Slot.IsShown() && SettingKey(Row.Device, Slot.Slot) == Key) return FBoundSlot{Row.Device, Slot};
+            if (Slot.IsShown() && KeyOf(Row.Device, Slot.Slot) == Key) return FBoundSlot{Row.Device, Slot};
         }
     }
     return {};
