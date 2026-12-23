@@ -1,4 +1,4 @@
-[Install](INSTALL.md)
+[Install](INSTALL.md) · [Build](BUILD.md) · [Mod](MODDING.md)
 
 ## Contact
 

@@ -5,8 +5,9 @@
 
 # Install
 
-1. Put `ffx-ue5` in Fahrenheit's `mods` folder. Make the `mods` folder if it isn't there.
-2. Play with `ffx-ue5\FFXUE5Bridge.exe`.
+1. Run Fahrenheit's `fhstart.exe` and set **Path to Game** to your FFX folder, if you haven't yet.
+2. Put `ffx-ue5` in Fahrenheit's `mods` folder. Make the `mods` folder if it isn't there.
+3. Play with `ffx-ue5\FFXUE5Bridge.exe`.
 
 # Update
 
