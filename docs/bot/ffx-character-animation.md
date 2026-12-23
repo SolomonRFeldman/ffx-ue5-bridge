@@ -391,8 +391,9 @@ Built on that API:
   tuned on) has the profile rest every model in that model's stance (`FFXHumanoidRestPose::ConformStance`: spine,
   neck and arm links aimed as its are, fingered hands turned as its are and mitten ones with their forearms, head
   facing as its does), so each model's own lean and arm rest reach the retargeter;
-  the editor node bakes it from the dev dump when the Animation Blueprint compiles, a compile error when the dump
-  can't be read or the reference has no separate fingers, as most NPCs. `FFXCollarboneCorrections` adds a saved collarbone angle for a character whose shoulders that stance
+  the editor node measures it from the dev dump when the Animation Blueprint compiles, a compile error when the dump
+  can't be read or the reference has no separate fingers, as most NPCs. It then stays stored with the node, so other
+  machines need no dump; to measure it again, compile with `ReferenceModel` empty, then with it set. `FFXCollarboneCorrections` adds a saved collarbone angle for a character whose shoulders that stance
   misses (Wakka). In the editor, an FFX Stand-In's data validation
   (`FFXStandInAnimationCheck`) runs the same check for each dumped model it claims, on every mesh whose Animation
   Blueprint has FFX Pose. Templates: `/Game/FFX/Animation/ABP_FFXMetaHuman` (Humanoid profile,

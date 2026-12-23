@@ -27,7 +27,7 @@
      -320,
      0
     ],
-    "settings": "(SourceSkeleton=\"/Script/CoreUObject.Class'/Script/FFXBridge.FFXHumanoidSkeletonProfile'\",Retargeter=\"/Script/IKRig.IKRetargeter'/Game/FFX/Retargeting/IK_FFX_Humanoid_Retargeter.IK_FFX_Humanoid_Retargeter'\",ReferenceModel=\"c101\",ReferenceStance=(Model=\"\",Measurement=None),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
+    "settings": "(SourceSkeleton=\"/Script/CoreUObject.Class'/Script/FFXBridge.FFXHumanoidSkeletonProfile'\",Retargeter=\"/Script/IKRig.IKRetargeter'/Game/FFX/Retargeting/IK_FFX_Humanoid_Retargeter.IK_FFX_Humanoid_Retargeter'\",ReferenceModel=\"c101\",ReferenceStance=(Model=\"c101\",Measurement=/Script/FFXBridge.FFXHumanoidStance(LinkDirections=((X=-0.000006,Y=-0.035184,Z=0.999381),(X=0.000000,Y=-0.035074,Z=0.999385),(X=-0.000000,Y=0.126026,Z=0.992027),(X=-0.000000,Y=0.126026,Z=0.992027)),Arms=((Upperarm=(X=0.707490,Y=0.012177,Z=-0.706618),Lowerarm=(X=0.707490,Y=0.012177,Z=-0.706618),Hand=(X=-0.650817,Y=0.264298,Z=0.276473,W=0.655856)),(Upperarm=(X=-0.707376,Y=0.012265,Z=-0.706731),Lowerarm=(X=-0.707376,Y=0.012265,Z=-0.706731),Hand=(X=-0.266437,Y=0.651672,Z=0.654989,W=0.274451))),HeadFacing=(X=0.000000,Y=1.000000,Z=0.000000))),InitialUpdateFunction=(ClassName=\"\",FunctionName=\"\"),BecomeRelevantFunction=(ClassName=\"\",FunctionName=\"\"),UpdateFunction=(ClassName=\"\",FunctionName=\"\"))",
     "links": {}
    },
    {
