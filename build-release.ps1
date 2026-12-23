@@ -25,11 +25,7 @@ function Invoke-Step([string] $what, [scriptblock] $step) {
 Remove-Item -LiteralPath $release, $zip -Recurse -Force -ErrorAction Ignore
 
 Invoke-Step "Fahrenheit mod" { & (Join-Path $PSScriptRoot "ffx\build.ps1") -Clean }
-Invoke-Step "UE5 plugins" { & (Join-Path $PSScriptRoot "ue5-tools\install-plugins.ps1") }
-Invoke-Step "UE5 editor" {
-    & "$(Get-Ue5Engine)\Engine\Build\BatchFiles\Build.bat" FFXUE5BridgeEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
-}
-Invoke-Step "UE5 content" { & (Join-Path $PSScriptRoot "ue5-tools\generate-content.ps1") -IfChanged }
+Invoke-Step "UE5 project" { & (Join-Path $ue5 "build.ps1") }
 Invoke-Step "UE5 game" { & (Join-Path $PSScriptRoot "ue5-tools\package.ps1") -Version $version -Configuration Shipping }
 
 Write-Host "=== $name.zip ===" -ForegroundColor Cyan

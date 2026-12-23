@@ -31,5 +31,7 @@ if (Test-Path -LiteralPath $stamp) { Remove-Item -LiteralPath $stamp }
 # Bot: The editor's exit code counts every error it logs, such as a class default looking for an asset not made yet.
 $done = Select-String -LiteralPath $log -Pattern "FFXCONTENT done, (\d+) of (\d+) failed" | Select-Object -Last 1
 if (-not $done -or $done.Matches[0].Groups[1].Value -ne "0") { throw "generating the content failed; see $log" }
+$uncompiled = Select-String -LiteralPath $log -Pattern "LogBlueprint: Error: (.*)" | Select-Object -First 1
+if ($uncompiled) { throw "a generated Blueprint doesn't compile: $($uncompiled.Matches[0].Groups[1].Value)" }
 Set-Content -LiteralPath $stamp -Value $inputsHash -NoNewline
 Write-Host "generated the content: $($done.Matches[0].Groups[2].Value) steps"
