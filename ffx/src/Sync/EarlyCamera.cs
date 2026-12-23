@@ -12,7 +12,7 @@ internal sealed record EarlyCameraSample(float[]? Block, bool GameCameraSet);
 // Bot: FFX's camera for a game update, read at the end of the update in the cb0 block layout UE5
 // reads, so UE5 can take it before FFX draws. The field and battle camera comes from game state. Its lens constants
 // (depth terms, projection offset) come from the last frame drawn with it, except a painted room's offset, which is the
-// update's own scroll. On screens without it (title, credits, where its view is all zeros) the whole block is the last
+// update's own. On screens without it (title, credits, where its view is all zeros) the whole block is the last
 // one FFX drew.
 internal sealed unsafe class EarlyCamera
 {
@@ -31,8 +31,13 @@ internal sealed unsafe class EarlyCamera
     private const int ScrollToPlayerAt = 0xF9BC;
     private const int AddedScrollAt = 0xF9C0;
 
+    // Bot: How far up FFX moves the whole picture before a painted room's crop (FUN_0065e660, FUN_00668930), in half
+    // screen heights. guad01 is drawn with one.
+    private const int PictureShiftAt = 0xFA38;
+
     private const float Ps2HalfHeight = 224.0f;
     private const float PaintedRoomHalfHeight = 168.0f;
+    private const float PaintedRoomZoom = Ps2HalfHeight / PaintedRoomHalfHeight;
     private const float AspectHeightOverWidth = 9.0f / 16.0f;
 
     private const int EyeAt = 12;
@@ -92,7 +97,8 @@ internal sealed unsafe class EarlyCamera
     {
         nint renderer = FhUtil.get_at<nint>(OffsetRenderer);
         float scroll = *(float*)(renderer + ScrollToPlayerAt) + *(float*)(renderer + AddedScrollAt);
-        return 2.0f * scroll - (Ps2HalfHeight / PaintedRoomHalfHeight - 1.0f);
+        float pictureShift = *(float*)(renderer + PictureShiftAt);
+        return 2.0f * scroll - (PaintedRoomZoom - 1.0f) - PaintedRoomZoom * pictureShift;
     }
 
     private static bool HasRotation(in Matrix4x4 view) =>
