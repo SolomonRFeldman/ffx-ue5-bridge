@@ -64,7 +64,8 @@ namespace
             FString Error;
             FFFXMotionNameTable Names;
             const bool bHaveNames = Names.Load(FFXExtractPaths::MotionNames(), Error);
-            if (!bHaveNames) Report.Errors.Add(Error);
+            const bool bAnyMounted = Mounts.ContainsByPredicate([](const FFFXLibraryMount& Mount) { return Mount.bMounted; });
+            if (!bHaveNames && bAnyMounted) Report.Errors.Add(Error);
 
             TArray<FString> Undumped;
             for (const FFFXLibraryMount& Mount : Mounts)
@@ -91,22 +92,18 @@ namespace
                 Report.Errors.Add(FString::Printf(TEXT("mounted but not dumped yet; run Dump FFX: %s"), *FString::Join(Undumped, TEXT(", "))));
             }
 
-            Watch(Report);
+            Watch();
             Announce(Report, FPlatformTime::Seconds() - StartSeconds);
             FFXSourceLibrary::OnRefreshed().Broadcast();
         }
 
-        void Watch(FFFXSourceReport& Report)
+        void Watch()
         {
             const FString Directory = FFXExtractPaths::Directory();
             if (Directory == WatchedDirectory) return;
 
             Unwatch();
-            if (!IFileManager::Get().DirectoryExists(*Directory))
-            {
-                Report.Errors.Add(FString::Printf(TEXT("%s doesn't exist; set Game Directory in Editor Preferences > Plugins > FFX Bridge"), *Directory));
-                return;
-            }
+            if (!IFileManager::Get().DirectoryExists(*Directory)) return;
 
             IDirectoryWatcher* Watcher = FModuleManager::LoadModuleChecked<FDirectoryWatcherModule>(TEXT("DirectoryWatcher")).Get();
             const IDirectoryWatcher::FDirectoryChanged OnChanged = IDirectoryWatcher::FDirectoryChanged::CreateLambda(

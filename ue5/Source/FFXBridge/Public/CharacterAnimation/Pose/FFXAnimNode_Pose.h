@@ -33,11 +33,11 @@ struct FFXBRIDGE_API FFFXAnimNode_Pose : public FAnimNode_Base
 
     // The FFX model your Retargeter was tuned on, such as c101. Every model then rests in its stance, so their own lean and arm
     // rest reach the Retargeter. Leave empty to retarget each model against its own rest. A humanoid one needs separate fingers, which most
-    // NPCs lack. Measured from the dev dump when the Animation Blueprint compiles.
+    // NPCs lack. Measured from the dev dump at the first compile, then kept with the node; to measure again, compile with it empty, then set.
     UPROPERTY(EditAnywhere, Category = "FFX")
     FName ReferenceModel;
 
-    // Bot: ReferenceModel's stance as the Source Skeleton profile measures it, baked by the editor's FFX Pose node at compile.
+    // Bot: ReferenceModel's stance as the Source Skeleton profile measures it, measured by the editor's FFX Pose node.
     UPROPERTY()
     FFFXReferenceStance ReferenceStance;
 

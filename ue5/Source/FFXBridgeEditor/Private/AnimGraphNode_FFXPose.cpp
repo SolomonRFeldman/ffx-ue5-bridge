@@ -14,7 +14,7 @@
 namespace
 {
     // Bot: Model's stance as Profile measures it, from its skeleton in the dev dump's chr_*_<model>.fxsk.
-    bool BakeReference(FName Model, const UFFXSkeletonProfile& Profile, FFFXReferenceStance& Out, FString& Error)
+    bool MeasureReference(FName Model, const UFFXSkeletonProfile& Profile, FFFXReferenceStance& Out, FString& Error)
     {
         TArray<FString> Files;
         IFileManager::Get().FindFiles(Files, *(FFXExtractPaths::Skeletons() / FString::Printf(TEXT("*_%s.fxsk"), *Model.ToString())), true, false);
@@ -60,17 +60,31 @@ FLinearColor UAnimGraphNode_FFXPose::GetNodeTitleColor() const
     return FLinearColor(0.2f, 0.45f, 0.8f);
 }
 
+void UAnimGraphNode_FFXPose::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+    if (PropertyChangedEvent.GetPropertyName() == GET_MEMBER_NAME_CHECKED(FFFXAnimNode_Pose, SourceSkeleton)) Node.ReferenceStance = FFFXReferenceStance();
+    Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+// Bot: Measures Reference Model only when the node doesn't hold its stance yet, so an Animation Blueprint that does compiles
+// without a dev dump. Compiling works on a copy of the node, so the stance goes to the original too, to be saved with it.
 void UAnimGraphNode_FFXPose::BakeDataDuringCompilation(FCompilerResultsLog& MessageLog)
 {
-    Node.ReferenceStance = FFFXReferenceStance();
-    if (Node.ReferenceModel.IsNone()) return;
+    if (Node.ReferenceStance.Model == Node.ReferenceModel) return;
 
     FString Error;
-    if (!Node.SourceSkeleton) Error = TEXT("Source Skeleton is empty");
-    else if (BakeReference(Node.ReferenceModel, *Node.SourceSkeleton.GetDefaultObject(), Node.ReferenceStance, Error)) return;
-
     Node.ReferenceStance = FFFXReferenceStance();
-    MessageLog.Error(*FString::Printf(TEXT("@@ can't read Reference Model %s: %s"), *Node.ReferenceModel.ToString(), *Error), this);
+    if (!Node.ReferenceModel.IsNone())
+    {
+        if (!Node.SourceSkeleton) Error = TEXT("Source Skeleton is empty");
+        else MeasureReference(Node.ReferenceModel, *Node.SourceSkeleton.GetDefaultObject(), Node.ReferenceStance, Error);
+    }
+    if (!Error.IsEmpty())
+    {
+        Node.ReferenceStance = FFFXReferenceStance();
+        MessageLog.Error(*FString::Printf(TEXT("@@ can't read Reference Model %s: %s"), *Node.ReferenceModel.ToString(), *Error), this);
+    }
+    if (UAnimGraphNode_FFXPose* Original = Cast<UAnimGraphNode_FFXPose>(MessageLog.FindSourceObject(this))) Original->Node.ReferenceStance = Node.ReferenceStance;
 }
 
 #undef LOCTEXT_NAMESPACE
