@@ -30,9 +30,9 @@ class FFXBRIDGE_API UFFXBridgeSettings : public UDeveloperSettings
 public:
     UFFXBridgeSettings();
 
-    // Bot: The folder of FFX.exe. Left empty, FFX is found through Steam.
+    // Bot: Fahrenheit's folder, the one with bin and mods in it. Left empty, it's the one install-fahrenheit.ps1 put in this repo. FFX is the one its launcher's Path to Game names.
     UPROPERTY(config, EditAnywhere, Category = "FFX")
-    FDirectoryPath GameDirectory;
+    FDirectoryPath FahrenheitDirectory;
 
     // Bot: Start FFX in the background as the editor starts, unless one already runs, as the packaged game always does. Restart the editor after changing it.
     UPROPERTY(config, EditAnywhere, Category = "FFX", meta = (DisplayName = "Launch FFX"))

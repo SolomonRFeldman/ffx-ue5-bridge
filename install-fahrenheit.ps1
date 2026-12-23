@@ -1,12 +1,11 @@
 #Requires -Version 7.4
-# Bot: Makes the game folder's fahrenheit\bin the Fahrenheit release Directory.Build.props names, the one the mod is built
-# against, and lists ffx-ue5 in its load order. Does nothing when both are already so, and fails on a bin that is none of
-# the releases in fahrenheit\releases, as someone put it there themselves. Releases are downloaded from GitHub when missing;
-# one put there by hand (a self-built Fahrenheit's bin, say) is used as it is.
+# Bot: Makes the bin of the Fahrenheit folder (fahrenheit-folder.ps1) the release Directory.Build.props names, the one the mod
+# is built against, and puts the release's launcher beside it. Lists ffx-ue5 in its load order. Does nothing
+# when all are already so, and fails on a bin that is none of the releases in its releases
+# folder, as someone put it there themselves. Releases are downloaded from GitHub when missing; one put there by hand (a
+# self-built Fahrenheit's bin, say) is used as it is.
 #
-# Usage: .\install-fahrenheit.ps1 [-GameFolder <path>]   (the one game-folder.ps1 finds by default)
-
-param([string]$GameFolder)
+# Usage: .\install-fahrenheit.ps1
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference    = "SilentlyContinue"
@@ -42,6 +41,8 @@ function Save-Release([string]$version, [string]$sha256, [string]$release) {
         if ($actual -ne $sha256) { throw "its checksum is $actual, not the $sha256 in Directory.Build.props" }
 
         Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force
+        New-Item -ItemType Directory -Force "$release.launcher" | Out-Null
+        Get-ChildItem -LiteralPath $unpacked -File | Move-Item -Destination "$release.launcher" -Force
         Move-Item -LiteralPath (Join-Path $unpacked "bin") $release
     }
     catch {
@@ -70,9 +71,20 @@ function Install-Release([string]$release, [string]$bin) {
     Remove-Item -LiteralPath $outgoing -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# Bot: fhstart.exe and what it needs, which a release has beside its bin. A bin put in the releases by hand has none.
+function Install-Launcher([string]$launcher, [string]$fahrenheit) {
+    if (-not (Test-Path -LiteralPath $launcher)) { return }
+    foreach ($file in Get-ChildItem -LiteralPath $launcher -File) {
+        $installed = Get-Item -LiteralPath (Join-Path $fahrenheit $file.Name) -ErrorAction Ignore
+        if ($installed.Length -ne $file.Length -or $installed.LastWriteTimeUtc -ne $file.LastWriteTimeUtc) {
+            Copy-Item -LiteralPath $file.FullName $fahrenheit
+        }
+    }
+}
+
 # Bot: Fahrenheit loads each line as a mod, a blank one included, so the other mods' lines stay exactly as they are.
-function Add-ToLoadOrder([string]$mod, [string]$gameFolder) {
-    $mods = New-Item -ItemType Directory -Force (Join-Path $gameFolder "fahrenheit\mods")
+function Add-ToLoadOrder([string]$mod, [string]$fahrenheit) {
+    $mods = New-Item -ItemType Directory -Force (Join-Path $fahrenheit "mods")
     $file = Join-Path $mods "loadorder"
     $text = if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) } else { "" }
     if (($text -split "\r?\n") -contains $mod) { return }
@@ -81,14 +93,12 @@ function Add-ToLoadOrder([string]$mod, [string]$gameFolder) {
 }
 
 try {
-    if (-not $GameFolder) {
-        $GameFolder = & (Join-Path $PSScriptRoot "game-folder.ps1")
-    }
+    $fahrenheit = & (Join-Path $PSScriptRoot "fahrenheit-folder.ps1")
 
     $props    = ([xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "Directory.Build.props"))).Project.PropertyGroup
     $version  = $props.FahrenheitVersion
-    $bin      = Join-Path $GameFolder "fahrenheit\bin"
-    $releases = Join-Path $GameFolder "fahrenheit\releases"
+    $bin      = Join-Path $fahrenheit "bin"
+    $releases = Join-Path $fahrenheit "releases"
     $release  = Join-Path $releases $version
 
     if (-not (Test-Path -LiteralPath $release)) { Save-Release $version $props.FahrenheitZipSha256 $release }
@@ -104,7 +114,8 @@ try {
         Install-Release $release $bin
         Write-Host "Installed Fahrenheit $version in $bin"
     }
-    Add-ToLoadOrder "ffx-ue5" $GameFolder
+    Install-Launcher "$release.launcher" $fahrenheit
+    Add-ToLoadOrder "ffx-ue5" $fahrenheit
     exit 0
 }
 catch {

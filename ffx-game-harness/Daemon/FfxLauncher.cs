@@ -58,7 +58,7 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
 
         // Bot: A shell-executed process takes the daemon's environment, so the flag is set on the daemon itself.
         Environment.SetEnvironmentVariable(NativeDisplayFlag, nativeDisplay ? "1" : null);
-        Process launcher = Process.Start(new ProcessStartInfo(stage0, @"..\..\FFX.exe")
+        Process launcher = Process.Start(new ProcessStartInfo(stage0, $"\"{Path.Combine(GameFolder.Locate(), "FFX.exe")}\"")
         {
             WorkingDirectory = paths.FahrenheitBin,
             UseShellExecute  = true,

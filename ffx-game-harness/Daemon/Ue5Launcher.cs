@@ -54,11 +54,11 @@ internal sealed class Ue5Launcher(HarnessPaths paths, HarnessOwnership ownership
 
         var clock = Stopwatch.StartNew();
 
-        // Bot: The game folder the mod was deployed to, whatever FFXBridge's own settings name.
-        string gameFolder = $"-FFXGameDirectory=\"{paths.GameDir}\"";
+        // Bot: The Fahrenheit the mod was deployed to, whatever FFXBridge's own settings name.
+        string fahrenheit = $"-FahrenheitDirectory=\"{paths.FahrenheitDir}\"";
         string playArguments = standalone ? $"{StandaloneGame} -ExecCmds=\"{PlayWhileUnfocused}\""
                                           : $"{NoAutoLaunch} -ExecCmds=\"{PlayCommand}, {PlayWhileUnfocused}\"";
-        Process editor = Process.Start(new ProcessStartInfo(engine.Editor, $"\"{checkout.Ue5Project}\"{mods.EditorArgument} {gameFolder} {playArguments}")
+        Process editor = Process.Start(new ProcessStartInfo(engine.Editor, $"\"{checkout.Ue5Project}\"{mods.EditorArgument} {fahrenheit} {playArguments}")
         {
             UseShellExecute = true,
         }) ?? throw new HarnessException("the UE5 editor didn't start");

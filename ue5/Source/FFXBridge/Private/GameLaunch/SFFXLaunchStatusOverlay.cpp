@@ -24,6 +24,7 @@ void SFFXLaunchStatusOverlay::Construct(const FArguments& InArgs)
                 .ColorAndOpacity(FLinearColor(0.85f, 0.88f, 0.92f))
                 .Justification(ETextJustify::Center)
                 .AutoWrapText(true)
+                .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
             ]
         ]
     ];

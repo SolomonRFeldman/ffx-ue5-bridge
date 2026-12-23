@@ -2,17 +2,17 @@
 
 #include "CoreMinimal.h"
 
-// Bot: Finds the player's FFX: -FFXGameDirectory= on the command line, else the configured game directory when FFX.exe
-// is there, else wherever Steam installed FINAL FANTASY X/X-2 HD Remaster.
+class FFXInstall;
+
+// Bot: Finds Fahrenheit, then the FFX it plays: the Path to Game set in its launcher.
+// -FahrenheitDirectory= names a Fahrenheit, for the harness.
 class FFXInstallLocator
 {
 public:
-    static TOptional<FString> Locate();
+    static FFXInstall Locate();
 
 private:
-    static TOptional<FString> FromSteam();
-    static TOptional<FString> SteamPath();
-    static TArray<FString> SteamLibraries(const FString& InSteamPath);
-    static TOptional<FString> InstallIn(const FString& Library);
-    static TOptional<FString> QuotedValueOf(const FString& Line, const TCHAR* Key);
+    static FString LocateFahrenheit();
+    static FString PathToGame(const FFXInstall& Install);
+    static FString FahrenheitInCheckout();
 };

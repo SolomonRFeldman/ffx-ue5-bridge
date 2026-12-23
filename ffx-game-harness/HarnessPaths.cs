@@ -2,20 +2,20 @@ using System.IO;
 
 namespace FfxGameHarness;
 
-// Bot: Where the harness finds the game, and where in the main checkout it keeps its runtime state, logs and reports.
+// Bot: Where the harness finds Fahrenheit, and where in the main checkout it keeps its runtime state, logs and reports.
 internal sealed class HarnessPaths
 {
-    private HarnessPaths(string gameDir, string harnessDir)
+    private HarnessPaths(string fahrenheitDir, string harnessDir)
     {
-        GameDir = gameDir;
-        RunDir  = Path.Combine(harnessDir, HarnessInstance.Qualify("run"));
+        FahrenheitDir = fahrenheitDir;
+        RunDir        = Path.Combine(harnessDir, HarnessInstance.Qualify("run"));
         Directory.CreateDirectory(RunDir);
     }
 
-    public string GameDir       { get; }
+    public string FahrenheitDir { get; }
     public string RunDir        { get; }
-    public string FahrenheitBin => Path.Combine(GameDir, "fahrenheit", "bin");
-    public string DeployedModDir => Path.Combine(GameDir, "fahrenheit", "mods", "ffx-ue5");
+    public string FahrenheitBin => Path.Combine(FahrenheitDir, "bin");
+    public string DeployedModDir => Path.Combine(FahrenheitDir, "mods", "ffx-ue5");
     public string ReportDir     => Path.Combine(RunDir, "reports");
     public string CaptureDir    => Path.Combine(RunDir, "captures");
     public string StateFile     => Path.Combine(RunDir, "state.json");
@@ -32,6 +32,6 @@ internal sealed class HarnessPaths
     public static HarnessPaths Locate()
     {
         RepoPaths repo = RepoPaths.Read();
-        return new HarnessPaths(repo.GameFolder, Path.GetDirectoryName(repo.SettingsFile)!);
+        return new HarnessPaths(repo.FahrenheitFolder, Path.Combine(repo.MainCheckout, "ffx-game-harness"));
     }
 }

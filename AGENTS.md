@@ -14,14 +14,17 @@ Only change the ffx-ue5 mod. It runs on a stock upstream Fahrenheit release, unm
 which needs the user's explicit yes.
 
 # Where things live
-- A checkout can be anywhere; it needn't be in the game folder. "The game folder" is the FINAL FANTASY X/X-2 HD Remaster
-  install, the folder of `FFX.exe`, where Fahrenheit and the built mod run and where FFX's logs, saves and dumps are
-- `game-folder.ps1` finds it through Steam, for the scripts and the harness alike. `game_folder` in the local settings, the
-  gitignored `ffx-game-harness/harness.local.json`, names one Steam doesn't know
+- A checkout can be anywhere. "The game folder" is the FINAL FANTASY X/X-2 HD Remaster
+  install, the folder of `FFX.exe`
+- "The Fahrenheit folder" is the gitignored `fahrenheit` in the main checkout, where Fahrenheit and the built mod run and where
+  FFX's logs, saves and dumps are, so never `git clean -x` there. `fahrenheit-folder.ps1` names it, for the scripts and the
+  harness alike
+- `game-folder.ps1` finds the game folder, for the scripts and the harness alike: the Path to Game set in Fahrenheit's
+  launcher, which UE5 plays too
 - `ue5-tools/ue5-project.ps1` finds the engine the `.uproject` names, through the Epic Games Launcher or Unreal's own list of
   source builds
-- The local settings and the harness's runs live in the main checkout only, and its git worktrees use them
-- There is one game folder, so FFX runs the mod of whichever checkout launched it last
+- The harness's runs live in the main checkout only
+- There is one Fahrenheit folder, so FFX runs the mod of whichever checkout launched it last
 
 # Build & Deployment Commands
 
@@ -43,17 +46,18 @@ Location: `ffx/build.ps1`
 - Needs the .NET 11 SDK, as Fahrenheit does
 - Builds `ffx-ue5.csproj` (mod, x86 Release) -> `bin/ffx-ue5.dll`, beside the manifest `Fahrenheit.Sdk` writes from the
   csproj's properties
-- `launch_fh.bat` and the harness's `start_ffx` copy `bin/` to the game folder's `fahrenheit/mods/ffx-ue5`, where Fahrenheit
+- `launch_fh.bat` and the harness's `start_ffx` copy `bin/` to the Fahrenheit folder's `mods/ffx-ue5`, where Fahrenheit
   loads it. `start_ffx` builds the mod first; `launch_fh.bat` does only when it was never built
 
 ## Fahrenheit's version
 `Directory.Build.props` names the one Fahrenheit release this checkout is for. To upgrade, change its version and its Windows
 zip's SHA-256 (the release page shows it); nothing else names a version.
 - Building: from NuGet, the mod takes that version's `Fahrenheit.Sdk` and the harness its `Fahrenheit` package
-- Running: `install-fahrenheit.ps1` puts that release in the game folder's `fahrenheit/bin` and `ffx-ue5` in its load order, where
-  missing, and fails rather than replace a `bin` that isn't one of the releases below. `launch_fh.bat` and the harness's
-  `start_ffx` and standalone `start_ue5` run it, so each worktree gets its own version
-- Downloads are kept in the game folder's `fahrenheit/releases/<version>`. A self-built `bin` put there is used as it is
+- Running: `install-fahrenheit.ps1` puts that release's `bin` and launcher in the Fahrenheit folder and `ffx-ue5` in its
+  load order, where missing, and fails rather than replace a `bin` that isn't one of the
+  releases below. `launch_fh.bat` and the harness's `start_ffx` and standalone `start_ue5` run it, so each worktree gets its
+  own version
+- Downloads are kept in the Fahrenheit folder's `releases/<version>`. A self-built `bin` put there is used as it is
 - It runs on the .NET 11 runtimes, x86 and x64 both
 
 ## Build ffx-game-harness
@@ -95,21 +99,21 @@ With the project's editor closed:
 ```powershell
 .\ue5\build.ps1
 ```
-Installs missing plugins, builds the editor target and generates `ue5/Content` when its inputs changed. `BUILD.md` has mod
-makers run it once, then open the project as usual.
+Installs missing plugins, builds the editor target and generates `ue5/Content` when its inputs changed. The root's `build.ps1`,
+which `BUILD.md` has mod makers run once, builds and installs the mod and Fahrenheit first; it changes the shared Fahrenheit
+folder, so agents leave it to the harness.
 
 ## Logs
-In the game folder:
+In the Fahrenheit folder:
 ```
-fahrenheit\logs\<timestamp>\FfxUe5.UiMirrorModule.log
-fahrenheit\logs\<timestamp>\FfxUe5.DataSyncModule.log
+logs\<timestamp>\FfxUe5.UiMirrorModule.log
+logs\<timestamp>\FfxUe5.DataSyncModule.log
 ```
 
 # Tools
 ## Fahrenheit
 Fahrenheit is a reverse-engineering project and mod framework for the Final Fantasy X and X-2 HD Remasters.
-Its source, to read and search, is a clone of it in a `fahrenheit` folder beside the main checkout (nothing builds from it;
-check out the tag of the version in use). It provides mappings to FFX functions. These mappings mostly live in its
+It provides mappings to FFX functions. These mappings mostly live in its
 src/core and for FFX specific functions, in src/core/ffx.
 
 Try to find the functions we need in the Fahrenheit API first, if we can't find them, then resort to Ghidra.
