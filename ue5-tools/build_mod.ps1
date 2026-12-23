@@ -21,6 +21,9 @@ $modsDir = Join-Path $projectDir "Mods"
 $modDir = Join-Path $modsDir $Mod
 $descriptor = Join-Path $modDir "$Mod.uplugin"
 if (-not (Test-Path $descriptor)) { throw "no mod at $descriptor" }
+# Bot: package.ps1 writes Configuration last, so a release without it didn't finish packaging.
+$sdkDir = Join-Path $projectDir "Releases\$Release\CodeModSdk"
+if (-not (Test-Path (Join-Path $sdkDir "Configuration"))) { throw "release $Release isn't packaged; run package.ps1 -Version $Release" }
 $logs = Join-Path $modDir "Saved"
 New-Item -ItemType Directory -Force $logs | Out-Null
 
@@ -53,8 +56,6 @@ $modsWithCode = @(@($Mod) + @($dependencies) | Where-Object { Test-Path (Join-Pa
 $editorOnlyModuleTypes = "Editor", "EditorNoCommandlet", "EditorAndProgram", "UncookedOnly", "Program"
 $gameModules = @((Get-Content $descriptor -Raw | ConvertFrom-Json).Modules | Where-Object { $_ -and $_.Type -notin $editorOnlyModuleTypes })
 if ($gameModules) {
-    $sdkDir = Join-Path $projectDir "Releases\$Release\CodeModSdk"
-    if (-not (Test-Path (Join-Path $sdkDir "Configuration"))) { throw "release $Release has no code-mod SDK at $sdkDir; package it with package.ps1" }
     $gameConfiguration = (Get-Content (Join-Path $sdkDir "Configuration") -Raw).Trim()
     # Bot: A Shipping game builds no developer tools.
     if ($gameConfiguration -eq "Shipping") { $gameModules = @($gameModules | Where-Object { $_.Type -notin "Developer", "DeveloperTool" }) }
