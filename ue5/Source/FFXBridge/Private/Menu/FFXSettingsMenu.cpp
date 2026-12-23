@@ -180,18 +180,7 @@ void UFFXSettingsMenu::HandleSelectAction()
 void UFFXSettingsMenu::ActivateRow(int32 Row, int32 Column)
 {
     const FFFXSettingDefinition& Definition = Column > 0 && RowSeconds[Row] ? *RowSeconds[Row] : RowDefinitions[Row];
-    if (!IsShownAvailable(Definition)) return;
-
-    switch (Definition.Kind)
-    {
-    case EFFXSettingKind::Number:
-        break;
-    case EFFXSettingKind::Key:
-        StartListening(Definition.Key);
-        break;
-    default:
-        Step(Definition, 1);
-    }
+    if (Definition.Kind == EFFXSettingKind::Key && IsShownAvailable(Definition)) StartListening(Definition.Key);
 }
 
 void UFFXSettingsMenu::StartListening(FName Key)
