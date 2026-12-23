@@ -1,3 +1,4 @@
+using System;
 using System.IO.MemoryMappedFiles;
 
 using Fahrenheit;
@@ -5,20 +6,16 @@ using Fahrenheit;
 namespace FfxUe5;
 
 /// <summary>
-///     Bot: The player's pad and keyboard as UE5 writes them (FFXInputData.h). Reads as nothing pressed unless UE5's frame
-///     counter advanced within <see cref="StaleTimeoutSeconds"/>, so a UE5 that stops writing leaves no key held.
+///     Bot: Reads the player's pad and keyboard as UE5 writes them (FFXInputData.h): nothing pressed unless UE5's frame
+///     counter advanced within <see cref="StaleTimeoutMs"/>, so a UE5 that stops writing leaves no key held. Each reader
+///     has its own, used from one thread.
 /// </summary>
 internal sealed class Ue5InputChannel
 {
     private const string MmfName = "FFX_UE5_Input";
     private const int    MmfSize = 64;
 
-    private const int FirstKeyboardCode = 0x1C;
-    private const int KeyboardCodeCount = 128;
-
-    private const int StickCount = 4;
-
-    private const float StaleTimeoutSeconds = 0.5f;
+    private const long StaleTimeoutMs = 500;
 
     private const int OffsetFrame        = 0;
     private const int OffsetPadButtons   = 4;
@@ -27,44 +24,31 @@ internal sealed class Ue5InputChannel
 
     private readonly SharedMemoryChannel _channel = new();
 
-    private uint  _lastObservedFrame;
-    private float _timeSinceFrameChange;
-    private bool  _isLive;
+    private uint _lastObservedFrame;
+    private long _lastFrameChangeMs;
 
     public void Open(FhLogger logger) => _channel.Open(MmfName, MmfSize, MemoryMappedFileAccess.Read, logger);
 
-    // Bot: Once per game update, before FFX reads its devices.
-    public void Follow(float deltaSeconds)
+    public Ue5InputState Read()
     {
         uint frame = _channel.ReadUInt32(OffsetFrame);
+        long now   = Environment.TickCount64;
         if (frame != _lastObservedFrame)
         {
-            _lastObservedFrame    = frame;
-            _timeSinceFrameChange = 0f;
-        }
-        else
-        {
-            _timeSinceFrameChange += deltaSeconds;
+            _lastObservedFrame = frame;
+            _lastFrameChangeMs = now;
         }
 
         // Bot: Frame 0 is a block UE5 never wrote.
-        _isLive = frame != 0 && _timeSinceFrameChange < StaleTimeoutSeconds;
+        if (frame == 0 || now - _lastFrameChangeMs >= StaleTimeoutMs) return default;
+
+        return new Ue5InputState(_channel.ReadUInt32(OffsetPadButtons), Stick(0), Stick(1), Stick(2), Stick(3),
+                                 new UInt128(KeyWords(2), KeyWords(0)));
     }
 
-    public bool IsDown(FfxButton button)
-    {
-        int bit = button - FfxButton.Square;
-        return _isLive && (uint)bit < 32 && (_channel.ReadUInt32(OffsetPadButtons) & (1u << bit)) != 0;
-    }
+    private float Stick(int axis) => _channel.ReadSingle(OffsetSticks + axis * sizeof(float));
 
-    public bool IsKeyDown(int keyboardCode)
-    {
-        int index = keyboardCode - FirstKeyboardCode;
-        if (!_isLive || (uint)index >= KeyboardCodeCount) return false;
-        return (_channel.ReadUInt32(OffsetKeyboardKeys + index / 32 * sizeof(uint)) & (1u << (index % 32))) != 0;
-    }
-
-    // Bot: axis as FFX's stick read numbers them: LX, LY, RX, RY.
-    public float Stick(int axis)
-        => _isLive && (uint)axis < StickCount ? _channel.ReadSingle(OffsetSticks + axis * sizeof(float)) : 0f;
+    private ulong KeyWords(int word)
+        => _channel.ReadUInt32(OffsetKeyboardKeys + word * sizeof(uint))
+         | (ulong)_channel.ReadUInt32(OffsetKeyboardKeys + (word + 1) * sizeof(uint)) << 32;
 }

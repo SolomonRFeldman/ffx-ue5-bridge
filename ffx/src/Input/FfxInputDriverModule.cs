@@ -4,8 +4,8 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-/// <summary>Bot: Writes <see cref="FfxInput"/>'s state into FFX's input manager every frame, and hands the pad to
-/// Fahrenheit's ImGui windows.</summary>
+/// <summary>Bot: Writes <see cref="FfxInput"/>'s state into FFX's input manager every frame, and hands the
+/// player's devices to Fahrenheit's ImGui windows.</summary>
 [FhLoad(FhGameId.FFX | FhGameId.FFX2)]
 public sealed class FfxInputDriverModule : FhModule
 {
@@ -18,7 +18,7 @@ public sealed class FfxInputDriverModule : FhModule
     private static FhCallHandle<d_InputCommit> Handle
         => new(new FhCallLocation("FFX.exe", OFFSET_INPUT_COMMIT));
 
-    private readonly ImGuiPadFeed _imGuiPadFeed = new();
+    private readonly ImGuiInputFeed _imGuiFeed = new();
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
@@ -38,14 +38,15 @@ public sealed class FfxInputDriverModule : FhModule
     private void h_input_commit(nint manager)
     {
         var inputManager = new FfxInputManager(manager);
+        uint readFromDevices = inputManager.Buttons;
         FfxInput.Apply(inputManager);
-        _imGuiPadFeed.Capture(inputManager);
+        _imGuiFeed.CaptureDriven(inputManager, readFromDevices);
         Handle.chain_from(h_input_commit).fnptr!(manager);
     }
 
     private void on_present_bound(PlatformBoundEventArgs e)
     {
-        if (!_imGuiPadFeed.Install(this))
-            _logger.Error("Could not hook ImGui's NewFrame; ImGui windows get no pad input from UE5 or the harness.");
+        if (!_imGuiFeed.Install(this, _logger))
+            _logger.Error("Could not hook ImGui's NewFrame; ImGui windows get no input from UE5 or the harness.");
     }
 }
