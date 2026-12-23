@@ -1,5 +1,5 @@
 # Bot: Packages the framework game into <project>/Saved/Packaged and records it as a release mods can be built against,
-# with the code-mod table and stand-ins beside its exe and the code-mod SDK in its release folder.
+# with the code-mod table beside its exe and the code-mod SDK in its release folder.
 param(
     [Parameter(Mandatory)] [string] $Version,
     [ValidateSet("Development", "Shipping")] [string] $Configuration = "Development",
@@ -47,7 +47,7 @@ New-Item -ItemType Directory -Force (Join-Path $installedGame "Mods") | Out-Null
 
 Copy-ThirdPartyLicenses $thirdPartyLicenses (Join-Path $archivedPlatform "Licenses")
 
-# Bot: Code mods (ue5-tools/code-mods/README.md): the symbol table and stand-in DLLs ship beside the exe, and the SDK
+# Bot: Code mods (ue5-tools/code-mods/README.md): the symbol table ships beside the exe, and the SDK
 # that mods link against stays with the release metadata, for build_mod.ps1.
 $exeName = if ($Configuration -eq "Development") { $projectName } else { "$projectName-Win64-$Configuration" }
 $codeModsDir = Join-Path $installedGame "Binaries\Win64\$exeName.CodeMods"
@@ -68,10 +68,6 @@ Invoke-CodeModStep "symbol-table" {
     & $python (Join-Path $codeModTools "write_symbol_table.py") --pdb (Join-Path $projectDir "Binaries\Win64\$exeName.pdb") --engine-dir "$Engine\Engine" `
         --exports-from "$Engine\Engine\Binaries\Win64" "$Engine\Engine\Plugins" (Join-Path $projectDir "Binaries") (Join-Path $projectDir "Plugins") `
         --out (Join-Path $codeModsDir "Symbols.tsv") --engine-modules-out $engineModules
-}
-Invoke-CodeModStep "stand-ins" {
-    & $python (Join-Path $codeModTools "make_stand_ins.py") --table (Join-Path $codeModsDir "Symbols.tsv") --engine-modules $engineModules `
-        --configuration $Configuration --out-dir $codeModsDir
 }
 . (Join-Path $codeModTools "sdk-drive.ps1")
 Invoke-WithSdkDrive $sdkDir {

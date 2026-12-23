@@ -29,7 +29,7 @@ def build_import_library(module, root, names, configuration, sdk_dir):
     os.makedirs(out_dir, exist_ok=True)
     definition = os.path.join(out_dir, f"UnrealGame-{module}.def")
     with open(definition, "w", encoding="utf-8") as file:
-        file.write(f"LIBRARY UnrealGame-{module}.dll\nEXPORTS\n")
+        file.write(f"LIBRARY {modular_name(module, configuration)}.dll\nEXPORTS\n")
         file.writelines(f"    {name}\n" for name in names)
     result = subprocess.run([msvc.msvc("lib.exe"), "-nologo", f"-def:{definition}", "-machine:x64", f"-out:{library}"], capture_output=True, text=True)
     os.remove(definition)
@@ -38,6 +38,12 @@ def build_import_library(module, root, names, configuration, sdk_dir):
     exports_file = library[:-4] + ".exp"
     if os.path.exists(exports_file):
         os.remove(exports_file)
+
+
+def write_game_dlls(modules, configuration, sdk_dir):
+    """Bot: The DLL names a mod's links into the game carry, for hide_game_imports.py: there are no such DLLs."""
+    with open(os.path.join(sdk_dir, "GameDlls.txt"), "w", encoding="utf-8", newline="\n") as file:
+        file.writelines(f"{modular_name(module, configuration)}.dll\n" for module in sorted(modules))
 
 
 def main():
@@ -50,6 +56,7 @@ def main():
 
     os.makedirs(os.path.join(args.sdk_dir, "Source"), exist_ok=True)
     names = names_by_module(args.table)
+    write_game_dlls(names, args.configuration, args.sdk_dir)
     roots = read_engine_modules(args.engine_modules)
     too_long = {module for module, root in roots.items() if len(library_path(module, root, args.configuration, args.sdk_dir)) + len(".exp") >= MAX_PATH}
     buildable = {module: root for module, root in roots.items() if module not in too_long}

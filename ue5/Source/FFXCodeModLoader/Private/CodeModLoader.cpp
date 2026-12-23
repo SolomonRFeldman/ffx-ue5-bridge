@@ -4,7 +4,6 @@
 
 #include "CodeModLog.h"
 #include "GameSymbolTable.h"
-#include "HAL/FileManager.h"
 #include "ImageImports.h"
 #include "ImportRebinder.h"
 #include "Interfaces/IPluginManager.h"
@@ -63,7 +62,6 @@ void FCodeModLoader::LoadListedMods()
 
     const double Start = FPlatformTime::Seconds();
     const int32 NumModules = Modules.Num();
-    const TSet<FString> StandInNames = FindStandInNames();
     FGameSymbolTable::FNameSet Wanted;
     for (FModModule& Module : Modules)
     {
@@ -71,7 +69,7 @@ void FCodeModLoader::LoadListedMods()
         {
             continue;
         }
-        if (!ReadGameImports(Module, StandInNames))
+        if (!ReadGameImports(Module))
         {
             RefusedPlugins.Add(Module.PluginName);
             continue;
@@ -111,7 +109,6 @@ void FCodeModLoader::LoadListedMods()
     }
     Modules.RemoveAll([&RefusedPlugins](const FModModule& Module) { return RefusedPlugins.Contains(Module.PluginName); });
 
-    AddDllDirectory(*FPaths::ConvertRelativePathToFull(CodeModsDirectory));
     TSet<FString> ModDllPaths;
     for (const FModModule& Module : Modules)
     {
@@ -119,7 +116,7 @@ void FCodeModLoader::LoadListedMods()
         AddDllDirectory(*FPaths::GetPath(Module.DllPath).Replace(TEXT("/"), TEXT("\\")));
     }
 
-    FImportRebinder Rebinder(Symbols, StandInNames, ModDllPaths, Log);
+    FImportRebinder Rebinder(Symbols, ModDllPaths, Log);
     TArray<const FModModule*> Loaded;
     Rebinder.During([this, &Modules, &Loaded, &Rebinder]()
     {
@@ -209,14 +206,7 @@ TSet<FString> FCodeModLoader::RefuseModsBuildingOn(const TSet<FString>& Unlisted
     return RefusedPlugins;
 }
 
-TSet<FString> FCodeModLoader::FindStandInNames() const
-{
-    TArray<FString> Files;
-    IFileManager::Get().FindFiles(Files, *(CodeModsDirectory / TEXT("*.dll")), true, false);
-    return TSet<FString>(Files);
-}
-
-bool FCodeModLoader::ReadGameImports(FModModule& Module, const TSet<FString>& StandInNames) const
+bool FCodeModLoader::ReadGameImports(FModModule& Module) const
 {
     const HMODULE Image = LoadLibraryExW(*Module.DllPath, nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE);
     if (!Image)
@@ -226,12 +216,9 @@ bool FCodeModLoader::ReadGameImports(FModModule& Module, const TSet<FString>& St
     }
     // Bot: An image-resource handle is the mapping's address with flag bits set in its low two bits.
     const FImageImports Imports(reinterpret_cast<void*>(reinterpret_cast<UPTRINT>(Image) & ~UPTRINT(3)));
-    Imports.ForEach([&Module, &StandInNames](const char* DllName, const char* FunctionName, ULONGLONG&)
+    Imports.ForEachFromGame([&Module](const char* FunctionName, ULONGLONG&)
     {
-        if (StandInNames.Contains(ANSI_TO_TCHAR(DllName)))
-        {
-            Module.GameImports.Emplace(FunctionName);
-        }
+        Module.GameImports.Emplace(FunctionName);
     });
     FreeLibrary(Image);
     return true;

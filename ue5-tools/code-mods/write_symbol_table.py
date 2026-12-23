@@ -5,7 +5,7 @@ Matched by full mangled name, else by qualified name: some exported functions ta
 the game's build of them has a different signature, and every overload of an exported name is taken.
 
 One "<offset hex>\t<module>\t<mangled name>" line each. The game's mod loader binds mods with it; the SDK tools make
-the stand-in DLLs and import libraries from it. It also writes the engine-modules list the SDK needs: every engine
+the import libraries from it. It also writes the engine-modules list the SDK needs: every engine
 module with its folder relative to the engine's, where UBT looks for its import library."""
 import argparse
 import glob

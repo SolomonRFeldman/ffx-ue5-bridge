@@ -32,9 +32,8 @@ namespace
     }
 }
 
-FImportRebinder::FImportRebinder(const FGameSymbolTable& InSymbols, const TSet<FString>& InStandInNames, const TSet<FString>& InModDllPaths, const FCodeModLog& InLog)
+FImportRebinder::FImportRebinder(const FGameSymbolTable& InSymbols, const TSet<FString>& InModDllPaths, const FCodeModLog& InLog)
     : Symbols(InSymbols)
-    , StandInNames(InStandInNames)
     , ModDllPaths(InModDllPaths)
     , Log(InLog)
 {
@@ -72,12 +71,8 @@ void FImportRebinder::Rebind(const FString& DllPath, void* DllBase)
     const FImageImports Imports(DllBase);
     const bool bWritable = Imports.WithWritableAddressTable([this, &Imports, &NormalizedPath, &bAllBound]()
     {
-        Imports.ForEach([this, &NormalizedPath, &bAllBound](const char* DllName, const char* FunctionName, ULONGLONG& Slot)
+        Imports.ForEachFromGame([this, &NormalizedPath, &bAllBound](const char* FunctionName, ULONGLONG& Slot)
         {
-            if (!StandInNames.Contains(ANSI_TO_TCHAR(DllName)))
-            {
-                return;
-            }
             if (void* Address = Symbols.Find(FunctionName))
             {
                 Slot = reinterpret_cast<ULONGLONG>(Address);
@@ -86,7 +81,7 @@ void FImportRebinder::Rebind(const FString& DllPath, void* DllBase)
             else
             {
                 bAllBound = false;
-                ReportUnbound(NormalizedPath, FString::Printf(TEXT("%hs!%hs"), DllName, FunctionName));
+                ReportUnbound(NormalizedPath, FString(FunctionName));
             }
         });
     });
@@ -103,5 +98,5 @@ void FImportRebinder::Rebind(const FString& DllPath, void* DllBase)
 
 void FImportRebinder::ReportUnbound(const FString& DllPath, const FString& What)
 {
-    Log.Error(FString::Printf(TEXT("%s: left bound to a stand-in, which ends the game if called: %s"), *FPaths::GetCleanFilename(DllPath), *What));
+    Log.Error(FString::Printf(TEXT("%s: left unbound, which crashes the game if called: %s"), *FPaths::GetCleanFilename(DllPath), *What));
 }
