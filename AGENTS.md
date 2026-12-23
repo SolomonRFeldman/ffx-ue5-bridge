@@ -86,8 +86,8 @@ zip's SHA-256 (the release page shows it); nothing else names a version.
 
 ## UE5 project
 `ue5/` is the project, one per checkout, so a worktree builds and runs its own. The harness's `start_ue5` builds it.
-- Git holds its C++, config and shaders. `ue5/Content`, `ue5/Plugins` and `ue5/Mods` are ignored
-- `ue5-tools/install-plugins.ps1` downloads glTFRuntime and AMD's FSR where missing, at the versions it
+- Git holds its C++, config and shaders. `ue5/Content`, `ue5/Plugins`, `ue5/ThirdParty` and `ue5/Mods` are ignored
+- `ue5-tools/install-plugins.ps1` downloads glTFRuntime, AMD's FSR and SDL3 where missing, at the versions it
   names; `start_ue5` and `ue5/build.ps1` run it. Never link a plugin's folder: builds write into it
 - `ue5-tools/generate-content.ps1` builds `ue5/Content` from `ue5/ContentSource` and the generators in `ue5-tools/content`; `start_ue5`
   and `ue5/build.ps1` run it after their build whenever those inputs changed since Content was last built. An asset
