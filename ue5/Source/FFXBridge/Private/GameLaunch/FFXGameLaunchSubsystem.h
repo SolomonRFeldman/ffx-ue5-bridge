@@ -10,8 +10,9 @@
 class SFFXLaunchStatusOverlay;
 class UGameViewportClient;
 
-// Bot: Starts the player's FFX hidden as UE5 starts and ends it with UE5, or uses one already running; a screen over
-// the play view shows until FFX is up, or why it couldn't start. Once connected, FFX closing closes the game.
+// Bot: Connects to the FFX that already runs, as when the mod in it started this game, or starts the player's FFX hidden
+// as UE5 starts and ends it with UE5; a screen over the play view shows until FFX is up, or why it couldn't start. Once
+// connected, FFX closing closes the game.
 UCLASS()
 class UFFXGameLaunchSubsystem : public UEngineSubsystem
 {
@@ -31,8 +32,10 @@ private:
     bool Tick(float DeltaTime);
     void WatchStart();
     void WatchRunning();
+    void WatchFailed();
     void OnPlayStarting(bool bIsSimulating);
     bool FfxIsUp() const;
+    static bool FfxExists();
     void ShowOverlayOnGameViewport();
     void RemoveOverlay();
 
@@ -41,6 +44,7 @@ private:
     TUniquePtr<FFXGameProcess> Process;
     FString LogsDirectory;
     double StartedSeconds = 0.0;
+    bool bFfxExists = false;
     FFXSharedMemoryChannel FrameGate;
     FTSTicker::FDelegateHandle TickHandle;
     TSharedPtr<SFFXLaunchStatusOverlay> Overlay;

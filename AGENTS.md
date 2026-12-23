@@ -26,6 +26,14 @@ which needs the user's explicit yes.
 - The harness's runs live in the main checkout only
 - There is one Fahrenheit folder, so FFX runs the mod of whichever checkout launched it last
 
+# Which starts which
+- A player enables the mod in Fahrenheit's launcher and plays from there: the mod starts the packaged game in its folder
+  (`ffx/src/GameLaunch`), which connects to the FFX already running. Closing either closes the other
+- UE5 starts FFX when none runs: the editor as it opens, or the packaged game run directly (`GameLaunch` in FFXBridge)
+- The mod starts nothing when `FFX_UE5_NO_GAME_LAUNCH` (set by UE5 and `launch-ffx.ps1`) or the harness's
+  `FFX_UE5_GAMEHARNESS` is set, or when its folder holds no packaged game, as on a source build
+- Only `install-fahrenheit.ps1` writes Fahrenheit's load order, for a checkout's own Fahrenheit. A player's is theirs to change
+
 # Build & Deployment Commands
 
 ## Build a release
