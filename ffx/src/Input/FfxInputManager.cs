@@ -7,6 +7,7 @@ public readonly unsafe struct FfxInputManager
 {
     private const int OffsetButtons      = 0x00;
     private const int OffsetBindingTable = 0xA4;
+    private const int OffsetPadUsedLast  = 0xA8;
 
     // Bot: Pad slice of the {semantic, mask} binding table.
     private const int PadBindingsStart = 0x70;
@@ -22,6 +23,9 @@ public readonly unsafe struct FfxInputManager
         get => *(uint*)(_address + OffsetButtons);
         set => *(uint*)(_address + OffsetButtons) = value;
     }
+
+    // Bot: Whether the player last pressed the pad rather than the keyboard.
+    public bool PadUsedLast => *(int*)(_address + OffsetPadUsedLast) != 0;
 
     // Bot: The actions button triggers under FFX's default pad layout, whatever the player rebound it to: the table's
     // entry k is binding slot k (FUN_006315c0).

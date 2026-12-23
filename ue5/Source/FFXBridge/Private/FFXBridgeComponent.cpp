@@ -23,6 +23,7 @@ void UFFXBridgeComponent::BeginPlay()
     Super::BeginPlay();
 
     InputForwarder.Open();
+    Rumble.Open();
     FrameClock.Open();
     WorldTickStartHandle = FWorldDelegates::OnWorldTickStart.AddUObject(this, &UFFXBridgeComponent::OnWorldTickStart);
 
@@ -81,6 +82,7 @@ void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     FWorldDelegates::OnWorldTickStart.Remove(WorldTickStartHandle);
     FrameClock.Close();
+    Rumble.Close();
     InputForwarder.Close();
     Super::EndPlay(EndPlayReason);
 }
@@ -102,6 +104,7 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     {
         InputForwarder.Update(PlayerController, PauseKeys);
     }
+    if (PlayerController) Rumble.Play(*PlayerController);
 
     // Bot: Before the release, so FFX draws the released frame knowing which textures UE5 may still read: the frame
     // picked last, which the render thread may not have shown yet, and those it has.
