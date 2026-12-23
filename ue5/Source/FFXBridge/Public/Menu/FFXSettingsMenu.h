@@ -67,6 +67,7 @@ private:
     void AddColumnHeadings();
     void AddRow(const FFFXSettingDefinition& Definition, const FFFXSettingDefinition* Second);
     void RefreshRows();
+    void StopFollowingController();
 
     FFFXSettingValue ShownValue(FName Key) const;
     FText ShownText(const FFFXSettingDefinition& Definition) const;
@@ -107,5 +108,6 @@ private:
     // Bot: The key binding waiting for its next key, or None.
     FName ListeningKey;
     TSharedPtr<IInputProcessor> KeyCapture;
+    FDelegateHandle ControllerChangedHandle;
     TWeakObjectPtr<UFFXSettingsSubsystem> Registry;
 };
