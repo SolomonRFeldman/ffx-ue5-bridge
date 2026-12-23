@@ -3,8 +3,8 @@
     <!-- Bot: The one Fahrenheit release this checkout is for: its NuGet packages are what the mod and harness build against,
          and install-fahrenheit.ps1 puts its Windows zip's bin, which has this checksum, in the game folder's fahrenheit\bin. -->
     <PropertyGroup>
-        <FahrenheitVersion>1.0.0</FahrenheitVersion>
-        <FahrenheitZipSha256>DB8D84F2002BC757BD2CE81FF84C6DC5ADF7D0DB1D43AC123209164F6D10B247</FahrenheitZipSha256>
+        <FahrenheitVersion>1.1.0</FahrenheitVersion>
+        <FahrenheitZipSha256>76A55C82BCD454D463AB8C42A92DED30B915837D216B8D3706F15145D2071045</FahrenheitZipSha256>
     </PropertyGroup>
 
 </Project>

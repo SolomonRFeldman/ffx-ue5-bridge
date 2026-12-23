@@ -61,7 +61,7 @@ never reach the auto save: it is copied aside first and put back when FFX exits.
 
 ## Crashes
 When FFX crashes (it vanishes, or the harness reports it exited), Fahrenheit leaves a dump and a log with the stack in
-`fahrenheit/crash`, named by day, month, year and UTC time.
+`fahrenheit/crash`, named by year, month, day and UTC time.
 
 ## Sharing the harness
 The harness is shared, and the user outranks agents: while they run FFX or the editor themselves, or have claimed the

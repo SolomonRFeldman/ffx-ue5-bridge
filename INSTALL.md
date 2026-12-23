@@ -1,7 +1,7 @@
 # Requirements
 
 - [FINAL FANTASY X/X-2 HD Remaster](https://store.steampowered.com/app/359870/) on Steam
-- [Fahrenheit 1.0.0](https://github.com/fahrenheit-crew/fahrenheit/releases/tag/v1.0.0)
+- [Fahrenheit 1.1.0](https://github.com/fahrenheit-crew/fahrenheit/releases/tag/v1.1.0)
 
 # Install
 

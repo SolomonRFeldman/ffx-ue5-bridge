@@ -29,10 +29,6 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
 
     private const string NativeDisplayFlag = "FFX_UE5_NATIVE_DISPLAY";
 
-    // Bot: Fahrenheit 1.0.0 attaches its crash handler as a debugger, and Windows gives a debugged FFX its slow debug heap
-    // unless this is set.
-    private const string NoDebugHeapFlag = "_NO_DEBUG_HEAP";
-
     public async Task<FfxStart> StartAsync(Checkout checkout, bool nativeDisplay, CancellationToken ct)
     {
         await BuildModAsync(checkout, ct);
@@ -60,8 +56,7 @@ internal sealed class FfxLauncher(HarnessPaths paths, HarnessOwnership ownership
         if (!File.Exists(stage0)) throw new HarnessException($"no {stage0}");
         mod.Deploy(checkout);
 
-        // Bot: A shell-executed process takes the daemon's environment, so the flags are set on the daemon itself.
-        Environment.SetEnvironmentVariable(NoDebugHeapFlag, "1");
+        // Bot: A shell-executed process takes the daemon's environment, so the flag is set on the daemon itself.
         Environment.SetEnvironmentVariable(NativeDisplayFlag, nativeDisplay ? "1" : null);
         Process launcher = Process.Start(new ProcessStartInfo(stage0, @"..\..\FFX.exe")
         {

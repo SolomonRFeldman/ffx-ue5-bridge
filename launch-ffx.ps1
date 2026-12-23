@@ -22,9 +22,6 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $deployed = New-Item -ItemType Directory -Force (Join-Path $gameFolder "fahrenheit\mods\ffx-ue5")
 Get-ChildItem -LiteralPath $built -Filter "ffx-ue5.*" -File | Copy-Item -Destination $deployed
 
-# Bot: Fahrenheit 1.0.0 attaches its crash handler as a debugger, and Windows gives a debugged FFX its slow debug heap
-# unless _NO_DEBUG_HEAP is set. A crash leaves a dump in the game folder's fahrenheit\crash.
-$env:_NO_DEBUG_HEAP = "1"
 if ($Show) { $env:FFX_UE5_NATIVE_DISPLAY = "1" }
 Set-Location -LiteralPath (Join-Path $gameFolder "fahrenheit\bin")
 & .\fhstage0.exe ..\..\FFX.exe
