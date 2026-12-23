@@ -59,40 +59,12 @@ internal sealed unsafe class FfxKeyBindings
     private const nint OffsetMenuText = 0x2412F0;
     private const int  MenuTextSize   = 0x100;
 
-    // Bot: The keyboard layout the game starts on, by slot, over FFX's defaults: WASD or arrows move, Enter/E is Cross,
-    // Backspace/B Circle, Space/I Triangle, R Square, Q L1, T R1, PageUp L2, Z Start, X Select. Codes are FFX's.
-    private static readonly Dictionary<int, int> KeyboardLayout = new()
-    {
-        [49] = 0x32, // Bot: Move up, second key: W
-        [50] = 0x2E, // Bot: Move down, second key: S
-        [51] = 0x1C, // Bot: Move left, second key: A
-        [52] = 0x1F, // Bot: Move right, second key: D
-        [4]  = 0x4D, // Bot: Confirm: Enter
-        [53] = 0x20, // Bot: Confirm, second key: E
-        [5]  = 0x4E, // Bot: Cancel: Backspace
-        [54] = 0x1D, // Bot: Cancel, second key: B
-        [6]  = 0x50, // Bot: Open menu/Guard: Space
-        [55] = 0x24, // Bot: Open menu/Guard, second key: I
-        [7]  = 0x2D, // Bot: Skip movie/Blitzball scout: R
-        [8]  = 0x2C, // Bot: Change character left: Q
-        [10] = 0x2F, // Bot: Change character right: T
-        [38] = 0x2C, // Bot: Character change window (battle): Q
-        [39] = 0x61, // Bot: Select character to change (battle): PageUp
-        [12] = 0x35, // Bot: Pause: Z
-        [13] = 0x33, // Bot: Help window: X
-    };
-
-    // Bot: FFX's Pause rows (keyboard, controller). UE5's pause key stands in for FFX's in play, and the forwarder
-    // withholds its keys, so these stay on their defaults, that key, and no page offers them.
-    private static readonly HashSet<int> PauseSlots = [12, 26];
-
     private readonly Dictionary<int, (FfxBindingDevice Device, bool IsSecond)> _slots = [];
 
     public FfxKeyBindings()
     {
         foreach ((int slot, int secondSlot, _, FfxBindingDevice device) in RowTables())
         {
-            if (PauseSlots.Contains(slot)) continue;
             _slots[slot] = (device, false);
             if (secondSlot != FfxBindingRow.NoSlot) _slots[secondSlot] = (device, true);
         }
@@ -108,14 +80,12 @@ internal sealed unsafe class FfxKeyBindings
         var rows = new List<FfxBindingRow>(KeyboardRowCount + PadRowCount);
         foreach ((int slot, int secondSlot, int textId, FfxBindingDevice device) in RowTables())
         {
-            if (!PauseSlots.Contains(slot)) rows.Add(new FfxBindingRow(device, slot, secondSlot, MenuText(textId)));
+            rows.Add(new FfxBindingRow(device, slot, secondSlot, MenuText(textId)));
         }
         return rows;
     }
 
-    // Bot: The game's own layout where it has one, else FFX's.
-    public static int Default(int slot)
-        => KeyboardLayout.TryGetValue(slot, out int code) ? code : ((int*)FhUtil.ptr_at<byte>(OffsetDefaults))[slot];
+    public static int Default(int slot) => ((int*)FhUtil.ptr_at<byte>(OffsetDefaults))[slot];
 
     // Bot: Every slot a page shows, as config ints (the config's index, FFX's default), for forcing as the config loads.
     public static List<(int ConfigIndex, int Value)> DefaultConfigValues()

@@ -4,7 +4,7 @@
 #include "CommonActivatableWidget.h"
 #include "FFXHudLayout.generated.h"
 
-// Bot: The CommonUI layer under the menu while a game is in play: no visuals, game input, and Start pauses.
+// Bot: The CommonUI layer under the menu while a game is in play: no visuals, game input, and Escape and Start pause.
 UCLASS()
 class FFXBRIDGE_API UFFXHudLayout : public UCommonActivatableWidget
 {

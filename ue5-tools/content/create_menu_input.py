@@ -1,6 +1,6 @@
-"""Bot: Builds the menus' Enhanced Input assets in /Game/FFXBridge/Input, on the pad buttons' keys in the game's default
-keyboard layout (the mod's FfxKeyBindings): Pause, Apply, Next and Previous Tab, CommonUI's Click (Cross) and Back
-(Circle), their mapping context, and the CommonUI input data naming Click and Back.
+"""Bot: Builds the menus' Enhanced Input assets in /Game/FFXBridge/Input, on the pad buttons' keys in FFX's default
+keyboard layout, but Pause, whose key is Escape: Pause, Apply, Next and Previous Tab, CommonUI's Click (Cross) and
+Back (Circle), their mapping context, and the CommonUI input data naming Click and Back.
 Assets already there are updated in place, so what references them keeps working.
 
 The project's DefaultGame.ini names them:
@@ -22,12 +22,12 @@ import unreal
 FOLDER = "/Game/FFXBridge/Input"
 
 ACTION_KEYS = {
-    "IA_FFXPause": ["Gamepad_Special_Right", "Z"],
-    "IA_FFXApply": ["Gamepad_FaceButton_Top", "SpaceBar", "I"],
-    "IA_FFXNextTab": ["Gamepad_RightShoulder", "T"],
-    "IA_FFXPreviousTab": ["Gamepad_LeftShoulder", "Q"],
-    "IA_FFXClick": ["Gamepad_FaceButton_Bottom", "Enter", "E"],
-    "IA_FFXBack": ["Gamepad_FaceButton_Right", "BackSpace", "B"],
+    "IA_FFXPause": ["Gamepad_Special_Right", "Escape"],
+    "IA_FFXApply": ["Gamepad_FaceButton_Top", "V"],
+    "IA_FFXNextTab": ["Gamepad_RightShoulder", "D"],
+    "IA_FFXPreviousTab": ["Gamepad_LeftShoulder", "S"],
+    "IA_FFXClick": ["Gamepad_FaceButton_Bottom", "C", "Enter"],
+    "IA_FFXBack": ["Gamepad_FaceButton_Right", "X", "BackSpace"],
 }
 
 asset_tools = unreal.AssetToolsHelpers.get_asset_tools()

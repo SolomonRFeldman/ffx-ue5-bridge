@@ -211,7 +211,9 @@ void UFFXSettingsMenu::HandleCapturedKey(const FKey& Pressed)
     if (ListeningKey.IsNone()) return;
     const FFFXSettingDefinition* Definition = AllDefinitions.FindByPredicate([this](const FFFXSettingDefinition& Each) { return Each.Key == ListeningKey; });
     const FFFXSettingValue Value = FFFXSettingValue::OfKey(Pressed);
-    if (Definition && !IsPauseKey(Pressed) && Definition->Accepts(Value)) SetPending(*Definition, Value);
+    // Bot: A pause key cancels, but FFX's own Pause defaults to Start, so its row can be put back on it.
+    const bool bCancels = IsPauseKey(Pressed) && !(Definition && Definition->Default.Key == Pressed);
+    if (Definition && !bCancels && Definition->Accepts(Value)) SetPending(*Definition, Value);
     StopListening();
     RefreshRows();
 }

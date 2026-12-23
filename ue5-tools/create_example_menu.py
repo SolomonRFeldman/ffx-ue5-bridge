@@ -39,7 +39,7 @@ backdrop.set_editor_property("vertical_alignment", unreal.VerticalAlignment.V_AL
 
 column = add(blueprint, unreal.VerticalBox, "Column", backdrop)
 text(add(blueprint, unreal.TextBlock, "Title", column), "Example Menu Mod", 40)
-text(add(blueprint, unreal.TextBlock, "Note", column), "A widget Blueprint holds the menu slot. Start and Circle resume.", 20)
+text(add(blueprint, unreal.TextBlock, "Note", column), "A widget Blueprint holds the menu slot. Escape, Start and Circle resume.", 20)
 
 if not call("CompileWidgetBlueprint", blueprint):
     raise RuntimeError(f"{path} didn't compile")

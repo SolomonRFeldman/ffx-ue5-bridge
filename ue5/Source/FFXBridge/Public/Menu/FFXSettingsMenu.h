@@ -40,8 +40,8 @@ private:
 // Bot: The settings screen the plain pause menu opens: the registry's settings in generic rows, a tab for each of Core's
 // pages, then one for the mods; a key binding with a second key shows it in a second column. No FFX art.
 // Every change waits in the menu, on any tab, until Apply (Triangle); Cross steps a choice forward, or on a key binding
-// (also double-clicked) takes the next key pressed that it can take (any other, or Start, cancels); Circle goes back and
-// Start resumes, leaving any not applied.
+// (also double-clicked) takes the next key pressed that it can take (any other, or a pause key, cancels); Circle goes back and
+// a pause key resumes, leaving any not applied.
 UCLASS()
 class FFXBRIDGE_API UFFXSettingsMenu : public UFFXMenu
 {
