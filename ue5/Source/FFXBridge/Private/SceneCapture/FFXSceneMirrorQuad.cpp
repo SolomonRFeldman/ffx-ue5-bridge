@@ -2,10 +2,12 @@
 
 #include "Effects/FFXEffectStreamSubsystem.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "Engine/StaticMesh.h"
 #include "FFXBridgeComponent.h"
 #include "FFXMirrorTexture.h"
+#include "Lighting/FFXRoomLights.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "SceneCapture/FFXCameraLockedQuad.h"
@@ -160,6 +162,7 @@ void UFFXSceneMirrorQuad::TickComponent(
     MirrorMaterial->SetScalarParameterValue(TEXT("DepthMappingB"), DepthMapping.Y);
     MirrorMaterial->SetScalarParameterValue(TEXT("DistanceScale"), DistanceScale);
     MirrorMaterial->SetScalarParameterValue(TEXT("ColourScale"), Brightness);
+    MirrorMaterial->SetScalarParameterValue(TEXT("ShowsClearColour"), Subsystem->ShowsClearColour() ? 1.0f : 0.0f);
 
     SetVisibility(true);
     FFXCameraLockedQuad::FaceCamera(*this);
@@ -193,6 +196,11 @@ void UFFXSceneMirrorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     {
         DisplayInverse = FSceneViewExtensions::NewExtension<FFXDisplayInverse>(&InWorld);
     }
+}
+
+bool UFFXSceneMirrorSubsystem::ShowsClearColour() const
+{
+    return static_cast<bool>(TActorIterator<AFFXRoomLights>(GetWorld()));
 }
 
 void UFFXSceneMirrorSubsystem::Deinitialize()

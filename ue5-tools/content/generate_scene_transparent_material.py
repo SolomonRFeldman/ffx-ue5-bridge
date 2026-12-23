@@ -17,7 +17,7 @@ FOLDER = "/Game/Materials"
 NAME = "M_FFXSceneTransparent"
 
 TEXTURES = ("PlateColour", "PlateDepth", "LayerColour", "LayerDepth", "WaterOverBlack", "WaterOverWhite")
-SCALARS = ("DepthMappingA", "DepthMappingB", "DistanceScale")
+SCALARS = ("DepthMappingA", "DepthMappingB", "DistanceScale", "ShowsClearColour")
 
 lib = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
@@ -66,7 +66,9 @@ const float Tolerance = 0.001f;
 const float PlateDistance = Ffx.Distance(PlateDepth.Load(Texel).r, DepthMappingA, DepthMappingB, DistanceScale);
 const float SurfaceDistance = Ffx.Distance(LayerDepth.Load(Texel).r, DepthMappingA, DepthMappingB, DistanceScale);
 const bool bShowsPlate = PlateDistance > 0.0f && abs(SceneDistance - PlateDistance) <= Tolerance * PlateDistance;
-if (bShowsPlate || (SurfaceDistance > 0.0f && SceneDistance < SurfaceDistance * (1.0f - Tolerance))) return 0.0f;
+// Bot: Where FFX's opaque scene has nothing, the plate's picture lies 10,000 km away, this layer already in it.
+const bool bShowsClearColour = ShowsClearColour > 0.0f && PlateDistance <= 0.0f && SceneDistance > 5e7f;
+if (bShowsPlate || bShowsClearColour || (SurfaceDistance > 0.0f && SceneDistance < SurfaceDistance * (1.0f - Tolerance))) return 0.0f;
 
 // Bot: A painted room is blended throughout, so this is its whole picture: filtered, for the upscaler's jitter to resolve.
 // Something fading with nothing of FFX's behind it isn't: the mod marks it with no alpha here.

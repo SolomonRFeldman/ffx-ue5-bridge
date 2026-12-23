@@ -62,6 +62,10 @@ public:
 
     TSharedPtr<FFXDisplayInverse, ESPMode::ThreadSafe> GetDisplayInverse() const { return DisplayInverse; }
 
+    // Bot: FFX's clear colour shows through holes in its sky (Gagazet's has no top). A room level that brings its own
+    // lighting may bring a sky with it that writes no depth, which the clear colour would hide.
+    bool ShowsClearColour() const;
+
 private:
     UPROPERTY(Transient)
     TObjectPtr<AActor> QuadActor;
