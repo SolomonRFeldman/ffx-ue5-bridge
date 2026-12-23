@@ -9,6 +9,4 @@ class FFXInstallCheck
 {
 public:
     static TOptional<FText> FirstProblem(const FFXInstall& Install);
-
-    static FText NotFound();
 };

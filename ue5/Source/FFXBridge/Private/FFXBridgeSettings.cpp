@@ -1,7 +1,7 @@
 #include "FFXBridgeSettings.h"
 
+#include "GameLaunch/FFXInstall.h"
 #include "GameLaunch/FFXInstallLocator.h"
-#include "Misc/Paths.h"
 
 UFFXBridgeSettings::UFFXBridgeSettings()
 {
@@ -10,6 +10,5 @@ UFFXBridgeSettings::UFFXBridgeSettings()
 
 FString UFFXBridgeSettings::ExtractDirectory() const
 {
-    const FString Install = FFXInstallLocator::Locate().Get(GameDirectory.Path);
-    return FPaths::Combine(Install, TEXT("fahrenheit/mods/ffx-ue5/extract"));
+    return FFXInstallLocator::Locate().ExtractDirectory();
 }

@@ -17,7 +17,7 @@ internal sealed class AutoSaveGuard(HarnessPaths paths, HarnessOwnership ownersh
     private readonly object _lock = new();
     private Process? _watched;
 
-    private string SavesDir  => Path.Combine(paths.GameDir, "fahrenheit", "saves");
+    private string SavesDir  => Path.Combine(paths.FahrenheitDir, "saves");
     private string GuardDir  => Path.Combine(paths.RunDir, "autosave-guard");
     private string Protected => Path.Combine(GuardDir, "protected");
     private string Copies    => Path.Combine(GuardDir, "saves");

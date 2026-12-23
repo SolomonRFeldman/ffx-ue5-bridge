@@ -2,6 +2,8 @@
 
 #if WITH_EDITOR
 
+#include "GameLaunch/FFXInstall.h"
+#include "GameLaunch/FFXInstallCheck.h"
 #include "GameLaunch/FFXInstallLocator.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
@@ -54,14 +56,14 @@ namespace
 
 TArray<FString> FFXRoomCatalog::Read(FString& OutProblem)
 {
-    const TOptional<FString> GameDirectory = FFXInstallLocator::Locate();
-    if (!GameDirectory)
+    const FFXInstall Install = FFXInstallLocator::Locate();
+    if (const TOptional<FText> Problem = FFXInstallCheck::FirstProblem(Install))
     {
-        OutProblem = TEXT("FINAL FANTASY X/X-2 HD Remaster wasn't found, so its rooms can't be listed. Set FFXBridge's game directory.");
+        OutProblem = Problem->ToString();
         return {};
     }
 
-    const FString ArchivePath = FPaths::Combine(*GameDirectory, TEXT("data"), TEXT("FFX_Data.vbf"));
+    const FString ArchivePath = Install.DataArchive();
     const TUniquePtr<FArchive> Archive(IFileManager::Get().CreateFileReader(*ArchivePath));
     if (!Archive)
     {

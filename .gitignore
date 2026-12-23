@@ -29,9 +29,7 @@ ffx-game-harness/harness.local.json
 # Local machine config
 .mcp.json
 
-# Fahrenheit's source, cloned to read
-
-# The game folder's Fahrenheit, where that folder is itself the checkout
+# The Fahrenheit install-fahrenheit.ps1 installs, with its logs and saves
 /fahrenheit/
 
 # Compiled shader bytecode - generated from the .hlsl by the mod's build

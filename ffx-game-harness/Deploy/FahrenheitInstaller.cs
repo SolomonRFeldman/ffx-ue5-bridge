@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: Puts the Fahrenheit release a checkout names in the game folder's fahrenheit/bin, with the checkout's own
+// Bot: Puts the Fahrenheit release a checkout names in the Fahrenheit folder's bin, with the checkout's own
 // install-fahrenheit.ps1, as launch-ffx.ps1 does. A checkout from before that script runs on the release already there.
 internal sealed class FahrenheitInstaller(HarnessPaths paths, LoggedProcess process, DaemonLog log)
 {
@@ -17,7 +17,7 @@ internal sealed class FahrenheitInstaller(HarnessPaths paths, LoggedProcess proc
             return;
         }
         await process.RunAsync("Fahrenheit install", "pwsh",
-                               $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -GameFolder \"{paths.GameDir}\"",
+                               $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"",
                                paths.FahrenheitInstallLog, ct);
     }
 }

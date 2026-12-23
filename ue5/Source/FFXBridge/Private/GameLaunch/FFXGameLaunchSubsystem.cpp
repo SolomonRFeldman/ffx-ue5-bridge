@@ -81,14 +81,7 @@ void UFFXGameLaunchSubsystem::Launch()
         return;
     }
 
-    TOptional<FString> Directory = FFXInstallLocator::Locate();
-    if (!Directory)
-    {
-        Fail(FFXInstallCheck::NotFound());
-        return;
-    }
-
-    const FFXInstall Install(*Directory);
+    const FFXInstall Install = FFXInstallLocator::Locate();
     LogsDirectory = Install.LogsDirectory();
     if (TOptional<FText> Problem = FFXInstallCheck::FirstProblem(Install))
     {
@@ -111,7 +104,7 @@ void UFFXGameLaunchSubsystem::Launch()
         return;
     }
 
-    UE_LOG(LogTemp, Log, TEXT("FFXBridge: started FFX from %s (stage0 pid %u)"), **Directory, Process->Pid());
+    UE_LOG(LogTemp, Log, TEXT("FFXBridge: started FFX from %s (stage0 pid %u)"), *Install.Directory(), Process->Pid());
     Message = LOCTEXT("Starting", "Starting FINAL FANTASY X...");
 }
 

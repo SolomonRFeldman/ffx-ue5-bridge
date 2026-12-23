@@ -1,7 +1,7 @@
 """Measures every party close-up's face from Dump FFX's extract and writes FFX Face's calibration,
 FFXFaceMetaHumanRest.cpp.
 
-calibrate.py [<Dump FFX extract folder>]   (default: the one in the game folder, fahrenheit/mods/ffx-ue5/extract)"""
+calibrate.py [<Dump FFX extract folder>]   (default: mods/ffx-ue5/extract in the Fahrenheit folder)"""
 import os
 import subprocess
 import sys
@@ -92,10 +92,10 @@ def rest_source(model, spots, offsets, shut):
 
 
 def dumped_extract():
-    found = subprocess.run(['pwsh', '-NoProfile', '-File', os.path.join(REPO, 'game-folder.ps1')], stdout=subprocess.PIPE, encoding='oem')
+    found = subprocess.run(['pwsh', '-NoProfile', '-File', os.path.join(REPO, 'fahrenheit-folder.ps1')], stdout=subprocess.PIPE, encoding='oem')
     if found.returncode != 0:
         raise SystemExit(found.returncode)
-    return os.path.join(found.stdout.strip(), 'fahrenheit', 'mods', 'ffx-ue5', 'extract')
+    return os.path.join(found.stdout.strip(), 'mods', 'ffx-ue5', 'extract')
 
 
 def main():
