@@ -24,7 +24,7 @@
         <Description>Captures FFX scene geometry, textures and camera and publishes them to UE5.</Description>
         <Authors>Solomon Raphael Feldman</Authors>
         <RepositoryUrl>https://github.com/SolomonRFeldman/ffx-ue5-bridge</RepositoryUrl>
-        <Version>0.1.0</Version>
+        <Version>0.1.1</Version>
         <FhManifestFlags>NONE</FhManifestFlags>
         <!-- Bot: Keeps the builder's own folders out of the released DLL and PDB. -->
         <PathMap>$(MSBuildProjectDirectory)=ffx</PathMap>
