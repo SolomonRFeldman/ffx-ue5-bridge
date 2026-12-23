@@ -1,5 +1,5 @@
-# Bot: This machine's settings, ffx-game-harness/harness.local.json, which the harness reads too. Untracked, so it lives
-# only in the main checkout, never in a worktree.
+# Bot: This machine's settings, ffx-game-harness/harness.local.json, needed only for what the scripts can't find themselves.
+# Untracked, so it lives only in the main checkout, never in a worktree.
 function Get-LocalSettingsFile {
     # Bot: Git prints paths in UTF-8, which PowerShell reads in the console's encoding.
     $encoding = [Console]::OutputEncoding
@@ -15,8 +15,4 @@ function Get-LocalSettingsFile {
 function Find-LocalSetting([string] $name) {
     $file = Get-LocalSettingsFile
     if (Test-Path -LiteralPath $file) { return (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).$name }
-}
-
-function Get-LocalSetting([string] $name, [string] $fix) {
-    return (Find-LocalSetting $name) ?? $(throw "no $name in $(Get-LocalSettingsFile); $fix")
 }

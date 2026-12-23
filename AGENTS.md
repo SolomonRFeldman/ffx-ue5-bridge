@@ -18,7 +18,9 @@ which needs the user's explicit yes.
   install, the folder of `FFX.exe`, where Fahrenheit and the built mod run and where FFX's logs, saves and dumps are
 - `game-folder.ps1` finds it through Steam, for the scripts and the harness alike. `game_folder` in the local settings, the
   gitignored `ffx-game-harness/harness.local.json`, names one Steam doesn't know
-- That file and the harness's runs live in the main checkout only, and its git worktrees use them
+- `ue5-tools/ue5-project.ps1` finds the engine the `.uproject` names, through the Epic Games Launcher or Unreal's own list of
+  source builds
+- The local settings and the harness's runs live in the main checkout only, and its git worktrees use them
 - There is one game folder, so FFX runs the mod of whichever checkout launched it last
 
 # Build & Deployment Commands

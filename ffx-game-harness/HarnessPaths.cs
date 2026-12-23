@@ -5,15 +5,12 @@ namespace FfxGameHarness;
 // Bot: Where the harness finds the game, and where in the main checkout it keeps its runtime state, logs and reports.
 internal sealed class HarnessPaths
 {
-    private HarnessPaths(string gameDir, string harnessDir, LocalSettings settings)
+    private HarnessPaths(string gameDir, string harnessDir)
     {
-        GameDir  = gameDir;
-        Settings = settings;
-        RunDir   = Path.Combine(harnessDir, HarnessInstance.Qualify("run"));
+        GameDir = gameDir;
+        RunDir  = Path.Combine(harnessDir, HarnessInstance.Qualify("run"));
         Directory.CreateDirectory(RunDir);
     }
-
-    public LocalSettings Settings { get; }
 
     public string GameDir       { get; }
     public string RunDir        { get; }
@@ -35,6 +32,6 @@ internal sealed class HarnessPaths
     public static HarnessPaths Locate()
     {
         RepoPaths repo = RepoPaths.Read();
-        return new HarnessPaths(repo.GameFolder, Path.GetDirectoryName(repo.SettingsFile)!, new LocalSettings(repo.SettingsFile));
+        return new HarnessPaths(repo.GameFolder, Path.GetDirectoryName(repo.SettingsFile)!);
     }
 }
