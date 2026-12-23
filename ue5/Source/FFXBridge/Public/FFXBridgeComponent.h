@@ -5,6 +5,7 @@
 #include "Components/ActorComponent.h"
 #include "Display/FFXWindowSizeFollower.h"
 #include "Input/FFXInputForwarder.h"
+#include "Input/FFXRumble.h"
 #include "Pause/FFXPauseKey.h"
 #include "SceneCapture/FFXMirrorFence.h"
 #include "SceneCapture/FFXStreamCamera.h"
@@ -50,6 +51,7 @@ public:
 
 private:
     FFXInputForwarder InputForwarder;
+    FFXRumble Rumble;
     FFXPauseKey PauseKey;
     FFXWindowSizeFollower WindowSizeFollower;
     FFXFrameClock FrameClock;
