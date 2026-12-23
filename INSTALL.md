@@ -5,10 +5,6 @@
 
 # Install
 
-1. Run Fahrenheit's `fhstart.exe` and set **Path to Game** to your FFX folder, if you haven't yet.
-2. Put `ffx-ue5-bridge` in Fahrenheit's `mods` folder. Make the `mods` folder if it isn't there.
-3. Play with `ffx-ue5-bridge\FFXUE5Bridge.exe`.
-
-# Update
-
-Replace the `ffx-ue5-bridge` folder with the new one. If you have UE5 mods, keep `ffx-ue5-bridge\FFXUE5Bridge\Mods`.
+1. In Fahrenheit's launcher, open **Mods > Install Mod** and pick the FFX-UE5 Bridge zip.
+2. Tick **Enabled** for FFX-UE5 Bridge in the list of mods.
+3. Play with **Play > Final Fantasy X**.
