@@ -35,6 +35,9 @@ FString FFXGameProcess::Start(const FFXInstall& Install)
     FPaths::MakePlatformFilename(FfxExe);
     FString CommandLine      = FString::Printf(TEXT("\"%s\" \"%s\""), *Stage0, *FfxExe);
 
+    // Bot: FFX inherits it, which keeps the mod from starting a game of its own (Ue5GameLaunchModule.cs).
+    FPlatformMisc::SetEnvironmentVar(TEXT("FFX_UE5_NO_GAME_LAUNCH"), TEXT("1"));
+
     STARTUPINFOW Startup = {};
     Startup.cb = sizeof(Startup);
     PROCESS_INFORMATION Info = {};

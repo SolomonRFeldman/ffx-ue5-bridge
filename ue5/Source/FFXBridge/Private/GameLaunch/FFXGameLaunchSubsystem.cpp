@@ -3,7 +3,6 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "FFXBridgeSettings.h"
-#include "GameLaunch/FFXFahrenheitLoadOrder.h"
 #include "GameLaunch/FFXInstall.h"
 #include "GameLaunch/FFXInstallCheck.h"
 #include "GameLaunch/FFXInstallLocator.h"
@@ -74,24 +73,19 @@ void UFFXGameLaunchSubsystem::Launch()
     StartedSeconds = FPlatformTime::Seconds();
     Process.Reset();
 
-    if (FPlatformProcess::IsApplicationRunning(TEXT("FFX.exe")))
+    const FFXInstall Install = FFXInstallLocator::Locate();
+    LogsDirectory = Install.LogsDirectory();
+
+    if (FfxExists())
     {
         UE_LOG(LogTemp, Log, TEXT("FFXBridge: FFX already runs; using it"));
-        Message = LOCTEXT("Attaching", "Connecting to the FFX that's already running...");
+        Message = FText::GetEmpty();
         return;
     }
 
-    const FFXInstall Install = FFXInstallLocator::Locate();
-    LogsDirectory = Install.LogsDirectory();
-    if (TOptional<FText> Problem = FFXInstallCheck::FirstProblem(Install))
+    if (TOptional<FText> Problem = FFXInstallCheck::FirstLaunchProblem(Install))
     {
         Fail(*Problem);
-        return;
-    }
-    if (!FFXFahrenheitLoadOrder::EnsureModListed(Install))
-    {
-        Fail(FText::Format(LOCTEXT("LoadOrderLocked", "{0} couldn't be added to Fahrenheit's load order.\nAdd a line reading {0} to {1}."),
-                           FText::FromString(FFXInstall::ModName), FFXInstall::Shown(Install.LoadOrder())));
         return;
     }
 
@@ -99,7 +93,6 @@ void UFFXGameLaunchSubsystem::Launch()
     const FString Error = Process->Start(Install);
     if (!Error.IsEmpty())
     {
-        Process.Reset();
         Fail(FText::Format(LOCTEXT("StartFailed", "FFX couldn't be started: {0}"), FText::FromString(Error)));
         return;
     }
@@ -108,10 +101,13 @@ void UFFXGameLaunchSubsystem::Launch()
     Message = LOCTEXT("Starting", "Starting FINAL FANTASY X...");
 }
 
+// Bot: Ends an FFX it started that never came up, which would otherwise run on unseen.
 void UFFXGameLaunchSubsystem::Fail(const FText& Reason)
 {
-    State   = ELaunchState::Failed;
-    Message = Reason;
+    Process.Reset();
+    State      = ELaunchState::Failed;
+    Message    = Reason;
+    bFfxExists = FfxExists();
     UE_LOG(LogTemp, Error, TEXT("FFXBridge: %s"), *Reason.ToString());
 }
 
@@ -119,6 +115,7 @@ bool UFFXGameLaunchSubsystem::Tick(float DeltaTime)
 {
     if (State == ELaunchState::Starting) WatchStart();
     else if (State == ELaunchState::Running) WatchRunning();
+    else if (State == ELaunchState::Failed) WatchFailed();
 
     ShowOverlayOnGameViewport();
     return true;
@@ -145,17 +142,15 @@ void UFFXGameLaunchSubsystem::WatchStart()
     }
     if (FPlatformTime::Seconds() - StartedSeconds > StartTimeoutSeconds)
     {
-        Fail(Process
-            ? FText::Format(LOCTEXT("ModSilent", "FFX started, but the ffx-ue5-bridge mod didn't answer within {0} seconds.\nFahrenheit's logs are in {1}."),
-                            FText::AsNumber(StartTimeoutSeconds), FFXInstall::Shown(LogsDirectory))
-            : LOCTEXT("ForeignFfx", "An FFX is already running without the ffx-ue5-bridge mod.\nClose it, then start the game again."));
+        Fail(FText::Format(LOCTEXT("ModSilent", "FFX is running, but its ffx-ue5-bridge mod didn't answer within {0} seconds.\nClose FFX, then start the game again. Fahrenheit's logs are in {1}."),
+                           FText::AsNumber(StartTimeoutSeconds), FFXInstall::Shown(LogsDirectory)));
     }
 }
 
 // Bot: A connected FFX that closes closes the game, or in the editor ends its play session.
 void UFFXGameLaunchSubsystem::WatchRunning()
 {
-    if (FfxIsUp() || FPlatformProcess::IsApplicationRunning(TEXT("FFX.exe"))) return;
+    if (FfxIsUp() || FfxExists()) return;
 
     UE_LOG(LogTemp, Log, TEXT("FFXBridge: FFX closed; closing the game"));
 #if WITH_EDITOR
@@ -167,6 +162,22 @@ void UFFXGameLaunchSubsystem::WatchRunning()
     }
 #endif
     FPlatformMisc::RequestExit(false, TEXT("FFX closed"));
+}
+
+// Bot: An FFX started after a failure is the player launching from Fahrenheit, whose mod starts a game of its own, so this
+// one makes way. The editor connects to it at its next play session instead.
+void UFFXGameLaunchSubsystem::WatchFailed()
+{
+    if (GIsEditor) return;
+
+    const bool bExisted = bFfxExists;
+    bFfxExists = FfxExists();
+    if (bFfxExists && !bExisted) FPlatformMisc::RequestExit(false, TEXT("FFX was started from Fahrenheit"));
+}
+
+bool UFFXGameLaunchSubsystem::FfxExists()
+{
+    return FPlatformProcess::IsApplicationRunning(TEXT("FFX.exe"));
 }
 
 // Bot: The mod beats the frame gate's heartbeat from its first frame on, holding or running.
