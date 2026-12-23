@@ -16,6 +16,7 @@ public class FFXBridge : ModuleRules
             "RHI",
             "RenderCore",
             "FFXBridgeShaders",
+            "FFXControllers",
             "MeshDescription",
             "StaticMeshDescription",
             "PhysicsCore",
@@ -30,6 +31,7 @@ public class FFXBridge : ModuleRules
         // Bot: The effect pass builds its own PSOs and reads scene textures.
         PrivateDependencyModuleNames.AddRange(new string[]
         {
+            "ApplicationCore",
             "Renderer",
             "AssetRegistry",
             "Json",

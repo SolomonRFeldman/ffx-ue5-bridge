@@ -1,5 +1,6 @@
 #include "Settings/FFXSettingEntry.h"
 
+#include "Input/FFXKeyNames.h"
 #include "Settings/FFXSettingsSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "FFXSettingEntry"
@@ -71,7 +72,7 @@ FText UFFXSettingEntry::ValueText(const FFFXSettingDefinition& Definition, const
         return Option ? Option->Label : FText::FromName(Value.Choice);
     }
     case EFFXSettingKind::Key:
-        return Value.Key.IsValid() ? Value.Key.GetDisplayName() : LOCTEXT("NoKey", "None");
+        return Value.Key.IsValid() ? FFXKeyNames::NameOf(Value.Key) : LOCTEXT("NoKey", "None");
     }
     return FText::GetEmpty();
 }

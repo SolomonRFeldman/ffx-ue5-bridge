@@ -17,6 +17,7 @@
 #include "Engine/World.h"
 #include "EnhancedInputSubsystems.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/InputDeviceSubsystem.h"
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXKeyCapture.h"
@@ -131,10 +132,24 @@ void UFFXSettingsMenu::NativeOnActivated()
     Pending.Reset();
     BuildTabs();
     ShowTab(ActiveTab);
+
+    // Bot: The rows name the buttons of the controller in the player's hands.
+    StopFollowingController();
+    if (UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get())
+    {
+        ControllerChangedHandle = Devices->OnInputHardwareDeviceChangedNative.AddWeakLambda(this, [this](FPlatformUserId, FInputDeviceId) { RefreshRows(); });
+    }
+}
+
+void UFFXSettingsMenu::StopFollowingController()
+{
+    if (UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get()) Devices->OnInputHardwareDeviceChangedNative.Remove(ControllerChangedHandle);
+    ControllerChangedHandle.Reset();
 }
 
 void UFFXSettingsMenu::NativeOnDeactivated()
 {
+    StopFollowingController();
     StopListening();
     Super::NativeOnDeactivated();
 }
