@@ -32,11 +32,11 @@ namespace
 
     const TArray<FQualityChoice> Qualities =
     {
-        { EFFXUpscalerQuality::Native, TEXT("native") },
-        { EFFXUpscalerQuality::Quality, TEXT("quality") },
-        { EFFXUpscalerQuality::Balanced, TEXT("balanced") },
-        { EFFXUpscalerQuality::Performance, TEXT("performance") },
         { EFFXUpscalerQuality::UltraPerformance, TEXT("ultra_performance") },
+        { EFFXUpscalerQuality::Performance, TEXT("performance") },
+        { EFFXUpscalerQuality::Balanced, TEXT("balanced") },
+        { EFFXUpscalerQuality::Quality, TEXT("quality") },
+        { EFFXUpscalerQuality::Native, TEXT("native") },
     };
 
     FName IdOf(EFFXUpscaler Upscaler)
@@ -73,11 +73,11 @@ namespace
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options =
         {
-            { IdOf(EFFXUpscalerQuality::Native), LOCTEXT("Native", "Native") },
-            { IdOf(EFFXUpscalerQuality::Quality), LOCTEXT("QualityPreset", "Quality") },
-            { IdOf(EFFXUpscalerQuality::Balanced), LOCTEXT("Balanced", "Balanced") },
-            { IdOf(EFFXUpscalerQuality::Performance), LOCTEXT("Performance", "Performance") },
             { IdOf(EFFXUpscalerQuality::UltraPerformance), LOCTEXT("UltraPerformance", "Ultra performance") },
+            { IdOf(EFFXUpscalerQuality::Performance), LOCTEXT("Performance", "Performance") },
+            { IdOf(EFFXUpscalerQuality::Balanced), LOCTEXT("Balanced", "Balanced") },
+            { IdOf(EFFXUpscalerQuality::Quality), LOCTEXT("QualityPreset", "Quality") },
+            { IdOf(EFFXUpscalerQuality::Native), LOCTEXT("Native", "Native") },
         };
         Setting.Default = FFFXSettingValue::OfChoice(IdOf(UFFXGameUserSettings::DefaultUpscalerQuality));
         return Setting;
