@@ -21,6 +21,9 @@ public:
     void Resume();
 
 protected:
+    // Bot: Escape and Start.
+    virtual void HandlePauseAction() { Resume(); }
+
     virtual void NativeOnInitialized() override;
     virtual TOptional<FUIInputConfig> GetDesiredInputConfig() const override;
     virtual bool NativeOnHandleBackAction() override;

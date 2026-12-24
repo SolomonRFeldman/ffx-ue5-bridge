@@ -3,7 +3,8 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
-#include "Menu/FFXQuitMenu.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Menu/FFXConfirmMenu.h"
 #include "Menu/FFXSettingsMenu.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
@@ -22,10 +23,9 @@ void UFFXPauseMenu::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
-    using FScreenClass = TSubclassOf<UCommonActivatableWidget>;
     AddOption(LOCTEXT("Resume", "Resume"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::Resume));
-    AddOption(LOCTEXT("Settings", "Settings"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::OpenScreen, FScreenClass(UFFXSettingsMenu::StaticClass())));
-    AddOption(LOCTEXT("Quit", "Quit"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::OpenScreen, FScreenClass(UFFXQuitMenu::StaticClass())));
+    AddOption(LOCTEXT("Settings", "Settings"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::OpenSettings));
+    AddOption(LOCTEXT("Quit", "Quit"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::AskToQuit));
 
     Screens = WidgetTree->ConstructWidget<UCommonActivatableWidgetStack>();
     Screens->SetTransitionDuration(0.0f);
@@ -37,14 +37,31 @@ void UFFXPauseMenu::NativeOnInitialized()
     WidgetTree->RootWidget = Root;
 }
 
-void UFFXPauseMenu::OpenScreen(TSubclassOf<UCommonActivatableWidget> Screen)
+void UFFXPauseMenu::OpenSettings()
 {
-    Screens->AddWidget(Screen);
+    Screens->AddWidget(UFFXSettingsMenu::StaticClass());
+}
+
+void UFFXPauseMenu::AskToQuit()
+{
+    Screens->AddWidget<UFFXConfirmMenu>(UFFXConfirmMenu::StaticClass(), [this](UFFXConfirmMenu& Menu)
+    {
+        Menu.Ask({
+            .Question = LOCTEXT("QuitQuestion", "Return to desktop?"),
+            .Yes = LOCTEXT("Confirm", "Confirm"),
+            .No = LOCTEXT("Cancel", "Cancel"),
+            .OnYes = [this] { Quit(); }});
+    });
+}
+
+void UFFXPauseMenu::Quit()
+{
+    UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
 }
 
 void UFFXPauseMenu::HandleScreenChanged(UCommonActivatableWidget* Screen)
 {
-    OptionsScreen->SetVisibility(Screen ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    OptionsScreen->SetVisibility(Screen && !Screen->IsA<UFFXConfirmMenu>() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     if (!Screen && IsActivated()) NativeGetDesiredFocusTarget()->SetFocus();
 }
 

@@ -17,7 +17,7 @@ void UFFXMenu::NativeOnInitialized()
 
     if (const UInputAction* Pause = UFFXMenuInputSettings::Pause())
     {
-        RegisterUIActionBinding(FBindUIActionArgs(Pause, false, FSimpleDelegate::CreateUObject(this, &UFFXMenu::Resume)));
+        RegisterUIActionBinding(FBindUIActionArgs(Pause, false, FSimpleDelegate::CreateUObject(this, &UFFXMenu::HandlePauseAction)));
     }
 }
 

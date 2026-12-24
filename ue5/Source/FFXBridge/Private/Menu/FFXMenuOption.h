@@ -16,6 +16,9 @@ class UFFXMenuOption : public UUserWidget
 
 public:
     void SetLabel(const FText& Label);
+
+    // Bot: For options side by side, whose labels sit in the middle.
+    void CenterLabel();
     void Choose() { OnChosen.ExecuteIfBound(); }
 
     FSimpleDelegate OnChosen;
