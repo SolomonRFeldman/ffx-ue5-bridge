@@ -1,0 +1,106 @@
+#include "GameLaunch/FFXDataArchive.h"
+
+#include "HAL/FileManager.h"
+#include "Misc/Compression.h"
+#include "Misc/SecureHash.h"
+
+namespace
+{
+    constexpr uint32 DataArchiveMagic = 0x4B595253; // Bot: "SRYK", little endian.
+    constexpr int64 CountsLength = 16;
+    constexpr int64 BlockLength = 65536;
+}
+
+TUniquePtr<FFXDataArchive> FFXDataArchive::Open(const FString& Path)
+{
+    TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Path));
+    if (!File)
+    {
+        UE_LOG(LogTemp, Error, TEXT("FFXBridge: couldn't open FFX's data archive, %s."), *Path);
+        return nullptr;
+    }
+
+    uint32 Magic = 0, HeaderLength = 0;
+    *File << Magic << HeaderLength;
+    if (Magic == DataArchiveMagic && HeaderLength >= CountsLength && HeaderLength <= File->TotalSize())
+    {
+        TArray64<uint8> Header;
+        Header.SetNumUninitialized(HeaderLength);
+        File->Seek(0);
+        File->Serialize(Header.GetData(), HeaderLength);
+        TUniquePtr<FFXDataArchive> Archive(new FFXDataArchive(MoveTemp(File), MoveTemp(Header)));
+        if (!Archive->File->IsError() && Archive->LocateTables()) return Archive;
+    }
+    UE_LOG(LogTemp, Error, TEXT("FFXBridge: %s isn't an FFX data archive this can read."), *Path);
+    return nullptr;
+}
+
+bool FFXDataArchive::LocateTables()
+{
+    const uint64 Count = *reinterpret_cast<const uint64*>(Header.GetData() + 8);
+    if (Count > static_cast<uint64>(Header.Num()) / (sizeof(FNameHash) + sizeof(FEntry))) return false;
+
+    const int64 EntriesAt = CountsLength + Count * sizeof(FNameHash);
+    const int64 NamesAt = EntriesAt + Count * sizeof(FEntry);
+    if (NamesAt + static_cast<int64>(sizeof(uint32)) > Header.Num()) return false;
+
+    const int64 BlocksAt = NamesAt + *reinterpret_cast<const uint32*>(Header.GetData() + NamesAt);
+    if (BlocksAt > Header.Num()) return false;
+
+    NameHashes = {reinterpret_cast<const FNameHash*>(Header.GetData() + CountsLength), static_cast<int64>(Count)};
+    Entries = {reinterpret_cast<const FEntry*>(Header.GetData() + EntriesAt), static_cast<int64>(Count)};
+    BlockSizes = {reinterpret_cast<const uint16*>(Header.GetData() + BlocksAt), (Header.Num() - BlocksAt) / static_cast<int64>(sizeof(uint16))};
+    return true;
+}
+
+const FFXDataArchive::FEntry* FFXDataArchive::Find(const FString& Name) const
+{
+    const auto Ansi = StringCast<ANSICHAR>(*Name);
+    FNameHash Hash;
+    FMD5 Md5;
+    Md5.Update(reinterpret_cast<const uint8*>(Ansi.Get()), Ansi.Length());
+    Md5.Final(Hash.Md5);
+
+    for (int64 Index = 0; Index < NameHashes.Num(); ++Index)
+    {
+        if (FMemory::Memcmp(NameHashes[Index].Md5, Hash.Md5, sizeof(Hash.Md5)) == 0) return &Entries[Index];
+    }
+    return nullptr;
+}
+
+bool FFXDataArchive::Read(const FString& Name, TArray64<uint8>& OutBytes) const
+{
+    const FEntry* Entry = Find(Name);
+    if (Entry && ReadBlocks(*Entry, OutBytes)) return true;
+
+    UE_LOG(LogTemp, Error, TEXT("FFXBridge: FFX's data archive %s %s."), Entry ? TEXT("is damaged at") : TEXT("has no"), *Name);
+    return false;
+}
+
+bool FFXDataArchive::ReadBlocks(const FEntry& Entry, TArray64<uint8>& OutBytes) const
+{
+    const uint64 ArchiveSize = File->TotalSize();
+    const int64 BlockCount = FMath::DivideAndRoundUp<uint64>(Entry.Size, BlockLength);
+    if (Entry.Offset > ArchiveSize || Entry.FirstBlock + BlockCount > BlockSizes.Num()) return false;
+
+    OutBytes.SetNumUninitialized(Entry.Size);
+    File->Seek(Entry.Offset);
+    TArray<uint8> Stored;
+    for (int64 Block = 0; Block < BlockCount; ++Block)
+    {
+        uint8* const Out = OutBytes.GetData() + Block * BlockLength;
+        const int64 Length = FMath::Min<int64>(BlockLength, Entry.Size - Block * BlockLength);
+        const uint16 StoredSize = BlockSizes[Entry.FirstBlock + Block];
+        const int64 StoredLength = StoredSize == 0 ? BlockLength : StoredSize;
+        // Bot: A block that wouldn't shrink is stored as it is.
+        if (StoredLength == Length)
+        {
+            File->Serialize(Out, Length);
+            continue;
+        }
+        Stored.SetNumUninitialized(StoredLength);
+        File->Serialize(Stored.GetData(), StoredLength);
+        if (File->IsError() || !FCompression::UncompressMemory(NAME_Zlib, Out, Length, Stored.GetData(), StoredLength)) return false;
+    }
+    return !File->IsError();
+}
