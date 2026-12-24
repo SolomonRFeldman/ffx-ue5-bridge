@@ -13,7 +13,6 @@ const FName FFXCoreSettings::QualityKey(TEXT("core.graphics.quality"));
 
 namespace
 {
-    const FName DisplayPage(TEXT("display"));
     const FName CoreGraphicsPage(TEXT("graphics"));
 
     // Bot: No exclusive fullscreen: it flickers on switching away and gains nothing over borderless under DX12. A save
@@ -64,7 +63,7 @@ namespace
     {
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::DisplayModeKey;
-        Setting.Page = DisplayPage;
+        Setting.Page = CoreGraphicsPage;
         Setting.Order = 0;
         Setting.DisplayName = LOCTEXT("DisplayMode", "Display mode");
         Setting.Kind = EFFXSettingKind::Choice;
@@ -82,7 +81,7 @@ namespace
     {
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::ResolutionKey;
-        Setting.Page = DisplayPage;
+        Setting.Page = CoreGraphicsPage;
         Setting.Order = 1;
         Setting.DisplayName = LOCTEXT("Resolution", "Resolution");
         Setting.Kind = EFFXSettingKind::Choice;
@@ -106,7 +105,7 @@ namespace
     {
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::FrameCapKey;
-        Setting.Page = DisplayPage;
+        Setting.Page = CoreGraphicsPage;
         Setting.Order = 2;
         Setting.DisplayName = LOCTEXT("FrameCap", "Frame rate limit");
         Setting.Kind = EFFXSettingKind::Choice;
@@ -124,7 +123,7 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::QualityKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Order = 0;
+        Setting.Order = 3;
         Setting.DisplayName = LOCTEXT("Quality", "Graphics quality");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options =

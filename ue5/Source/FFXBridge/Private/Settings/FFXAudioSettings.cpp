@@ -7,7 +7,7 @@
 
 namespace
 {
-    const FName AudioPage(TEXT("audio"));
+    const FName SoundPage(TEXT("sound"));
     constexpr double VolumeStep = 5.0;
 
     struct FVolumeSetting
@@ -52,7 +52,7 @@ TArray<FFFXSettingDefinition> FFXAudioSettings::GetSettings() const
     {
         FFFXSettingDefinition& Setting = Settings.AddDefaulted_GetRef();
         Setting.Key = Each.Key;
-        Setting.Page = AudioPage;
+        Setting.Page = SoundPage;
         Setting.Order = Settings.Num() - 1;
         Setting.DisplayName = Each.DisplayName;
         Setting.Kind = EFFXSettingKind::Number;

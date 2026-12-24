@@ -8,7 +8,7 @@ class UFFXGameUserSettings;
 
 // Bot: FFX's own key bindings, the rows of its Esc menu's keyboard and controller pages in its own words, on Core's
 // Keyboard and Controller pages; a keyboard action's second key is a row of its own. UE5's game user settings keep the
-// ones moved off FFX's defaults and give them to FFX as play starts and on Apply, as the Audio page's levels are.
+// ones moved off FFX's defaults and give them to FFX as play starts and on Apply, as the Sound page's levels are.
 class FFXGameBindingSettings : public IFFXSettingSource
 {
 public:
