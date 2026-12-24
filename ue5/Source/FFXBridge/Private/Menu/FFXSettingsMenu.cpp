@@ -14,19 +14,20 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "CommonInputSettings.h"
-#include "CommonInputSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputSubsystems.h"
 #include "Framework/Application/SlateApplication.h"
-#include "GameFramework/InputDeviceSubsystem.h"
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXConfirmMenu.h"
 #include "Menu/FFXKeyCapture.h"
-#include "Menu/FFXMenuKeys.h"
-#include "Menu/FFXSettingRow.h"
+#include "Menu/FFXKeyPrompt.h"
 #include "Menu/FFXMenuInputSettings.h"
+#include "Menu/FFXMenuKeys.h"
+#include "Menu/FFXMenuTabButton.h"
+#include "Menu/FFXPromptBar.h"
+#include "Menu/FFXSettingRow.h"
 #include "Settings/FFXSettingEntry.h"
 #include "Settings/FFXSettingsSubsystem.h"
 #include "Styling/CoreStyle.h"
@@ -55,17 +56,6 @@ namespace
     }
 }
 
-UFFXMenuTabButton::UFFXMenuTabButton()
-{
-    InitIsFocusable(false);
-    OnClicked.AddDynamic(this, &UFFXMenuTabButton::Pick);
-}
-
-void UFFXMenuTabButton::Pick()
-{
-    OnPicked.ExecuteIfBound(Index);
-}
-
 void UFFXSettingsMenu::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
@@ -90,13 +80,10 @@ void UFFXSettingsMenu::NativeOnInitialized()
     BindBelowPlayersKeys(UFFXMenuInputSettings::Apply(), &UFFXSettingsMenu::AskToApply);
     BindBelowPlayersKeys(UFFXMenuInputSettings::Revert(), &UFFXSettingsMenu::AskToRevert);
     BindBelowPlayersKeys(UFFXMenuInputSettings::Reset(), &UFFXSettingsMenu::AskToReset);
-    const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 18);
 
     UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
     Title->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 32));
     Title->SetText(LOCTEXT("Settings", "Settings"));
-
-    TabBar = WidgetTree->ConstructWidget<UHorizontalBox>();
 
     // Bot: Rows are the scroll box's own children: it moves focus between its children only, passing over nested ones.
     List = WidgetTree->ConstructWidget<UScrollBox>();
@@ -104,21 +91,10 @@ void UFFXSettingsMenu::NativeOnInitialized()
     ScrollArea->SetMaxDesiredHeight(800.0f);
     ScrollArea->SetContent(List);
 
-    UTextBlock* ApplyLabel = WidgetTree->ConstructWidget<UTextBlock>();
-    ApplyLabel->SetFont(Font);
-    ApplyLabel->SetColorAndOpacity(FSlateColor(FLinearColor::Black));
-    ApplyLabel->SetText(LOCTEXT("Apply", "Apply"));
-    ApplyButton = WidgetTree->ConstructWidget<UButton>();
-    ApplyButton->SetContent(ApplyLabel);
-    ApplyButton->OnClicked.AddDynamic(this, &UFFXSettingsMenu::AskToApply);
-
     UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
     Column->AddChildToVerticalBox(Title)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 16.0f));
-    Column->AddChildToVerticalBox(TabBar)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
+    Column->AddChildToVerticalBox(BuildTabHeader())->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
     Column->AddChildToVerticalBox(ScrollArea);
-    UVerticalBoxSlot* ApplySlot = Column->AddChildToVerticalBox(ApplyButton);
-    ApplySlot->SetPadding(FMargin(0.0f, 16.0f, 0.0f, 0.0f));
-    ApplySlot->SetHorizontalAlignment(HAlign_Left);
 
     USizeBox* ColumnWidth = WidgetTree->ConstructWidget<USizeBox>();
     ColumnWidth->SetWidthOverride(1000.0f);
@@ -143,39 +119,61 @@ void UFFXSettingsMenu::NativeOnInitialized()
         LayerSlot->SetHorizontalAlignment(HAlign_Fill);
         LayerSlot->SetVerticalAlignment(VAlign_Fill);
     }
+    AddPrompts(*Root);
+    Keys = &UFFXMenuKeys::Of(*this);
+    Keys->OnChanged.AddUObject(this, &UFFXSettingsMenu::RefreshPrompts);
     WidgetTree->RootWidget = Root;
 
     // Bot: A click beside the rows focuses the menu, which hands focus back to a row, so the keys keep working.
     SetIsFocusable(true);
 }
 
+UWidget* UFFXSettingsMenu::BuildTabHeader()
+{
+    const auto StepPrompt = [this](const UInputAction* Action, int32 Direction)
+    {
+        UFFXKeyPrompt* Prompt = CreateWidget<UFFXKeyPrompt>(this, UFFXKeyPrompt::StaticClass());
+        Prompt->SetActions({Action, Action});
+        Prompt->OnChosen.BindUObject(this, &UFFXSettingsMenu::StepTab, Direction);
+        return Prompt;
+    };
+    TabBar = WidgetTree->ConstructWidget<UHorizontalBox>();
+
+    UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
+    for (UWidget* Each : TArray<UWidget*>{StepPrompt(UFFXMenuInputSettings::PreviousTab(), -1), TabBar, StepPrompt(UFFXMenuInputSettings::NextTab(), 1)})
+    {
+        Header->AddChildToHorizontalBox(Each)->SetVerticalAlignment(VAlign_Center);
+    }
+    return Header;
+}
+
+void UFFXSettingsMenu::AddPrompts(UOverlay& Screen)
+{
+    const UInputAction* Click = ICommonInputModule::GetSettings().GetEnhancedInputClickAction();
+    const UInputAction* Revert = UFFXMenuInputSettings::Revert();
+    const UInputAction* Reset = UFFXMenuInputSettings::Reset();
+
+    Prompts = CreateWidget<UFFXPromptBar>(this, UFFXPromptBar::StaticClass());
+    ApplyPrompt = Prompts->AddPrompt(LOCTEXT("Apply", "Apply"), {UFFXMenuInputSettings::Apply(), Click}, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::HandleApplyPrompt));
+    RevertPrompt = Prompts->AddPrompt(LOCTEXT("Revert", "Revert"), {Revert, Revert}, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::AskToRevert));
+    Prompts->AddPrompt(LOCTEXT("Reset", "Reset"), {Reset, Reset}, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::AskToReset));
+    Prompts->AddBackPrompt(FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::GoBack));
+    Prompts->PlaceIn(Screen);
+}
+
 void UFFXSettingsMenu::NativeOnActivated()
 {
     Super::NativeOnActivated();
-    SetCancelKeysGoBack(false);
+    Keys->SetCancelKeysGoBack(false);
     Pending.Reset();
-    ReturnKey = NAME_None;
+    LastFocusedKey = NAME_None;
     BuildTabs();
     ShowTab(ActiveTab);
-
-    // Bot: The rows name the buttons of the controller in the player's hands.
-    StopFollowingController();
-    if (UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get())
-    {
-        ControllerChangedHandle = Devices->OnInputHardwareDeviceChangedNative.AddWeakLambda(this, [this](FPlatformUserId, FInputDeviceId) { RefreshRows(); });
-    }
-}
-
-void UFFXSettingsMenu::StopFollowingController()
-{
-    if (UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get()) Devices->OnInputHardwareDeviceChangedNative.Remove(ControllerChangedHandle);
-    ControllerChangedHandle.Reset();
 }
 
 void UFFXSettingsMenu::NativeOnDeactivated()
 {
-    SetCancelKeysGoBack(true);
-    StopFollowingController();
+    Keys->SetCancelKeysGoBack(true);
     StopListening();
     Super::NativeOnDeactivated();
 }
@@ -186,11 +184,6 @@ void UFFXSettingsMenu::BindBelowPlayersKeys(const UInputAction* Action, void (UF
     FBindUIActionArgs Binding(Action, false, FSimpleDelegate::CreateUObject(this, Handler));
     Binding.PriorityWithinCollection = -1;
     RegisterUIActionBinding(Binding);
-}
-
-void UFFXSettingsMenu::SetCancelKeysGoBack(bool bGoBack) const
-{
-    if (UFFXMenuKeys* Keys = ULocalPlayer::GetSubsystem<UFFXMenuKeys>(GetOwningLocalPlayer())) Keys->SetCancelKeysGoBack(bGoBack);
 }
 
 bool UFFXSettingsMenu::NativeOnHandleBackAction()
@@ -214,8 +207,7 @@ void UFFXSettingsMenu::HandleSelectAction()
         ActivateRow(FocusedRow, RowWidgets[FocusedRow]->GetSelectedColumn());
         return;
     }
-    const UCommonInputSubsystem* Input = GetInputSubsystem();
-    if (ApplyButton->HasAnyUserFocus() || (Input && Input->GetCurrentInputType() == ECommonInputType::Gamepad)) AskToApply();
+    if (Keys->IsGamepadInUse()) AskToApply();
 }
 
 void UFFXSettingsMenu::ActivateRow(int32 Row, int32 Column)
@@ -266,11 +258,10 @@ bool UFFXSettingsMenu::IsPauseKey(const FKey& Key) const
 UWidget* UFFXSettingsMenu::NativeGetDesiredFocusTarget() const
 {
     // Bot: CommonUI asks again when the player switches between keyboard and controller, which mustn't move the focus.
-    if (ApplyButton->HasAnyUserFocus()) return ApplyButton;
     const int32 Focused = FocusedRowIndex();
     if (Focused != INDEX_NONE) return RowWidgets[Focused];
-    const int32 Returned = RowDefinitions.IndexOfByPredicate([this](const FFFXSettingDefinition& Each) { return Each.Key == ReturnKey; });
-    if (Returned != INDEX_NONE && IsShownAvailable(RowDefinitions[Returned])) return RowWidgets[Returned];
+    const int32 LastFocused = LastFocusedRowIndex();
+    if (LastFocused != INDEX_NONE && IsShownAvailable(RowDefinitions[LastFocused])) return RowWidgets[LastFocused];
     for (int32 Index = 0; Index < RowDefinitions.Num(); ++Index)
     {
         if (IsShownAvailable(RowDefinitions[Index])) return RowWidgets[Index];
@@ -323,7 +314,6 @@ void UFFXSettingsMenu::BuildTabs()
         Label->SetText(Tabs[Index].Title);
 
         UFFXMenuTabButton* Button = WidgetTree->ConstructWidget<UFFXMenuTabButton>();
-        Button->SetBackgroundColor(FLinearColor::Transparent);
         Button->SetContent(Label);
         Button->Index = Index;
         Button->OnPicked.BindUObject(this, &UFFXSettingsMenu::ShowTab);
@@ -418,7 +408,7 @@ void UFFXSettingsMenu::AddColumnHeadings()
     UFFXSettingRow* Headings = CreateWidget<UFFXSettingRow>(this, UFFXSettingRow::StaticClass());
     Headings->SetSteppable(false);
     Headings->SetColumnCount(2);
-    Headings->Refresh({LOCTEXT("KeyColumn", "Key"), LOCTEXT("SecondKeyColumn", "Second key")}, true);
+    Headings->Refresh({{LOCTEXT("KeyColumn", "Key")}, {LOCTEXT("SecondKeyColumn", "Second key")}}, true);
     Headings->SetIsFocusable(false);
     List->AddChild(Headings);
 }
@@ -441,6 +431,11 @@ void UFFXSettingsMenu::AddRow(const FFFXSettingDefinition& Definition, const FFF
     Row->OnSlide.BindWeakLambda(this, [this, Definition](double Number) { SetPending(Definition, FFFXSettingValue::OfNumber(Definition.Snapped(Number))); });
     Row->OnStep.BindWeakLambda(this, [this, Definition](int32 Direction) { Step(Definition, Direction); });
     Row->OnActivate.BindWeakLambda(this, [this, Index = RowWidgets.Num()](int32 Column) { ActivateRow(Index, Column); });
+    Row->OnFocused.BindWeakLambda(this, [this, Key = Definition.Key]
+    {
+        LastFocusedKey = Key;
+        RefreshPrompts();
+    });
 
     Cast<UScrollBoxSlot>(List->AddChild(Row))->SetPadding(FMargin(0.0f, 2.0f));
     RowWidgets.Add(Row);
@@ -452,12 +447,37 @@ void UFFXSettingsMenu::RefreshRows()
 {
     for (int32 Index = 0; Index < RowDefinitions.Num(); ++Index)
     {
-        TArray<FText, TInlineAllocator<2>> Values = {ShownText(RowDefinitions[Index])};
-        if (RowSeconds[Index]) Values.Add(ShownText(*RowSeconds[Index]));
+        TArray<FFXSettingRowValue, TInlineAllocator<2>> Values = {ShownRowValue(RowDefinitions[Index])};
+        if (RowSeconds[Index]) Values.Add(ShownRowValue(*RowSeconds[Index]));
         if (RowDefinitions[Index].Kind == EFFXSettingKind::Number) RowWidgets[Index]->SetNumber(ShownValue(RowDefinitions[Index].Key).Number);
         RowWidgets[Index]->Refresh(Values, IsShownAvailable(RowDefinitions[Index]));
     }
-    ApplyButton->SetIsEnabled(!Pending.IsEmpty());
+    RefreshPrompts();
+}
+
+void UFFXSettingsMenu::RefreshPrompts()
+{
+    const bool bRebinds = DoesConfirmRebind();
+    ApplyPrompt->SetLabel(bRebinds ? LOCTEXT("Rebind", "Rebind") : LOCTEXT("Apply", "Apply"));
+    ApplyPrompt->SetIsEnabled(bRebinds || !Pending.IsEmpty());
+    RevertPrompt->SetIsEnabled(IsShownTabChanged());
+}
+
+bool UFFXSettingsMenu::DoesConfirmRebind() const
+{
+    const int32 Row = LastFocusedRowIndex();
+    return Keys->IsGamepadInUse() && Row != INDEX_NONE && RowDefinitions[Row].Kind == EFFXSettingKind::Key;
+}
+
+void UFFXSettingsMenu::HandleApplyPrompt()
+{
+    if (!DoesConfirmRebind())
+    {
+        AskToApply();
+        return;
+    }
+    const int32 Row = LastFocusedRowIndex();
+    ActivateRow(Row, RowWidgets[Row]->GetSelectedColumn());
 }
 
 const FFFXSettingDefinition* UFFXSettingsMenu::DefinitionOf(FName Key) const
@@ -477,10 +497,11 @@ FFFXSettingValue UFFXSettingsMenu::ShownValue(FName Key) const
     return Registry.IsValid() ? Registry->GetValue(Key) : FFFXSettingValue();
 }
 
-FText UFFXSettingsMenu::ShownText(const FFFXSettingDefinition& Definition) const
+FFXSettingRowValue UFFXSettingsMenu::ShownRowValue(const FFFXSettingDefinition& Definition) const
 {
-    if (Definition.Key == ListeningKey) return LOCTEXT("PressAKey", "Press a key");
-    return UFFXSettingEntry::ValueText(Definition, ShownValue(Definition.Key));
+    if (Definition.Key == ListeningKey) return {LOCTEXT("PressAKey", "Press a key")};
+    const FFFXSettingValue Value = ShownValue(Definition.Key);
+    return {UFFXSettingEntry::ValueText(Definition, Value), Definition.Kind == EFFXSettingKind::Key ? Value.Key : FKey()};
 }
 
 bool UFFXSettingsMenu::IsShownAvailable(const FFFXSettingDefinition& Definition) const
@@ -545,6 +566,11 @@ int32 UFFXSettingsMenu::FocusedRowIndex() const
     return RowWidgets.IndexOfByPredicate([](const UFFXSettingRow* Row) { return Row->HasAnyUserFocus(); });
 }
 
+int32 UFFXSettingsMenu::LastFocusedRowIndex() const
+{
+    return RowDefinitions.IndexOfByPredicate([this](const FFFXSettingDefinition& Each) { return Each.Key == LastFocusedKey; });
+}
+
 bool UFFXSettingsMenu::IsAsking() const
 {
     const UCommonActivatableWidget* Question = Questions->GetActiveWidget();
@@ -553,13 +579,12 @@ bool UFFXSettingsMenu::IsAsking() const
 
 void UFFXSettingsMenu::Ask(FFXConfirmation Confirmation)
 {
-    const int32 FocusedRow = FocusedRowIndex();
-    ReturnKey = RowDefinitions.IsValidIndex(FocusedRow) ? RowDefinitions[FocusedRow].Key : NAME_None;
     Questions->AddWidget<UFFXConfirmMenu>(UFFXConfirmMenu::StaticClass(), [&Confirmation](UFFXConfirmMenu& Menu) { Menu.Ask(MoveTemp(Confirmation)); });
 }
 
 void UFFXSettingsMenu::HandleQuestionChanged(UCommonActivatableWidget* Question)
 {
+    Prompts->SetShown(!Question);
     if (Question || !IsActivated()) return;
     if (UWidget* Target = NativeGetDesiredFocusTarget()) Target->SetFocus();
 }
@@ -570,10 +595,14 @@ void UFFXSettingsMenu::AskToApply()
     Ask({.Question = LOCTEXT("ApplyQuestion", "Apply settings?"), .OnYes = [this] { ApplyPending(); }});
 }
 
+bool UFFXSettingsMenu::IsShownTabChanged() const
+{
+    return ShownTabDefinitions().ContainsByPredicate([this](const FFFXSettingDefinition& Each) { return Pending.Contains(Each.Key); });
+}
+
 void UFFXSettingsMenu::AskToRevert()
 {
-    const bool bChanged = ShownTabDefinitions().ContainsByPredicate([this](const FFFXSettingDefinition& Each) { return Pending.Contains(Each.Key); });
-    if (IsAsking() || !bChanged) return;
+    if (IsAsking() || !IsShownTabChanged()) return;
     Ask({.Question = LOCTEXT("RevertQuestion", "Revert settings?"), .OnYes = [this] { RevertShownTab(); }});
 }
 

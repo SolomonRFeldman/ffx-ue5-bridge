@@ -9,4 +9,7 @@ class FFXKeyNames
 {
 public:
     static FText NameOf(const FKey& Key);
+
+    // Bot: One of FFXControllerModels, or None before any controller was used.
+    static FName ControllerUsedLast();
 };

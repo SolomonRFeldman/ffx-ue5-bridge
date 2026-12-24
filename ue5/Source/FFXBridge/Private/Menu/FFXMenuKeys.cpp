@@ -1,6 +1,8 @@
 #include "Menu/FFXMenuKeys.h"
 
+#include "Blueprint/UserWidget.h"
 #include "CommonInputSettings.h"
+#include "CommonInputSubsystem.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
@@ -33,6 +35,24 @@ namespace
     constexpr FFollowedSlots Cancel{5, 54, 19};
     constexpr FFollowedSlots ChangeCharacterLeft{8, 57, 22};
     constexpr FFollowedSlots ChangeCharacterRight{10, 59, 24};
+}
+
+UFFXMenuKeys& UFFXMenuKeys::Of(const UUserWidget& Widget)
+{
+    return *Widget.GetOwningLocalPlayer()->GetSubsystem<UFFXMenuKeys>();
+}
+
+void UFFXMenuKeys::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    UCommonInputSubsystem* Input = Collection.InitializeDependency<UCommonInputSubsystem>();
+    Input->OnInputMethodChangedNative.AddWeakLambda(this, [this](ECommonInputType) { OnChanged.Broadcast(); });
+}
+
+void UFFXMenuKeys::Deinitialize()
+{
+    Context = nullptr;
+    Super::Deinitialize();
 }
 
 void UFFXMenuKeys::Activate()
@@ -88,4 +108,27 @@ void UFFXMenuKeys::MapKeys()
             if (Key.IsValid() && !bLeftOut) Context->MapKey(Each.Key, Key);
         }
     }
+    OnChanged.Broadcast();
+}
+
+FKey UFFXMenuKeys::KeyOf(const UInputAction* Action, bool bGamepad) const
+{
+    if (!Action || !Context) return EKeys::Invalid;
+
+    const TArray<FEnhancedActionKeyMapping>& Followed = Context->GetMappings();
+    const auto DoesAction = [Action, bGamepad](const FEnhancedActionKeyMapping& Each) { return Each.Action == Action && Each.Key.IsGamepadKey() == bGamepad; };
+    if (const FEnhancedActionKeyMapping* Found = Followed.FindByPredicate(DoesAction)) return Found->Key;
+
+    const UInputMappingContext* Fixed = GetDefault<UFFXMenuInputSettings>()->MappingContext.LoadSynchronous();
+    const FEnhancedActionKeyMapping* Found = !Fixed ? nullptr : Fixed->GetMappings().FindByPredicate([&](const FEnhancedActionKeyMapping& Each)
+    {
+        return DoesAction(Each) && !Followed.ContainsByPredicate([&Each](const FEnhancedActionKeyMapping& Taken) { return Taken.Key == Each.Key; });
+    });
+    return Found ? Found->Key : EKeys::Invalid;
+}
+
+bool UFFXMenuKeys::IsGamepadInUse() const
+{
+    const UCommonInputSubsystem* Input = UCommonInputSubsystem::Get(GetLocalPlayer());
+    return Input && Input->GetCurrentInputType() == ECommonInputType::Gamepad;
 }

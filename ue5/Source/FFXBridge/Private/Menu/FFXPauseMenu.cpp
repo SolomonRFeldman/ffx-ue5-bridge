@@ -5,6 +5,7 @@
 #include "Components/OverlaySlot.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Menu/FFXConfirmMenu.h"
+#include "Menu/FFXPromptBar.h"
 #include "Menu/FFXSettingsMenu.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
@@ -31,8 +32,12 @@ void UFFXPauseMenu::NativeOnInitialized()
     Screens->SetTransitionDuration(0.0f);
     Screens->OnDisplayedWidgetChanged().AddUObject(this, &UFFXPauseMenu::HandleScreenChanged);
 
+    Prompts = CreateWidget<UFFXPromptBar>(this, UFFXPromptBar::StaticClass());
+    Prompts->AddBackPrompt(FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::Resume));
+
     UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
     Fill(Root->AddChildToOverlay(OptionsScreen));
+    Prompts->PlaceIn(*Root);
     Fill(Root->AddChildToOverlay(Screens));
     WidgetTree->RootWidget = Root;
 }
@@ -62,6 +67,7 @@ void UFFXPauseMenu::Quit()
 void UFFXPauseMenu::HandleScreenChanged(UCommonActivatableWidget* Screen)
 {
     OptionsScreen->SetVisibility(Screen && !Screen->IsA<UFFXConfirmMenu>() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    Prompts->SetShown(!Screen);
     if (!Screen && IsActivated()) NativeGetDesiredFocusTarget()->SetFocus();
 }
 

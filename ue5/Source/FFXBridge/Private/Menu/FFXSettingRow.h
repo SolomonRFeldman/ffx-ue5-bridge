@@ -7,6 +7,7 @@
 #include "FFXSettingRow.generated.h"
 
 class UBorder;
+class UFFXKeyGlyph;
 class UTextBlock;
 
 // Bot: A row's arrow, for the mouse only; keys and the gamepad change the row itself, which keeps focus.
@@ -31,6 +32,13 @@ public:
         IsFocusable = false;
         MouseUsesStep = true;
     }
+};
+
+// Bot: What a column shows: a key as FFX draws it when there is one, else the text.
+struct FFXSettingRowValue
+{
+    FText Text;
+    FKey Key;
 };
 
 DECLARE_DELEGATE_OneParam(FFFXSettingSlide, double /* Number */);
@@ -62,11 +70,12 @@ public:
     int32 GetSelectedColumn() const { return SelectedColumn; }
 
     // Bot: A value per column. An unavailable row is greyed out and skipped by navigation.
-    void Refresh(TConstArrayView<FText> Values, bool bAvailable);
+    void Refresh(TConstArrayView<FFXSettingRowValue> Values, bool bAvailable);
 
     FFFXSettingStep OnStep;
     FFFXSettingSlide OnSlide;
     FFFXSettingActivate OnActivate;
+    FSimpleDelegate OnFocused;
 
 protected:
     virtual void NativeOnInitialized() override;
@@ -104,6 +113,10 @@ private:
 
     UPROPERTY()
     TArray<TObjectPtr<UTextBlock>> ValueTexts;
+
+    // Bot: Parallel to ValueTexts.
+    UPROPERTY()
+    TArray<TObjectPtr<UFFXKeyGlyph>> ValueGlyphs;
 
     UPROPERTY()
     TArray<TObjectPtr<UWidget>> Arrows;

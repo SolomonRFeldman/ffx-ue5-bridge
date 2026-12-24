@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/Button.h"
 #include "Menu/FFXMenu.h"
 #include "Settings/FFXSettingDefinition.h"
 #include "FFXSettingsMenu.generated.h"
@@ -11,10 +10,15 @@ class UCommonActivatableWidget;
 class UCommonActivatableWidgetStack;
 class UHorizontalBox;
 class UInputAction;
+class UOverlay;
+class UFFXKeyPrompt;
+class UFFXMenuKeys;
+class UFFXPromptBar;
 class UFFXSettingRow;
 class UFFXSettingsSubsystem;
 class UScrollBox;
 struct FFXConfirmation;
+struct FFXSettingRowValue;
 
 // Bot: The tab the menu shows: one of Core's pages, or every mod's settings under their owners' names.
 struct FFXMenuTab
@@ -24,25 +28,9 @@ struct FFXMenuTab
     bool bMods = false;
 };
 
-// Bot: A tab's button, for the mouse only; L1 and R1 change tabs.
-UCLASS()
-class UFFXMenuTabButton : public UButton
-{
-    GENERATED_BODY()
-
-public:
-    UFFXMenuTabButton();
-
-    int32 Index = INDEX_NONE;
-    TDelegate<void(int32)> OnPicked;
-
-private:
-    UFUNCTION()
-    void Pick();
-};
-
 // Bot: The settings screen the plain pause menu opens: the registry's settings in generic rows, a tab for each of Core's
-// pages, then one for the mods; a key binding with a second key shows it in a second column. No FFX art.
+// pages, then one for the mods; a key binding with a second key shows it in a second column. Keys show as FFX draws them,
+// and prompts in the bottom right corner and beside the tabs show which key does what.
 // Left and Right change a value. Every change waits in the menu, on any tab, until F or Cross applies them all; X or
 // Square drops the shown tab's, and R or Triangle sets that tab to its defaults, to be applied like any change. Each asks
 // first. Cross (or a double click) on a key binding instead takes the next key pressed that it can take (any other, or a
@@ -73,11 +61,13 @@ private:
     void AddColumnHeadings();
     void AddRow(const FFFXSettingDefinition& Definition, const FFFXSettingDefinition* Second);
     void RefreshRows();
-    void StopFollowingController();
+    void RefreshPrompts();
+    void AddPrompts(UOverlay& Screen);
+    UWidget* BuildTabHeader();
 
     const FFFXSettingDefinition* DefinitionOf(FName Key) const;
     FFFXSettingValue ShownValue(FName Key) const;
-    FText ShownText(const FFFXSettingDefinition& Definition) const;
+    FFXSettingRowValue ShownRowValue(const FFFXSettingDefinition& Definition) const;
     bool IsShownAvailable(const FFFXSettingDefinition& Definition) const;
     void Step(const FFFXSettingDefinition& Definition, int32 Direction);
     void SetPending(const FFFXSettingDefinition& Definition, const FFFXSettingValue& Next);
@@ -85,6 +75,9 @@ private:
     void DropUnavailable();
     TArray<FFFXSettingDefinition> ShownTabDefinitions() const;
     int32 FocusedRowIndex() const;
+    int32 LastFocusedRowIndex() const;
+    bool DoesConfirmRebind() const;
+    void HandleApplyPrompt();
     bool IsPauseKey(const FKey& Key) const;
     void HandleSelectAction();
     void ActivateRow(int32 Row, int32 Column);
@@ -92,12 +85,11 @@ private:
     void HandleCapturedKey(const FKey& Pressed);
     void StopListening();
 
-    void SetCancelKeysGoBack(bool bGoBack) const;
-
     // Bot: For the fixed keys: CommonUI gives a key also mapped to Confirm, Back or a tab to that instead.
     void BindBelowPlayersKeys(const UInputAction* Action, void (UFFXSettingsMenu::*Handler)());
 
     bool IsAsking() const;
+    bool IsShownTabChanged() const;
     void Ask(FFXConfirmation Confirmation);
     void HandleQuestionChanged(UCommonActivatableWidget* Question);
     void AskToRevert();
@@ -106,9 +98,10 @@ private:
     void RevertShownTab();
     void ResetShownTab();
     bool ApplyPending();
-
-    UFUNCTION()
     void AskToApply();
+
+    UPROPERTY()
+    TObjectPtr<UFFXMenuKeys> Keys;
 
     // Bot: Holds the question being asked, over the rows.
     UPROPERTY()
@@ -121,7 +114,13 @@ private:
     TObjectPtr<UScrollBox> List;
 
     UPROPERTY()
-    TObjectPtr<UButton> ApplyButton;
+    TObjectPtr<UFFXPromptBar> Prompts;
+
+    UPROPERTY()
+    TObjectPtr<UFFXKeyPrompt> ApplyPrompt;
+
+    UPROPERTY()
+    TObjectPtr<UFFXKeyPrompt> RevertPrompt;
 
     // Bot: Parallel to RowDefinitions and RowSeconds.
     UPROPERTY()
@@ -134,12 +133,11 @@ private:
     TArray<FFFXSettingDefinition> AllDefinitions;
     TArray<FFXMenuTab> Tabs;
     int32 ActiveTab = 0;
-    // Bot: The row to focus once a question closes.
-    FName ReturnKey;
+    // Bot: The setting of the row focused last, which takes the focus back after a question or a click beside the rows.
+    FName LastFocusedKey;
     TMap<FName, FFFXSettingValue> Pending;
     // Bot: The key binding waiting for its next key, or None.
     FName ListeningKey;
     TSharedPtr<IInputProcessor> KeyCapture;
-    FDelegateHandle ControllerChangedHandle;
     TWeakObjectPtr<UFFXSettingsSubsystem> Registry;
 };
