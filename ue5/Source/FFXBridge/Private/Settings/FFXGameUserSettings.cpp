@@ -1,10 +1,12 @@
 #include "Settings/FFXGameUserSettings.h"
 
+#include "Display/FFXMonitor.h"
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/CoreDelegates.h"
 #include "Modules/ModuleManager.h"
+#include "UnrealEngine.h"
 
 namespace
 {
@@ -100,11 +102,23 @@ void UFFXGameUserSettings::ApplyAndSave()
 {
     if (!GIsEditor)
     {
+        SaveMonitor();
         ApplySettings(true);
         return;
     }
     ApplyNonResolutionSettings();
     SaveSettings();
+}
+
+void UFFXGameUserSettings::SaveMonitor()
+{
+    // Bot: UE5 puts the window on the saved monitor whenever it applies, so without a move the saved one follows a dragged window.
+    const TOptional<FFXMonitor> Monitor = MonitorToMoveTo ? FFXMonitor::Find(*MonitorToMoveTo) : FFXMonitor::OfGameWindow();
+    if (Monitor) SetDisplayProperties(Monitor->Id, Monitor->Index);
+
+    // Bot: UE5 skips a move to the monitor it last used, though the window may have been dragged off it since.
+    if (MonitorToMoveTo) GSystemResolution.ForceRefresh();
+    MonitorToMoveTo.Reset();
 }
 
 void UFFXGameUserSettings::SetToDefaults()

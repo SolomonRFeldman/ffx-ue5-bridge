@@ -78,6 +78,9 @@ public:
     // Bot: Back at its default, a slot is dropped.
     void SetFFXKeyBinding(int32 Slot, int32 Code, int32 DefaultCode);
 
+    // Bot: Moves the game window to the monitor with this id (FFXMonitor) on the next ApplyAndSave.
+    void MoveToMonitor(const FString& Id) { MonitorToMoveTo = Id; }
+
     // Bot: In the editor the play window is the editor's, so only the rest applies there.
     UFUNCTION(BlueprintCallable, Category = "FFX|Settings")
     void ApplyAndSave();
@@ -88,6 +91,7 @@ public:
 
 private:
     void ApplyUpscaler();
+    void SaveMonitor();
     int32& VolumeOf(EFFXVolume Volume);
 
     UPROPERTY(config)
@@ -111,6 +115,7 @@ private:
     UPROPERTY(config)
     TMap<int32, int32> FFXKeyBindings;
 
+    TOptional<FString> MonitorToMoveTo;
     FDelegateHandle UpscalerWaitHandle;
     bool bWarnedFsrUnsupported = false;
 };

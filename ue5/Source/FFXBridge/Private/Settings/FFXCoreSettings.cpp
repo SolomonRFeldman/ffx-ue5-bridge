@@ -1,5 +1,6 @@
 #include "Settings/FFXCoreSettings.h"
 
+#include "Display/FFXMonitor.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Settings/FFXGameUserSettings.h"
 #include "Settings/FFXSettingsSubsystem.h"
@@ -7,6 +8,7 @@
 #define LOCTEXT_NAMESPACE "FFXCoreSettings"
 
 const FName FFXCoreSettings::DisplayModeKey(TEXT("core.display.mode"));
+const FName FFXCoreSettings::MonitorKey(TEXT("core.display.monitor"));
 const FName FFXCoreSettings::ResolutionKey(TEXT("core.display.resolution"));
 const FName FFXCoreSettings::FrameCapKey(TEXT("core.display.frame_cap"));
 const FName FFXCoreSettings::QualityKey(TEXT("core.graphics.quality"));
@@ -77,12 +79,32 @@ namespace
         return Setting;
     }
 
+    FFFXSettingValue MonitorOfGameWindow()
+    {
+        const TOptional<FFXMonitor> Monitor = FFXMonitor::OfGameWindow();
+        return FFFXSettingValue::OfChoice(Monitor ? FName(Monitor->Id) : NAME_None);
+    }
+
+    FFFXSettingDefinition MonitorSetting(TConstArrayView<FFXMonitor> Monitors)
+    {
+        FFFXSettingDefinition Setting;
+        Setting.Key = FFXCoreSettings::MonitorKey;
+        Setting.Page = CoreGraphicsPage;
+        Setting.Order = 1;
+        Setting.DisplayName = LOCTEXT("ActiveMonitor", "Active monitor");
+        Setting.Kind = EFFXSettingKind::Choice;
+        for (const FFXMonitor& Monitor : Monitors) Setting.Options.Add({ FName(Monitor.Id), FText::FromString(Monitor.Name) });
+        // Bot: Reset leaves the window where it is.
+        Setting.Default = MonitorOfGameWindow();
+        return Setting;
+    }
+
     FFFXSettingDefinition ResolutionSetting(FIntPoint Current, FIntPoint Desktop)
     {
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::ResolutionKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Order = 1;
+        Setting.Order = 2;
         Setting.DisplayName = LOCTEXT("Resolution", "Resolution");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.AvailableWhen = { FFXCoreSettings::DisplayModeKey, { Windowed } };
@@ -106,7 +128,7 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::FrameCapKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Order = 2;
+        Setting.Order = 3;
         Setting.DisplayName = LOCTEXT("FrameCap", "Frame rate limit");
         Setting.Kind = EFFXSettingKind::Choice;
 
@@ -123,7 +145,7 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::QualityKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Order = 3;
+        Setting.Order = 4;
         Setting.DisplayName = LOCTEXT("Quality", "Graphics quality");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options =
@@ -147,18 +169,21 @@ FName FFXCoreSettings::GetOwner() const
 
 TArray<FFFXSettingDefinition> FFXCoreSettings::GetSettings() const
 {
-    return
+    TArray<FFFXSettingDefinition> Settings =
     {
         DisplayModeSetting(UserSettings.GetFullscreenMode() == EWindowMode::Fullscreen),
         ResolutionSetting(UserSettings.GetScreenResolution(), UserSettings.GetDesktopResolution()),
         FrameCapSetting(UserSettings.GetFrameRateLimit()),
         QualitySetting(UserSettings.GetOverallScalabilityLevel() == INDEX_NONE),
     };
+    const TArray<FFXMonitor> Monitors = FFXMonitor::LeftToRight();
+    if (Monitors.Num() > 1) Settings.Add(MonitorSetting(Monitors));
+    return Settings;
 }
 
 bool FFXCoreSettings::Has(FName Key) const
 {
-    return Key == DisplayModeKey || Key == ResolutionKey || Key == FrameCapKey || Key == QualityKey;
+    return Key == DisplayModeKey || Key == MonitorKey || Key == ResolutionKey || Key == FrameCapKey || Key == QualityKey;
 }
 
 FFFXSettingValue FFXCoreSettings::GetValue(FName Key) const
@@ -172,6 +197,7 @@ FFFXSettingValue FFXCoreSettings::GetValue(FName Key) const
         default: return FFFXSettingValue::OfChoice(Borderless);
         }
     }
+    if (Key == MonitorKey) return MonitorOfGameWindow();
     if (Key == ResolutionKey) return FFFXSettingValue::OfChoice(ResolutionId(UserSettings.GetScreenResolution()));
     if (Key == FrameCapKey) return FFFXSettingValue::OfChoice(FrameCapId(UserSettings.GetFrameRateLimit()));
 
@@ -184,6 +210,10 @@ void FFXCoreSettings::SetValue(FName Key, const FFFXSettingValue& Value)
     if (Key == DisplayModeKey)
     {
         UserSettings.SetFullscreenMode(Value.Choice == Windowed ? EWindowMode::Windowed : EWindowMode::WindowedFullscreen);
+    }
+    else if (Key == MonitorKey)
+    {
+        UserSettings.MoveToMonitor(Value.Choice.ToString());
     }
     else if (Key == ResolutionKey)
     {

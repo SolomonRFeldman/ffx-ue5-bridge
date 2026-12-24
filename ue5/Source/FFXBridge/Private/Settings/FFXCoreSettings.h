@@ -5,12 +5,13 @@
 
 class UFFXGameUserSettings;
 
-// Bot: Core's display and graphics settings (display mode, resolution, frame cap, graphics quality), kept in UE5's game
-// user settings and applied through them.
+// Bot: Core's display and graphics settings (display mode, active monitor, resolution, frame cap, graphics quality),
+// kept in UE5's game user settings and applied through them.
 class FFXCoreSettings : public IFFXSettingSource
 {
 public:
     static const FName DisplayModeKey;
+    static const FName MonitorKey;
     static const FName ResolutionKey;
     static const FName FrameCapKey;
     static const FName QualityKey;
