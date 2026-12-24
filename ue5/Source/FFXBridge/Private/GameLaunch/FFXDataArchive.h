@@ -13,6 +13,9 @@ public:
     // Bot: False, with the reason logged, when the archive has no such file or can't give it whole.
     bool Read(const FString& Name, TArray64<uint8>& OutBytes) const;
 
+    // Bot: As Read, but only Length bytes from Start on, for a file too large to load.
+    bool ReadPart(const FString& Name, int64 Start, int64 Length, TArray64<uint8>& OutBytes) const;
+
 private:
     struct FNameHash
     {
@@ -32,7 +35,8 @@ private:
 
     bool LocateTables();
     const FEntry* Find(const FString& Name) const;
-    bool ReadBlocks(const FEntry& Entry, TArray64<uint8>& OutBytes) const;
+    bool ReadBlocks(const FEntry& Entry, int64 Start, int64 Length, TArray64<uint8>& OutBytes) const;
+    int64 StoredLength(int64 Block) const;
 
     TUniquePtr<FArchive> File;
     // Bot: Holds the three tables the views below point into.

@@ -8,6 +8,7 @@
 #include "Menu/FFXConfirmMenu.h"
 #include "Menu/FFXDrawing.h"
 #include "Menu/FFXMenuMotion.h"
+#include "Menu/FFXMenuSounds.h"
 #include "Menu/FFXPromptBar.h"
 #include "Menu/FFXSettingsMenu.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
@@ -43,7 +44,7 @@ void UFFXPauseMenu::NativeOnInitialized()
 
     Prompts = CreateWidget<UFFXPromptBar>(this, UFFXPromptBar::StaticClass());
     Prompts->SetTextStyle(FFXTextStyle::Help());
-    Prompts->AddBackPrompt(FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::Resume));
+    Prompts->AddBackPrompt(FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::HandlePauseAction));
 
     Prompts->PlaceIn(*Page);
 
@@ -63,6 +64,18 @@ void UFFXPauseMenu::NativeOnActivated()
     Super::NativeOnActivated();
     OpenedAt = FFXMenuMotion::Now();
     SlideOptionsIn();
+}
+
+void UFFXPauseMenu::HandlePauseAction()
+{
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Cancel);
+    Super::HandlePauseAction();
+}
+
+bool UFFXPauseMenu::NativeOnHandleBackAction()
+{
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Cancel);
+    return Super::NativeOnHandleBackAction();
 }
 
 void UFFXPauseMenu::DrawBackdrop(FFXMenuPainter& Painter) const

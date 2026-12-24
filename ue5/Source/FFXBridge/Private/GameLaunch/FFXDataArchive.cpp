@@ -9,6 +9,11 @@ namespace
     constexpr uint32 DataArchiveMagic = 0x4B595253; // Bot: "SRYK", little endian.
     constexpr int64 CountsLength = 16;
     constexpr int64 BlockLength = 65536;
+
+    void LogUnreadable(const FString& Name, bool bPresent)
+    {
+        UE_LOG(LogTemp, Error, TEXT("FFXBridge: FFX's data archive %s %s."), bPresent ? TEXT("is damaged at") : TEXT("has no"), *Name);
+    }
 }
 
 TUniquePtr<FFXDataArchive> FFXDataArchive::Open(const FString& Path)
@@ -71,36 +76,58 @@ const FFXDataArchive::FEntry* FFXDataArchive::Find(const FString& Name) const
 bool FFXDataArchive::Read(const FString& Name, TArray64<uint8>& OutBytes) const
 {
     const FEntry* Entry = Find(Name);
-    if (Entry && ReadBlocks(*Entry, OutBytes)) return true;
+    if (Entry && ReadBlocks(*Entry, 0, Entry->Size, OutBytes)) return true;
 
-    UE_LOG(LogTemp, Error, TEXT("FFXBridge: FFX's data archive %s %s."), Entry ? TEXT("is damaged at") : TEXT("has no"), *Name);
+    LogUnreadable(Name, Entry != nullptr);
     return false;
 }
 
-bool FFXDataArchive::ReadBlocks(const FEntry& Entry, TArray64<uint8>& OutBytes) const
+bool FFXDataArchive::ReadPart(const FString& Name, int64 Start, int64 Length, TArray64<uint8>& OutBytes) const
 {
-    const uint64 ArchiveSize = File->TotalSize();
-    const int64 BlockCount = FMath::DivideAndRoundUp<uint64>(Entry.Size, BlockLength);
-    if (Entry.Offset > ArchiveSize || Entry.FirstBlock + BlockCount > BlockSizes.Num()) return false;
+    const FEntry* Entry = Find(Name);
+    if (Entry && ReadBlocks(*Entry, Start, Length, OutBytes)) return true;
 
-    OutBytes.SetNumUninitialized(Entry.Size);
-    File->Seek(Entry.Offset);
+    LogUnreadable(Name, Entry != nullptr);
+    return false;
+}
+
+bool FFXDataArchive::ReadBlocks(const FEntry& Entry, int64 Start, int64 Length, TArray64<uint8>& OutBytes) const
+{
+    const int64 FileLength = Entry.Size;
+    const int64 BlockCount = FMath::DivideAndRoundUp<int64>(FileLength, BlockLength);
+    if (Entry.Offset > static_cast<uint64>(File->TotalSize()) || Entry.FirstBlock + BlockCount > BlockSizes.Num()) return false;
+    if (Start < 0 || Length < 0 || Start > FileLength - Length) return false;
+
+    const int64 FirstBlock = Start / BlockLength;
+    const int64 EndBlock = FMath::DivideAndRoundUp<int64>(Start + Length, BlockLength);
+    int64 StoredAt = Entry.Offset;
+    for (int64 Block = 0; Block < FirstBlock; ++Block) StoredAt += StoredLength(Entry.FirstBlock + Block);
+
+    const int64 BlocksStart = FirstBlock * BlockLength;
+    OutBytes.SetNumUninitialized(FMath::Min(EndBlock * BlockLength, FileLength) - BlocksStart);
+    File->Seek(StoredAt);
     TArray<uint8> Stored;
-    for (int64 Block = 0; Block < BlockCount; ++Block)
+    for (int64 Block = FirstBlock; Block < EndBlock; ++Block)
     {
-        uint8* const Out = OutBytes.GetData() + Block * BlockLength;
-        const int64 Length = FMath::Min<int64>(BlockLength, Entry.Size - Block * BlockLength);
-        const uint16 StoredSize = BlockSizes[Entry.FirstBlock + Block];
-        const int64 StoredLength = StoredSize == 0 ? BlockLength : StoredSize;
+        uint8* const Out = OutBytes.GetData() + Block * BlockLength - BlocksStart;
+        const int64 OutLength = FMath::Min<int64>(BlockLength, FileLength - Block * BlockLength);
+        const int64 InLength = StoredLength(Entry.FirstBlock + Block);
         // Bot: A block that wouldn't shrink is stored as it is.
-        if (StoredLength == Length)
+        if (InLength == OutLength)
         {
-            File->Serialize(Out, Length);
+            File->Serialize(Out, OutLength);
             continue;
         }
-        Stored.SetNumUninitialized(StoredLength);
-        File->Serialize(Stored.GetData(), StoredLength);
-        if (File->IsError() || !FCompression::UncompressMemory(NAME_Zlib, Out, Length, Stored.GetData(), StoredLength)) return false;
+        Stored.SetNumUninitialized(InLength);
+        File->Serialize(Stored.GetData(), InLength);
+        if (File->IsError() || !FCompression::UncompressMemory(NAME_Zlib, Out, OutLength, Stored.GetData(), InLength)) return false;
     }
+    OutBytes.RemoveAt(0, Start - BlocksStart);
+    OutBytes.SetNum(Length);
     return !File->IsError();
+}
+
+int64 FFXDataArchive::StoredLength(int64 Block) const
+{
+    return BlockSizes[Block] == 0 ? BlockLength : BlockSizes[Block];
 }

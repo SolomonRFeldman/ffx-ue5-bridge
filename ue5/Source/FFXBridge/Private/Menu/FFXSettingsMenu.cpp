@@ -26,6 +26,7 @@
 #include "Menu/FFXMenuKeys.h"
 #include "Menu/FFXMenuMotion.h"
 #include "Menu/FFXMenuPage.h"
+#include "Menu/FFXMenuSounds.h"
 #include "Menu/FFXPromptBar.h"
 #include "Menu/FFXSettingHelp.h"
 #include "Menu/FFXSettingRow.h"
@@ -83,7 +84,7 @@ void UFFXSettingsMenu::NativeOnInitialized()
 
     BuildList();
     Page = CreateWidget<UFFXSettingsPage>(this, UFFXSettingsPage::StaticClass());
-    Page->OnTabPicked.BindUObject(this, &UFFXSettingsMenu::ShowTab);
+    Page->OnTabPicked.BindUObject(this, &UFFXSettingsMenu::PickTab);
 
     UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
     FFXMenuPage::Place(*Canvas, *Page, FVector2D::ZeroVector, FFXMenuPage::Size);
@@ -234,6 +235,7 @@ void UFFXSettingsMenu::ActivateRow(int32 Row, int32 Column)
 void UFFXSettingsMenu::StartListening(FName Key)
 {
     StopListening();
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Confirm);
     ListeningKey = Key;
     KeyCapture = MakeShared<FFXKeyCapture>([WeakThis = TWeakObjectPtr<UFFXSettingsMenu>(this)](const FKey& Pressed)
     {
@@ -250,7 +252,9 @@ void UFFXSettingsMenu::HandleCapturedKey(const FKey& Pressed)
     const FFFXSettingValue Value = FFFXSettingValue::OfKey(Pressed);
     // Bot: A pause key cancels, but FFX's own Pause defaults to Start, so its row can be put back on it.
     const bool bCancels = IsPauseKey(Pressed) && !(Definition && Definition->Default.Key == Pressed);
-    if (Definition && !bCancels && Definition->Accepts(Value)) SetPending(*Definition, Value);
+    const bool bAccepted = Definition && !bCancels && Definition->Accepts(Value);
+    UFFXMenuSounds::Play(*this, bAccepted ? EFFXMenuSound::Confirm : bCancels ? EFFXMenuSound::Cancel : EFFXMenuSound::Refused);
+    if (bAccepted) SetPending(*Definition, Value);
     StopListening();
     RefreshRows();
 }
@@ -328,7 +332,13 @@ void UFFXSettingsMenu::BuildTabs()
 
 void UFFXSettingsMenu::StepTab(int32 Direction)
 {
-    if (!Tabs.IsEmpty() && !IsAsking()) ShowTab((ActiveTab + Direction + Tabs.Num()) % Tabs.Num());
+    if (!Tabs.IsEmpty() && !IsAsking()) PickTab((ActiveTab + Direction + Tabs.Num()) % Tabs.Num());
+}
+
+void UFFXSettingsMenu::PickTab(int32 Index)
+{
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Move);
+    ShowTab(Index);
 }
 
 void UFFXSettingsMenu::ShowTab(int32 Index)
@@ -539,6 +549,7 @@ void UFFXSettingsMenu::Step(const FFFXSettingDefinition& Definition, int32 Direc
 {
     if (!Registry.IsValid() || !IsShownAvailable(Definition)) return;
 
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Move);
     const FFFXSettingValue Current = Registry->GetValue(Definition.Key);
     SetPending(Definition, UFFXSettingEntry::Stepped(Definition, ShownValue(Definition.Key), Current, Direction));
 }
@@ -615,7 +626,13 @@ void UFFXSettingsMenu::HandleQuestionChanged(UCommonActivatableWidget* Question)
 
 void UFFXSettingsMenu::AskToApply()
 {
-    if (IsAsking() || Pending.IsEmpty()) return;
+    if (IsAsking()) return;
+    if (Pending.IsEmpty())
+    {
+        UFFXMenuSounds::Play(*this, EFFXMenuSound::Refused);
+        return;
+    }
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Confirm);
     Ask({.Question = LOCTEXT("ApplyQuestion", "Apply settings?"), .OnYes = [this] { ApplyPending(); }});
 }
 
@@ -626,19 +643,27 @@ bool UFFXSettingsMenu::IsShownTabChanged() const
 
 void UFFXSettingsMenu::AskToRevert()
 {
-    if (IsAsking() || !IsShownTabChanged()) return;
+    if (IsAsking()) return;
+    if (!IsShownTabChanged())
+    {
+        UFFXMenuSounds::Play(*this, EFFXMenuSound::Refused);
+        return;
+    }
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Confirm);
     Ask({.Question = LOCTEXT("RevertQuestion", "Revert settings?"), .OnYes = [this] { RevertShownTab(); }});
 }
 
 void UFFXSettingsMenu::AskToReset()
 {
     if (IsAsking() || !Registry.IsValid()) return;
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Confirm);
     Ask({.Question = LOCTEXT("ResetQuestion", "Reset settings to default?"), .OnYes = [this] { ResetShownTab(); }});
 }
 
 void UFFXSettingsMenu::GoBack()
 {
     if (IsAsking()) return;
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Cancel);
     if (Pending.IsEmpty())
     {
         DeactivateWidget();
