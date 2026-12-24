@@ -1,6 +1,5 @@
 #include "Menu/FFXSettingsMenu.h"
 
-#include "Async/Async.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -211,11 +210,8 @@ void UFFXSettingsMenu::StopListening()
 {
     ListeningKey = NAME_None;
     if (!KeyCapture.IsValid()) return;
-    // Bot: Later, as the capture may be calling in; Slate's preprocessor list can't change while it calls them.
-    AsyncTask(ENamedThreads::GameThread, [Capture = MoveTemp(KeyCapture)]
-    {
-        if (FSlateApplication::IsInitialized()) FSlateApplication::Get().UnregisterInputPreProcessor(Capture);
-    });
+    if (FSlateApplication::IsInitialized()) FSlateApplication::Get().UnregisterInputPreProcessor(KeyCapture);
+    KeyCapture.Reset();
 }
 
 bool UFFXSettingsMenu::IsPauseKey(const FKey& Key) const
