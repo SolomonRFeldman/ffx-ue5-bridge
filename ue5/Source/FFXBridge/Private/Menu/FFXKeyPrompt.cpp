@@ -3,27 +3,19 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
-#include "Components/TextBlock.h"
 #include "InputAction.h"
 #include "Menu/FFXKeyGlyph.h"
 #include "Menu/FFXMenuKeys.h"
 #include "Menu/FFXPlainButton.h"
-#include "Styling/CoreStyle.h"
+#include "Menu/FFXText.h"
 
 void UFFXKeyPrompt::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
     Glyph = CreateWidget<UFFXKeyGlyph>(this, UFFXKeyGlyph::StaticClass());
-    LabelText = WidgetTree->ConstructWidget<UTextBlock>();
-    LabelText->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 18));
-    LabelText->SetVisibility(ESlateVisibility::Collapsed);
-
-    UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
+    Line = WidgetTree->ConstructWidget<UHorizontalBox>();
     Line->AddChildToHorizontalBox(Glyph)->SetVerticalAlignment(VAlign_Center);
-    UHorizontalBoxSlot* LabelSlot = Line->AddChildToHorizontalBox(LabelText);
-    LabelSlot->SetVerticalAlignment(VAlign_Center);
-    LabelSlot->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
 
     UFFXPlainButton* Button = WidgetTree->ConstructWidget<UFFXPlainButton>();
     Button->SetContent(Line);
@@ -40,10 +32,16 @@ void UFFXKeyPrompt::SetActions(const FFXPromptActions& InActions)
     ShowKey();
 }
 
-void UFFXKeyPrompt::SetLabel(const FText& Label)
+void UFFXKeyPrompt::SetLabel(const FText& Label, const FFXTextStyle& Style)
 {
+    if (!LabelText)
+    {
+        LabelText = UFFXText::Make(*this, Style);
+        UHorizontalBoxSlot* LabelSlot = Line->AddChildToHorizontalBox(LabelText);
+        LabelSlot->SetVerticalAlignment(VAlign_Center);
+        LabelSlot->SetPadding(FMargin(10.0f, 0.0f, 0.0f, 0.0f));
+    }
     LabelText->SetText(Label);
-    LabelText->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 void UFFXKeyPrompt::ShowKey()

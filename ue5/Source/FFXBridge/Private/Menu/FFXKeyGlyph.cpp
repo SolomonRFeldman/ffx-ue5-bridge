@@ -4,20 +4,18 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
-#include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/InputDeviceSubsystem.h"
 #include "Input/FFXKeyGlyphs.h"
 #include "Input/FFXKeyNames.h"
-#include "Styling/CoreStyle.h"
+#include "Menu/FFXText.h"
 
 void UFFXKeyGlyph::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
     Picture = WidgetTree->ConstructWidget<UImage>();
-    Name = WidgetTree->ConstructWidget<UTextBlock>();
-    Name->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 18));
+    Name = UFFXText::Make(*this);
 
     UHorizontalBox* Box = WidgetTree->ConstructWidget<UHorizontalBox>();
     for (UWidget* Each : TArray<UWidget*>{Picture, Name}) Box->AddChildToHorizontalBox(Each)->SetVerticalAlignment(VAlign_Center);
@@ -37,11 +35,22 @@ void UFFXKeyGlyph::SetKey(const FKey& InKey)
     Refresh();
 }
 
+void UFFXKeyGlyph::SetHeight(float InHeight)
+{
+    Height = InHeight;
+    Refresh();
+}
+
 void UFFXKeyGlyph::Refresh()
 {
     UFFXKeyGlyphs* Glyphs = UGameInstance::GetSubsystem<UFFXKeyGlyphs>(GetGameInstance());
     const FSlateBrush* Brush = Key.IsValid() && Glyphs ? Glyphs->Find(Key) : nullptr;
-    if (Brush) Picture->SetBrush(*Brush);
+    if (Brush)
+    {
+        FSlateBrush Sized = *Brush;
+        Sized.ImageSize = Brush->ImageSize * Height / UFFXKeyGlyphs::Height;
+        Picture->SetBrush(Sized);
+    }
     Name->SetText(FFXKeyNames::NameOf(Key));
 
     SetVisibility(Key.IsValid() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);

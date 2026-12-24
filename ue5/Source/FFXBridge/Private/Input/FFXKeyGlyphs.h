@@ -16,6 +16,9 @@ class UFFXKeyGlyphs : public UGameInstanceSubsystem
     GENERATED_BODY()
 
 public:
+    // Bot: How tall they are drawn, in their brushes.
+    static constexpr float Height = 34.0f;
+
     // Bot: A controller's button as the controller used last prints it. Null where FFX has no picture of it.
     const FSlateBrush* Find(const FKey& Key);
 

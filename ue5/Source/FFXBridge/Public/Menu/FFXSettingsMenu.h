@@ -6,15 +6,15 @@
 #include "FFXSettingsMenu.generated.h"
 
 class IInputProcessor;
+class UCanvasPanel;
 class UCommonActivatableWidget;
 class UCommonActivatableWidgetStack;
-class UHorizontalBox;
 class UInputAction;
-class UOverlay;
 class UFFXKeyPrompt;
 class UFFXMenuKeys;
 class UFFXPromptBar;
 class UFFXSettingRow;
+class UFFXSettingsPage;
 class UFFXSettingsSubsystem;
 class UScrollBox;
 struct FFXConfirmation;
@@ -28,7 +28,8 @@ struct FFXMenuTab
     bool bMods = false;
 };
 
-// Bot: The settings screen the plain pause menu opens: the registry's settings in generic rows, a tab for each of Core's
+// Bot: The settings screen the plain pause menu opens, looking like FFX's Items screen, whose rows unfold as FFX's lists do
+// when it opens: the registry's settings in generic rows with what the focused one does above, a tab for each of Core's
 // pages, then one for the mods; a key binding with a second key shows it in a second column. Keys show as FFX draws them,
 // and prompts in the bottom right corner and beside the tabs show which key does what.
 // Left and Right change a value. Every change waits in the menu, on any tab, until F or Cross applies them all; X or
@@ -43,6 +44,7 @@ class FFXBRIDGE_API UFFXSettingsMenu : public UFFXMenu
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeOnActivated() override;
+    virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
     virtual UWidget* NativeGetDesiredFocusTarget() const override;
     virtual FReply NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent) override;
     virtual void NativeOnDeactivated() override;
@@ -56,14 +58,18 @@ private:
     void StepTab(int32 Direction);
     void BuildRows();
     void AddOwner(FName Owner);
-    void AddHeading(const FText& Heading, int32 Size);
+    void AddHeading(const FText& Heading, float Scale);
     void AddRows(TConstArrayView<FFFXSettingDefinition> Settings);
     void AddColumnHeadings();
+    void AddToList(UWidget& Row);
     void AddRow(const FFFXSettingDefinition& Definition, const FFFXSettingDefinition* Second);
     void RefreshRows();
     void RefreshPrompts();
-    void AddPrompts(UOverlay& Screen);
-    UWidget* BuildTabHeader();
+    void AddPrompts(UCanvasPanel& Screen);
+    void AddTabPrompt(UCanvasPanel& Screen, const UInputAction* Action, int32 Direction, double Middle);
+    void BuildList();
+    void UnfoldRows(float Unfolded);
+    void ShowHelp();
 
     const FFFXSettingDefinition* DefinitionOf(FName Key) const;
     FFFXSettingValue ShownValue(FName Key) const;
@@ -108,7 +114,7 @@ private:
     TObjectPtr<UCommonActivatableWidgetStack> Questions;
 
     UPROPERTY()
-    TObjectPtr<UHorizontalBox> TabBar;
+    TObjectPtr<UFFXSettingsPage> Page;
 
     UPROPERTY()
     TObjectPtr<UScrollBox> List;
@@ -136,6 +142,8 @@ private:
     // Bot: The setting of the row focused last, which takes the focus back after a question or a click beside the rows.
     FName LastFocusedKey;
     TMap<FName, FFFXSettingValue> Pending;
+    // Bot: Unset once the rows have unfolded.
+    TOptional<double> UnfoldStart;
     // Bot: The key binding waiting for its next key, or None.
     FName ListeningKey;
     TSharedPtr<IInputProcessor> KeyCapture;

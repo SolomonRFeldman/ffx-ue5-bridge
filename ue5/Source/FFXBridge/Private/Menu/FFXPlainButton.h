@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Brushes/SlateNoResource.h"
 #include "Components/Button.h"
 #include "FFXPlainButton.generated.h"
 
@@ -14,6 +15,7 @@ public:
     UFFXPlainButton()
     {
         InitIsFocusable(false);
-        SetBackgroundColor(FLinearColor::Transparent);
+        const FSlateNoResource Nothing;
+        SetStyle(FButtonStyle().SetNormal(Nothing).SetHovered(Nothing).SetPressed(Nothing).SetDisabled(Nothing).SetNormalPadding(0.0f).SetPressedPadding(0.0f));
     }
 };

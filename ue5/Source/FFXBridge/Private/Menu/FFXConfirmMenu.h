@@ -5,8 +5,8 @@
 #include "FFXConfirmMenu.generated.h"
 
 class UFFXMenuKeys;
+class UFFXText;
 class UHorizontalBox;
-class UTextBlock;
 
 struct FFXConfirmation
 {
@@ -16,12 +16,15 @@ struct FFXConfirmation
     FText No = NSLOCTEXT("FFXConfirmMenu", "No", "No");
     TFunction<void()> OnYes;
     TFunction<void()> OnNo;
+    // Bot: Where No is the answer that loses something.
+    bool bStartOnYes = false;
 };
 
-// Bot: Asks a question in the middle of the screen, over the menu that asks it: yes on the left, where it opens, and no on
-// the right. On a controller Cross answers yes and Circle no, as shown before each. On the keyboard, which no key is shown
-// for, Confirm picks the highlighted one. Escape and Start close it with neither, as the keyboard's Cancel does where
-// it goes back.
+// Bot: Asks a question in the middle of the screen, over the menu that asks it, in the window FFX asks in within its own
+// menus: yes on the left and no on the right, where it opens as FFX's does unless told otherwise. On a
+// controller Cross answers yes and Circle no, as shown before each. On the keyboard, which no key is shown for, Confirm
+// picks the one FFX's cursor points at. Escape and Start close it with neither, as the keyboard's Cancel does where it
+// goes back.
 UCLASS()
 class UFFXConfirmMenu : public UFFXOptionsMenu
 {
@@ -47,10 +50,10 @@ private:
     TObjectPtr<UFFXMenuKeys> Keys;
 
     UPROPERTY()
-    TObjectPtr<UTextBlock> QuestionText;
+    TObjectPtr<UFFXText> QuestionText;
 
     UPROPERTY()
-    TObjectPtr<UTextBlock> DetailText;
+    TObjectPtr<UFFXText> DetailText;
 
     UPROPERTY()
     TObjectPtr<UHorizontalBox> OptionsRow;

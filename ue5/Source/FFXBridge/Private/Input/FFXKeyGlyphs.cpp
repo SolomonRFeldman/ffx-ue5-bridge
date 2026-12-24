@@ -1,10 +1,10 @@
 #include "Input/FFXKeyGlyphs.h"
 
+#include "Art/FFXArtSheet.h"
 #include "FFXControllerModels.h"
 #include "GameLaunch/FFXDataArchive.h"
 #include "GameLaunch/FFXInstall.h"
 #include "GameLaunch/FFXInstallLocator.h"
-#include "Input/FFXGlyphSheet.h"
 #include "Input/FFXKeyNames.h"
 
 namespace
@@ -17,17 +17,25 @@ namespace
 
     constexpr int32 CellLength = 34;
     constexpr int32 CellsAcross = 12;
-    constexpr float GlyphHeight = CellLength;
+    constexpr float GlyphHeight = UFFXKeyGlyphs::Height;
     // Bot: The PlayStation buttons are drawn larger than the others; this brings them level.
     constexpr float PlayStationScale = 0.8f;
 
-    FSlateBrush CutCell(const FFXGlyphSheet& Sheet, int32 Cell)
+    // Bot: Drawn at most GlyphHeight tall, and never larger than the sheet's own pixels times Scale.
+    FSlateBrush CutGlyph(const FFXArtSheet& Sheet, const FIntRect& Rect, float Scale = 1.0f)
     {
-        const FIntPoint Corner = FIntPoint(Cell % CellsAcross, Cell / CellsAcross) * CellLength;
-        return Sheet.Cut(FIntRect(Corner, Corner + FIntPoint(CellLength)), GlyphHeight);
+        FSlateBrush Glyph = Sheet.Cut(Rect);
+        Glyph.ImageSize = FVector2f(Rect.Size()) * FMath::Min(Scale, GlyphHeight / Rect.Height());
+        return Glyph;
     }
 
-    void CutCells(const FFXGlyphSheet& Sheet, TConstArrayView<TPair<FKey, int32>> Cells, TMap<FKey, FSlateBrush>& OutGlyphs)
+    FSlateBrush CutCell(const FFXArtSheet& Sheet, int32 Cell)
+    {
+        const FIntPoint Corner = FIntPoint(Cell % CellsAcross, Cell / CellsAcross) * CellLength;
+        return CutGlyph(Sheet, FIntRect(Corner, Corner + FIntPoint(CellLength)));
+    }
+
+    void CutCells(const FFXArtSheet& Sheet, TConstArrayView<TPair<FKey, int32>> Cells, TMap<FKey, FSlateBrush>& OutGlyphs)
     {
         for (const TPair<FKey, int32>& Each : Cells) OutGlyphs.Add(Each.Key, CutCell(Sheet, Each.Value));
     }
@@ -56,7 +64,7 @@ void UFFXKeyGlyphs::Load()
 
 void UFFXKeyGlyphs::LoadKeyboard(const FFXDataArchive& Archive)
 {
-    const TOptional<FFXGlyphSheet> Sheet = FFXGlyphSheet::Read(Archive, KeyboardSheet, KeySheetSize);
+    const TOptional<FFXArtSheet> Sheet = FFXArtSheet::Read(Archive, KeyboardSheet, KeySheetSize);
     if (!Sheet) return;
 
     // Bot: In the sheet's order, a cell each.
@@ -89,7 +97,7 @@ void UFFXKeyGlyphs::LoadKeyboard(const FFXDataArchive& Archive)
 
 void UFFXKeyGlyphs::LoadPads(const FFXDataArchive& Archive)
 {
-    const TOptional<FFXGlyphSheet> Sheet = FFXGlyphSheet::Read(Archive, PadSheet, KeySheetSize);
+    const TOptional<FFXArtSheet> Sheet = FFXArtSheet::Read(Archive, PadSheet, KeySheetSize);
     if (!Sheet) return;
 
     CutCells(*Sheet, {
@@ -125,7 +133,7 @@ void UFFXKeyGlyphs::LoadPads(const FFXDataArchive& Archive)
 
 void UFFXKeyGlyphs::LoadPlayStation(const FFXDataArchive& Archive)
 {
-    const TOptional<FFXGlyphSheet> Sheet = FFXGlyphSheet::Read(Archive, IconSheet, IconSheetSize);
+    const TOptional<FFXArtSheet> Sheet = FFXArtSheet::Read(Archive, IconSheet, IconSheetSize);
     if (!Sheet) return;
 
     const TPair<FKey, FIntRect> Buttons[] = {
@@ -138,5 +146,5 @@ void UFFXKeyGlyphs::LoadPlayStation(const FFXDataArchive& Archive)
         {EKeys::Gamepad_RightShoulder, FIntRect(704, 223, 752, 256)},
         {EKeys::Gamepad_RightTrigger, FIntRect(800, 223, 849, 256)},
         {EKeys::Gamepad_Special_Right, FIntRect(195, 298, 288, 356)}};
-    for (const TPair<FKey, FIntRect>& Each : Buttons) PlayStation.Add(Each.Key, Sheet->Cut(Each.Value, GlyphHeight, PlayStationScale));
+    for (const TPair<FKey, FIntRect>& Each : Buttons) PlayStation.Add(Each.Key, CutGlyph(*Sheet, Each.Value, PlayStationScale));
 }
