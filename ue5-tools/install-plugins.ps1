@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 # Bot: Puts the third-party plugins the project needs in ue5/Plugins, and the libraries its own modules link in
-# ue5/ThirdParty, where missing, from their makers' own downloads, checked against their SHA-256. Zips are kept for this
-# machine's other checkouts. To upgrade one, change its entry and delete its folder.
+# ue5/ThirdParty, where missing or out of date, from their makers' own downloads, checked against their SHA-256. Zips are
+# kept for this machine's other checkouts. To upgrade one, change its entry.
 $ErrorActionPreference = "Stop"
 $ProgressPreference    = "SilentlyContinue"
 
@@ -37,32 +37,32 @@ $libraries = @(
 )
 $linked    = Join-Path $PSScriptRoot "..\ue5\ThirdParty"
 $installed = Join-Path $PSScriptRoot "..\ue5\Plugins"
+$originFile = "installed-from.txt"
+$fsrClassScript = Join-Path $PSScriptRoot "fsr-engine-classes.ps1"
 $downloads = Join-Path $env:LOCALAPPDATA "ffx-ue5-bridge\downloads"
 . (Join-Path $PSScriptRoot "ue5-project.ps1")
-. (Join-Path $PSScriptRoot "fsr-engine-classes.ps1")
+. $fsrClassScript
 
-function Test-Installed([string] $plugin, [string] $version, [string] $engineVersion) {
-    $descriptor = Join-Path $installed "$plugin\$plugin.uplugin"
-    if (-not (Test-Path -LiteralPath $descriptor)) { return $false }
-    $found = Get-Content -LiteralPath $descriptor -Raw | ConvertFrom-Json
-    if ($found.VersionName -ne $version -or $found.EngineVersion -ne $engineVersion) {
-        throw "$plugin in ue5\Plugins is version $($found.VersionName) for Unreal $($found.EngineVersion), not $version for $engineVersion; delete its folder to replace it"
-    }
-    return $true
+# Bot: Everything an installed package is made from, kept in its folder to tell when it's out of date.
+function Get-Origin($package) {
+    return ($package.GetEnumerator() | Sort-Object Key | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "; "
 }
 
-# Bot: A library carries no version of its own, so installing one writes it beside its files.
-function Test-LibraryInstalled([string] $library, [string] $version) {
-    $folder = Join-Path $linked $library
-    if (-not (Test-Path -LiteralPath $folder)) { return $false }
-    $found = Get-Content -LiteralPath (Join-Path $folder "VERSION") -ErrorAction Ignore
-    if ($found -ne $version) { throw "$library in ue5\ThirdParty is version $($found ?? "unknown"), not $version; delete its folder to replace it" }
-    return $true
+function Get-PluginOrigin($plugin, [string] $engine, [version] $engineVersion) {
+    $origin = "$(Get-Origin $plugin) for Unreal $engineVersion"
+    if ($plugin.Name -ne "FSR") { return $origin }
+    $headers = $fsrEngineClasses | ForEach-Object { Join-Path $engine "Engine\Source\Runtime\$($_.Header)" }
+    return "$origin with $((Get-FileHash -LiteralPath (@($fsrClassScript) + $headers) -Algorithm SHA256).Hash)"
+}
+
+function Test-Installed([string] $folder, [string] $origin) {
+    $record = Join-Path $folder $originFile
+    return (Test-Path -LiteralPath $record) -and (Get-Content -LiteralPath $record -Raw).Trim() -eq $origin
 }
 
 function Get-Archive([string] $url, [string] $sha256) {
     $zip = Join-Path $downloads (Split-Path $url -Leaf)
-    if (Test-Path -LiteralPath $zip) { return $zip }
+    if ((Test-Path -LiteralPath $zip) -and (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq $sha256) { return $zip }
 
     New-Item -ItemType Directory -Force $downloads | Out-Null
     $partial = "$zip.$([Guid]::NewGuid()).partial"
@@ -83,29 +83,8 @@ function Set-EngineVersion([string] $descriptor, [string] $engineVersion) {
     $plugin | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $descriptor
 }
 
-function Expand-Library([string] $zip, $library) {
-    $incoming = Join-Path $linked "$($library.Name).incoming"
-    Remove-Item -LiteralPath $incoming -Recurse -Force -ErrorAction Ignore
-    $archive = [IO.Compression.ZipFile]::OpenRead($zip)
-    try {
-        foreach ($entry in $archive.Entries) {
-            if (-not $entry.Name -or -not $entry.FullName.StartsWith($library.Folder)) { continue }
-            $path = $entry.FullName.Substring($library.Folder.Length)
-            if (-not ($library.Files | Where-Object { $path -like $_ })) { continue }
-            $file = Join-Path $incoming $path
-            New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $file)
-        }
-    }
-    finally { $archive.Dispose() }
-    Set-Content -LiteralPath (Join-Path $incoming "VERSION") $library.Version
-    Move-Item -LiteralPath $incoming (Join-Path $linked $library.Name)
-}
-
 # Bot: Intermediate stays behind: it's from the maker's own build, and ours makes its own.
-function Expand-Plugin([string] $zip, $plugin, [string] $engine, [version] $engineVersion) {
-    $incoming = Join-Path $installed "$($plugin.Name).incoming"
-    Remove-Item -LiteralPath $incoming -Recurse -Force -ErrorAction Ignore
+function Expand-Plugin([string] $zip, $plugin, [string] $engine, [version] $engineVersion, [string] $incoming) {
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
         foreach ($entry in $archive.Entries) {
@@ -123,7 +102,47 @@ function Expand-Plugin([string] $zip, $plugin, [string] $engine, [version] $engi
     finally { $archive.Dispose() }
     if ($plugin.Name -eq "FSR") { Add-FsrEngineClasses $incoming $engine $engineVersion }
     Set-EngineVersion (Join-Path $incoming "$($plugin.Name).uplugin") $engineVersion
-    Move-Item -LiteralPath $incoming (Join-Path $installed $plugin.Name)
+}
+
+function Expand-Library([string] $zip, $library, [string] $incoming) {
+    $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        foreach ($entry in $archive.Entries) {
+            if (-not $entry.Name -or -not $entry.FullName.StartsWith($library.Folder)) { continue }
+            $path = $entry.FullName.Substring($library.Folder.Length)
+            if (-not ($library.Files | Where-Object { $path -like $_ })) { continue }
+            $file = Join-Path $incoming $path
+            New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $file)
+        }
+    }
+    finally { $archive.Dispose() }
+}
+
+# Bot: Expand fills the folder it's given. The old one is moved aside before it's deleted, so one an open editor holds stays
+# whole; Move-Item would move part of it.
+function Install-Package($package, [string] $parent, [string] $origin, [scriptblock] $expand) {
+    $folder = Join-Path $parent $package.Name
+    Remove-Leftovers $folder
+    if (Test-Installed $folder $origin) { return }
+    try {
+        & $expand "$folder.incoming"
+        Set-Content -LiteralPath (Join-Path "$folder.incoming" $originFile) $origin
+        if (Test-Path -LiteralPath $folder) {
+            try { [IO.Directory]::Move($folder, "$folder.outgoing") }
+            catch { throw "can't replace $folder, close this project's editor first: $($_.Exception.Message)" }
+        }
+        Move-Item -LiteralPath "$folder.incoming" $folder
+    }
+    finally { Remove-Leftovers $folder }
+    Write-Host "installed $($package.Name) $($package.Version)"
+}
+
+# Bot: What a replacement leaves when it's stopped partway, which Unreal would find as a second copy of a plugin.
+function Remove-Leftovers([string] $folder) {
+    foreach ($leftover in "$folder.incoming", "$folder.outgoing") {
+        if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover -Recurse -Force }
+    }
 }
 
 try {
@@ -131,14 +150,14 @@ try {
     $build = Get-Content -LiteralPath (Join-Path $engine "Engine\Build\Build.version") -Raw | ConvertFrom-Json
     $engineVersion = [version] "$($build.MajorVersion).$($build.MinorVersion).0"
     foreach ($plugin in $plugins) {
-        if (Test-Installed $plugin.Name $plugin.Version $engineVersion) { continue }
-        Expand-Plugin (Get-Archive $plugin.Url $plugin.Sha256) $plugin $engine $engineVersion
-        Write-Host "installed $($plugin.Name) $($plugin.Version) for Unreal $engineVersion"
+        Install-Package $plugin $installed (Get-PluginOrigin $plugin $engine $engineVersion) {
+            param($incoming) Expand-Plugin (Get-Archive $plugin.Url $plugin.Sha256) $plugin $engine $engineVersion $incoming
+        }
     }
     foreach ($library in $libraries) {
-        if (Test-LibraryInstalled $library.Name $library.Version) { continue }
-        Expand-Library (Get-Archive $library.Url $library.Sha256) $library
-        Write-Host "installed $($library.Name) $($library.Version)"
+        Install-Package $library $linked (Get-Origin $library) {
+            param($incoming) Expand-Library (Get-Archive $library.Url $library.Sha256) $library $incoming
+        }
     }
     exit 0
 }

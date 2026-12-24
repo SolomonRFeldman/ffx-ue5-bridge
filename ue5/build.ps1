@@ -1,5 +1,5 @@
 #Requires -Version 7.4
-# Bot: Makes the UE5 project ready to open: downloads the plugins it lacks, builds its editor target and generates its
+# Bot: Makes the UE5 project ready to open: downloads plugins it lacks or has outdated, builds its editor target and generates its
 # Content when that's out of date. Needs the project's editor closed.
 #
 # Usage: .\build.ps1

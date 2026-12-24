@@ -4,10 +4,11 @@ using System.Linq;
 
 namespace FfxGameHarness;
 
-// Bot: The files of a checkout's UE5 project, and the generators of its Content, that decide what its editor runs.
+// Bot: The files of a checkout's UE5 project, its plugins' installer and the generators of its Content that decide what its editor runs.
 internal static class Ue5Source
 {
     private static readonly string[] Folders = ["Source", "Shaders", "Config", "ContentSource"];
+    private static readonly string[] Scripts = ["generate-content.ps1", "install-plugins.ps1", "fsr-engine-classes.ps1"];
 
     public static string HashOf(Checkout checkout)
     {
@@ -17,7 +18,7 @@ internal static class Ue5Source
             .Append(Path.Combine(checkout.Root, "ue5-tools", "content")).Where(Directory.Exists)
             .SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}__pycache__{Path.DirectorySeparatorChar}"))
-            .Append(Path.Combine(checkout.Root, "ue5-tools", "generate-content.ps1")).Append(checkout.Ue5Project);
+            .Concat(Scripts.Select(script => Path.Combine(checkout.Root, "ue5-tools", script)).Where(File.Exists)).Append(checkout.Ue5Project);
         return ContentHash.Of(checkout.Ue5Dir, files.Select(file => Path.GetRelativePath(checkout.Ue5Dir, file)));
     }
 }

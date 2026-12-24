@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: Downloads the third-party plugins a checkout's UE5 project lacks, with the checkout's own install-plugins.ps1.
+// Bot: Downloads the third-party plugins a checkout's UE5 project lacks or has outdated, with the checkout's own install-plugins.ps1.
 internal sealed class Ue5PluginInstaller(HarnessPaths paths, LoggedProcess process)
 {
     public Task InstallAsync(Checkout checkout, CancellationToken ct)
