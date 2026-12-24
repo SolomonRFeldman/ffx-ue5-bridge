@@ -7,8 +7,7 @@ import content_source
 
 
 def generate(asset_path, text):
-    if unreal.EditorAssetLibrary.does_asset_exist(asset_path):
-        unreal.EditorAssetLibrary.delete_asset(asset_path)
+    content_source.remove(asset_path)
     folder, name = asset_path.rsplit("/", 1)
     skeleton = unreal.AssetToolsHelpers.get_asset_tools().duplicate_asset(name, folder, content_source.load(text["copied_from"]))
     if not skeleton:

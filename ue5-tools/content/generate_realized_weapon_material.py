@@ -3,7 +3,13 @@
 # PatchnWeight), tinted by MaterialColour's hue, lit by the room's lights, discarding below AlphaThreshold as FFX does.
 # Run headless against the project:
 #   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
+import os
+import sys
+
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import content_source
 
 FOLDER = "/Game/Materials"
 NAME = "M_FFXRealizedWeapon"
@@ -31,8 +37,7 @@ def mask(material, channels, x, y):
 
 def make_material():
     path = "{}/{}".format(FOLDER, NAME)
-    if lib.does_asset_exist(path):
-        lib.delete_asset(path)
+    content_source.remove(path)
     material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     material.set_editor_property("used_with_skeletal_mesh", True)

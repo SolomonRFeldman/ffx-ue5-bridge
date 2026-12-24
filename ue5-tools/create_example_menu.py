@@ -3,7 +3,13 @@
 Run headless with Epic's UMG toolset and the mod enabled:
 UnrealEditor-Cmd.exe FFXUE5Bridge.uproject -run=pythonscript -script=<this file> -EnablePlugins=UMGToolSet,ExampleMenuMod -unattended -nullrhi
 """
+import os
+import sys
+
 import unreal
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "content"))
+import content_source
 
 FOLDER = "/ExampleMenuMod"
 NAME = "WBP_ExampleMenu"
@@ -27,8 +33,7 @@ def text(widget, value, size):
 
 
 path = f"{FOLDER}/{NAME}"
-if unreal.EditorAssetLibrary.does_asset_exist(path):
-    unreal.EditorAssetLibrary.delete_asset(path)
+content_source.remove(path)
 
 blueprint = call("CreateWidgetBlueprint", FOLDER, NAME, unreal.load_class(None, "/Script/FFXBridge.FFXMenu"))
 
