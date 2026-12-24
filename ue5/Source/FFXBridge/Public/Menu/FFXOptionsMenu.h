@@ -8,8 +8,8 @@ class UFFXMenuOption;
 class UVerticalBox;
 class UWidget;
 
-// Bot: A plain menu of options down the upper left, chosen with Cross or the mouse. It opens on its first option, and
-// comes back to the last one chosen.
+// Bot: A plain menu of options, down the upper left unless a subclass places them elsewhere, chosen with Cross or the
+// mouse. It opens on its first option, and comes back to the last one chosen.
 UCLASS(Abstract)
 class FFXBRIDGE_API UFFXOptionsMenu : public UFFXMenu
 {
@@ -20,14 +20,20 @@ protected:
     virtual UWidget* NativeGetDesiredFocusTarget() const override;
     virtual FReply NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent) override;
 
-    void AddHeading(const FText& Heading);
-    void AddOption(const FText& Label, FSimpleDelegate OnChosen);
+    virtual UWidget* BuildScreen();
+    virtual void PlaceOption(UFFXMenuOption& Option);
+
+    UFFXMenuOption* AddOption(const FText& Label, FSimpleDelegate OnChosen);
+
+    // Bot: Opens on the first option again.
+    void ForgetLastChosen() { LastChosen.Reset(); }
 
     UPROPERTY()
     TObjectPtr<UWidget> OptionsScreen;
 
 private:
     void HandleSelectAction();
+    UFFXMenuOption* FocusedOption() const;
 
     UPROPERTY()
     TObjectPtr<UVerticalBox> Column;

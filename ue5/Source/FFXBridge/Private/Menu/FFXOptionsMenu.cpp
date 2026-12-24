@@ -5,13 +5,11 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
-#include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXMenuOption.h"
-#include "Styling/CoreStyle.h"
 
 namespace
 {
@@ -33,6 +31,15 @@ void UFFXOptionsMenu::NativeOnInitialized()
         UE_LOG(LogTemp, Error, TEXT("FFXBridge: CommonUI has no click action: set Enhanced Input Click Action in its input data."));
     }
 
+    OptionsScreen = BuildScreen();
+    WidgetTree->RootWidget = OptionsScreen;
+
+    // Bot: A click beside the options focuses the menu, which hands focus back to an option, so the keys keep working.
+    SetIsFocusable(true);
+}
+
+UWidget* UFFXOptionsMenu::BuildScreen()
+{
     Column = WidgetTree->ConstructWidget<UVerticalBox>();
 
     UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
@@ -45,23 +52,15 @@ void UFFXOptionsMenu::NativeOnInitialized()
     Backdrop->SetBrushColor(OptionsBackdropColor);
     Backdrop->SetPadding(FMargin(0.0f));
     Backdrop->SetContent(Canvas);
-    OptionsScreen = Backdrop;
-    WidgetTree->RootWidget = OptionsScreen;
-
-    // Bot: A click beside the options focuses the menu, which hands focus back to an option, so the keys keep working.
-    SetIsFocusable(true);
+    return Backdrop;
 }
 
-void UFFXOptionsMenu::AddHeading(const FText& Heading)
+void UFFXOptionsMenu::PlaceOption(UFFXMenuOption& Option)
 {
-    UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
-    Text->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 28));
-    Text->SetText(Heading);
-    // Bot: Makes a heading of two lines as tall as two options.
-    Column->AddChildToVerticalBox(Text)->SetPadding(FMargin(16.0f, 6.0f, 0.0f, 34.0f));
+    Column->AddChildToVerticalBox(&Option)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
 }
 
-void UFFXOptionsMenu::AddOption(const FText& Label, FSimpleDelegate OnChosen)
+UFFXMenuOption* UFFXOptionsMenu::AddOption(const FText& Label, FSimpleDelegate OnChosen)
 {
     UFFXMenuOption* Option = CreateWidget<UFFXMenuOption>(this, UFFXMenuOption::StaticClass());
     Option->SetLabel(Label);
@@ -70,12 +69,15 @@ void UFFXOptionsMenu::AddOption(const FText& Label, FSimpleDelegate OnChosen)
         LastChosen = Option;
         OnChosen.ExecuteIfBound();
     });
-    Column->AddChildToVerticalBox(Option)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
+    PlaceOption(*Option);
     Options.Add(Option);
+    return Option;
 }
 
 UWidget* UFFXOptionsMenu::NativeGetDesiredFocusTarget() const
 {
+    // Bot: CommonUI asks again when the player switches between keyboard and controller, which mustn't move the choice.
+    if (UFFXMenuOption* Focused = FocusedOption()) return Focused;
     return LastChosen.IsValid() ? LastChosen.Get() : Options[0].Get();
 }
 
@@ -84,8 +86,13 @@ FReply UFFXOptionsMenu::NativeOnFocusReceived(const FGeometry& InGeometry, const
     return FReply::Handled().SetUserFocus(NativeGetDesiredFocusTarget()->TakeWidget(), InFocusEvent.GetCause());
 }
 
-void UFFXOptionsMenu::HandleSelectAction()
+UFFXMenuOption* UFFXOptionsMenu::FocusedOption() const
 {
     const TObjectPtr<UFFXMenuOption>* Focused = Options.FindByPredicate([](const UFFXMenuOption* Option) { return Option->HasAnyUserFocus(); });
-    if (Focused) (*Focused)->Choose();
+    return Focused ? Focused->Get() : nullptr;
+}
+
+void UFFXOptionsMenu::HandleSelectAction()
+{
+    if (UFFXMenuOption* Focused = FocusedOption()) Focused->Choose();
 }

@@ -8,7 +8,7 @@ class UCommonActivatableWidget;
 class UCommonActivatableWidgetStack;
 
 // Bot: The framework's plain pause menu, shown when no mod claims the slot: Resume, Settings and Quit down the upper left.
-// Settings and Quit's confirmation open over it; Circle there comes back here.
+// Settings and Quit's confirmation open over it; Escape and Circle there come back here.
 UCLASS()
 class FFXBRIDGE_API UFFXPauseMenu : public UFFXOptionsMenu
 {
@@ -18,7 +18,9 @@ protected:
     virtual void NativeOnInitialized() override;
 
 private:
-    void OpenScreen(TSubclassOf<UCommonActivatableWidget> Screen);
+    void OpenSettings();
+    void AskToQuit();
+    void Quit();
     void HandleScreenChanged(UCommonActivatableWidget* Screen);
 
     // Bot: Holds the screens the options open.

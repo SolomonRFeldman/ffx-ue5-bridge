@@ -33,6 +33,11 @@ void UFFXMenuOption::SetLabel(const FText& Label)
     LabelText->SetText(Label);
 }
 
+void UFFXMenuOption::CenterLabel()
+{
+    Highlight->SetPadding(FMargin(32.0f, 6.0f));
+}
+
 void UFFXMenuOption::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent)
 {
     Super::NativeOnAddedToFocusPath(InFocusEvent);
