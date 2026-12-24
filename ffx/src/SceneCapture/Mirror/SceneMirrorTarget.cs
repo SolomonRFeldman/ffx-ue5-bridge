@@ -1,4 +1,5 @@
 using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Direct3D;
 using Windows.Win32.Graphics.Direct3D11;
 using Windows.Win32.Graphics.Dxgi.Common;
 
@@ -41,6 +42,7 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     private ID3D11DepthStencilView* _transparentDepthStencilView;
     private ID3D11Texture2D*        _layerDepthTexture;
     private ID3D11DepthStencilView* _layerDepthStencilView;
+    private nint _layerDepthTextureView;
     private bool _transparentBegun;
     private uint _width;
     private uint _height;
@@ -69,7 +71,10 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     public ID3D11RenderTargetView* TransparentRenderTargetView => _pool.View(_entry, TransparentColour);
     public ID3D11DepthStencilView* TransparentDepthStencilView => _transparentDepthStencilView;
     public ID3D11DepthStencilView* LayerDepthStencilView => _layerDepthStencilView;
+    public nint LayerDepthTexture => _layerDepthTextureView;
     public bool TransparentBegun => _transparentBegun;
+    public uint Width => _width;
+    public uint Height => _height;
 
     // Bot: Sized to the frame's screen, so the depth buffer follows FFX's swap chain when it resizes.
     public bool EnsureCreated(ID3D11DeviceContext* deviceContext, uint width, uint height)
@@ -82,7 +87,8 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         if (!TryCreateDepth(_device, width, height, out _depthTexture, out _depthStencilView)) return false;
         if (!TryCreateDepth(_device, width, height, out _opaqueDepthTexture, out _opaqueDepthStencilView)
             || !TryCreateDepth(_device, width, height, out _transparentDepthTexture, out _transparentDepthStencilView)
-            || !TryCreateDepth(_device, width, height, out _layerDepthTexture, out _layerDepthStencilView))
+            || !TryCreateDepth(_device, width, height, out _layerDepthTexture, out _layerDepthStencilView)
+            || !TryCreateDepthTextureView(_device, _layerDepthTexture, out _layerDepthTextureView))
         {
             ReleaseDepth();
             return false;
@@ -117,6 +123,7 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         GpuTexture.Release((nint)_opaqueDepthTexture);
         GpuTexture.Release((nint)_transparentDepthStencilView);
         GpuTexture.Release((nint)_transparentDepthTexture);
+        GpuTexture.Release(_layerDepthTextureView);
         GpuTexture.Release((nint)_layerDepthStencilView);
         GpuTexture.Release((nint)_layerDepthTexture);
         _depthStencilView            = null;
@@ -127,6 +134,7 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
         _transparentDepthTexture     = null;
         _layerDepthStencilView       = null;
         _layerDepthTexture           = null;
+        _layerDepthTextureView       = 0;
     }
 
     // Bot: False when no entry is free. The first replay of a frame takes its entry and clears it to the game's own
@@ -197,13 +205,18 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     {
         view    = null;
         texture = GpuTexture.Create(
-            _logger, device, "mirror depth", width, height, DXGI_FORMAT.DXGI_FORMAT_D32_FLOAT,
-            D3D11_BIND_FLAG.D3D11_BIND_DEPTH_STENCIL, shared: false);
+            _logger, device, "mirror depth", width, height, DXGI_FORMAT.DXGI_FORMAT_R32_TYPELESS,
+            D3D11_BIND_FLAG.D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_FLAG.D3D11_BIND_SHADER_RESOURCE, shared: false);
         if (texture == null) return false;
 
+        var desc = new D3D11_DEPTH_STENCIL_VIEW_DESC
+        {
+            Format        = DXGI_FORMAT.DXGI_FORMAT_D32_FLOAT,
+            ViewDimension = D3D11_DSV_DIMENSION.D3D11_DSV_DIMENSION_TEXTURE2D,
+        };
         ID3D11DepthStencilView* depthView = null;
         HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateDepthStencilView(device)
-            .fnptr!(device, (ID3D11Resource*)texture, null, &depthView);
+            .fnptr!(device, (ID3D11Resource*)texture, &desc, &depthView);
         if (hr != HRESULT.S_OK || depthView == null)
         {
             _logger.Warning($"[scene-mirror] CreateDepthStencilView failed: 0x{(uint)hr:X8}");
@@ -214,5 +227,24 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 
         view = depthView;
         return true;
+    }
+
+    private bool TryCreateDepthTextureView(ID3D11Device* device, ID3D11Texture2D* texture, out nint view)
+    {
+        var desc = new D3D11_SHADER_RESOURCE_VIEW_DESC
+        {
+            Format        = DXGI_FORMAT.DXGI_FORMAT_R32_FLOAT,
+            ViewDimension = D3D_SRV_DIMENSION.D3D11_SRV_DIMENSION_TEXTURE2D,
+        };
+        desc.Anonymous.Texture2D.MipLevels = 1;
+
+        nint created = 0;
+        HRESULT hr = FfxD3D11Calls.D3D11_ID3D11Device_CreateShaderResourceView(device)
+            .fnptr!(device, (ID3D11Resource*)texture, &desc, &created);
+        view = created;
+        if (hr == HRESULT.S_OK && created != 0) return true;
+
+        _logger.Warning($"[scene-mirror] could not make the layer depth's texture view: 0x{(uint)hr:X8}");
+        return false;
     }
 }
