@@ -2,7 +2,7 @@
 # paints shade on the room's walkmesh: the lit surface's spot looked up from above in the room's shade map (display
 # values, 0.15 dark to 1 fully lit) and turned into UE5 linear light, as FFXDisplayLight.
 # Run headless against the project:
-#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
+#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -AllowCommandletRendering
 import unreal
 
 TARGET_DIR = "/Game/Materials"

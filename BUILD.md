@@ -2,7 +2,7 @@
 
 - FINAL FANTASY X/X-2 HD Remaster
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and its .NET Runtime for x86
-- Unreal Engine 5.8.4, from the Epic Games Launcher
+- Unreal Engine 5.9.0, from the Epic Games Launcher
 - Visual Studio, [set up for Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine), with its C++ Clang tools
 - [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows)
 

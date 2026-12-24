@@ -4,7 +4,7 @@
 # - M_FFXRealizedSeeThrough: translucent at FFX's alpha, opaque where FFX doesn't blend.
 # Both are M_FFXRealizedWeapon's texture, patches and discard in FFX's battle look, so that material and the battle look
 # functions must be generated first. Run headless against the project:
-#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
+#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -AllowCommandletRendering
 import os
 import sys
 

@@ -3,7 +3,7 @@
 # brightness under any exposure, at FFX's depth by pixel depth offset. Where FFX drew nothing it is masked, or with
 # ShowsClearColour shows FFX's clear colour behind everything of UE5's.
 # Run headless against the project:
-#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
+#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -AllowCommandletRendering
 import os
 import sys
 

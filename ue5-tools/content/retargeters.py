@@ -70,6 +70,8 @@ def generate(asset_path, text):
         op_controller = controller.get_op_controller(index)
         settings = op_controller.get_settings()
         settings.import_text(op["settings"])
+        if isinstance(op_controller, unreal.IKRetargetRootMotionController):
+            op_controller.set_source_root_bone(settings.get_editor_property("source_root").get_editor_property("bone_name"))
         op_controller.set_settings(settings)
     for side, pose in text["poses"].items():
         value = SIDES[side]

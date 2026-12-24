@@ -24,3 +24,10 @@ function Get-Ue5Engine([string] $project = (Get-Ue5Project)) {
     }
     return (Get-Item -LiteralPath $engine).FullName
 }
+
+# Bot: The Python an engine ships, in a folder named for its version.
+function Get-Ue5Python([string] $engine) {
+    $python = Get-Item (Join-Path $engine "Engine\Binaries\ThirdParty\Python3\*\Win64\python.exe") | Select-Object -First 1
+    if (-not $python) { throw "$engine has no Python in Engine\Binaries\ThirdParty\Python3" }
+    return $python.FullName
+}

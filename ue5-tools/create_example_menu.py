@@ -1,7 +1,7 @@
 """Builds Mods/ExampleMenuMod's WBP_ExampleMenu: a widget Blueprint made from UFFXMenu, with no C++.
 
-Run headless with Epic's UMG toolset and the mod enabled:
-UnrealEditor-Cmd.exe FFXUE5Bridge.uproject -run=pythonscript -script=<this file> -EnablePlugins=UMGToolSet,ExampleMenuMod -unattended -nullrhi
+Run headless with the mod enabled:
+UnrealEditor-Cmd.exe FFXUE5Bridge.uproject -run=pythonscript -script=<this file> -EnablePlugins=ExampleMenuMod -unattended -nullrhi
 """
 import os
 import sys
@@ -14,15 +14,11 @@ import content_source
 FOLDER = "/ExampleMenuMod"
 NAME = "WBP_ExampleMenu"
 
-tools = unreal.get_default_object(unreal.load_class(None, "/Script/UMGToolSet.UMGToolSet"))
-
-
-def call(function, *args):
-    return tools.call_method(function, args=args)
+widgets = unreal.get_editor_subsystem(unreal.WidgetBlueprintEditorSubsystem)
 
 
 def add(blueprint, widget_class, name, parent):
-    return call("AddWidget", blueprint, widget_class, name, parent, -1).get_editor_property("widget")
+    return widgets.create_and_add_widget(blueprint, widget_class, name, parent).get_editor_property("widget")
 
 
 def text(widget, value, size):
@@ -35,7 +31,7 @@ def text(widget, value, size):
 path = f"{FOLDER}/{NAME}"
 content_source.remove(path)
 
-blueprint = call("CreateWidgetBlueprint", FOLDER, NAME, unreal.load_class(None, "/Script/FFXBridge.FFXMenu"))
+blueprint = widgets.create_widget_blueprint(FOLDER, NAME, unreal.load_class(None, "/Script/FFXBridge.FFXMenu"))
 
 backdrop = add(blueprint, unreal.Border, "Backdrop", None)
 backdrop.set_editor_property("brush_color", unreal.LinearColor(0.05, 0.0, 0.15, 0.85))
@@ -46,7 +42,7 @@ column = add(blueprint, unreal.VerticalBox, "Column", backdrop)
 text(add(blueprint, unreal.TextBlock, "Title", column), "Example Menu Mod", 40)
 text(add(blueprint, unreal.TextBlock, "Note", column), "A widget Blueprint holds the menu slot. Escape, Start and Back resume.", 20)
 
-if not call("CompileWidgetBlueprint", blueprint):
+if not widgets.compile_widget_blueprint(blueprint):
     raise RuntimeError(f"{path} didn't compile")
 unreal.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False)
 unreal.log(f"create_example_menu: saved {path}")

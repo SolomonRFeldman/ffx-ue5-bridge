@@ -4,7 +4,7 @@
 # drew them everywhere else), and turns FFX's display-ready colours back into the light UE5's post processing shows as
 # them at exposure EV 0, divided by eye adaptation as M_FFXSceneOpaque is, so they keep FFX's brightness under any
 # exposure. Run headless against the project:
-#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
+#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -AllowCommandletRendering
 import os
 import sys
 

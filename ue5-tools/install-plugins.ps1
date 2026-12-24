@@ -5,21 +5,23 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference    = "SilentlyContinue"
 
-# Bot: Folder is where the zip holds the plugins; each is named with the VersionName of its .uplugin. License is the
-# plugins' license in the zip, where their own folders lack it.
-$archives = @(
+# Bot: Folder is the plugin's own in the zip, and Version the VersionName of its .uplugin. License is the plugin's license
+# in the zip, where its folder lacks it. glTFRuntime has no download for Unreal 5.9 yet, so it's one commit of its source.
+$plugins = @(
     @{
-        Url     = "https://github.com/rdeioris/glTFRuntime/releases/download/20260826/glTFRuntime_20260826_ue58.zip"
-        Sha256  = "6d13a5177d0eeb87145b4e5d14e1b68e54e3334d4b07fa36af120b9d8587feb1"
-        Folder  = ""
-        Plugins = @{ glTFRuntime = "20260826" }
+        Name    = "glTFRuntime"
+        Version = "20260826"
+        Url     = "https://github.com/rdeioris/glTFRuntime/archive/622006c68134c3aab1d022fa1a00483350d9f52c.zip"
+        Sha256  = "0f7f01633365eeb9b664bf723524e8dcbec6601a8661ea4e1d4420022f923c91"
+        Folder  = "glTFRuntime-622006c68134c3aab1d022fa1a00483350d9f52c/"
     }
     @{
+        Name    = "FSR"
+        Version = "4.1.2"
         Url     = "https://download.amd.com/gpuopen/UE-FSR-4_1_2.zip"
         Sha256  = "9d9b012cbd71cf72b2dd117b9f405cab149aa0701efd6d1d0b582abb51daefe0"
-        Folder  = "UE-FSR-4_1_2/FSR-580/"
+        Folder  = "UE-FSR-4_1_2/FSR-580/FSR/"
         License = "UE-FSR-4_1_2/FSR-580/LICENSE.txt"
-        Plugins = @{ FSR = "4.1.2" }
     }
 )
 # Bot: Folder is where the zip holds the library; Files are the ones the project uses, as patterns within it.
@@ -36,12 +38,16 @@ $libraries = @(
 $linked    = Join-Path $PSScriptRoot "..\ue5\ThirdParty"
 $installed = Join-Path $PSScriptRoot "..\ue5\Plugins"
 $downloads = Join-Path $env:LOCALAPPDATA "ffx-ue5-bridge\downloads"
+. (Join-Path $PSScriptRoot "ue5-project.ps1")
+. (Join-Path $PSScriptRoot "fsr-engine-classes.ps1")
 
-function Test-Installed([string] $plugin, [string] $version) {
+function Test-Installed([string] $plugin, [string] $version, [string] $engineVersion) {
     $descriptor = Join-Path $installed "$plugin\$plugin.uplugin"
     if (-not (Test-Path -LiteralPath $descriptor)) { return $false }
-    $found = (Get-Content -LiteralPath $descriptor -Raw | ConvertFrom-Json).VersionName
-    if ($found -ne $version) { throw "$plugin in ue5\Plugins is version $found, not $version; delete its folder to replace it" }
+    $found = Get-Content -LiteralPath $descriptor -Raw | ConvertFrom-Json
+    if ($found.VersionName -ne $version -or $found.EngineVersion -ne $engineVersion) {
+        throw "$plugin in ue5\Plugins is version $($found.VersionName) for Unreal $($found.EngineVersion), not $version for $engineVersion; delete its folder to replace it"
+    }
     return $true
 }
 
@@ -71,6 +77,12 @@ function Get-Archive([string] $url, [string] $sha256) {
     return $zip
 }
 
+function Set-EngineVersion([string] $descriptor, [string] $engineVersion) {
+    $plugin = Get-Content -LiteralPath $descriptor -Raw | ConvertFrom-Json -AsHashtable
+    $plugin.EngineVersion = $engineVersion
+    $plugin | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $descriptor
+}
+
 function Expand-Library([string] $zip, $library) {
     $incoming = Join-Path $linked "$($library.Name).incoming"
     Remove-Item -LiteralPath $incoming -Recurse -Force -ErrorAction Ignore
@@ -91,37 +103,37 @@ function Expand-Library([string] $zip, $library) {
 }
 
 # Bot: Intermediate stays behind: it's from the maker's own build, and ours makes its own.
-function Expand-Plugin([string] $zip, [string] $folder, [string] $plugin, [string] $license) {
-    $incoming = Join-Path $installed "$plugin.incoming"
+function Expand-Plugin([string] $zip, $plugin, [string] $engine, [version] $engineVersion) {
+    $incoming = Join-Path $installed "$($plugin.Name).incoming"
     Remove-Item -LiteralPath $incoming -Recurse -Force -ErrorAction Ignore
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        $root = "$folder$plugin/"
         foreach ($entry in $archive.Entries) {
-            if (-not $entry.Name -or -not $entry.FullName.StartsWith($root)) { continue }
-            $path = $entry.FullName.Substring($root.Length)
+            if (-not $entry.Name -or -not $entry.FullName.StartsWith($plugin.Folder)) { continue }
+            $path = $entry.FullName.Substring($plugin.Folder.Length)
             if ($path.StartsWith("Intermediate/")) { continue }
             $file = Join-Path $incoming $path
             New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $file)
         }
-        if ($license) {
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($license), (Join-Path $incoming (Split-Path $license -Leaf)))
+        if ($plugin.License) {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($plugin.License), (Join-Path $incoming (Split-Path $plugin.License -Leaf)))
         }
     }
     finally { $archive.Dispose() }
-    Move-Item -LiteralPath $incoming (Join-Path $installed $plugin)
+    if ($plugin.Name -eq "FSR") { Add-FsrEngineClasses $incoming $engine $engineVersion }
+    Set-EngineVersion (Join-Path $incoming "$($plugin.Name).uplugin") $engineVersion
+    Move-Item -LiteralPath $incoming (Join-Path $installed $plugin.Name)
 }
 
 try {
-    foreach ($archive in $archives) {
-        $missing = @($archive.Plugins.GetEnumerator() | Where-Object { -not (Test-Installed $_.Key $_.Value) })
-        if (-not $missing) { continue }
-        $zip = Get-Archive $archive.Url $archive.Sha256
-        foreach ($plugin in $missing) {
-            Expand-Plugin $zip $archive.Folder $plugin.Key $archive.License
-            Write-Host "installed $($plugin.Key) $($plugin.Value)"
-        }
+    $engine = Get-Ue5Engine
+    $build = Get-Content -LiteralPath (Join-Path $engine "Engine\Build\Build.version") -Raw | ConvertFrom-Json
+    $engineVersion = [version] "$($build.MajorVersion).$($build.MinorVersion).0"
+    foreach ($plugin in $plugins) {
+        if (Test-Installed $plugin.Name $plugin.Version $engineVersion) { continue }
+        Expand-Plugin (Get-Archive $plugin.Url $plugin.Sha256) $plugin $engine $engineVersion
+        Write-Host "installed $($plugin.Name) $($plugin.Version) for Unreal $engineVersion"
     }
     foreach ($library in $libraries) {
         if (Test-LibraryInstalled $library.Name $library.Version) { continue }
