@@ -1,3 +1,4 @@
+#include "Algo/Reverse.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -364,6 +365,31 @@ namespace FFXClothNaturalness
         return Hanging.AngleFromDownDegrees();
     }
 
+    // Bot: The farthest any point gets from its pins while a battle swing takes them back and forth.
+    double FarthestInSwing(const FHangingCloth& Cloth, const FFFXClothSettings& Settings, double CentimetresPerFrame)
+    {
+        constexpr int32 SwingFrames = 60, TurnsEvery = 4;
+
+        FHanging Hanging(Cloth, Settings);
+        Hanging.bInBattle = true;
+        FVector Moved = FVector::ZeroVector;
+        double Farthest = 0.0;
+        for (int32 Frame = 0; Frame < SwingFrames; ++Frame)
+        {
+            Moved.X += Frame / TurnsEvery % 2 == 0 ? CentimetresPerFrame : -CentimetresPerFrame;
+            for (int32 Point = 0; Point < Hanging.Targets.Num(); ++Point) Hanging.Targets[Point] = Cloth.Model.Points[Point].Rest + Moved;
+            Hanging.Frames[0] = FTransform(Moved);
+            Hanging.Run(FrameSeconds * 0.5, FVector::ZeroVector);
+            for (int32 Point = 0; Point < Hanging.Targets.Num(); ++Point)
+            {
+                const FVector Position = Hanging.GetPosition(Point);
+                if (Position.ContainsNaN()) return TNumericLimits<double>::Max();
+                Farthest = FMath::Max(Farthest, FVector::Dist(Position, Moved));
+            }
+        }
+        return Farthest;
+    }
+
     const FVector FaceOn(1.0, 0.0, 0.0);
     const FVector EdgeOn(0.0, 1.0, 0.0);
 }
@@ -473,6 +499,29 @@ bool FFFXClothFloorTest::RunTest(const FString&)
     for (int32 Point = 0; Point < Hanging.Targets.Num(); ++Point) Lowest = FMath::Min(Lowest, Hanging.GetPosition(Point).Z);
     AddInfo(FString::Printf(TEXT("[cloth-floor] lowest point %.2f"), Lowest));
     TestTrue(TEXT("The ribbon lies on the floor"), FMath::Abs(Lowest - Floor) <= 1.0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFFXClothSwingTest, "FFXBridge.Cloth.SurvivesFastSwings",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+
+bool FFFXClothSwingTest::RunTest(const FString&)
+{
+    using namespace FFXClothNaturalness;
+
+    FHangingCloth Ribbon = MakeWeaponRibbon(50.0, 9.0, 8, UsualFfxGravity, 0.9);
+    Ribbon.Model.TrailHorizontal = 0.5;
+    // Bot: Linked from the tip up, so a pass over the links leaves a hard push in the cloth, as it does in w102's tassel.
+    Algo::Reverse(Ribbon.Model.Links);
+    for (FFFXClothLink& Link : Ribbon.Model.Links) Link.Rule = FFFXClothLink::ERule::AtMost;
+    FFFXClothSettings Airless;
+    Airless.Drag = Airless.Lift = 0.0f;
+    for (const double CentimetresPerFrame : { 20.0, 60.0, 120.0, 160.0 })
+    {
+        const double InAir = FarthestInSwing(Ribbon, FFFXClothSettings(), CentimetresPerFrame), WithoutAir = FarthestInSwing(Ribbon, Airless, CentimetresPerFrame);
+        AddInfo(FString::Printf(TEXT("[cloth-swing] %.0f cm a frame: %.0f cm from its pins, %.0f without air"), CentimetresPerFrame, InAir, WithoutAir));
+        TestTrue(FString::Printf(TEXT("Air never throws the ribbon out in a swing of %.0f cm a frame"), CentimetresPerFrame), InAir <= WithoutAir * 1.5);
+    }
     return true;
 }
 

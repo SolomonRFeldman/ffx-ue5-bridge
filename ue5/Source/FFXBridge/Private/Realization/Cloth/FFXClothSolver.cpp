@@ -130,11 +130,6 @@ void FFFXClothSolver::Advance(const FFFXClothPose& Pose, int32 FfxFrames, const 
     {
         const FVector Push = Weather.Gravity * (Cloth.Groups[Group].GravityScale * Pose.Scale) + TrailAccelerations[Group];
         Evolution->SetGravity(FSolverVec3(Push), Group);
-
-        FVelocityAndPressureField& Air = Evolution->GetVelocityAndPressureField(Group);
-        const FSolverVec2 Drag(Settings.Drag, Settings.Drag), Lift(Settings.Lift, Settings.Lift);
-        Air.SetProperties(Drag, Drag, Lift, Lift, FSolverReal(AirKilogramsPerCubicCentimetre * AirPerFfxGravity / Pose.Scale));
-        Air.SetVelocity(FSolverVec3(Weather.Wind * Pose.Scale));
     }
 
     // Bot: FFX keeps a share of a particle's speed before it adds this frame's pushes.
@@ -143,6 +138,7 @@ void FFFXClothSolver::Advance(const FFFXClothPose& Pose, int32 FfxFrames, const 
         Remember(Before);
         StepShare = double(Frame) / FfxFrames;
         for (int32 Point = 0; Point < Cloth.Points.Num(); ++Point) Evolution->Particles().V(Point) *= FSolverReal(Cloth.Groups[GroupByPoint[Point]].Retention);
+        for (int32 Group = 0; Group < Cloth.Groups.Num(); ++Group) SetAir(Group, FSolverVec3(Weather.Wind * Pose.Scale), Pose.Scale);
         Evolution->AdvanceOneTimeStep(FSolverReal(FfxFrameSeconds));
     }
     Remember(Latest);
@@ -375,6 +371,48 @@ void FFFXClothSolver::AddAir()
         const Chaos::FTriangleMesh& Triangles = *GroupTriangles.Add_GetRef(MakeUnique<Chaos::FTriangleMesh>(MoveTemp(Elements), Flying.First, Flying.First + Flying.Count - 1));
         Evolution->GetVelocityAndPressureField(Group).SetGeometry(&Triangles, Unweighted, Unweighted, Unweighted, Unweighted, Unweighted);
     }
+}
+
+void FFFXClothSolver::SetAir(int32 Group, const FSolverVec3& Wind, double Scale)
+{
+    const FSolverReal Density = FSolverReal(AirKilogramsPerCubicCentimetre * AirPerFfxGravity / Scale);
+    const FSolverVec2 Drag(Settings.Drag, Settings.Drag), Lift(Settings.Lift, Settings.Lift);
+    FVelocityAndPressureField& Air = Evolution->GetVelocityAndPressureField(Group);
+    Air.SetProperties(Drag, Drag, Lift, Lift, Density * StableAirShare(Cloth.Groups[Group], Wind, Density));
+    Air.SetVelocity(Wind);
+}
+
+// Bot: Chaos's air pushes with the square of the speed it finds at a step's start, so past some speed it throws light cloth
+// back faster than it came, and faster again each step. This share of the air stops every point at most.
+FSolverReal FFFXClothSolver::StableAirShare(const FFFXClothGroup& Group, const FSolverVec3& Wind, FSolverReal Density) const
+{
+    const FSolverParticles& Particles = Evolution->Particles();
+    const FSolverReal HardestCoefficient = FMath::Max(Settings.Drag, 2.0f * Settings.Lift - Settings.Drag);
+
+    TArray<FSolverReal, TInlineAllocator<64>> Forces, Speeds;
+    Forces.SetNumZeroed(Group.Count);
+    Speeds.SetNumZeroed(Group.Count);
+    for (const FIntVector& Triangle : Group.Triangles)
+    {
+        const FSolverVec3 A = Particles.GetX(Triangle.X);
+        const FSolverReal Area  = 0.5f * FSolverVec3::CrossProduct(Particles.GetX(Triangle.Y) - A, Particles.GetX(Triangle.Z) - A).Size();
+        const FSolverReal Speed = (Wind - (Particles.GetV(Triangle.X) + Particles.GetV(Triangle.Y) + Particles.GetV(Triangle.Z)) / 3.0f).Size();
+        const FSolverReal Force = 0.5f * Density * Area * HardestCoefficient * Speed * Speed;
+        for (int32 Corner = 0; Corner < 3; ++Corner)
+        {
+            const int32 Point = Triangle[Corner] - Group.First;
+            Forces[Point] += Force;
+            Speeds[Point] = FMath::Max(Speeds[Point], Speed);
+        }
+    }
+
+    FSolverReal Share = 1.0f;
+    for (int32 Point = 0; Point < Group.Count; ++Point)
+    {
+        const FSolverReal SpeedChange = Forces[Point] * Particles.InvM(Group.First + Point) * FSolverReal(FfxFrameSeconds);
+        if (SpeedChange > Speeds[Point]) Share = FMath::Min(Share, Speeds[Point] / SpeedChange);
+    }
+    return Share;
 }
 
 void FFFXClothSolver::RestartAt(const FFFXClothPose& Pose)
