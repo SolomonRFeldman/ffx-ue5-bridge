@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Chaos/PBDSoftsEvolutionFwd.h"
 
+struct FFFXClothGroup;
 struct FFFXClothModel;
 struct FFFXClothSettings;
 
@@ -66,6 +67,8 @@ private:
     void AddPostCollisions();
     void RestOnFloor(Chaos::Softs::FSolverParticles& Solved) const;
     void AddAir();
+    void SetAir(int32 Group, const Chaos::Softs::FSolverVec3& Wind, double Scale);
+    Chaos::Softs::FSolverReal StableAirShare(const FFFXClothGroup& Group, const Chaos::Softs::FSolverVec3& Wind, Chaos::Softs::FSolverReal Density) const;
     void ApplyLinks(Chaos::Softs::FSolverParticles& Solved) const;
     void RestartAt(const FFFXClothPose& Pose);
     void CarryAlong(TConstArrayView<FTransform> Frames);
