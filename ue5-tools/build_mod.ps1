@@ -78,10 +78,10 @@ if ($hasGameCode) {
     }
 }
 
-function Invoke-EditorPython([string] $script, [string] $log, [string] $rendering) {
+function Invoke-EditorPython([string] $script, [string] $log) {
     # Bot: The engine reads "\u" in a command-line path as an escape, so the script path goes with forward slashes.
     & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project $enableMod -run=pythonscript "-script=$($script -replace '\\', '/')" `
-        -unattended -nosplash $rendering -stdout *> $log
+        -unattended -nosplash -AllowCommandletRendering -stdout *> $log
     # Bot: The editor's exit code also counts unrelated startup errors (e.g. a plugin's port held by an open editor).
     if (-not (Select-String -Path $log -Pattern "LogPythonScriptCommandlet: Display: Python script executed successfully" -Quiet)) {
         throw "$(Split-Path -Leaf $script) failed; see $log"
@@ -89,13 +89,12 @@ function Invoke-EditorPython([string] $script, [string] $log, [string] $renderin
 }
 
 if ($Generate) {
-    Invoke-EditorPython (Join-Path $modDir "Tools\generate_content.py") (Join-Path $logs "generate.log") "-nullrhi"
+    Invoke-EditorPython (Join-Path $modDir "Tools\generate_content.py") (Join-Path $logs "generate.log")
 
-    # Bot: Some render data (e.g. a Water body's water info mesh) only builds when the editor can render, which
-    # generate_content.py can't (rebuilding static meshes with a live RHI crashes the commandlet), so it's a second pass.
+    # Bot: For render data that builds from the saved content, such as a Water body's water info mesh.
     $renderScript = Join-Path $modDir "Tools\generate_render_data.py"
     if (Test-Path $renderScript) {
-        Invoke-EditorPython $renderScript (Join-Path $logs "generate_render_data.log") "-AllowCommandletRendering"
+        Invoke-EditorPython $renderScript (Join-Path $logs "generate_render_data.log")
     }
 
     # Bot: A Mesh Terrain draws from sections the Mesh Partition builder bakes into its World Partition level, whose
