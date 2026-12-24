@@ -134,6 +134,12 @@ struct FFXBRIDGE_API FFFXSettingDefinition
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
     FName SecondKey;
 
+    // Bot: How far one step moves a Number.
+    double Increment() const { return Step > 0.0 ? Step : (Max - Min) / 20.0; }
+
+    // Bot: The step nearest to a Number, within its limits.
+    double Snapped(double Number) const;
+
     bool Accepts(const FFFXSettingValue& Value) const;
     bool CanChoose(FName Id) const;
     static bool IsKeyboardKey(const FKey& Key);

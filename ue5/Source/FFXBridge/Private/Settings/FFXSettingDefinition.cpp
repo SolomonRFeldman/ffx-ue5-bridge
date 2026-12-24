@@ -44,6 +44,11 @@ bool FFFXSettingDefinition::Accepts(const FFFXSettingValue& Value) const
     return false;
 }
 
+double FFFXSettingDefinition::Snapped(double Number) const
+{
+    return FMath::Clamp(Min + FMath::GridSnap(Number - Min, Increment()), Min, Max);
+}
+
 bool FFFXSettingDefinition::IsKeyboardKey(const FKey& Key)
 {
     return Key.IsValid() && !Key.IsMouseButton() && !Key.IsAnalog() && !Key.IsGamepadKey();

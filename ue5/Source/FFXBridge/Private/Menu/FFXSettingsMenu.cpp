@@ -387,6 +387,8 @@ void UFFXSettingsMenu::AddRow(const FFFXSettingDefinition& Definition, const FFF
     Row->SetName(Definition.DisplayName);
     Row->SetSteppable(Definition.Kind != EFFXSettingKind::Key);
     Row->SetColumnCount(Second ? 2 : 1);
+    if (Definition.Kind == EFFXSettingKind::Number) Row->SetSlider(Definition.Min, Definition.Max, Definition.Increment());
+    Row->OnSlide.BindWeakLambda(this, [this, Definition](double Number) { SetPending(Definition, FFFXSettingValue::OfNumber(Definition.Snapped(Number))); });
     Row->OnStep.BindWeakLambda(this, [this, Definition](int32 Direction) { Step(Definition, Direction); });
     Row->OnActivate.BindWeakLambda(this, [this, Index = RowWidgets.Num()](int32 Column) { ActivateRow(Index, Column); });
 
@@ -402,6 +404,7 @@ void UFFXSettingsMenu::RefreshRows()
     {
         TArray<FText, TInlineAllocator<2>> Values = {ShownText(RowDefinitions[Index])};
         if (RowSeconds[Index]) Values.Add(ShownText(*RowSeconds[Index]));
+        if (RowDefinitions[Index].Kind == EFFXSettingKind::Number) RowWidgets[Index]->SetNumber(ShownValue(RowDefinitions[Index].Key).Number);
         RowWidgets[Index]->Refresh(Values, IsShownAvailable(RowDefinitions[Index]));
     }
     ApplyButton->SetIsEnabled(!Pending.IsEmpty());

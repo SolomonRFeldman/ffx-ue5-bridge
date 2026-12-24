@@ -21,11 +21,8 @@ FFFXSettingValue UFFXSettingEntry::Stepped(const FFFXSettingDefinition& Definiti
         Next.Bool = !Next.Bool;
         break;
     case EFFXSettingKind::Number:
-    {
-        const double Increment = Definition.Step > 0.0 ? Definition.Step : (Definition.Max - Definition.Min) / 20.0;
-        Next.Number = FMath::Clamp(Next.Number + Direction * Increment, Definition.Min, Definition.Max);
+        Next.Number = FMath::Clamp(Next.Number + Direction * Definition.Increment(), Definition.Min, Definition.Max);
         break;
-    }
     case EFFXSettingKind::Choice:
     {
         int32 Index = Definition.Options.IndexOfByPredicate([&Next](const FFFXSettingOption& Each) { return Each.Id == Next.Choice; });
