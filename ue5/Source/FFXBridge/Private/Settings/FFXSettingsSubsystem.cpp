@@ -150,6 +150,7 @@ bool UFFXSettingsSubsystem::IsAvailable(FName Key) const
         return false;
     }
 
+    if (Definition.IsDerived()) return false;
     const FFFXSettingCondition& Condition = Definition.AvailableWhen;
     return Condition.Key.IsNone() || Condition.Choices.Contains(GetChoice(Condition.Key));
 }

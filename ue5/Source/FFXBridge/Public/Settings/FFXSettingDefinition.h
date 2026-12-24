@@ -46,6 +46,20 @@ struct FFXBRIDGE_API FFFXSettingCondition
     TArray<FName> Choices;
 };
 
+// Bot: Makes a Number setting show what another setting gives: the number for each choice of the Choice setting Key. With no
+// Key, the setting has a value of its own. Blueprint API: append only, never rename.
+USTRUCT(BlueprintType)
+struct FFXBRIDGE_API FFFXSettingDerivation
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
+    FName Key;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
+    TMap<FName, double> Numbers;
+};
+
 // Bot: One value of any kind; only the field the setting's kind names is meaningful. Blueprint API: append only, never rename.
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXSettingValue
@@ -133,6 +147,12 @@ struct FFXBRIDGE_API FFFXSettingDefinition
     // a row of its own.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
     FName SecondKey;
+
+    // Bot: Core only: a derived setting can't be changed, so a menu greys it out.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX|Settings")
+    FFFXSettingDerivation DerivedFrom;
+
+    bool IsDerived() const { return !DerivedFrom.Key.IsNone(); }
 
     // Bot: How far one step moves a Number.
     double Increment() const { return Step > 0.0 ? Step : (Max - Min) / 20.0; }

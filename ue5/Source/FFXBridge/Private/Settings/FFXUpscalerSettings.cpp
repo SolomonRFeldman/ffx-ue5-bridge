@@ -7,6 +7,7 @@
 
 const FName FFXUpscalerSettings::UpscalerKey(TEXT("core.graphics.upscaler"));
 const FName FFXUpscalerSettings::UpscalerQualityKey(TEXT("core.graphics.upscaler_quality"));
+const FName FFXUpscalerSettings::ResolutionScaleKey(TEXT("core.graphics.resolution_scale"));
 
 namespace
 {
@@ -82,6 +83,23 @@ namespace
         Setting.Default = FFFXSettingValue::OfChoice(IdOf(UFFXGameUserSettings::DefaultUpscalerQuality));
         return Setting;
     }
+
+    FFFXSettingDefinition ResolutionScaleSetting()
+    {
+        FFFXSettingDefinition Setting;
+        Setting.Key = FFXUpscalerSettings::ResolutionScaleKey;
+        Setting.Page = UpscalerGraphicsPage;
+        Setting.Order = 6;
+        Setting.DisplayName = LOCTEXT("ResolutionScale", "Resolution scale");
+        Setting.Kind = EFFXSettingKind::Number;
+        Setting.Max = 100.0;
+        Setting.Units = LOCTEXT("Percent", "%");
+        Setting.WidgetHint = TEXT("Slider");
+        Setting.Default = FFFXSettingValue::OfNumber(UFFXGameUserSettings::ScreenPercentageOf(UFFXGameUserSettings::DefaultUpscalerQuality));
+        Setting.DerivedFrom.Key = FFXUpscalerSettings::UpscalerQualityKey;
+        for (const FQualityChoice& Each : Qualities) Setting.DerivedFrom.Numbers.Add(Each.Id, UFFXGameUserSettings::ScreenPercentageOf(Each.Quality));
+        return Setting;
+    }
 }
 
 FName FFXUpscalerSettings::GetOwner() const
@@ -91,16 +109,17 @@ FName FFXUpscalerSettings::GetOwner() const
 
 TArray<FFFXSettingDefinition> FFXUpscalerSettings::GetSettings() const
 {
-    return { UpscalerSetting(UFFXGameUserSettings::IsFsrSupported()), UpscalerQualitySetting() };
+    return { UpscalerSetting(UFFXGameUserSettings::IsFsrSupported()), UpscalerQualitySetting(), ResolutionScaleSetting() };
 }
 
 bool FFXUpscalerSettings::Has(FName Key) const
 {
-    return Key == UpscalerKey || Key == UpscalerQualityKey;
+    return Key == UpscalerKey || Key == UpscalerQualityKey || Key == ResolutionScaleKey;
 }
 
 FFFXSettingValue FFXUpscalerSettings::GetValue(FName Key) const
 {
+    if (Key == ResolutionScaleKey) return FFFXSettingValue::OfNumber(UFFXGameUserSettings::ScreenPercentageOf(UserSettings.GetUpscalerQuality()));
     return FFFXSettingValue::OfChoice(Key == UpscalerKey ? IdOf(UserSettings.GetUpscaler()) : IdOf(UserSettings.GetUpscalerQuality()));
 }
 

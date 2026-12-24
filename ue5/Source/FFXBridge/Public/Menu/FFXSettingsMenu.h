@@ -69,6 +69,7 @@ private:
     void RefreshRows();
     void StopFollowingController();
 
+    const FFFXSettingDefinition* DefinitionOf(FName Key) const;
     FFFXSettingValue ShownValue(FName Key) const;
     FText ShownText(const FFFXSettingDefinition& Definition) const;
     bool IsShownAvailable(const FFFXSettingDefinition& Definition) const;

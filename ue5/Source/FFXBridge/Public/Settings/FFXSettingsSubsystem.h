@@ -52,7 +52,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
     FFFXSettingValue GetValue(FName Key) const;
 
-    // Bot: Whether its AvailableWhen holds now.
+    // Bot: Whether its AvailableWhen holds now; never for a derived setting, which can't be set or reset either.
     UFUNCTION(BlueprintPure, Category = "FFX|Settings")
     bool IsAvailable(FName Key) const;
 
