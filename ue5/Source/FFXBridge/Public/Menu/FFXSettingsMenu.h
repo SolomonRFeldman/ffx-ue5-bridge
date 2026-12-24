@@ -33,9 +33,9 @@ struct FFXMenuTab
 // pages, then one for the mods; a key binding with a second key shows it in a second column. Keys show as FFX draws them,
 // and prompts in the bottom right corner and beside the tabs show which key does what.
 // Left and Right change a value. Every change waits in the menu, on any tab, until F or Cross applies them all; X or
-// Square drops the shown tab's, and R or Triangle sets that tab to its defaults, to be applied like any change. Each asks
-// first. Cross (or a double click) on a key binding instead takes the next key pressed that it can take (any other, or a
-// pause key that isn't its default, cancels). Escape, Start and Circle go back, asking about changes not applied.
+// Square drops the shown tab's, and R or Triangle puts that tab back to its defaults at once. Each asks first.
+// Cross (or a double click) on a key binding instead takes the next key pressed that it can take (any other, or a pause key
+// that isn't its default, cancels). Escape, Start and Circle go back, asking about changes not applied.
 UCLASS()
 class FFXBRIDGE_API UFFXSettingsMenu : public UFFXMenu
 {
@@ -104,7 +104,7 @@ private:
     void GoBack();
     void RevertShownTab();
     void ResetShownTab();
-    bool ApplyPending();
+    bool Apply(TMap<FName, FFFXSettingValue> Values);
     void AskToApply();
 
     UPROPERTY()

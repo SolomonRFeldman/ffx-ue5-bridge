@@ -64,8 +64,8 @@ public:
 
     int32 GetSelectedColumn() const { return SelectedColumn; }
 
-    // Bot: A value per column. An unavailable row is greyed out and skipped by navigation.
-    void Refresh(TConstArrayView<FFXSettingRowValue> Values, bool bAvailable);
+    // Bot: A value per column. An unavailable row is greyed out, and takes focus but no change.
+    void Refresh(TConstArrayView<FFXSettingRowValue> Values, bool bNowAvailable);
 
     FFFXSettingStep OnStep;
     FFFXSettingSlide OnSlide;
@@ -94,7 +94,7 @@ private:
     void Draw(FFXMenuPainter& Painter) const;
     UFFXPlainButton* AddArrow(float Middle);
     void SelectColumn(int32 Column);
-    void PaintSlider(FFXMenuPainter& Painter, bool bAvailable) const;
+    void PaintSlider(FFXMenuPainter& Painter) const;
     void PaintKeys(FFXMenuPainter& Painter, const FFXTextStyle& Style) const;
     // Bot: What a key column takes up: FFX's square, or more for a key shown as text.
     float KeyWidth(int32 Column, const FFXTextStyle& Style) const;
@@ -126,4 +126,5 @@ private:
     int32 AwaitingColumn = INDEX_NONE;
     bool bPlacingSlider = false;
     bool bFocused = false;
+    bool bAvailable = true;
 };

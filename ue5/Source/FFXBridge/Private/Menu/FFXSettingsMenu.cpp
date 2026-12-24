@@ -229,7 +229,9 @@ void UFFXSettingsMenu::HandleSelectAction()
 void UFFXSettingsMenu::ActivateRow(int32 Row, int32 Column)
 {
     const FFFXSettingDefinition& Definition = Column > 0 && RowSeconds[Row] ? *RowSeconds[Row] : RowDefinitions[Row];
-    if (Definition.Kind == EFFXSettingKind::Key && IsShownAvailable(Definition)) StartListening(Definition.Key);
+    if (Definition.Kind != EFFXSettingKind::Key) return;
+    if (IsShownAvailable(Definition)) StartListening(Definition.Key);
+    else UFFXMenuSounds::Play(*this, EFFXMenuSound::Refused);
 }
 
 void UFFXSettingsMenu::StartListening(FName Key)
@@ -280,12 +282,8 @@ UWidget* UFFXSettingsMenu::NativeGetDesiredFocusTarget() const
     const int32 Focused = FocusedRowIndex();
     if (Focused != INDEX_NONE) return RowWidgets[Focused];
     const int32 LastFocused = LastFocusedRowIndex();
-    if (LastFocused != INDEX_NONE && IsShownAvailable(RowDefinitions[LastFocused])) return RowWidgets[LastFocused];
-    for (int32 Index = 0; Index < RowDefinitions.Num(); ++Index)
-    {
-        if (IsShownAvailable(RowDefinitions[Index])) return RowWidgets[Index];
-    }
-    return nullptr;
+    if (LastFocused != INDEX_NONE) return RowWidgets[LastFocused];
+    return RowWidgets.IsEmpty() ? nullptr : RowWidgets[0].Get();
 }
 
 FReply UFFXSettingsMenu::NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent)
@@ -547,7 +545,12 @@ bool UFFXSettingsMenu::IsShownAvailable(const FFFXSettingDefinition& Definition)
 
 void UFFXSettingsMenu::Step(const FFFXSettingDefinition& Definition, int32 Direction)
 {
-    if (!Registry.IsValid() || !IsShownAvailable(Definition)) return;
+    if (!Registry.IsValid()) return;
+    if (!IsShownAvailable(Definition))
+    {
+        UFFXMenuSounds::Play(*this, EFFXMenuSound::Refused);
+        return;
+    }
 
     UFFXMenuSounds::Play(*this, EFFXMenuSound::Move);
     const FFFXSettingValue Current = Registry->GetValue(Definition.Key);
@@ -633,7 +636,7 @@ void UFFXSettingsMenu::AskToApply()
         return;
     }
     UFFXMenuSounds::Play(*this, EFFXMenuSound::Confirm);
-    Ask({.Question = LOCTEXT("ApplyQuestion", "Apply settings?"), .OnYes = [this] { ApplyPending(); }});
+    Ask({.Question = LOCTEXT("ApplyQuestion", "Apply settings?"), .OnYes = [this] { Apply(Pending); }});
 }
 
 bool UFFXSettingsMenu::IsShownTabChanged() const
@@ -672,7 +675,7 @@ void UFFXSettingsMenu::GoBack()
     Ask({
         .Question = LOCTEXT("UnsavedQuestion", "Unsaved settings"),
         .Detail = LOCTEXT("UnsavedDetail", "You are about to exit with unsaved settings,\ndo you want to save them?"),
-        .OnYes = [this] { if (ApplyPending()) DeactivateWidget(); },
+        .OnYes = [this] { if (Apply(Pending)) DeactivateWidget(); },
         .OnNo = [this] { DeactivateWidget(); },
         .bStartOnYes = true});
 }
@@ -688,14 +691,23 @@ void UFFXSettingsMenu::ResetShownTab()
 {
     for (const FFFXSettingDefinition& Each : ShownTabDefinitions()) Hold(Each, Each.Default);
     DropUnavailable();
-    RefreshRows();
+
+    TMap<FName, FFFXSettingValue> Defaults;
+    for (const FFFXSettingDefinition& Each : ShownTabDefinitions())
+    {
+        if (const FFFXSettingValue* Default = Pending.Find(Each.Key)) Defaults.Add(Each.Key, *Default);
+    }
+    Apply(Defaults);
 }
 
-bool UFFXSettingsMenu::ApplyPending()
+bool UFFXSettingsMenu::Apply(TMap<FName, FFFXSettingValue> Values)
 {
     // Bot: A refused batch stays pending: the registry has logged which value it refused, and the player can change it.
-    const bool bApplied = Registry.IsValid() && Registry->SetValues(Pending);
-    if (bApplied) Pending.Reset();
+    const bool bApplied = Registry.IsValid() && Registry->SetValues(Values);
+    if (bApplied)
+    {
+        for (const TPair<FName, FFFXSettingValue>& Each : Values) Pending.Remove(Each.Key);
+    }
 
     // Bot: Rebuilt, since a setting's options can follow its value, like Custom quality or a frame cap from the ini.
     BuildTabs();

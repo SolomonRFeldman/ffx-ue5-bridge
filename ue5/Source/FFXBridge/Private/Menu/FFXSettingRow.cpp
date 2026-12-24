@@ -150,7 +150,7 @@ void UFFXSettingRow::Slide(float Number)
     OnSlide.ExecuteIfBound(Number);
 }
 
-void UFFXSettingRow::Refresh(TConstArrayView<FFXSettingRowValue> InValues, bool bAvailable)
+void UFFXSettingRow::Refresh(TConstArrayView<FFXSettingRowValue> InValues, bool bNowAvailable)
 {
     AwaitingColumn = INDEX_NONE;
     for (int32 Column = 0; Column < Values.Num() && Column < InValues.Num(); ++Column)
@@ -160,13 +160,14 @@ void UFFXSettingRow::Refresh(TConstArrayView<FFXSettingRowValue> InValues, bool 
         Values[Column] = Value.Key.IsValid() ? FString() : Value.Text.ToString();
         if (KeyCount > 0) KeyGlyphs[Column]->SetKey(Value.Key);
     }
-    SetIsEnabled(bAvailable);
-    SetIsFocusable(bAvailable);
+    bAvailable = bNowAvailable;
+    for (UWidget* Each : Arrows) Each->SetIsEnabled(bAvailable);
+    for (UWidget* Each : KeyGlyphs) Each->SetIsEnabled(bAvailable);
+    if (Slider) Slider->SetIsEnabled(bAvailable);
 }
 
 void UFFXSettingRow::Draw(FFXMenuPainter& Painter) const
 {
-    const bool bAvailable = GetIsEnabled();
     const FFXTextStyle Style = bAvailable ? FFXTextStyle::List() : FFXTextStyle::List().Unavailable();
 
     PaintPlate(Painter);
@@ -179,7 +180,7 @@ void UFFXSettingRow::Draw(FFXMenuPainter& Painter) const
     }
 
     if (KeyCount > 0) PaintKeys(Painter, Style);
-    else if (Slider) PaintSlider(Painter, bAvailable);
+    else if (Slider) PaintSlider(Painter);
     else
     {
         const FColor Tint = bAvailable ? FColor::White : UnavailableTint;
@@ -189,7 +190,7 @@ void UFFXSettingRow::Draw(FFXMenuPainter& Painter) const
     }
 }
 
-void UFFXSettingRow::PaintSlider(FFXMenuPainter& Painter, bool bAvailable) const
+void UFFXSettingRow::PaintSlider(FFXMenuPainter& Painter) const
 {
     const FColor Tint = bAvailable ? FColor::White : UnavailableTint;
     const float Filled = SliderLength * Slider->GetNormalizedValue();
