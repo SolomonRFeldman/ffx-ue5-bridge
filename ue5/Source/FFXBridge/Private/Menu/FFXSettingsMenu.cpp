@@ -46,6 +46,13 @@ namespace
         if (!Title.IsEmpty()) Title[0] = FChar::ToUpper(Title[0]);
         return FText::FromString(Title);
     }
+
+    FText CorePageHeading(FName Page)
+    {
+        if (Page == TEXT("graphics")) return LOCTEXT("GraphicsGeneral", "General");
+        if (Page == TEXT("sound")) return LOCTEXT("SoundVolume", "Volume");
+        return FText::GetEmpty();
+    }
 }
 
 UFFXMenuTabButton::UFFXMenuTabButton()
@@ -362,6 +369,8 @@ void UFFXSettingsMenu::BuildRows()
     {
         TArray<FFFXSettingDefinition> Settings = Registry->GetSettingsOf(UFFXSettingsSubsystem::CoreOwner);
         Settings.RemoveAll([&Tab](const FFFXSettingDefinition& Each) { return Each.Page != Tab.CorePage; });
+        const FText Heading = CorePageHeading(Tab.CorePage);
+        if (!Heading.IsEmpty()) AddHeading(Heading, 16);
         AddRows(Settings);
     }
     RefreshRows();
