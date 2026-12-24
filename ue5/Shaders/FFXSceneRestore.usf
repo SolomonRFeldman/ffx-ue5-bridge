@@ -14,6 +14,7 @@ Texture2D    FFXColour;
 Texture2D    FFXDepth;
 Texture2D    FFXTransparentDepth;
 Texture2D    FFXWaterOverWhite;   // Bot: no alpha where FFX fades a draw
+Texture2D    FFXDrawnDepth;       // Bot: FFX's own, its blended draws included
 SamplerState FFXSampler;
 float3       FFXDepthMapping;   // Bot: a and b of FFX's ndc = b - a / distance, and UE5's units per FFX's
 
@@ -213,8 +214,20 @@ float3 MixLight(float3 A, float3 B, float Share)
     return (A * WeightA + B * WeightB) / (WeightA + WeightB);
 }
 
-// Bot: The depth FFX's effects are tested against is FFX's own where its scene shows, so the effects end exactly at its
-// silhouettes, and UE5's elsewhere.
+float SceneDeviceZAt(float2 Uv)
+{
+    return SceneDepth.Load(int3(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy, 0)).r;
+}
+
+// Bot: 0, the farthest, where FFX drew nothing.
+float DrawnDeviceZ(float2 Uv)
+{
+    const float Distance = FFXDistance(FFXDrawnDepth, Uv);
+    return Distance > 0.0f ? ConvertToDeviceZ(Distance) : 0.0f;
+}
+
+// Bot: The depth FFX's effects are tested against is what FFX tests them against where its opaque scene shows, so they end
+// exactly at its silhouettes, and elsewhere the nearer of that and UE5's surface, which a layer of FFX's can be in front of.
 void RestorePS(
     float4 SvPosition : SV_POSITION,
     out float4 OutColour : SV_Target0
@@ -234,16 +247,8 @@ void RestorePS(
 
     const FFFXShownMirror Mirror = FindMirror(Uv);
 #if WRITES_DEPTH
-    const float Distance = FFXDistance(FFXDepth, Uv);
-    OutDeviceZ = !Mirror.bShown ? SceneDepth.Load(int3(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy, 0)).r
-               : Distance > 0.0f ? ConvertToDeviceZ(Distance) : 0.0f;
-
-    // Bot: What FFX fades still hides the effects behind it.
-    const float FadingDistance = FFXDistance(FFXTransparentDepth, Uv);
-    if (FadingDistance > 0.0f && FFXWaterOverWhite.Load(TexelAt(FFXWaterOverWhite, Uv)).a <= 0.0f)
-    {
-        OutDeviceZ = max(OutDeviceZ, ConvertToDeviceZ(FadingDistance));
-    }
+    const bool bHidesUE5 = Mirror.bShown && FFXDistance(FFXDepth, Uv) > 0.0f;
+    OutDeviceZ = bHidesUE5 ? DrawnDeviceZ(Uv) : max(SceneDeviceZAt(Uv), DrawnDeviceZ(Uv));
 #endif
     const float Kept = smoothstep(ThinOverlay, ThickOverlay, Mirror.Overlaid);
     if (!Mirror.bShown || Kept >= 1.0f) return;
@@ -255,9 +260,9 @@ void RestorePS(
     OutColour.rgb = MixLight(OutColour.rgb, Light, Coverage * (1.0f - Kept));
 }
 
-// Bot: The effects' depth on a frame with no mirror to restore: UE5's.
+// Bot: The effects' depth on a frame that restores nothing.
 void ResolveDepthPS(float4 SvPosition : SV_POSITION, out float OutDeviceZ : SV_Target0)
 {
     const float2 Uv = SvPosition.xy * OutputInvSize;
-    OutDeviceZ = SceneDepth.Load(int3(View.ViewRectMin.xy + Uv * View.ViewSizeAndInvSize.xy, 0)).r;
+    OutDeviceZ = max(SceneDeviceZAt(Uv), DrawnDeviceZ(Uv));
 }

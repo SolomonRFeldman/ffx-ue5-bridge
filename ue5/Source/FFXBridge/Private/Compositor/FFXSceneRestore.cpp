@@ -40,22 +40,33 @@ namespace
     }
 }
 
+FRHITexture* FFXSceneRestore::TextureOf(EFFXSceneTexture Kind) const
+{
+    FRHITexture* Texture = Scene.Textures[static_cast<int32>(Kind)];
+    return Texture ? Texture : GBlackTexture->TextureRHI.GetReference();
+}
+
+// Bot: A frame with no transparent draws has only its opaque depth.
+FRHITexture* FFXSceneRestore::DrawnDepth() const
+{
+    return TextureOf(Scene.HasTransparent() ? EFFXSceneTexture::DrawnDepth : EFFXSceneTexture::Depth);
+}
+
+FVector3f FFXSceneRestore::DepthMappingParameter() const
+{
+    return FVector3f(DepthMapping.X, DepthMapping.Y, FMath::Abs(FFXWorldTransform::PositionScale));
+}
+
 FFFXMirroredSceneParameters FFXSceneRestore::MirroredSceneParameters(const FSceneView& View) const
 {
-    const auto TextureOf = [this](EFFXSceneTexture Kind) -> FRHITexture*
-    {
-        FRHITexture* Texture = Scene.Textures[static_cast<int32>(Kind)];
-        return Texture ? Texture : GBlackTexture->TextureRHI.GetReference();
-    };
-
     FFFXMirroredSceneParameters Parameters;
     Parameters.FFXColour = TextureOf(EFFXSceneTexture::Colour);
     Parameters.FFXDepth  = TextureOf(EFFXSceneTexture::Depth);
-    // Bot: A frame with no transparent draws has only its opaque depth.
     Parameters.FFXTransparentDepth = TextureOf(Scene.HasTransparent() ? EFFXSceneTexture::TransparentDepth : EFFXSceneTexture::Depth);
     Parameters.FFXWaterOverWhite = TextureOf(EFFXSceneTexture::WaterOverWhite);
+    Parameters.FFXDrawnDepth     = DrawnDepth();
     Parameters.FFXSampler      = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-    Parameters.FFXDepthMapping = FVector3f(DepthMapping.X, DepthMapping.Y, FMath::Abs(FFXWorldTransform::PositionScale));
+    Parameters.FFXDepthMapping = DepthMappingParameter();
 
     Parameters.DisplayInverse        = InverseInputs.Inverse->GetTextureRHI();
     Parameters.DisplayInverseSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
@@ -168,16 +179,21 @@ FScreenPassTexture FFXSceneRestore::AfterUpscale(
 }
 
 FRDGTextureRef FFXSceneRestore::TakeDepth(
-    FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth, const FScreenPassRenderTarget& Output)
+    FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth, const FScreenPassRenderTarget& Output,
+    bool bFromFFXCamera)
 {
     if (Depth) return std::exchange(Depth, nullptr);
 
     const FIntPoint Size = Output.ViewRect.Size();
     FRDGTextureRef Resolved = CreateTarget(GraphBuilder, Size, PF_R32_FLOAT, TEXT("FFXSceneRestore.Depth"));
 
+    // Bot: White is FFX's far depth, where it drew nothing.
+    const bool bMirrored = bFromFFXCamera && Scene.HasOpaque() && !DepthMapping.IsZero();
     FFFXResolveDepthParameters* Parameters = GraphBuilder.AllocParameters<FFFXResolveDepthParameters>();
     Parameters->View             = View.ViewUniformBuffer;
     Parameters->SceneDepth       = SceneDepth;
+    Parameters->FFXDrawnDepth    = bMirrored ? DrawnDepth() : GWhiteTexture->TextureRHI.GetReference();
+    Parameters->FFXDepthMapping  = DepthMappingParameter();
     Parameters->OutputInvSize    = InverseOf(Size);
     Parameters->RenderTargets[0] = FRenderTargetBinding(Resolved, ERenderTargetLoadAction::ENoAction);
 

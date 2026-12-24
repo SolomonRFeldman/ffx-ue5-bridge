@@ -8,7 +8,8 @@
 class FRHICommandListBase;
 class UTexture;
 
-// Bot: The textures FFX's scene is mirrored into: its opaque draws, its transparent ones and its refraction water.
+// Bot: The textures FFX's scene is mirrored into: its opaque draws, its transparent ones, its refraction water
+// and the depth all of them left, which FFX's effects are tested against.
 enum class EFFXSceneTexture : uint8
 {
     Colour,
@@ -17,6 +18,7 @@ enum class EFFXSceneTexture : uint8
     TransparentDepth,
     WaterOverBlack,
     WaterOverWhite,
+    DrawnDepth,
     Count
 };
 
@@ -28,7 +30,7 @@ struct FFXMirroredScene
     FRHITexture*& operator[](EFFXSceneTexture Kind) { return Textures[static_cast<int32>(Kind)]; }
 
     bool HasOpaque() const { return HasAll(EFFXSceneTexture::Colour, EFFXSceneTexture::Depth); }
-    bool HasTransparent() const { return HasAll(EFFXSceneTexture::Colour, EFFXSceneTexture::WaterOverWhite); }
+    bool HasTransparent() const { return HasAll(EFFXSceneTexture::Colour, EFFXSceneTexture::DrawnDepth); }
 
 private:
     bool HasAll(EFFXSceneTexture First, EFFXSceneTexture Last) const

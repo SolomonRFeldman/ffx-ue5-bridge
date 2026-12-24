@@ -177,7 +177,8 @@ FScreenPassTexture FFXLayerCompositor::AfterTonemap_RenderThread(
         Output = FScreenPassRenderTarget(SceneColour, ERenderTargetLoadAction::ELoad);
     }
 
-    FRDGTextureRef OutputDepth = Effects.HasEffects() ? SceneRestore.TakeDepth(GraphBuilder, View, SceneDepth, Output) : nullptr;
+    FRDGTextureRef OutputDepth = Effects.HasEffects()
+        ? SceneRestore.TakeDepth(GraphBuilder, View, SceneDepth, Output, IsPlayersView(View)) : nullptr;
 
     const FFXEffectRenderer::FTarget Target{ View, OutputDepth, Output };
     if (bComposesFfxFrame)

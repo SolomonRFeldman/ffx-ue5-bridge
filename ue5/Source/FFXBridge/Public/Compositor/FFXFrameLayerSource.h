@@ -42,6 +42,7 @@ private:
     FFXMirrorTexturePool SceneTransparentDepths { TEXT("FFX_GPU_SceneMirrorTransparentDepth_") };
     FFXMirrorTexturePool SceneWaterOverBlacks { TEXT("FFX_GPU_SceneMirrorWaterOverBlack_") };
     FFXMirrorTexturePool SceneWaterOverWhites { TEXT("FFX_GPU_SceneMirrorWaterOverWhite_") };
+    FFXMirrorTexturePool SceneDrawnDepths { TEXT("FFX_GPU_SceneMirrorDrawnDepth_") };
 
     FFXFrameLayerChannel LayerChannel;
 
