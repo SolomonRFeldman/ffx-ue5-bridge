@@ -16,7 +16,6 @@ const FName FFXCoreSettings::QualityKey(TEXT("core.graphics.quality"));
 namespace
 {
     const FName CoreGraphicsPage(TEXT("graphics"));
-    const FName CoreGraphicsSection(TEXT("general"));
 
     // Bot: No exclusive fullscreen: it flickers on switching away and gains nothing over borderless under DX12. A save
     // holding it shows as an option that can't be chosen again.
@@ -67,7 +66,6 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::DisplayModeKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Section = CoreGraphicsSection;
         Setting.Order = 5;
         Setting.DisplayName = LOCTEXT("DisplayMode", "Display mode");
         Setting.Kind = EFFXSettingKind::Choice;
@@ -92,7 +90,6 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::MonitorKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Section = CoreGraphicsSection;
         Setting.Order = 6;
         Setting.DisplayName = LOCTEXT("ActiveMonitor", "Active monitor");
         Setting.Kind = EFFXSettingKind::Choice;
@@ -107,7 +104,6 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::ResolutionKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Section = CoreGraphicsSection;
         Setting.Order = 7;
         Setting.DisplayName = LOCTEXT("Resolution", "Resolution");
         Setting.Kind = EFFXSettingKind::Choice;
@@ -132,7 +128,6 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::FrameCapKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Section = CoreGraphicsSection;
         Setting.Order = 4;
         Setting.DisplayName = LOCTEXT("FrameCap", "Frame rate limit");
         Setting.Kind = EFFXSettingKind::Choice;
@@ -150,7 +145,6 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXCoreSettings::QualityKey;
         Setting.Page = CoreGraphicsPage;
-        Setting.Section = CoreGraphicsSection;
         Setting.Order = 0;
         Setting.DisplayName = LOCTEXT("Quality", "Graphics quality");
         Setting.Kind = EFFXSettingKind::Choice;
