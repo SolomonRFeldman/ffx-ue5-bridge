@@ -14,6 +14,7 @@ internal sealed unsafe class SceneMirrorDepthWrites
     private readonly FhLogger _logger;
     private readonly Dictionary<nint, nint> _replayStateByGameState = new();
     private readonly Dictionary<nint, nint> _testOnlyStateByGameState = new();
+    private readonly Dictionary<nint, nint> _nearestOnlyStateByGameState = new();
 
     public SceneMirrorDepthWrites(FhLogger logger) => _logger = logger;
 
@@ -51,6 +52,20 @@ internal sealed unsafe class SceneMirrorDepthWrites
         Keep(gameState);
         _testOnlyStateByGameState[gameState] = testOnlyState;
         return testOnlyState;
+    }
+
+    // Bot: For a draw issued again against the depth it has just written: only its nearest pixels pass, and it writes none.
+    public nint NearestOnlyStateFor(ID3D11DeviceContext* deviceContext, nint gameState)
+    {
+        if (_nearestOnlyStateByGameState.TryGetValue(gameState, out nint cached)) return cached;
+
+        D3D11_DEPTH_STENCIL_DESC desc = gameState != 0 ? DescOf(gameState) : DefaultDesc();
+        desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK.D3D11_DEPTH_WRITE_MASK_ZERO;
+        desc.DepthFunc      = D3D11_COMPARISON_FUNC.D3D11_COMPARISON_EQUAL;
+        nint nearestOnlyState = CreateVariant(deviceContext, desc, gameState);
+        Keep(gameState);
+        _nearestOnlyStateByGameState[gameState] = nearestOnlyState;
+        return nearestOnlyState;
     }
 
     private static D3D11_DEPTH_STENCIL_DESC DescOf(nint state)

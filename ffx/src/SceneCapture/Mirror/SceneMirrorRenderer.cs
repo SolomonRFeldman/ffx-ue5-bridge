@@ -18,7 +18,7 @@ internal sealed unsafe class SceneMirrorRenderer
     private readonly GameClearColours _clearColours;
     private readonly CoverageBlendStateCache _transparentBlendStates;
     private readonly SceneMirrorRefraction _refraction;
-    private readonly SolidPixelConstants _solidPixels;
+    private readonly SolidPixels _solidPixels;
     private readonly MaterialFade _materialFade;
     private readonly BlendStateUse _blendStates = new();
     private readonly Dictionary<nint, nint> _unblendedByBlendState = new();
@@ -26,17 +26,20 @@ internal sealed unsafe class SceneMirrorRenderer
     private const byte AllChannels  = 0x0F;
     private const byte AlphaChannel = 0x08;
 
+    // Bot: Where FFX's water samples its copy of the frame.
+    private const uint RefractionSourceSlot = 0;
+
     private ID3D11BlendState* _erasesAlpha;
     private bool _isReplaying;
     private int _framesDrawnForAnother;
 
-    public SceneMirrorRenderer(FhLogger logger, GameClearColours clearColours, SolidPixelConstants solidPixels, MaterialFade materialFade)
+    public SceneMirrorRenderer(FhLogger logger, GameClearColours clearColours, MaterialFade materialFade)
     {
         _logger = logger;
         _target = new SceneMirrorTarget(logger);
         _depthWrites = new SceneMirrorDepthWrites(logger);
         _clearColours = clearColours;
-        _solidPixels = solidPixels;
+        _solidPixels = new SolidPixels(logger);
         _materialFade = materialFade;
         _transparentBlendStates = new CoverageBlendStateCache(logger, additiveKeepsCoverage: true);
         _refraction = new SceneMirrorRefraction(logger);
@@ -58,7 +61,7 @@ internal sealed unsafe class SceneMirrorRenderer
 
     public void Replay(
         ID3D11DeviceContext* deviceContext, nint gameRenderTargetView,
-        nint gameDepthStencilState, uint stencilRef, nint pixelShader, bool isPainting, bool drawsOwnSurface, bool refracts,
+        nint gameDepthStencilState, uint stencilRef, nint pixelShader, bool drawsOwnSurface, bool refracts,
         uint indexCount, uint startIndexLocation, int baseVertexLocation)
     {
         if (!MirrorFrame.TryGetFrame(out uint frameId)) return;
@@ -82,7 +85,7 @@ internal sealed unsafe class SceneMirrorRenderer
             else if (IsTransparent(borrowed.GameBlendState))
             {
                 ReplayTransparent(
-                    deviceContext, borrowed, gameDepthStencilState, stencilRef, pixelShader, isPainting, drawsOwnSurface, draw);
+                    deviceContext, borrowed, gameDepthStencilState, stencilRef, pixelShader, drawsOwnSurface, draw);
             }
             else
             {
@@ -119,7 +122,7 @@ internal sealed unsafe class SceneMirrorRenderer
     // own depth into the transparent colour, accumulating coverage for UE5 to lay it over its own.
     private void ReplayTransparent(
         ID3D11DeviceContext* deviceContext, in MirrorDrawScope borrowed, nint gameDepthStencilState, uint stencilRef,
-        nint pixelShader, bool isPainting, bool drawsOwnSurface, in MirroredDraw draw)
+        nint pixelShader, bool drawsOwnSurface, in MirroredDraw draw)
     {
         _target.BeginTransparent(deviceContext);
 
@@ -128,8 +131,10 @@ internal sealed unsafe class SceneMirrorRenderer
         Issue(deviceContext, draw);
 
         ID3D11Device* device = DeviceOf(deviceContext);
-        bool fades = drawsOwnSurface && _materialFade.IsFading(pixelShader);
-        if (fades) MarkFading(deviceContext, device, borrowed, gameDepthStencilState, stencilRef, draw);
+        if (drawsOwnSurface && _materialFade.IsFading(pixelShader))
+        {
+            MarkFading(deviceContext, device, borrowed, gameDepthStencilState, stencilRef, draw);
+        }
 
         borrowed.BindMirror(_target.TransparentRenderTargetView, _target.LayerDepthStencilView,
             _transparentBlendStates.GetOrCreate(device, borrowed.GameBlendState));
@@ -137,11 +142,7 @@ internal sealed unsafe class SceneMirrorRenderer
 
         if (drawsOwnSurface)
         {
-            if (!fades)
-            {
-                ReplaySolidPixels(
-                    deviceContext, device, borrowed, gameDepthStencilState, stencilRef, pixelShader, isPainting, draw);
-            }
+            ReplaySolidPixels(deviceContext, device, borrowed, gameDepthStencilState, stencilRef, pixelShader, draw);
             ReplayTransparentSurface(deviceContext, borrowed, gameDepthStencilState, stencilRef, draw);
         }
         FfxD3D11Calls.ComRelease((nint)device).fnptr!((nint)device);
@@ -190,27 +191,35 @@ internal sealed unsafe class SceneMirrorRenderer
         return true;
     }
 
-    // Bot: FFX blends whole characters, weapons and plants for the sake of their soft edges. Where such a draw is solid it
-    // is an opaque surface like any other, so it goes into the opaque depth, and only its faded pixels are left as a layer.
-    // A room's painting is solid throughout, as FFX's own depth has it.
+    // Bot: FFX blends whole characters, weapons, plants and walls for the sake of their soft edges. Where such a draw is
+    // solid it is an opaque surface like any other, so it goes into the opaque depth, and only its faded pixels are left as
+    // a layer. Its alpha is taken where it is the nearest layer, whose depth it has just written.
     private void ReplaySolidPixels(
         ID3D11DeviceContext* deviceContext, ID3D11Device* device, in MirrorDrawScope borrowed, nint gameDepthStencilState,
-        uint stencilRef, nint pixelShader, bool isPainting, in MirroredDraw draw)
+        uint stencilRef, nint pixelShader, in MirroredDraw draw)
     {
         if (SceneEffectClassifier.DepthUseOf(gameDepthStencilState) != SceneEffectClassifier.EffectDepthUse.Writes) return;
 
         D3D11_BLEND destBlend = _blendStates.TargetBlendOf((nint)borrowed.GameBlendState).Dest;
-        bool replacesTarget = destBlend == D3D11_BLEND.D3D11_BLEND_ZERO;
-        if (!replacesTarget && destBlend != D3D11_BLEND.D3D11_BLEND_INV_SRC_ALPHA) return;
+        if (destBlend == D3D11_BLEND.D3D11_BLEND_ZERO)
+        {
+            borrowed.BindMirror(null, _target.OpaqueDepthStencilView, null);
+            Issue(deviceContext, draw);
+            return;
+        }
+        if (destBlend != D3D11_BLEND.D3D11_BLEND_INV_SRC_ALPHA) return;
+        if (!_solidPixels.EnsureCreated(device, _target.Width, _target.Height)) return;
 
-        bool solidThroughout = replacesTarget || isPainting;
-        if (!solidThroughout && !_solidPixels.TryBind(deviceContext, device, pixelShader)) return;
+        _solidPixels.ClearAlpha(deviceContext);
+        borrowed.BindMirror(_solidPixels.AlphaView, _target.LayerDepthStencilView, Unblended(device, borrowed.GameBlendState));
+        SetDepthStencilState(deviceContext, _depthWrites.NearestOnlyStateFor(deviceContext, gameDepthStencilState), stencilRef);
+        Issue(deviceContext, draw);
 
         borrowed.BindMirror(null, _target.OpaqueDepthStencilView, null);
         SetDepthStencilState(deviceContext, gameDepthStencilState, stencilRef);
+        _solidPixels.BeginKeepingSolid(deviceContext, _target.LayerDepthTexture);
         Issue(deviceContext, draw);
-
-        if (!solidThroughout) _solidPixels.Restore(deviceContext);
+        _solidPixels.EndKeepingSolid(deviceContext, pixelShader);
     }
 
     // Bot: FFX's refraction water writes an opaque pixel: its own colour mixed with FFX's copy of its frame by how much of
@@ -228,29 +237,28 @@ internal sealed unsafe class SceneMirrorRenderer
             _target.BeginTransparent(deviceContext);
             _refraction.CopyScene(deviceContext, frameId, _target.ColourTexture);
 
-            nint gameRefractionSource = RefractionSource(deviceContext);
+            nint gameRefractionSource = PixelTextureSlot.Take(deviceContext, RefractionSourceSlot);
             try
             {
-                SetRefractionSource(deviceContext, _refraction.SceneView);
+                PixelTextureSlot.Set(deviceContext, RefractionSourceSlot, _refraction.SceneView);
                 borrowed.BindMirror(_target.RenderTargetView, _target.DepthStencilView, null);
                 SetDepthStencilState(deviceContext, gameDepthStencilState, stencilRef);
                 Issue(deviceContext, draw);
 
                 ID3D11BlendState* unblended = Unblended(device, borrowed.GameBlendState);
-                SetRefractionSource(deviceContext, _refraction.BlackView);
+                PixelTextureSlot.Set(deviceContext, RefractionSourceSlot, _refraction.BlackView);
                 borrowed.BindMirror(_target.WaterOverBlackRenderTargetView, _target.LayerDepthStencilView, unblended);
                 SetDepthStencilState(deviceContext, _depthWrites.TestOnlyStateFor(deviceContext, gameDepthStencilState), stencilRef);
                 Issue(deviceContext, draw);
 
-                SetRefractionSource(deviceContext, _refraction.WhiteView);
+                PixelTextureSlot.Set(deviceContext, RefractionSourceSlot, _refraction.WhiteView);
                 borrowed.BindMirror(_target.WaterOverWhiteRenderTargetView, _target.LayerDepthStencilView, unblended);
                 SetDepthStencilState(deviceContext, gameDepthStencilState, stencilRef);
                 Issue(deviceContext, draw);
             }
             finally
             {
-                SetRefractionSource(deviceContext, gameRefractionSource);
-                if (gameRefractionSource != 0) FfxD3D11Calls.ComRelease(gameRefractionSource).fnptr!(gameRefractionSource);
+                PixelTextureSlot.Restore(deviceContext, RefractionSourceSlot, gameRefractionSource);
             }
         }
         finally
@@ -261,26 +269,16 @@ internal sealed unsafe class SceneMirrorRenderer
         if (drawsOwnSurface) ReplayTransparentSurface(deviceContext, borrowed, gameDepthStencilState, stencilRef, draw);
     }
 
-    // Bot: The same draw, colourless, records the nearest transparent surface in the transparent depth.
+    // Bot: The same draw, colourless, records the nearest transparent surface in the transparent depth. Its own blend state
+    // cuts out a painting's empty pixels, by alpha to coverage.
     private void ReplayTransparentSurface(
         ID3D11DeviceContext* deviceContext, in MirrorDrawScope borrowed, nint gameDepthStencilState, uint stencilRef,
         in MirroredDraw draw)
     {
-        borrowed.BindMirror(null, _target.TransparentDepthStencilView, null);
+        borrowed.BindMirror(null, _target.TransparentDepthStencilView, borrowed.GameBlendState);
         SetDepthStencilState(deviceContext, _depthWrites.ReplayStateFor(deviceContext, gameDepthStencilState), stencilRef);
         Issue(deviceContext, draw);
     }
-
-    // Bot: FFX's water samples its copy of the frame at t0.
-    private static nint RefractionSource(ID3D11DeviceContext* deviceContext)
-    {
-        nint view = 0;
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSGetShaderResources(deviceContext).fnptr!(deviceContext, 0, 1, &view);
-        return view;
-    }
-
-    private static void SetRefractionSource(ID3D11DeviceContext* deviceContext, nint view) =>
-        FfxD3D11Calls.D3D11_ID3D11DeviceContext_PSSetShaderResources(deviceContext).fnptr!(deviceContext, 0, 1, &view);
 
     // Bot: The game's state with blending off, keeping which colours it writes. Alpha is always written: the water's
     // opaque 1 there is what marks where it covers.
