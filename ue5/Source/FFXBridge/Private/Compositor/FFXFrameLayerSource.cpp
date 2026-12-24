@@ -66,6 +66,7 @@ FFXMirroredScene FFXFrameLayerSource::GetShownScene()
         Scene[EFFXSceneTexture::TransparentDepth]  = SceneTransparentDepths.Find(Shown, Shown.SceneEntry);
         Scene[EFFXSceneTexture::WaterOverBlack]    = SceneWaterOverBlacks.Find(Shown, Shown.SceneEntry);
         Scene[EFFXSceneTexture::WaterOverWhite]    = SceneWaterOverWhites.Find(Shown, Shown.SceneEntry);
+        Scene[EFFXSceneTexture::DrawnDepth]        = SceneDrawnDepths.Find(Shown, Shown.SceneEntry);
     }
     return Scene;
 }

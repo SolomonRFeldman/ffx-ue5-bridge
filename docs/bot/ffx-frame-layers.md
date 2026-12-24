@@ -264,10 +264,16 @@ there; but the upscaler flickers and softens FFX's edges. So `FFXSceneRestore` p
   it makes UE5 redo included. Restoring after the tonemapper instead cost about twice that, and had to estimate the fog.
 - Where UE5's depth of field is on, nothing is restored: FFX's sharp pixels would undo the blur.
 
-FFX blends whole characters, weapons, plants, walls and painted rooms for their soft edges, and they still write depth. UE5
-would take them for see-through layers, so the mirror puts their solid pixels into its opaque depth too (`SolidPixels`). Which
-those are is measured, never told by the shader: each draw is replayed for the alpha FFX gives it, then again into the depth
-where that is at least 0.9. Glow layers, which only add light, never go in.
+FFX blends whole characters, weapons, plants, walls and painted rooms for their soft edges, and they still write depth. Two
+depths tell UE5 where they are:
+- FFX's effects are tested against FFX's own depth as its scene ends (`SceneMirrorDrawnDepth`), or UE5's surface where that
+  is nearer. FFX draws no blended surface after an effect (counted 2026-12-23 in bsil05, bsil01, mtgz03, guad01 and a battle
+  with a summon: none), so it is what FFX tests them against itself. The mirror makes an unblended draw that only tests
+  depth write it too, which FFX's own wouldn't have; none was drawn in bsil01, bsil02, bsil05, guad01 or a battle.
+- UE5's own fog, water, effects and surfaces go by the opaque depth, which would lack those draws and leave them see-through
+  layers. So the mirror puts their solid pixels into it too (`SolidPixels`). Which those are is measured, never told by the
+  shader: each draw is replayed for the alpha FFX gives it, then again into the depth where that is at least 0.9. Glow
+  layers, which only add light, never go in. Without this, UE5 hazed a wall of bsil05 as if it were 10,000 km away.
 
 A draw FFX fades whole (`MaterialColour.a` below 0.9, `MaterialFade`) has no solid pixels, and the mirror marks where
 it is. In a room UE5 replaced there is only the clear colour behind it, so UE5 blends it over its own surfaces there.

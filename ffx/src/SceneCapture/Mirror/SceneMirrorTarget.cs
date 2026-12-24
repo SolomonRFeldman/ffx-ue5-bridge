@@ -17,7 +17,9 @@ namespace FfxUe5;
 // black and over white, whose alpha is 0 where a draw fades. The opaque depth is set aside as the first of them
 // begins, as they go on testing against and writing into it as FFX's own do; opaque draws that come after them (a
 // painted room's characters) are added to it. The layers' replays test and write a copy of it of their own, the same
-// way, so each draw's replay into the colour can hide its own far side from itself as FFX's does.
+// way, so each draw's replay into the colour can hide its own far side from itself as FFX's does. The drawn depth is
+// FFX's own as its scene ends, blended draws and all: what FFX tests its effects against. Only an unblended
+// draw that tests depth without writing it would add to it, and none has been seen.
 internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
 {
     private const int Colour            = 0;
@@ -26,6 +28,7 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     private const int TransparentDepth  = 3;
     private const int WaterOverBlack    = 4;
     private const int WaterOverWhite    = 5;
+    private const int DrawnDepth        = 6;
 
     private const uint  ClearDepthOnly = 1;   // Bot: D3D11_CLEAR_DEPTH
     private const float FarDepth       = 1.0f;
@@ -58,7 +61,8 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
             new MirrorPoolTexture("FFX_GPU_SceneMirrorTransparent_", DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM),
             new MirrorPoolTexture("FFX_GPU_SceneMirrorTransparentDepth_", DXGI_FORMAT.DXGI_FORMAT_R32_FLOAT),
             new MirrorPoolTexture("FFX_GPU_SceneMirrorWaterOverBlack_", DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM),
-            new MirrorPoolTexture("FFX_GPU_SceneMirrorWaterOverWhite_", DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM));
+            new MirrorPoolTexture("FFX_GPU_SceneMirrorWaterOverWhite_", DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM),
+            new MirrorPoolTexture("FFX_GPU_SceneMirrorDrawnDepth_", DXGI_FORMAT.DXGI_FORMAT_R32_FLOAT));
         MirrorFrame.AddLayer(this);
     }
 
@@ -184,19 +188,19 @@ internal sealed unsafe class SceneMirrorTarget : IMirrorFrameLayer
     {
         if (_entry != MirrorTexturePool.NoEntry)
         {
-            PublishOpaqueDepth(deviceContext, _transparentBegun ? _opaqueDepthTexture : _depthTexture);
+            Publish(deviceContext, Depth, _transparentBegun ? _opaqueDepthTexture : _depthTexture);
             if (_transparentBegun)
             {
-                FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
-                    .fnptr!(deviceContext, _pool.Texture(_entry, TransparentDepth), (ID3D11Resource*)_transparentDepthTexture);
+                Publish(deviceContext, TransparentDepth, _transparentDepthTexture);
+                Publish(deviceContext, DrawnDepth, _depthTexture);
             }
         }
         _entry = MirrorTexturePool.NoEntry;
     }
 
-    private void PublishOpaqueDepth(ID3D11DeviceContext* deviceContext, ID3D11Texture2D* opaqueDepth) =>
+    private void Publish(ID3D11DeviceContext* deviceContext, int texture, ID3D11Texture2D* depth) =>
         FfxD3D11Calls.D3D11_ID3D11DeviceContext_CopyResource(deviceContext)
-            .fnptr!(deviceContext, _pool.Texture(_entry, Depth), (ID3D11Resource*)opaqueDepth);
+            .fnptr!(deviceContext, _pool.Texture(_entry, texture), (ID3D11Resource*)depth);
 
     public void Abandon() => _entry = MirrorTexturePool.NoEntry;
 

@@ -26,13 +26,18 @@ public:
     FScreenPassTexture AfterUpscale(
         FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs, bool bWithDepth);
 
-    // Bot: The scene's device depth, a texel per pixel of Output's rect, for FFX's effects to test against.
+    // Bot: The scene's device depth, a texel per pixel of Output's rect, for FFX's effects to test against. FFX's own depth
+    // counts only in a view from its camera.
     FRDGTextureRef TakeDepth(
-        FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth, const FScreenPassRenderTarget& Output);
+        FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth, const FScreenPassRenderTarget& Output,
+        bool bFromFFXCamera);
 
 private:
     bool CanRestore() const;
     FFFXMirroredSceneParameters MirroredSceneParameters(const FSceneView& View) const;
+    FRHITexture* TextureOf(EFFXSceneTexture Kind) const;
+    FRHITexture* DrawnDepth() const;
+    FVector3f DepthMappingParameter() const;
 
     FFXMirroredScene Scene;
     FVector2f DepthMapping = FVector2f::ZeroVector;
