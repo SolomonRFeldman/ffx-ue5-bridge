@@ -52,7 +52,7 @@ Copy-ThirdPartyLicenses $thirdPartyLicenses (Join-Path $archivedPlatform "Licens
 $exeName = if ($Configuration -eq "Development") { $projectName } else { "$projectName-Win64-$Configuration" }
 $codeModsDir = Join-Path $installedGame "Binaries\Win64\$exeName.CodeMods"
 $codeModTools = Join-Path $PSScriptRoot "code-mods"
-$python = Join-Path $Engine "Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+$python = Get-Ue5Python $Engine
 $engineModules = Join-Path $sdkDir "EngineModules.tsv"
 function Invoke-CodeModStep([string] $step, [scriptblock] $command) {
     $stepLog = Join-Path $projectDir "Saved\package-$Version-$step.log"

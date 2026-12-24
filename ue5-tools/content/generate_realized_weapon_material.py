@@ -2,7 +2,7 @@
 # FFX's base texture with its six CHR_TEXTURE_ANIMATION patches stamped on top (PatchnTexture / PatchnRect /
 # PatchnWeight), tinted by MaterialColour's hue, lit by the room's lights, discarding below AlphaThreshold as FFX does.
 # Run headless against the project:
-#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
+#   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -AllowCommandletRendering
 import os
 import sys
 

@@ -39,7 +39,7 @@ TArray<FFFXSettingDefinition> FFXKeyBindingSettings::GetSettings() const
     const UEnhancedInputUserSettings* Bindings = UserSettings();
     if (!Bindings) return Settings;
 
-    for (const TPair<FName, FKeyMappingRow>& Row : Bindings->GetCurrentKeyProfile()->GetPlayerMappingRows())
+    for (const TPair<FName, FKeyMappingRow>& Row : Bindings->GetActiveKeyProfile()->GetPlayerMappingRows())
     {
         const FPlayerKeyMapping* Mapping = KeyboardMapping(Row.Key);
         if (!Mapping) continue;
@@ -111,7 +111,7 @@ UEnhancedInputUserSettings* FFXKeyBindingSettings::UserSettings() const
 const FPlayerKeyMapping* FFXKeyBindingSettings::KeyboardMapping(FName MappingName) const
 {
     const UEnhancedInputUserSettings* Settings = UserSettings();
-    const FKeyMappingRow* Row = Settings ? Settings->GetCurrentKeyProfile()->FindKeyMappingRow(MappingName) : nullptr;
+    const FKeyMappingRow* Row = Settings ? Settings->GetActiveKeyProfile()->FindKeyMappingRow(MappingName) : nullptr;
     if (!Row) return nullptr;
     const FPlayerKeyMapping* Found = nullptr;
     for (const FPlayerKeyMapping& Mapping : Row->Mappings)

@@ -51,10 +51,15 @@ namespace
         return GradesColour(Family) ? View.FinalPostProcessSettings : FPostProcessSettings::GetDefault();
     }
 
-    ETonemappingMethod TonemappingMethod(const FPostProcessSettings& Settings)
+    // Bot: As the engine's GetTonemappingMethod picks it: the console's, else the view's, else the project's.
+    ETonemappingMethod TonemappingMethod(const FSceneView& View)
     {
         const int32 Override = ConsoleInt(TEXT("r.LUT.TonemappingMethod"));
-        return Override >= 0 ? static_cast<ETonemappingMethod>(Override) : Settings.TonemappingMethod;
+        const ETonemappingMethod OfView = View.FinalPostProcessSettings.TonemappingMethod;
+        const ETonemappingMethod Method = Override >= 0 ? static_cast<ETonemappingMethod>(Override)
+            : OfView != ETonemappingMethod::Default ? OfView
+            : static_cast<ETonemappingMethod>(ConsoleInt(TEXT("r.DefaultFeature.TonemappingMethod")));
+        return Method == ETonemappingMethod::StandardACES ? Method : ETonemappingMethod::Filmic;
     }
 }
 
@@ -85,10 +90,8 @@ FFXDisplayInverseInputs FFXDisplayInverse::GetInputs() const
 
 FString FFXDisplayInverse::UnsupportedReason(const FSceneViewFamily& Family, const FSceneView& View)
 {
-    const FPostProcessSettings& Grading = GradingSettings(Family, View);
-
     if (!Family.EngineShowFlags.Tonemapper) return TEXT("the tonemapper is off");
-    if (TonemappingMethod(Grading) != ETonemappingMethod::Filmic) return TEXT("the tonemapping method isn't Filmic");
+    if (TonemappingMethod(View) != ETonemappingMethod::Filmic) return TEXT("the tonemapping method isn't Filmic");
     if (Family.RenderTarget->GetDisplayOutputFormat() != EDisplayOutputFormat::SDR_sRGB) return TEXT("the output isn't SDR sRGB");
     if (ConsoleFloat(TEXT("r.TonemapperGamma"), 0.0f) > 0.0f) return TEXT("r.TonemapperGamma replaces the sRGB curve");
     if (ConsoleInt(TEXT("r.LUT.Shaper")) != 0) return TEXT("r.LUT.Shaper isn't the log shaper");
@@ -168,7 +171,7 @@ FFXDisplayInverse::FColourPath FFXDisplayInverse::ReadColourPath(const FSceneVie
     const int32 SDRInvEOTF = ConsoleInt(TEXT("r.LUT.TonemappingSDRInvEOTF"));
     Grading.TonemappingSDRInvEOTF = SDRInvEOTF >= 0
         ? static_cast<uint32>(SDRInvEOTF)
-        : static_cast<uint32>(Settings.TonemappingMethod == ETonemappingMethod::StandardACES);
+        : static_cast<uint32>(TonemappingMethod(View) == ETonemappingMethod::StandardACES);
 
     Grading.LUTShaper = 0;
     Grading.LUTInvMax = 1.0f / FilmicLUTMax;

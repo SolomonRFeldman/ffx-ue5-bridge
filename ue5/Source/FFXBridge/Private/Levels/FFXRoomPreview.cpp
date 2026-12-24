@@ -72,7 +72,7 @@ void FFXRoomPreview::Bind()
     FEditorDelegates::CancelPIE.AddRaw(this, &FFXRoomPreview::OnCancelPIE);
     FEditorDelegates::PostUndoRedo.AddRaw(this, &FFXRoomPreview::OnUndoRedo);
     FCoreUObjectDelegates::OnObjectPropertyChanged.AddRaw(this, &FFXRoomPreview::OnObjectChanged);
-    FCoreDelegates::OnPostEngineInit.AddRaw(this, &FFXRoomPreview::OnEngineReady);
+    FCoreDelegates::GetOnPostEngineInit().AddRaw(this, &FFXRoomPreview::OnEngineReady);
 }
 
 void FFXRoomPreview::Unbind()
@@ -84,7 +84,7 @@ void FFXRoomPreview::Unbind()
     FEditorDelegates::CancelPIE.RemoveAll(this);
     FEditorDelegates::PostUndoRedo.RemoveAll(this);
     FCoreUObjectDelegates::OnObjectPropertyChanged.RemoveAll(this);
-    FCoreDelegates::OnPostEngineInit.RemoveAll(this);
+    FCoreDelegates::GetOnPostEngineInit().RemoveAll(this);
     if (GEngine)
     {
         GEngine->OnLevelActorAdded().RemoveAll(this);

@@ -1,5 +1,6 @@
 # Bot: Builds ue5/Content, which git ignores, from ue5/ContentSource and the generators in ue5-tools/content. Needs the editor
-# target built and the editor closed. With -IfChanged it does nothing when Content was last built from the same inputs.
+# target built and the editor closed. With -IfChanged it does nothing when Content was last built from the same inputs
+# and engine.
 param([switch] $IfChanged)
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "ue5-project.ps1")
@@ -12,7 +13,8 @@ function Get-InputsHash {
     $inputs = @(Get-ChildItem -LiteralPath (Join-Path $ue5 "ContentSource") -Recurse -File) +
               @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "content") -File -Filter *.py) +
               @(Get-Item -LiteralPath $PSCommandPath)
-    $lines = $inputs | ForEach-Object { "$([IO.Path]::GetRelativePath($ue5, $_.FullName))=$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" } | Sort-Object
+    $engine = (Get-Content -LiteralPath $project -Raw | ConvertFrom-Json).EngineAssociation
+    $lines = @("engine=$engine") + @($inputs | ForEach-Object { "$([IO.Path]::GetRelativePath($ue5, $_.FullName))=$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" } | Sort-Object)
     $bytes = [Text.Encoding]::UTF8.GetBytes($lines -join "`n")
     return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
 }
@@ -27,7 +29,7 @@ $editor = Join-Path (Get-Ue5Engine) "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 $script = (Join-Path $PSScriptRoot "content\generate_content.py") -replace '\\', '/'
 $log = Join-Path $ue5 "Saved\Logs\GenerateContent.log"
 if (Test-Path -LiteralPath $stamp) { Remove-Item -LiteralPath $stamp }
-& $editor $project -run=pythonscript "-script=$script" -unattended -nosplash -nullrhi "-abslog=$log" *> $null
+& $editor $project -run=pythonscript "-script=$script" -unattended -nosplash -AllowCommandletRendering "-abslog=$log" *> $null
 # Bot: The editor's exit code counts every error it logs, such as a class default looking for an asset not made yet.
 $done = Select-String -LiteralPath $log -Pattern "FFXCONTENT done, (\d+) of (\d+) failed" | Select-Object -Last 1
 if (-not $done -or $done.Matches[0].Groups[1].Value -ne "0") { throw "generating the content failed; see $log" }
