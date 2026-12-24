@@ -39,10 +39,10 @@ namespace
     const FLinearColor ActiveTabColor(1.0f, 1.0f, 1.0f, 1.0f);
     const FLinearColor InactiveTabColor(0.5f, 0.5f, 0.5f, 1.0f);
 
-    FText PageTitle(FName Page)
+    FText TitleOf(FName PageOrSection)
     {
-        if (Page.IsNone()) return LOCTEXT("General", "General");
-        FString Title = Page.ToString().Replace(TEXT("_"), TEXT(" "));
+        if (PageOrSection.IsNone()) return LOCTEXT("General", "General");
+        FString Title = PageOrSection.ToString().Replace(TEXT("_"), TEXT(" "));
         if (!Title.IsEmpty()) Title[0] = FChar::ToUpper(Title[0]);
         return FText::FromString(Title);
     }
@@ -301,7 +301,7 @@ void UFFXSettingsMenu::BuildTabs()
         {
             if (!Tabs.ContainsByPredicate([&Definition](const FFXMenuTab& Each) { return !Each.bMods && Each.CorePage == Definition.Page; }))
             {
-                Tabs.Add({PageTitle(Definition.Page), Definition.Page, false});
+                Tabs.Add({TitleOf(Definition.Page), Definition.Page, false});
             }
         }
     }
@@ -377,7 +377,7 @@ void UFFXSettingsMenu::AddOwner(FName Owner)
 
     for (const FName& Page : Pages)
     {
-        if (!Page.IsNone()) AddHeading(PageTitle(Page), 18);
+        if (!Page.IsNone()) AddHeading(TitleOf(Page), 18);
         AddRows(Settings.FilterByPredicate([&Page](const FFFXSettingDefinition& Each) { return Each.Page == Page; }));
     }
 }
@@ -387,10 +387,17 @@ void UFFXSettingsMenu::AddRows(TConstArrayView<FFFXSettingDefinition> Settings)
     TSet<FName> Seconds;
     for (const FFFXSettingDefinition& Each : Settings) Seconds.Add(Each.SecondKey);
 
+    FName Section;
     bool bColumnsHeaded = false;
     for (const FFFXSettingDefinition& Definition : Settings)
     {
         if (Seconds.Contains(Definition.Key)) continue;
+
+        if (Definition.Section != Section)
+        {
+            Section = Definition.Section;
+            if (!Section.IsNone()) AddHeading(TitleOf(Section), 16);
+        }
 
         const FFFXSettingDefinition* Second = Definition.SecondKey.IsNone()
             ? nullptr

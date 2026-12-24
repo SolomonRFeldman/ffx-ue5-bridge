@@ -12,6 +12,7 @@ const FName FFXUpscalerSettings::ResolutionScaleKey(TEXT("core.graphics.resoluti
 namespace
 {
     const FName UpscalerGraphicsPage(TEXT("graphics"));
+    const FName UpscalerGraphicsSection(TEXT("general"));
 
     struct FUpscalerChoice
     {
@@ -55,7 +56,8 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXUpscalerSettings::UpscalerKey;
         Setting.Page = UpscalerGraphicsPage;
-        Setting.Order = 5;
+        Setting.Section = UpscalerGraphicsSection;
+        Setting.Order = 1;
         Setting.DisplayName = LOCTEXT("Upscaler", "Upscaler");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options.Add({ IdOf(EFFXUpscaler::Tsr), LOCTEXT("Tsr", "TSR") });
@@ -69,7 +71,8 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXUpscalerSettings::UpscalerQualityKey;
         Setting.Page = UpscalerGraphicsPage;
-        Setting.Order = 6;
+        Setting.Section = UpscalerGraphicsSection;
+        Setting.Order = 2;
         Setting.DisplayName = LOCTEXT("UpscalerQuality", "Upscaler quality");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options =
@@ -89,7 +92,8 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXUpscalerSettings::ResolutionScaleKey;
         Setting.Page = UpscalerGraphicsPage;
-        Setting.Order = 7;
+        Setting.Section = UpscalerGraphicsSection;
+        Setting.Order = 3;
         Setting.DisplayName = LOCTEXT("ResolutionScale", "Resolution scale");
         Setting.Kind = EFFXSettingKind::Number;
         Setting.Max = 100.0;
