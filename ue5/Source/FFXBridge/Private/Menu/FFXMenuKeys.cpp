@@ -31,7 +31,6 @@ namespace
 
     constexpr FFollowedSlots Confirm{4, 53, 18};
     constexpr FFollowedSlots Cancel{5, 54, 19};
-    constexpr FFollowedSlots OpenMenu{6, 55, 20};
     constexpr FFollowedSlots ChangeCharacterLeft{8, 57, 22};
     constexpr FFollowedSlots ChangeCharacterRight{10, 59, 24};
 }
@@ -52,9 +51,15 @@ void UFFXMenuKeys::Activate()
     if (!Input->HasMappingContext(Context)) Input->AddMappingContext(Context, 0);
 }
 
+void UFFXMenuKeys::SetCancelKeysGoBack(bool bGoBack)
+{
+    bCancelKeysGoBack = bGoBack;
+    if (Context) MapKeys();
+}
+
 void UFFXMenuKeys::HandleSettingChanged(FName Key)
 {
-    for (const FFollowedSlots& Slots : {Confirm, Cancel, OpenMenu, ChangeCharacterLeft, ChangeCharacterRight})
+    for (const FFollowedSlots& Slots : {Confirm, Cancel, ChangeCharacterLeft, ChangeCharacterRight})
     {
         if (!Slots.SettingKeys().Contains(Key)) continue;
         MapKeys();
@@ -68,7 +73,6 @@ void UFFXMenuKeys::MapKeys()
     const TPair<const UInputAction*, FFollowedSlots> Actions[] = {
         {CommonInput.GetEnhancedInputClickAction(), Confirm},
         {CommonInput.GetEnhancedInputBackAction(), Cancel},
-        {UFFXMenuInputSettings::Apply(), OpenMenu},
         {UFFXMenuInputSettings::PreviousTab(), ChangeCharacterLeft},
         {UFFXMenuInputSettings::NextTab(), ChangeCharacterRight}};
 
@@ -80,7 +84,8 @@ void UFFXMenuKeys::MapKeys()
         for (const FName& SettingKey : Each.Value.SettingKeys())
         {
             const FKey Key = Settings.GetValue(SettingKey).Key;
-            if (Key.IsValid()) Context->MapKey(Each.Key, Key);
+            const bool bLeftOut = !bCancelKeysGoBack && Each.Key == CommonInput.GetEnhancedInputBackAction() && !Key.IsGamepadKey();
+            if (Key.IsValid() && !bLeftOut) Context->MapKey(Each.Key, Key);
         }
     }
 }
