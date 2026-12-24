@@ -24,7 +24,6 @@ TStatId UFFXLevelDirectorSubsystem::GetStatId() const
 void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
-    HiddenLevelUnloader.Tick();
 
     FFXSceneIdentity Identity;
     if (!IdentityReader.Poll(Identity) || Identity.LevelName.IsEmpty())
@@ -81,7 +80,7 @@ bool UFFXLevelDirectorSubsystem::ApplyKey(const FSceneKey& Key, const TArray<FFX
     }
 
     if (!ResidentField.IsEmpty() && ResidentField.LevelName != Key.LevelName)
-        ResidentBattle.Unload(HiddenLevelUnloader);
+        ResidentBattle.Unload();
     if (!StreamRoom(ResidentField, Key, Levels))
         return false;
     ResidentField.SetVisible(true);
@@ -94,7 +93,7 @@ bool UFFXLevelDirectorSubsystem::StreamRoom(FResidentRoom& Room, const FSceneKey
     if (!Room.IsEmpty() && Room.LevelName == Key.LevelName)
         return true;
 
-    Room.Unload(HiddenLevelUnloader);
+    Room.Unload();
     if (Levels.IsEmpty())
         return true;
 
@@ -123,12 +122,13 @@ void UFFXLevelDirectorSubsystem::FResidentRoom::SetVisible(bool bVisible) const
     }
 }
 
-void UFFXLevelDirectorSubsystem::FResidentRoom::Unload(FFXHiddenLevelUnloader& Unloader)
+void UFFXLevelDirectorSubsystem::FResidentRoom::Unload()
 {
+    SetVisible(false);
     for (const FStreamedLevel& Level : Levels)
     {
         if (Level.Streaming.IsValid())
-            Unloader.Retire(*Level.Streaming);
+            Level.Streaming->SetShouldBeLoaded(false);
     }
     Levels.Reset();
     LevelName.Reset();

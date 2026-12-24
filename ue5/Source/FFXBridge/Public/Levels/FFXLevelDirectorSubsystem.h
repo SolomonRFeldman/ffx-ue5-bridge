@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
-#include "Levels/FFXHiddenLevelUnloader.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
 #include "Levels/FFXSceneIdentity.h"
 #include "FFXLevelDirectorSubsystem.generated.h"
@@ -57,12 +56,11 @@ private:
 
         bool IsEmpty() const { return Levels.IsEmpty(); }
         void SetVisible(bool bVisible) const;
-        void Unload(FFXHiddenLevelUnloader& Unloader);
+        void Unload();
         void SettleLoadedLevels();
     };
 
     FFXSceneIdentityReader IdentityReader;
-    FFXHiddenLevelUnloader HiddenLevelUnloader;
 
     FString ActiveLevelName;
     bool bScriptTakeover = false;
