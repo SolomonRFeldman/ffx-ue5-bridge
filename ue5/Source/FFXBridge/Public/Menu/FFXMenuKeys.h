@@ -6,8 +6,8 @@
 
 class UInputMappingContext;
 
-// Bot: Puts the menus' actions but Pause on the keys and buttons FFX's own bindings hold, so a rebind moves both: Click on
-// FFX's Confirm, Back on Cancel, Apply on Open menu, the tabs on Change character.
+// Bot: Puts Click, Back and the tabs on the keys and buttons FFX's own bindings hold, so a rebind moves both: Click on FFX's
+// Confirm, Back on Cancel, the tabs on Change character.
 UCLASS()
 class FFXBRIDGE_API UFFXMenuKeys : public ULocalPlayerSubsystem
 {
@@ -17,11 +17,17 @@ public:
     // Bot: So CommonUI finds the keys for this player, whose player controller may be new.
     void Activate();
 
+    // Bot: Off while the settings menu is open: there Cancel's default key, X, reverts, so on the keyboard Escape alone
+    // goes back.
+    void SetCancelKeysGoBack(bool bGoBack);
+
 private:
     UFUNCTION()
     void HandleSettingChanged(FName Key);
 
     void MapKeys();
+
+    bool bCancelKeysGoBack = true;
 
     UPROPERTY()
     TObjectPtr<UInputMappingContext> Context;

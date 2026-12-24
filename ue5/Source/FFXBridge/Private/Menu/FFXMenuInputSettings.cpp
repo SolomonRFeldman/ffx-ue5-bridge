@@ -37,6 +37,16 @@ const UInputAction* UFFXMenuInputSettings::Apply()
     return LoadAction(GetDefault<UFFXMenuInputSettings>()->ApplyAction, TEXT("Apply"));
 }
 
+const UInputAction* UFFXMenuInputSettings::Revert()
+{
+    return LoadAction(GetDefault<UFFXMenuInputSettings>()->RevertAction, TEXT("Revert"));
+}
+
+const UInputAction* UFFXMenuInputSettings::Reset()
+{
+    return LoadAction(GetDefault<UFFXMenuInputSettings>()->ResetAction, TEXT("Reset"));
+}
+
 const UInputAction* UFFXMenuInputSettings::NextTab()
 {
     return LoadAction(GetDefault<UFFXMenuInputSettings>()->NextTabAction, TEXT("Next Tab"));

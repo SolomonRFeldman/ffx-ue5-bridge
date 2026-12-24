@@ -5,6 +5,8 @@
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/ScrollBox.h"
 #include "Components/ScrollBoxSlot.h"
 #include "Components/SizeBox.h"
@@ -12,6 +14,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "CommonInputSettings.h"
+#include "CommonInputSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputSubsystems.h"
@@ -19,12 +22,15 @@
 #include "GameFramework/InputDeviceSubsystem.h"
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
+#include "Menu/FFXConfirmMenu.h"
 #include "Menu/FFXKeyCapture.h"
+#include "Menu/FFXMenuKeys.h"
 #include "Menu/FFXSettingRow.h"
 #include "Menu/FFXMenuInputSettings.h"
 #include "Settings/FFXSettingEntry.h"
 #include "Settings/FFXSettingsSubsystem.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 
 #define LOCTEXT_NAMESPACE "FFXSettingsMenu"
 
@@ -58,10 +64,6 @@ void UFFXSettingsMenu::NativeOnInitialized()
     Super::NativeOnInitialized();
 
     Registry = UFFXSettingsSubsystem::Get(this);
-    if (const UInputAction* Apply = UFFXMenuInputSettings::Apply())
-    {
-        RegisterUIActionBinding(FBindUIActionArgs(Apply, false, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::ApplyPending)));
-    }
     if (const UInputAction* Next = UFFXMenuInputSettings::NextTab())
     {
         RegisterUIActionBinding(FBindUIActionArgs(Next, false, FSimpleDelegate::CreateUObject(this, &UFFXSettingsMenu::StepTab, 1)));
@@ -78,6 +80,9 @@ void UFFXSettingsMenu::NativeOnInitialized()
     {
         UE_LOG(LogTemp, Error, TEXT("FFXBridge: CommonUI has no click action: set Enhanced Input Click Action in its input data."));
     }
+    BindBelowPlayersKeys(UFFXMenuInputSettings::Apply(), &UFFXSettingsMenu::AskToApply);
+    BindBelowPlayersKeys(UFFXMenuInputSettings::Revert(), &UFFXSettingsMenu::AskToRevert);
+    BindBelowPlayersKeys(UFFXMenuInputSettings::Reset(), &UFFXSettingsMenu::AskToReset);
     const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 18);
 
     UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
@@ -98,7 +103,7 @@ void UFFXSettingsMenu::NativeOnInitialized()
     ApplyLabel->SetText(LOCTEXT("Apply", "Apply"));
     ApplyButton = WidgetTree->ConstructWidget<UButton>();
     ApplyButton->SetContent(ApplyLabel);
-    ApplyButton->OnClicked.AddDynamic(this, &UFFXSettingsMenu::ApplyPending);
+    ApplyButton->OnClicked.AddDynamic(this, &UFFXSettingsMenu::AskToApply);
 
     UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
     Column->AddChildToVerticalBox(Title)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 16.0f));
@@ -119,7 +124,19 @@ void UFFXSettingsMenu::NativeOnInitialized()
     Backdrop->SetVerticalAlignment(VAlign_Top);
     Backdrop->SetPadding(FMargin(0.0f, 80.0f, 0.0f, 0.0f));
     Backdrop->SetContent(ColumnWidth);
-    WidgetTree->RootWidget = Backdrop;
+
+    Questions = WidgetTree->ConstructWidget<UCommonActivatableWidgetStack>();
+    Questions->SetTransitionDuration(0.0f);
+    Questions->OnDisplayedWidgetChanged().AddUObject(this, &UFFXSettingsMenu::HandleQuestionChanged);
+
+    UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
+    for (UWidget* Layer : TArray<UWidget*>{Backdrop, Questions})
+    {
+        UOverlaySlot* LayerSlot = Root->AddChildToOverlay(Layer);
+        LayerSlot->SetHorizontalAlignment(HAlign_Fill);
+        LayerSlot->SetVerticalAlignment(VAlign_Fill);
+    }
+    WidgetTree->RootWidget = Root;
 
     // Bot: A click beside the rows focuses the menu, which hands focus back to a row, so the keys keep working.
     SetIsFocusable(true);
@@ -128,7 +145,9 @@ void UFFXSettingsMenu::NativeOnInitialized()
 void UFFXSettingsMenu::NativeOnActivated()
 {
     Super::NativeOnActivated();
+    SetCancelKeysGoBack(false);
     Pending.Reset();
+    ReturnKey = NAME_None;
     BuildTabs();
     ShowTab(ActiveTab);
 
@@ -148,14 +167,28 @@ void UFFXSettingsMenu::StopFollowingController()
 
 void UFFXSettingsMenu::NativeOnDeactivated()
 {
+    SetCancelKeysGoBack(true);
     StopFollowingController();
     StopListening();
     Super::NativeOnDeactivated();
 }
 
+void UFFXSettingsMenu::BindBelowPlayersKeys(const UInputAction* Action, void (UFFXSettingsMenu::*Handler)())
+{
+    if (!Action) return;
+    FBindUIActionArgs Binding(Action, false, FSimpleDelegate::CreateUObject(this, Handler));
+    Binding.PriorityWithinCollection = -1;
+    RegisterUIActionBinding(Binding);
+}
+
+void UFFXSettingsMenu::SetCancelKeysGoBack(bool bGoBack) const
+{
+    if (UFFXMenuKeys* Keys = ULocalPlayer::GetSubsystem<UFFXMenuKeys>(GetOwningLocalPlayer())) Keys->SetCancelKeysGoBack(bGoBack);
+}
+
 bool UFFXSettingsMenu::NativeOnHandleBackAction()
 {
-    DeactivateWidget();
+    GoBack();
     return true;
 }
 
@@ -167,13 +200,15 @@ void UFFXSettingsMenu::NativeDestruct()
 
 void UFFXSettingsMenu::HandleSelectAction()
 {
-    if (ApplyButton->HasAnyUserFocus())
+    if (IsAsking()) return;
+    const int32 FocusedRow = FocusedRowIndex();
+    if (RowDefinitions.IsValidIndex(FocusedRow) && RowDefinitions[FocusedRow].Kind == EFFXSettingKind::Key)
     {
-        ApplyPending();
+        ActivateRow(FocusedRow, RowWidgets[FocusedRow]->GetSelectedColumn());
         return;
     }
-    const int32 FocusedRow = RowWidgets.IndexOfByPredicate([](const UFFXSettingRow* Row) { return Row->HasAnyUserFocus(); });
-    if (RowWidgets.IsValidIndex(FocusedRow)) ActivateRow(FocusedRow, RowWidgets[FocusedRow]->GetSelectedColumn());
+    const UCommonInputSubsystem* Input = GetInputSubsystem();
+    if (ApplyButton->HasAnyUserFocus() || (Input && Input->GetCurrentInputType() == ECommonInputType::Gamepad)) AskToApply();
 }
 
 void UFFXSettingsMenu::ActivateRow(int32 Row, int32 Column)
@@ -223,6 +258,12 @@ bool UFFXSettingsMenu::IsPauseKey(const FKey& Key) const
 
 UWidget* UFFXSettingsMenu::NativeGetDesiredFocusTarget() const
 {
+    // Bot: CommonUI asks again when the player switches between keyboard and controller, which mustn't move the focus.
+    if (ApplyButton->HasAnyUserFocus()) return ApplyButton;
+    const int32 Focused = FocusedRowIndex();
+    if (Focused != INDEX_NONE) return RowWidgets[Focused];
+    const int32 Returned = RowDefinitions.IndexOfByPredicate([this](const FFFXSettingDefinition& Each) { return Each.Key == ReturnKey; });
+    if (Returned != INDEX_NONE && IsShownAvailable(RowDefinitions[Returned])) return RowWidgets[Returned];
     for (int32 Index = 0; Index < RowDefinitions.Num(); ++Index)
     {
         if (IsShownAvailable(RowDefinitions[Index])) return RowWidgets[Index];
@@ -285,7 +326,7 @@ void UFFXSettingsMenu::BuildTabs()
 
 void UFFXSettingsMenu::StepTab(int32 Direction)
 {
-    if (!Tabs.IsEmpty()) ShowTab((ActiveTab + Direction + Tabs.Num()) % Tabs.Num());
+    if (!Tabs.IsEmpty() && !IsAsking()) ShowTab((ActiveTab + Direction + Tabs.Num()) % Tabs.Num());
 }
 
 void UFFXSettingsMenu::ShowTab(int32 Index)
@@ -450,8 +491,14 @@ void UFFXSettingsMenu::Step(const FFFXSettingDefinition& Definition, int32 Direc
 
 void UFFXSettingsMenu::SetPending(const FFFXSettingDefinition& Definition, const FFFXSettingValue& Next)
 {
-    const FFFXSettingValue Current = Registry->GetValue(Definition.Key);
-    if (UFFXSettingEntry::SameValue(Definition, Next, Current))
+    Hold(Definition, Next);
+    DropUnavailable();
+    RefreshRows();
+}
+
+void UFFXSettingsMenu::Hold(const FFFXSettingDefinition& Definition, const FFFXSettingValue& Next)
+{
+    if (UFFXSettingEntry::SameValue(Definition, Next, Registry->GetValue(Definition.Key)))
     {
         Pending.Remove(Definition.Key);
     }
@@ -459,6 +506,10 @@ void UFFXSettingsMenu::SetPending(const FFFXSettingDefinition& Definition, const
     {
         Pending.Add(Definition.Key, Next);
     }
+}
+
+void UFFXSettingsMenu::DropUnavailable()
+{
     // Bot: Until nothing more drops, since dropping one change can make an earlier row's condition fail.
     for (bool bDropped = true; bDropped;)
     {
@@ -468,23 +519,100 @@ void UFFXSettingsMenu::SetPending(const FFFXSettingDefinition& Definition, const
             if (!IsShownAvailable(Each) && Pending.Remove(Each.Key) > 0) bDropped = true;
         }
     }
+}
+
+TArray<FFFXSettingDefinition> UFFXSettingsMenu::ShownTabDefinitions() const
+{
+    TArray<FFFXSettingDefinition> Definitions = RowDefinitions;
+    for (const TOptional<FFFXSettingDefinition>& Second : RowSeconds)
+    {
+        if (Second) Definitions.Add(*Second);
+    }
+    return Definitions;
+}
+
+int32 UFFXSettingsMenu::FocusedRowIndex() const
+{
+    return RowWidgets.IndexOfByPredicate([](const UFFXSettingRow* Row) { return Row->HasAnyUserFocus(); });
+}
+
+bool UFFXSettingsMenu::IsAsking() const
+{
+    const UCommonActivatableWidget* Question = Questions->GetActiveWidget();
+    return Question && Question->IsActivated();
+}
+
+void UFFXSettingsMenu::Ask(FFXConfirmation Confirmation)
+{
+    const int32 FocusedRow = FocusedRowIndex();
+    ReturnKey = RowDefinitions.IsValidIndex(FocusedRow) ? RowDefinitions[FocusedRow].Key : NAME_None;
+    Questions->AddWidget<UFFXConfirmMenu>(UFFXConfirmMenu::StaticClass(), [&Confirmation](UFFXConfirmMenu& Menu) { Menu.Ask(MoveTemp(Confirmation)); });
+}
+
+void UFFXSettingsMenu::HandleQuestionChanged(UCommonActivatableWidget* Question)
+{
+    if (Question || !IsActivated()) return;
+    if (UWidget* Target = NativeGetDesiredFocusTarget()) Target->SetFocus();
+}
+
+void UFFXSettingsMenu::AskToApply()
+{
+    if (IsAsking() || Pending.IsEmpty()) return;
+    Ask({.Question = LOCTEXT("ApplyQuestion", "Apply settings?"), .OnYes = [this] { ApplyPending(); }});
+}
+
+void UFFXSettingsMenu::AskToRevert()
+{
+    const bool bChanged = ShownTabDefinitions().ContainsByPredicate([this](const FFFXSettingDefinition& Each) { return Pending.Contains(Each.Key); });
+    if (IsAsking() || !bChanged) return;
+    Ask({.Question = LOCTEXT("RevertQuestion", "Revert settings?"), .OnYes = [this] { RevertShownTab(); }});
+}
+
+void UFFXSettingsMenu::AskToReset()
+{
+    if (IsAsking() || !Registry.IsValid()) return;
+    Ask({.Question = LOCTEXT("ResetQuestion", "Reset settings to default?"), .OnYes = [this] { ResetShownTab(); }});
+}
+
+void UFFXSettingsMenu::GoBack()
+{
+    if (IsAsking()) return;
+    if (Pending.IsEmpty())
+    {
+        DeactivateWidget();
+        return;
+    }
+    Ask({
+        .Question = LOCTEXT("UnsavedQuestion", "Unsaved settings"),
+        .Detail = LOCTEXT("UnsavedDetail", "You are about to exit with unsaved settings, do you want to save them?"),
+        .OnYes = [this] { if (ApplyPending()) DeactivateWidget(); },
+        .OnNo = [this] { DeactivateWidget(); }});
+}
+
+void UFFXSettingsMenu::RevertShownTab()
+{
+    for (const FFFXSettingDefinition& Each : ShownTabDefinitions()) Pending.Remove(Each.Key);
+    DropUnavailable();
     RefreshRows();
 }
 
-void UFFXSettingsMenu::ApplyPending()
+void UFFXSettingsMenu::ResetShownTab()
 {
-    const int32 FocusedRow = RowWidgets.IndexOfByPredicate([](const UFFXSettingRow* Row) { return Row->HasAnyUserFocus(); });
-    const FName FocusedKey = RowDefinitions.IsValidIndex(FocusedRow) ? RowDefinitions[FocusedRow].Key : NAME_None;
+    for (const FFFXSettingDefinition& Each : ShownTabDefinitions()) Hold(Each, Each.Default);
+    DropUnavailable();
+    RefreshRows();
+}
 
+bool UFFXSettingsMenu::ApplyPending()
+{
     // Bot: A refused batch stays pending: the registry has logged which value it refused, and the player can change it.
-    if (Registry.IsValid() && Registry->SetValues(Pending)) Pending.Reset();
+    const bool bApplied = Registry.IsValid() && Registry->SetValues(Pending);
+    if (bApplied) Pending.Reset();
 
     // Bot: Rebuilt, since a setting's options can follow its value, like Custom quality or a frame cap from the ini.
     BuildTabs();
     ShowTab(ActiveTab);
-    const int32 Refocus = RowDefinitions.IndexOfByPredicate([FocusedKey](const FFFXSettingDefinition& Each) { return Each.Key == FocusedKey; });
-    UWidget* Target = RowWidgets.IsValidIndex(Refocus) ? RowWidgets[Refocus] : NativeGetDesiredFocusTarget();
-    if (Target) Target->SetFocus();
+    return bApplied;
 }
 
 #undef LOCTEXT_NAMESPACE
