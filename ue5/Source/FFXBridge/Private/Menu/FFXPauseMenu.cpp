@@ -1,10 +1,13 @@
 #include "Menu/FFXPauseMenu.h"
 
+#include "Art/FFXMenuPainter.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Menu/FFXConfirmMenu.h"
+#include "Menu/FFXDrawing.h"
+#include "Menu/FFXMenuMotion.h"
 #include "Menu/FFXPromptBar.h"
 #include "Menu/FFXSettingsMenu.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
@@ -13,6 +16,12 @@
 
 namespace
 {
+    // Bot: Over the game: a blur, an even shade, then a dark blue one fading out from the left behind the options.
+    constexpr float BlurShareOfHeight = 4.0f / 1440.0f;
+    const FColor GameShade(0, 0, 0, 51);
+    const FColor LeftShade(6, 10, 30, 153);
+    constexpr float LeftShadeShareOfWidth = 0.6f;
+
     void Fill(UOverlaySlot* Slot)
     {
         Slot->SetHorizontalAlignment(HAlign_Fill);
@@ -33,13 +42,38 @@ void UFFXPauseMenu::NativeOnInitialized()
     Screens->OnDisplayedWidgetChanged().AddUObject(this, &UFFXPauseMenu::HandleScreenChanged);
 
     Prompts = CreateWidget<UFFXPromptBar>(this, UFFXPromptBar::StaticClass());
+    Prompts->SetTextStyle(FFXTextStyle::Help());
     Prompts->AddBackPrompt(FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::Resume));
 
+    Prompts->PlaceIn(*Page);
+
+    UOverlay* OverGame = WidgetTree->ConstructWidget<UOverlay>();
+    Fill(OverGame->AddChildToOverlay(UFFXDrawing::Make(*this, UFFXDrawing::FDraw::CreateUObject(this, &UFFXPauseMenu::DrawBackdrop))));
+    Fill(OverGame->AddChildToOverlay(OptionsScreen));
+    OptionsScreen = OverGame;
+
     UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
-    Fill(Root->AddChildToOverlay(OptionsScreen));
-    Prompts->PlaceIn(*Root);
+    Fill(Root->AddChildToOverlay(OverGame));
     Fill(Root->AddChildToOverlay(Screens));
     WidgetTree->RootWidget = Root;
+}
+
+void UFFXPauseMenu::NativeOnActivated()
+{
+    Super::NativeOnActivated();
+    OpenedAt = FFXMenuMotion::Now();
+    SlideOptionsIn();
+}
+
+void UFFXPauseMenu::DrawBackdrop(FFXMenuPainter& Painter) const
+{
+    const FVector2f Size = Painter.Size();
+    const float Shown = FFXMenuMotion::Unfolded(FFXMenuMotion::Now() - OpenedAt);
+    Painter.Blur(Size.Y * BlurShareOfHeight * Shown);
+    Painter.BlendOpacity(Shown);
+    Painter.Fill(FFXMenuPainter::Box(0.0f, 0.0f, Size.X, Size.Y), GameShade);
+    const float LeftWidth = Size.X * LeftShadeShareOfWidth;
+    Painter.Fill(FFXMenuPainter::Box(0.0f, 0.0f, LeftWidth, Size.Y), LeftShade, {0.0f, LeftWidth, true});
 }
 
 void UFFXPauseMenu::OpenSettings()
@@ -66,7 +100,10 @@ void UFFXPauseMenu::Quit()
 
 void UFFXPauseMenu::HandleScreenChanged(UCommonActivatableWidget* Screen)
 {
-    OptionsScreen->SetVisibility(Screen && !Screen->IsA<UFFXConfirmMenu>() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    const bool bWereHidden = bOptionsHidden;
+    bOptionsHidden = Screen && !Screen->IsA<UFFXConfirmMenu>();
+    OptionsScreen->SetVisibility(bOptionsHidden ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    if (bWereHidden && !bOptionsHidden) SlideOptionsIn();
     Prompts->SetShown(!Screen);
     if (!Screen && IsActivated()) NativeGetDesiredFocusTarget()->SetFocus();
 }

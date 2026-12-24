@@ -1,18 +1,17 @@
 #include "Menu/FFXSettingsMenu.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateNoResource.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
-#include "Components/Button.h"
-#include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
+#include "Components/CanvasPanel.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ScrollBox.h"
 #include "Components/ScrollBoxSlot.h"
 #include "Components/SizeBox.h"
-#include "Components/TextBlock.h"
-#include "Components/VerticalBox.h"
-#include "Components/VerticalBoxSlot.h"
+#include "Components/SizeBoxSlot.h"
 #include "CommonInputSettings.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -25,20 +24,28 @@
 #include "Menu/FFXKeyPrompt.h"
 #include "Menu/FFXMenuInputSettings.h"
 #include "Menu/FFXMenuKeys.h"
-#include "Menu/FFXMenuTabButton.h"
+#include "Menu/FFXMenuMotion.h"
+#include "Menu/FFXMenuPage.h"
 #include "Menu/FFXPromptBar.h"
+#include "Menu/FFXSettingHelp.h"
 #include "Menu/FFXSettingRow.h"
+#include "Menu/FFXSettingsPage.h"
+#include "Menu/FFXText.h"
 #include "Settings/FFXSettingEntry.h"
 #include "Settings/FFXSettingsSubsystem.h"
-#include "Styling/CoreStyle.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
 #define LOCTEXT_NAMESPACE "FFXSettingsMenu"
 
 namespace
 {
-    const FLinearColor ActiveTabColor(1.0f, 1.0f, 1.0f, 1.0f);
-    const FLinearColor InactiveTabColor(0.5f, 0.5f, 0.5f, 1.0f);
+    const FVector2D ListPosition(440.0, 316.0);
+    // Bot: Room for the first row's number disc, which stands above its row.
+    constexpr float AboveRows = 4.0f;
+    const FVector2D ListSize(1734.0, AboveRows + 9 * UFFXSettingRow::Pitch);
+    constexpr double ScrollbarWidth = 13.0;
+    constexpr float HeadingLeft = 215.0f;
+    constexpr float ColumnHeadingY = 52.0f;
 
     FText PageTitle(FName Page)
     {
@@ -46,13 +53,6 @@ namespace
         FString Title = Page.ToString().Replace(TEXT("_"), TEXT(" "));
         if (!Title.IsEmpty()) Title[0] = FChar::ToUpper(Title[0]);
         return FText::FromString(Title);
-    }
-
-    FText CorePageHeading(FName Page)
-    {
-        if (Page == TEXT("graphics")) return LOCTEXT("GraphicsGeneral", "General");
-        if (Page == TEXT("sound")) return LOCTEXT("SoundVolume", "Volume");
-        return FText::GetEmpty();
     }
 }
 
@@ -81,32 +81,22 @@ void UFFXSettingsMenu::NativeOnInitialized()
     BindBelowPlayersKeys(UFFXMenuInputSettings::Revert(), &UFFXSettingsMenu::AskToRevert);
     BindBelowPlayersKeys(UFFXMenuInputSettings::Reset(), &UFFXSettingsMenu::AskToReset);
 
-    UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
-    Title->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 32));
-    Title->SetText(LOCTEXT("Settings", "Settings"));
+    BuildList();
+    Page = CreateWidget<UFFXSettingsPage>(this, UFFXSettingsPage::StaticClass());
+    Page->OnTabPicked.BindUObject(this, &UFFXSettingsMenu::ShowTab);
 
-    // Bot: Rows are the scroll box's own children: it moves focus between its children only, passing over nested ones.
-    List = WidgetTree->ConstructWidget<UScrollBox>();
-    USizeBox* ScrollArea = WidgetTree->ConstructWidget<USizeBox>();
-    ScrollArea->SetMaxDesiredHeight(800.0f);
-    ScrollArea->SetContent(List);
+    UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
+    FFXMenuPage::Place(*Canvas, *Page, FVector2D::ZeroVector, FFXMenuPage::Size);
+    FFXMenuPage::Place(*Canvas, *List, ListPosition, ListSize);
+    AddTabPrompt(*Canvas, UFFXMenuInputSettings::PreviousTab(), -1, 478.0);
+    AddTabPrompt(*Canvas, UFFXMenuInputSettings::NextTab(), 1, 2082.0);
+    AddPrompts(*Canvas);
 
-    UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
-    Column->AddChildToVerticalBox(Title)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 16.0f));
-    Column->AddChildToVerticalBox(BuildTabHeader())->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
-    Column->AddChildToVerticalBox(ScrollArea);
-
-    USizeBox* ColumnWidth = WidgetTree->ConstructWidget<USizeBox>();
-    ColumnWidth->SetWidthOverride(1000.0f);
-    ColumnWidth->SetContent(Column);
-
+    // Bot: Black beside the page where the screen isn't as wide, as FFX does.
     UBorder* Backdrop = WidgetTree->ConstructWidget<UBorder>();
-    Backdrop->SetBrushColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.7f));
-    Backdrop->SetHorizontalAlignment(HAlign_Center);
-    // Bot: Top-anchored, so the title and tabs keep their place whatever the tab's row count.
-    Backdrop->SetVerticalAlignment(VAlign_Top);
-    Backdrop->SetPadding(FMargin(0.0f, 80.0f, 0.0f, 0.0f));
-    Backdrop->SetContent(ColumnWidth);
+    Backdrop->SetBrushColor(FLinearColor::Black);
+    Backdrop->SetPadding(FMargin(0.0f));
+    Backdrop->SetContent(FFXMenuPage::FitToScreen(*WidgetTree, *Canvas));
 
     Questions = WidgetTree->ConstructWidget<UCommonActivatableWidgetStack>();
     Questions->SetTransitionDuration(0.0f);
@@ -119,7 +109,6 @@ void UFFXSettingsMenu::NativeOnInitialized()
         LayerSlot->SetHorizontalAlignment(HAlign_Fill);
         LayerSlot->SetVerticalAlignment(VAlign_Fill);
     }
-    AddPrompts(*Root);
     Keys = &UFFXMenuKeys::Of(*this);
     Keys->OnChanged.AddUObject(this, &UFFXSettingsMenu::RefreshPrompts);
     WidgetTree->RootWidget = Root;
@@ -128,26 +117,31 @@ void UFFXSettingsMenu::NativeOnInitialized()
     SetIsFocusable(true);
 }
 
-UWidget* UFFXSettingsMenu::BuildTabHeader()
+void UFFXSettingsMenu::BuildList()
 {
-    const auto StepPrompt = [this](const UInputAction* Action, int32 Direction)
-    {
-        UFFXKeyPrompt* Prompt = CreateWidget<UFFXKeyPrompt>(this, UFFXKeyPrompt::StaticClass());
-        Prompt->SetActions({Action, Action});
-        Prompt->OnChosen.BindUObject(this, &UFFXSettingsMenu::StepTab, Direction);
-        return Prompt;
-    };
-    TabBar = WidgetTree->ConstructWidget<UHorizontalBox>();
+    // Bot: Rows are the scroll box's own children: it moves focus between its children only, passing over nested ones.
+    List = WidgetTree->ConstructWidget<UScrollBox>();
+    const FSlateNoResource Nothing;
+    List->SetWidgetStyle(FScrollBoxStyle().SetTopShadowBrush(Nothing).SetBottomShadowBrush(Nothing).SetLeftShadowBrush(Nothing).SetRightShadowBrush(Nothing));
 
-    UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
-    for (UWidget* Each : TArray<UWidget*>{StepPrompt(UFFXMenuInputSettings::PreviousTab(), -1), TabBar, StepPrompt(UFFXMenuInputSettings::NextTab(), 1)})
-    {
-        Header->AddChildToHorizontalBox(Each)->SetVerticalAlignment(VAlign_Center);
-    }
-    return Header;
+    const FSlateColorBrush Track(FLinearColor::FromSRGBColor(FColor(18, 18, 22)));
+    const FSlateRoundedBoxBrush Thumb(FLinearColor::FromSRGBColor(FColor(146, 143, 188)), 0.0f, FLinearColor::Black, 2.0f);
+    List->SetWidgetBarStyle(FScrollBarStyle().SetVerticalBackgroundImage(Track).SetVerticalTopSlotImage(Nothing).SetVerticalBottomSlotImage(Nothing)
+        .SetNormalThumbImage(Thumb).SetHoveredThumbImage(Thumb).SetDraggedThumbImage(Thumb));
+    List->SetScrollbarThickness(FVector2D(ScrollbarWidth));
+    List->SetScrollbarPadding(FMargin(0.0f));
+    List->SetAllowOverscroll(false);
 }
 
-void UFFXSettingsMenu::AddPrompts(UOverlay& Screen)
+void UFFXSettingsMenu::AddTabPrompt(UCanvasPanel& Screen, const UInputAction* Action, int32 Direction, double Middle)
+{
+    UFFXKeyPrompt* Prompt = CreateWidget<UFFXKeyPrompt>(this, UFFXKeyPrompt::StaticClass());
+    Prompt->SetActions({Action, Action});
+    Prompt->OnChosen.BindUObject(this, &UFFXSettingsMenu::StepTab, Direction);
+    FFXMenuPage::Place(Screen, *Prompt, FVector2D(Middle, 238.0), FVector2D::ZeroVector, FVector2D(0.5, 0.5));
+}
+
+void UFFXSettingsMenu::AddPrompts(UCanvasPanel& Screen)
 {
     const UInputAction* Click = ICommonInputModule::GetSettings().GetEnhancedInputClickAction();
     const UInputAction* Revert = UFFXMenuInputSettings::Revert();
@@ -169,6 +163,27 @@ void UFFXSettingsMenu::NativeOnActivated()
     LastFocusedKey = NAME_None;
     BuildTabs();
     ShowTab(ActiveTab);
+    UnfoldStart = FFXMenuMotion::Now();
+    UnfoldRows(0.0f);
+}
+
+void UFFXSettingsMenu::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+    Super::NativeTick(MyGeometry, InDeltaTime);
+    if (!UnfoldStart) return;
+    const float Unfolded = FFXMenuMotion::Unfolded(FFXMenuMotion::Now() - *UnfoldStart);
+    UnfoldRows(Unfolded);
+    if (Unfolded >= 1.0f) UnfoldStart.Reset();
+}
+
+void UFFXSettingsMenu::UnfoldRows(float Unfolded)
+{
+    for (int32 Index = 0; Index < List->GetChildrenCount(); ++Index)
+    {
+        UWidget* Row = List->GetChildAt(Index);
+        Row->SetRenderTranslation(FVector2D(0.0, Index * UFFXSettingRow::Pitch * (Unfolded - 1.0f)));
+        Row->SetRenderOpacity(Unfolded);
+    }
 }
 
 void UFFXSettingsMenu::NativeOnDeactivated()
@@ -306,19 +321,9 @@ void UFFXSettingsMenu::BuildTabs()
 
     ActiveTab = Shown ? FMath::Max(0, Tabs.IndexOfByPredicate([&Shown](const FFXMenuTab& Each) { return Each.bMods == Shown->bMods && Each.CorePage == Shown->CorePage; })) : 0;
 
-    TabBar->ClearChildren();
-    for (int32 Index = 0; Index < Tabs.Num(); ++Index)
-    {
-        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>();
-        Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 20));
-        Label->SetText(Tabs[Index].Title);
-
-        UFFXMenuTabButton* Button = WidgetTree->ConstructWidget<UFFXMenuTabButton>();
-        Button->SetContent(Label);
-        Button->Index = Index;
-        Button->OnPicked.BindUObject(this, &UFFXSettingsMenu::ShowTab);
-        TabBar->AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.0f, 0.0f, 12.0f, 0.0f));
-    }
+    TArray<FText> Titles;
+    for (const FFXMenuTab& Tab : Tabs) Titles.Add(Tab.Title);
+    Page->SetTabs(Titles);
 }
 
 void UFFXSettingsMenu::StepTab(int32 Direction)
@@ -330,11 +335,7 @@ void UFFXSettingsMenu::ShowTab(int32 Index)
 {
     StopListening();
     ActiveTab = Tabs.IsValidIndex(Index) ? Index : 0;
-    for (int32 Each = 0; Each < TabBar->GetChildrenCount(); ++Each)
-    {
-        const UButton* Button = Cast<UButton>(TabBar->GetChildAt(Each));
-        Cast<UTextBlock>(Button->GetContent())->SetColorAndOpacity(FSlateColor(Each == ActiveTab ? ActiveTabColor : InactiveTabColor));
-    }
+    Page->SetActiveTab(ActiveTab);
     BuildRows();
     if (UWidget* Target = NativeGetDesiredFocusTarget()) Target->SetFocus();
 }
@@ -359,8 +360,6 @@ void UFFXSettingsMenu::BuildRows()
     {
         TArray<FFFXSettingDefinition> Settings = Registry->GetSettingsOf(UFFXSettingsSubsystem::CoreOwner);
         Settings.RemoveAll([&Tab](const FFFXSettingDefinition& Each) { return Each.Page != Tab.CorePage; });
-        const FText Heading = CorePageHeading(Tab.CorePage);
-        if (!Heading.IsEmpty()) AddHeading(Heading, 16);
         AddRows(Settings);
     }
     RefreshRows();
@@ -368,16 +367,16 @@ void UFFXSettingsMenu::BuildRows()
 
 void UFFXSettingsMenu::AddOwner(FName Owner)
 {
-    AddHeading(FText::FromName(Owner), 22);
+    AddHeading(FText::FromName(Owner), 1.0f);
 
     const TArray<FFFXSettingDefinition> Settings = Registry->GetSettingsOf(Owner);
     TArray<FName> Pages;
     for (const FFFXSettingDefinition& Definition : Settings) Pages.AddUnique(Definition.Page);
 
-    for (const FName& Page : Pages)
+    for (const FName& ModPage : Pages)
     {
-        if (!Page.IsNone()) AddHeading(PageTitle(Page), 18);
-        AddRows(Settings.FilterByPredicate([&Page](const FFFXSettingDefinition& Each) { return Each.Page == Page; }));
+        if (!ModPage.IsNone()) AddHeading(PageTitle(ModPage), 0.85f);
+        AddRows(Settings.FilterByPredicate([&ModPage](const FFFXSettingDefinition& Each) { return Each.Page == ModPage; }));
     }
 }
 
@@ -405,42 +404,66 @@ void UFFXSettingsMenu::AddRows(TConstArrayView<FFFXSettingDefinition> Settings)
 
 void UFFXSettingsMenu::AddColumnHeadings()
 {
-    UFFXSettingRow* Headings = CreateWidget<UFFXSettingRow>(this, UFFXSettingRow::StaticClass());
-    Headings->SetSteppable(false);
-    Headings->SetColumnCount(2);
-    Headings->Refresh({{LOCTEXT("KeyColumn", "Key")}, {LOCTEXT("SecondKeyColumn", "Second key")}}, true);
-    Headings->SetIsFocusable(false);
-    List->AddChild(Headings);
+    UCanvasPanel* Headings = WidgetTree->ConstructWidget<UCanvasPanel>();
+    const FText Columns[] = {LOCTEXT("KeyColumn", "Key"), LOCTEXT("SecondKeyColumn", "Second key")};
+    for (int32 Column = 0; Column < UE_ARRAY_COUNT(Columns); ++Column)
+    {
+        UFFXText* Heading = UFFXText::Make(*this, FFXTextStyle::List().Scaled(0.85f), Columns[Column]);
+        const FVector2D Middle(UFFXSettingRow::KeyColumnX(Column, UE_ARRAY_COUNT(Columns)), ColumnHeadingY);
+        FFXMenuPage::Place(*Headings, *Heading, Middle, FVector2D::ZeroVector, FVector2D(0.5, 0.5));
+    }
+
+    USizeBox* Row = WidgetTree->ConstructWidget<USizeBox>();
+    Row->SetHeightOverride(UFFXSettingRow::Pitch);
+    Row->SetWidthOverride(ListSize.X - ScrollbarWidth);
+    Row->SetContent(Headings);
+    AddToList(*Row);
 }
 
-void UFFXSettingsMenu::AddHeading(const FText& Heading, int32 Size)
+void UFFXSettingsMenu::AddHeading(const FText& Heading, float Scale)
 {
-    UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
-    Text->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", Size));
-    Text->SetText(Heading);
-    Cast<UScrollBoxSlot>(List->AddChild(Text))->SetPadding(FMargin(0.0f, 14.0f, 0.0f, 4.0f));
+    USizeBox* Row = WidgetTree->ConstructWidget<USizeBox>();
+    Row->SetHeightOverride(UFFXSettingRow::Pitch);
+    USizeBoxSlot* TextSlot = Cast<USizeBoxSlot>(Row->SetContent(UFFXText::Make(*this, FFXTextStyle::List().Scaled(Scale), Heading)));
+    TextSlot->SetHorizontalAlignment(HAlign_Left);
+    TextSlot->SetVerticalAlignment(VAlign_Center);
+    TextSlot->SetPadding(FMargin(HeadingLeft, 0.0f, 0.0f, 0.0f));
+    AddToList(*Row);
 }
 
 void UFFXSettingsMenu::AddRow(const FFFXSettingDefinition& Definition, const FFFXSettingDefinition* Second)
 {
     UFFXSettingRow* Row = CreateWidget<UFFXSettingRow>(this, UFFXSettingRow::StaticClass());
     Row->SetName(Definition.DisplayName);
-    Row->SetSteppable(Definition.Kind != EFFXSettingKind::Key);
-    Row->SetColumnCount(Second ? 2 : 1);
-    if (Definition.Kind == EFFXSettingKind::Number) Row->SetSlider(Definition.Min, Definition.Max, Definition.Increment());
+    if (Definition.Kind == EFFXSettingKind::Key) Row->ShowKeys(Second ? 2 : 1);
+    if (Definition.Kind == EFFXSettingKind::Number) Row->SetSlider(Definition.Min, Definition.Max, Definition.Increment(), Definition.Units);
     Row->OnSlide.BindWeakLambda(this, [this, Definition](double Number) { SetPending(Definition, FFFXSettingValue::OfNumber(Definition.Snapped(Number))); });
     Row->OnStep.BindWeakLambda(this, [this, Definition](int32 Direction) { Step(Definition, Direction); });
     Row->OnActivate.BindWeakLambda(this, [this, Index = RowWidgets.Num()](int32 Column) { ActivateRow(Index, Column); });
     Row->OnFocused.BindWeakLambda(this, [this, Key = Definition.Key]
     {
         LastFocusedKey = Key;
+        ShowHelp();
         RefreshPrompts();
     });
 
-    Cast<UScrollBoxSlot>(List->AddChild(Row))->SetPadding(FMargin(0.0f, 2.0f));
+    AddToList(*Row);
     RowWidgets.Add(Row);
     RowDefinitions.Add(Definition);
     RowSeconds.Add(Second ? TOptional<FFFXSettingDefinition>(*Second) : TOptional<FFFXSettingDefinition>());
+}
+
+void UFFXSettingsMenu::AddToList(UWidget& Row)
+{
+    UScrollBoxSlot* Place = Cast<UScrollBoxSlot>(List->AddChild(&Row));
+    Place->SetHorizontalAlignment(HAlign_Left);
+    Place->SetPadding(FMargin(0.0f, List->GetChildrenCount() == 1 ? AboveRows : 0.0f, 0.0f, 0.0f));
+}
+
+void UFFXSettingsMenu::ShowHelp()
+{
+    const int32 Row = LastFocusedRowIndex();
+    Page->SetHelp(Row == INDEX_NONE ? FText::GetEmpty() : FFXSettingHelp::Of(RowDefinitions[Row]));
 }
 
 void UFFXSettingsMenu::RefreshRows()
@@ -499,8 +522,9 @@ FFFXSettingValue UFFXSettingsMenu::ShownValue(FName Key) const
 
 FFXSettingRowValue UFFXSettingsMenu::ShownRowValue(const FFFXSettingDefinition& Definition) const
 {
-    if (Definition.Key == ListeningKey) return {LOCTEXT("PressAKey", "Press a key")};
+    if (Definition.Key == ListeningKey) return {.Text = LOCTEXT("PressAKey", "Press a key"), .bAwaitsKey = true};
     const FFFXSettingValue Value = ShownValue(Definition.Key);
+    if (Definition.Kind == EFFXSettingKind::Number) return {FText::AsNumber(Value.Number)};
     return {UFFXSettingEntry::ValueText(Definition, Value), Definition.Kind == EFFXSettingKind::Key ? Value.Key : FKey()};
 }
 
@@ -622,9 +646,10 @@ void UFFXSettingsMenu::GoBack()
     }
     Ask({
         .Question = LOCTEXT("UnsavedQuestion", "Unsaved settings"),
-        .Detail = LOCTEXT("UnsavedDetail", "You are about to exit with unsaved settings, do you want to save them?"),
+        .Detail = LOCTEXT("UnsavedDetail", "You are about to exit with unsaved settings,\ndo you want to save them?"),
         .OnYes = [this] { if (ApplyPending()) DeactivateWidget(); },
-        .OnNo = [this] { DeactivateWidget(); }});
+        .OnNo = [this] { DeactivateWidget(); },
+        .bStartOnYes = true});
 }
 
 void UFFXSettingsMenu::RevertShownTab()

@@ -4,12 +4,13 @@
 #include "Menu/FFXMenu.h"
 #include "FFXOptionsMenu.generated.h"
 
+class UCanvasPanel;
 class UFFXMenuOption;
 class UVerticalBox;
 class UWidget;
 
 // Bot: A plain menu of options, down the upper left unless a subclass places them elsewhere, chosen with Cross or the
-// mouse. It opens on its first option, and comes back to the last one chosen.
+// mouse. It opens on its first option or the one StartOn names, and comes back to the last one chosen.
 UCLASS(Abstract)
 class FFXBRIDGE_API UFFXOptionsMenu : public UFFXMenu
 {
@@ -26,11 +27,18 @@ protected:
 
     UFFXMenuOption* AddOption(const FText& Label, FSimpleDelegate OnChosen);
 
-    // Bot: Opens on the first option again.
-    void ForgetLastChosen() { LastChosen.Reset(); }
+    // Bot: The option it opens on next, rather than the last one chosen.
+    void StartOn(UFFXMenuOption& Option);
+
+    // Bot: Brings the options in one after another, as FFX's main menu does its characters.
+    void SlideOptionsIn();
 
     UPROPERTY()
     TObjectPtr<UWidget> OptionsScreen;
+
+    // Bot: What OptionsScreen shows, 2560x1440 fitted to the screen.
+    UPROPERTY()
+    TObjectPtr<UCanvasPanel> Page;
 
 private:
     UFFXMenuOption* FocusedOption() const;

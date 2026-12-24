@@ -2,20 +2,18 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "CommonInputSettings.h"
-#include "Components/Border.h"
 #include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXMenuOption.h"
+#include "Menu/FFXMenuPage.h"
 
 namespace
 {
-    // Bot: Of the screen's width and height.
-    const FVector2D OptionsPosition(0.05, 0.05);
-    const FLinearColor OptionsBackdropColor(0.0f, 0.0f, 0.0f, 0.4f);
+    const FVector2D OptionsPosition(112.0, 72.0);
+    constexpr float GapBetweenOptions = 13.0f;
 }
 
 void UFFXOptionsMenu::NativeOnInitialized()
@@ -32,6 +30,7 @@ void UFFXOptionsMenu::NativeOnInitialized()
     }
 
     OptionsScreen = BuildScreen();
+    OptionsScreen->SetVisibility(ESlateVisibility::Visible);
     WidgetTree->RootWidget = OptionsScreen;
 
     // Bot: A click beside the options focuses the menu, which hands focus back to an option, so the keys keep working.
@@ -42,22 +41,14 @@ UWidget* UFFXOptionsMenu::BuildScreen()
 {
     Column = WidgetTree->ConstructWidget<UVerticalBox>();
 
-    UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
-    UCanvasPanelSlot* ColumnSlot = Canvas->AddChildToCanvas(Column);
-    ColumnSlot->SetAnchors(FAnchors(OptionsPosition.X, OptionsPosition.Y));
-    ColumnSlot->SetPosition(FVector2D::ZeroVector);
-    ColumnSlot->SetAutoSize(true);
-
-    UBorder* Backdrop = WidgetTree->ConstructWidget<UBorder>();
-    Backdrop->SetBrushColor(OptionsBackdropColor);
-    Backdrop->SetPadding(FMargin(0.0f));
-    Backdrop->SetContent(Canvas);
-    return Backdrop;
+    Page = WidgetTree->ConstructWidget<UCanvasPanel>();
+    FFXMenuPage::Place(*Page, *Column, OptionsPosition);
+    return FFXMenuPage::FitToScreen(*WidgetTree, *Page);
 }
 
 void UFFXOptionsMenu::PlaceOption(UFFXMenuOption& Option)
 {
-    Column->AddChildToVerticalBox(&Option)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
+    Column->AddChildToVerticalBox(&Option)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, GapBetweenOptions));
 }
 
 UFFXMenuOption* UFFXOptionsMenu::AddOption(const FText& Label, FSimpleDelegate OnChosen)
@@ -72,6 +63,16 @@ UFFXMenuOption* UFFXOptionsMenu::AddOption(const FText& Label, FSimpleDelegate O
     PlaceOption(*Option);
     Options.Add(Option);
     return Option;
+}
+
+void UFFXOptionsMenu::StartOn(UFFXMenuOption& Option)
+{
+    LastChosen = &Option;
+}
+
+void UFFXOptionsMenu::SlideOptionsIn()
+{
+    for (int32 Index = 0; Index < Options.Num(); ++Index) Options[Index]->SlideIn(Index);
 }
 
 UWidget* UFFXOptionsMenu::NativeGetDesiredFocusTarget() const

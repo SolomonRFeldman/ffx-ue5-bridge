@@ -4,11 +4,13 @@
 #include "Menu/FFXOptionsMenu.h"
 #include "FFXPauseMenu.generated.h"
 
+class FFXMenuPainter;
 class UCommonActivatableWidget;
 class UCommonActivatableWidgetStack;
 class UFFXPromptBar;
 
-// Bot: The framework's plain pause menu, shown when no mod claims the slot: Resume, Settings and Quit down the upper left.
+// Bot: The framework's plain pause menu, shown when no mod claims the slot: Resume, Settings and Quit down the upper left,
+// looking like FFX's title screen over the game, which it blurs and darkens.
 // Settings and Quit's confirmation open over it; Escape and Circle there come back here.
 UCLASS()
 class FFXBRIDGE_API UFFXPauseMenu : public UFFXOptionsMenu
@@ -17,12 +19,17 @@ class FFXBRIDGE_API UFFXPauseMenu : public UFFXOptionsMenu
 
 protected:
     virtual void NativeOnInitialized() override;
+    virtual void NativeOnActivated() override;
 
 private:
+    void DrawBackdrop(FFXMenuPainter& Painter) const;
     void OpenSettings();
     void AskToQuit();
     void Quit();
     void HandleScreenChanged(UCommonActivatableWidget* Screen);
+
+    double OpenedAt = 0.0;
+    bool bOptionsHidden = false;
 
     // Bot: Holds the screens the options open.
     UPROPERTY()

@@ -2,36 +2,25 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Components/Button.h"
 #include "Components/Slider.h"
+#include "Menu/FFXPlainButton.h"
 #include "FFXSettingRow.generated.h"
 
-class UBorder;
+class UCanvasPanel;
 class UFFXKeyGlyph;
-class UTextBlock;
+class UFFXMenuArt;
+class FFXMenuPainter;
+struct FFXTextStyle;
 
-// Bot: A row's arrow, for the mouse only; keys and the gamepad change the row itself, which keeps focus.
-UCLASS()
-class UFFXSettingArrow : public UButton
-{
-    GENERATED_BODY()
-
-public:
-    UFFXSettingArrow() { InitIsFocusable(false); }
-};
-
-// Bot: A row's slider, for the mouse only, as the arrows are. It moves by whole steps.
+// Bot: A row's slider, for the mouse only: keys and the gamepad change the row itself, which keeps focus. It moves by
+// whole steps, and draws nothing: the row does.
 UCLASS()
 class UFFXSettingSlider : public USlider
 {
     GENERATED_BODY()
 
 public:
-    UFFXSettingSlider()
-    {
-        IsFocusable = false;
-        MouseUsesStep = true;
-    }
+    UFFXSettingSlider();
 };
 
 // Bot: What a column shows: a key as FFX draws it when there is one, else the text.
@@ -39,15 +28,18 @@ struct FFXSettingRowValue
 {
     FText Text;
     FKey Key;
+    bool bAwaitsKey = false;
 };
 
 DECLARE_DELEGATE_OneParam(FFFXSettingSlide, double /* Number */);
 DECLARE_DELEGATE_OneParam(FFFXSettingStep, int32 /* Direction */);
 DECLARE_DELEGATE_OneParam(FFFXSettingActivate, int32 /* Column */);
 
-// Bot: One setting in the plain menu: its name and value, changed with Left/Right or the arrows beside the value. A
-// number shows as a slider between the arrows, with the number right of them. A key binding can show a second key in a
-// second column, which Left/Right move between; double-clicking a value activates it. Built from UMG's own widgets.
+// Bot: One setting, drawn as a row of FFX's item list with FFX's cursor on it while focused: its name and value, changed
+// with Left/Right or the arrows beside the value. A number shows as a slider, with the number on a disc right of it and its
+// unit beside that. A key
+// binding can show a second key in a second column, which Left/Right move between, FFX's gold square around the selected
+// one; double-clicking a value activates it.
 UCLASS()
 class UFFXSettingRow : public UUserWidget
 {
@@ -56,13 +48,16 @@ class UFFXSettingRow : public UUserWidget
 public:
     void SetName(const FText& Name);
 
-    // Bot: Without steps the arrows are hidden, keeping the value where it is.
-    void SetSteppable(bool bSteppable);
+    // Bot: From one row's top to the next's.
+    static constexpr float Pitch = 102.67f;
 
-    // Bot: One value, or two side by side; arrows show only beside one.
-    void SetColumnCount(int32 Count);
+    // Bot: The middle of each key column.
+    static float KeyColumnX(int32 Column, int32 Count);
 
-    void SetSlider(double Min, double Max, double Step);
+    // Bot: One key, or two side by side, in place of a value with arrows beside it.
+    void ShowKeys(int32 Count);
+
+    void SetSlider(double Min, double Max, double Step, const FText& Units);
 
     // Bot: Where the slider stands; Refresh sets its text.
     void SetNumber(double Number);
@@ -94,43 +89,41 @@ private:
     UFUNCTION()
     void Slide(float Number);
 
-    UWidget* Arrow(const FText& Glyph, bool bForward);
-    UWidget* ValueCell();
-    UWidget* SliderBox();
-    UWidget* NumberCell();
+    // Bot: Only what the row can't draw itself is a widget: what the mouse uses, and the keys, which name themselves where FFX
+    // has no picture.
+    void Draw(FFXMenuPainter& Painter) const;
+    UFFXPlainButton* AddArrow(float Middle);
     void SelectColumn(int32 Column);
-    void ShowSelection();
+    void PaintSlider(FFXMenuPainter& Painter, bool bAvailable) const;
+    void PaintKeys(FFXMenuPainter& Painter, const FFXTextStyle& Style) const;
+    // Bot: What a key column takes up: FFX's square, or more for a key shown as text.
+    float KeyWidth(int32 Column, const FFXTextStyle& Style) const;
+    int32 ColumnUnder(const FGeometry& Geometry, const FPointerEvent& MouseEvent) const;
 
     UPROPERTY()
-    TObjectPtr<UBorder> Highlight;
+    TObjectPtr<const UFFXMenuArt> Art;
 
     UPROPERTY()
-    TObjectPtr<UTextBlock> NameText;
-
-    // Bot: Parallel to ValueTexts.
-    UPROPERTY()
-    TArray<TObjectPtr<UBorder>> ValueCells;
+    TObjectPtr<UCanvasPanel> Canvas;
 
     UPROPERTY()
-    TArray<TObjectPtr<UTextBlock>> ValueTexts;
+    TArray<TObjectPtr<UFFXPlainButton>> Arrows;
 
-    // Bot: Parallel to ValueTexts.
-    UPROPERTY()
-    TArray<TObjectPtr<UFFXKeyGlyph>> ValueGlyphs;
-
-    UPROPERTY()
-    TArray<TObjectPtr<UWidget>> Arrows;
-
+    // Bot: Null but for a number.
     UPROPERTY()
     TObjectPtr<UFFXSettingSlider> Slider;
 
+    // Bot: Parallel to Values.
     UPROPERTY()
-    TObjectPtr<UTextBlock> NumberText;
+    TArray<TObjectPtr<UFFXKeyGlyph>> KeyGlyphs;
 
-    int32 ColumnCount = 1;
+    FString Name;
+    TArray<FString> Values;
+    FString Units;
+    // Bot: 0 for a value that isn't a key.
+    int32 KeyCount = 0;
     int32 SelectedColumn = 0;
-    bool bSteppable = true;
-    bool bSlider = false;
+    int32 AwaitingColumn = INDEX_NONE;
     bool bPlacingSlider = false;
     bool bFocused = false;
 };

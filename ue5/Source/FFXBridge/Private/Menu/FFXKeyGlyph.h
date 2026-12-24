@@ -5,7 +5,7 @@
 #include "FFXKeyGlyph.generated.h"
 
 class UImage;
-class UTextBlock;
+class UFFXText;
 
 // Bot: FFX's picture of a key or button, or its name where FFX has none. A controller's button follows the controller in
 // the player's hands. No key shows nothing.
@@ -16,6 +16,7 @@ class UFFXKeyGlyph : public UUserWidget
 
 public:
     void SetKey(const FKey& InKey);
+    void SetHeight(float InHeight);
 
 protected:
     virtual void NativeOnInitialized() override;
@@ -24,10 +25,11 @@ private:
     void Refresh();
 
     FKey Key;
+    float Height = 52.0f;
 
     UPROPERTY()
     TObjectPtr<UImage> Picture;
 
     UPROPERTY()
-    TObjectPtr<UTextBlock> Name;
+    TObjectPtr<UFFXText> Name;
 };

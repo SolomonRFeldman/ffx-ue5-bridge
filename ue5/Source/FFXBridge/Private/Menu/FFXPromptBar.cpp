@@ -2,13 +2,13 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "CommonInputSettings.h"
+#include "Components/CanvasPanel.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
-#include "Components/Overlay.h"
-#include "Components/OverlaySlot.h"
 #include "ICommonInputModule.h"
 #include "Menu/FFXKeyPrompt.h"
 #include "Menu/FFXMenuInputSettings.h"
+#include "Menu/FFXMenuPage.h"
 
 #define LOCTEXT_NAMESPACE "FFXPromptBar"
 
@@ -20,21 +20,19 @@ void UFFXPromptBar::NativeOnInitialized()
     SetShown(true);
 }
 
-void UFFXPromptBar::PlaceIn(UOverlay& Screen)
+void UFFXPromptBar::PlaceIn(UCanvasPanel& Page)
 {
-    UOverlaySlot* Corner = Screen.AddChildToOverlay(this);
-    Corner->SetHorizontalAlignment(HAlign_Right);
-    Corner->SetVerticalAlignment(VAlign_Bottom);
-    Corner->SetPadding(FMargin(0.0f, 0.0f, 48.0f, 24.0f));
+    // Bot: The lettering ends as far from the frame on the right as below.
+    FFXMenuPage::Place(Page, *this, FVector2D(2483.0, 1348.0), FVector2D::ZeroVector, FVector2D(1.0, 0.5));
 }
 
 UFFXKeyPrompt* UFFXPromptBar::AddPrompt(const FText& Label, const FFXPromptActions& Actions, FSimpleDelegate OnChosen)
 {
     UFFXKeyPrompt* Prompt = CreateWidget<UFFXKeyPrompt>(this, UFFXKeyPrompt::StaticClass());
     Prompt->SetActions(Actions);
-    Prompt->SetLabel(Label);
+    Prompt->SetLabel(Label, Style);
     Prompt->OnChosen = MoveTemp(OnChosen);
-    Line->AddChildToHorizontalBox(Prompt)->SetPadding(FMargin(12.0f, 0.0f, 0.0f, 0.0f));
+    Line->AddChildToHorizontalBox(Prompt)->SetPadding(FMargin(50.0f, 0.0f, 0.0f, 0.0f));
     return Prompt;
 }
 
