@@ -24,7 +24,7 @@ namespace
     const FName ExclusiveFullscreen(TEXT("fullscreen"));
 
     // Bot: Every preset cap is at least FFX's own 30 per second: the frame clock releases at most one FFX tick per UE5 frame.
-    const TArray<float> FrameCaps = { 30.0f, 60.0f, 120.0f, 144.0f, 0.0f };
+    const TArray<float> FrameCaps = { 30.0f, 60.0f, 90.0f, 120.0f, 144.0f, 0.0f };
 
     // Bot: UE5's overall scalability levels, 0 to 4. A mix of levels reads as custom.
     const TArray<FName> QualityLevels = { TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("epic"), TEXT("cinematic") };
