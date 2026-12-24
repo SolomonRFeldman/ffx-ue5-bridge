@@ -23,10 +23,14 @@ def write(asset_path, text):
         file.write(json.dumps(text, indent=1) + "\n")
 
 
+def remove(asset_path):
+    if unreal.EditorAssetLibrary.does_asset_exist(asset_path) and not unreal.EditorAssetLibrary.delete_asset(asset_path):
+        raise RuntimeError(f"can't delete {asset_path}")
+
+
 def create(asset_path, asset_class, factory):
     folder, name = asset_path.rsplit("/", 1)
-    if unreal.EditorAssetLibrary.does_asset_exist(asset_path):
-        unreal.EditorAssetLibrary.delete_asset(asset_path)
+    remove(asset_path)
     asset = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, asset_class, factory)
     if not asset:
         raise RuntimeError(f"can't create {asset_path}")

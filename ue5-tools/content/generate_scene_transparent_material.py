@@ -11,6 +11,7 @@ import sys
 import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import content_source
 import ffx_display_inverse_node
 
 FOLDER = "/Game/Materials"
@@ -111,8 +112,7 @@ def connect(source, source_output, target, target_input):
 
 def make_material():
     path = "{}/{}".format(FOLDER, NAME)
-    if lib.does_asset_exist(path):
-        lib.delete_asset(path)
+    content_source.remove(path)
     material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
     material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)

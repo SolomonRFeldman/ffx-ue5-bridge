@@ -5,7 +5,13 @@
 # Both are M_FFXRealizedWeapon's texture, patches and discard in FFX's battle look, so that material and the battle look
 # functions must be generated first. Run headless against the project:
 #   UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<this file, forward slashes> -unattended -nosplash -nullrhi
+import os
+import sys
+
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import content_source
 
 FOLDER = "/Game/Materials"
 BASE = "M_FFXRealizedWeapon"
@@ -30,8 +36,7 @@ class RealizedMaterial:
     def __init__(self, name):
         self.name = name
         path = "{}/{}".format(FOLDER, name)
-        if assets.does_asset_exist(path):
-            assets.delete_asset(path)
+        content_source.remove(path)
         self.material = assets.duplicate_asset("{}/{}".format(FOLDER, BASE), path)
         if not self.material:
             raise RuntimeError("{}: can't duplicate {}".format(name, BASE))

@@ -1,6 +1,8 @@
 """Bot: The project's two levels: the one the game starts in, and the base every FFX room stacks on."""
 import unreal
 
+import content_source
+
 BASE_LEVEL = "/Game/Levels/BaseLevel"
 ROOM_BASE = "/Game/FFX/Levels/RoomBase"
 
@@ -15,8 +17,7 @@ def _levels():
 
 
 def _new_level(path):
-    if unreal.EditorAssetLibrary.does_asset_exist(path):
-        unreal.EditorAssetLibrary.delete_asset(path)
+    content_source.remove(path)
     if not _levels().new_level(path):
         raise RuntimeError(f"can't create {path}")
 
