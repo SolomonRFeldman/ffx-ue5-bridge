@@ -73,14 +73,6 @@ namespace
         });
     }
 
-    FName ControllerUsedLast()
-    {
-        const UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get();
-        if (!Devices) return NAME_None;
-        const FPlatformUserId Player = IPlatformInputDeviceMapper::Get().GetPrimaryPlatformUser();
-        return Devices->GetInputDeviceHardwareIdentifier(Devices->GetLatestDeviceOfType(Player, EHardwareDevicePrimaryType::Gamepad)).HardwareDeviceIdentifier;
-    }
-
     const FButtonNames& ButtonNames()
     {
         static const TMap<FName, FButtonNames> ByModel = {
@@ -89,9 +81,17 @@ namespace
             {FFXControllerModels::SwitchPro, Switch()},
             {FFXControllerModels::Xbox, Xbox()},
         };
-        const FButtonNames* Found = ByModel.Find(ControllerUsedLast());
+        const FButtonNames* Found = ByModel.Find(FFXKeyNames::ControllerUsedLast());
         return Found ? *Found : ByModel[FFXControllerModels::Xbox];
     }
+}
+
+FName FFXKeyNames::ControllerUsedLast()
+{
+    const UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get();
+    if (!Devices) return NAME_None;
+    const FPlatformUserId Player = IPlatformInputDeviceMapper::Get().GetPrimaryPlatformUser();
+    return Devices->GetInputDeviceHardwareIdentifier(Devices->GetLatestDeviceOfType(Player, EHardwareDevicePrimaryType::Gamepad)).HardwareDeviceIdentifier;
 }
 
 FText FFXKeyNames::NameOf(const FKey& Key)

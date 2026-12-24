@@ -6,6 +6,7 @@
 
 class UCommonActivatableWidget;
 class UCommonActivatableWidgetStack;
+class UFFXPromptBar;
 
 // Bot: The framework's plain pause menu, shown when no mod claims the slot: Resume, Settings and Quit down the upper left.
 // Settings and Quit's confirmation open over it; Escape and Circle there come back here.
@@ -26,4 +27,7 @@ private:
     // Bot: Holds the screens the options open.
     UPROPERTY()
     TObjectPtr<UCommonActivatableWidgetStack> Screens;
+
+    UPROPERTY()
+    TObjectPtr<UFFXPromptBar> Prompts;
 };

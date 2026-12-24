@@ -5,6 +5,7 @@
 #include "FFXMenuOption.generated.h"
 
 class UBorder;
+class UFFXKeyGlyph;
 class UTextBlock;
 
 // Bot: One line of a plain vertical menu, highlighted while focused. The mouse focuses it by hovering and chooses it by
@@ -19,6 +20,13 @@ public:
 
     // Bot: For options side by side, whose labels sit in the middle.
     void CenterLabel();
+
+    // Bot: The key that chooses it whatever is highlighted, shown before the label; none shows nothing.
+    void SetKey(const FKey& Key);
+
+    // Bot: Off where no key chooses the highlighted option.
+    void SetHighlightShown(bool bShown);
+
     void Choose() { OnChosen.ExecuteIfBound(); }
 
     FSimpleDelegate OnChosen;
@@ -32,9 +40,17 @@ protected:
     virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 private:
+    void ShowHighlight();
+
     UPROPERTY()
     TObjectPtr<UBorder> Highlight;
 
     UPROPERTY()
+    TObjectPtr<UFFXKeyGlyph> Glyph;
+
+    UPROPERTY()
     TObjectPtr<UTextBlock> LabelText;
+
+    bool bInFocusPath = false;
+    bool bHighlightShown = true;
 };

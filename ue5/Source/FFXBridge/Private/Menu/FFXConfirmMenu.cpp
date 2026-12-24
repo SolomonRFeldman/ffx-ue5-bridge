@@ -1,12 +1,15 @@
 #include "Menu/FFXConfirmMenu.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "CommonInputSettings.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "ICommonInputModule.h"
+#include "Menu/FFXMenuKeys.h"
 #include "Menu/FFXMenuOption.h"
 #include "Styling/CoreStyle.h"
 
@@ -21,6 +24,9 @@ void UFFXConfirmMenu::NativeOnInitialized()
 
     YesOption = AddOption(FText::GetEmpty(), FSimpleDelegate::CreateUObject(this, &UFFXConfirmMenu::Answer, true));
     NoOption = AddOption(FText::GetEmpty(), FSimpleDelegate::CreateUObject(this, &UFFXConfirmMenu::Answer, false));
+    Keys = &UFFXMenuKeys::Of(*this);
+    Keys->OnChanged.AddUObject(this, &UFFXConfirmMenu::ShowKeys);
+    ShowKeys();
 }
 
 UWidget* UFFXConfirmMenu::BuildScreen()
@@ -79,14 +85,32 @@ void UFFXConfirmMenu::Answer(bool bYes)
     if (OnAnswer) OnAnswer();
 }
 
+void UFFXConfirmMenu::ShowKeys()
+{
+    const UCommonInputSettings& Actions = ICommonInputModule::GetSettings();
+    const bool bGamepad = Keys->IsGamepadInUse();
+    YesOption->SetKey(bGamepad ? Keys->KeyOf(Actions.GetEnhancedInputClickAction(), true) : FKey());
+    NoOption->SetKey(bGamepad ? Keys->KeyOf(Actions.GetEnhancedInputBackAction(), true) : FKey());
+    for (UFFXMenuOption* Option : {YesOption.Get(), NoOption.Get()}) Option->SetHighlightShown(!bGamepad);
+}
+
+void UFFXConfirmMenu::HandleSelectAction()
+{
+    if (Keys->IsGamepadInUse()) Answer(true);
+    else Super::HandleSelectAction();
+}
+
 bool UFFXConfirmMenu::NativeOnHandleBackAction()
 {
-    DeactivateWidget();
+    if (Keys->IsGamepadInUse()) Answer(false);
+    else DeactivateWidget();
     return true;
 }
 
 FNavigationReply UFFXConfirmMenu::NativeOnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent, const FNavigationReply& InDefaultReply)
 {
+    if (Keys->IsGamepadInUse()) return FNavigationReply::Explicit(nullptr);
+
     // Bot: Never by position, which would reach the menu behind.
     switch (InNavigationEvent.GetNavigationType())
     {

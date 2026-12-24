@@ -7,6 +7,7 @@
 #include "Components/SizeBox.h"
 #include "Components/SizeBoxSlot.h"
 #include "Components/TextBlock.h"
+#include "Menu/FFXKeyGlyph.h"
 #include "Styling/CoreStyle.h"
 
 namespace
@@ -69,16 +70,22 @@ UWidget* UFFXSettingRow::ValueCell()
     Text->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 18));
     Text->SetJustification(ETextJustify::Center);
 
+    UFFXKeyGlyph* Glyph = CreateWidget<UFFXKeyGlyph>(this, UFFXKeyGlyph::StaticClass());
+
+    UHorizontalBox* Value = WidgetTree->ConstructWidget<UHorizontalBox>();
+    for (UWidget* Each : TArray<UWidget*>{Text, Glyph}) Value->AddChildToHorizontalBox(Each)->SetVerticalAlignment(VAlign_Center);
+
     UBorder* Cell = WidgetTree->ConstructWidget<UBorder>();
     Cell->SetBrushColor(UnfocusedColor);
     Cell->SetHorizontalAlignment(HAlign_Center);
-    Cell->SetContent(Text);
+    Cell->SetContent(Value);
 
     USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
     Box->SetMinDesiredWidth(ValueWidth);
     Box->SetContent(Cell);
 
     ValueTexts.Add(Text);
+    ValueGlyphs.Add(Glyph);
     ValueCells.Add(Cell);
     return Box;
 }
@@ -159,9 +166,14 @@ void UFFXSettingRow::SetColumnCount(int32 Count)
     ShowSelection();
 }
 
-void UFFXSettingRow::Refresh(TConstArrayView<FText> Values, bool bAvailable)
+void UFFXSettingRow::Refresh(TConstArrayView<FFXSettingRowValue> Values, bool bAvailable)
 {
-    for (int32 Column = 0; Column < ColumnCount && Column < Values.Num(); ++Column) (bSlider ? NumberText : ValueTexts[Column])->SetText(Values[Column]);
+    for (int32 Column = 0; Column < ColumnCount && Column < Values.Num(); ++Column)
+    {
+        const FFXSettingRowValue& Value = Values[Column];
+        (bSlider ? NumberText : ValueTexts[Column])->SetText(Value.Key.IsValid() ? FText::GetEmpty() : Value.Text);
+        ValueGlyphs[Column]->SetKey(Value.Key);
+    }
     SetIsEnabled(bAvailable);
     SetIsFocusable(bAvailable);
 }
@@ -214,6 +226,7 @@ void UFFXSettingRow::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent)
     bFocused = true;
     Highlight->SetBrushColor(FocusedColor);
     ShowSelection();
+    OnFocused.ExecuteIfBound();
 }
 
 void UFFXSettingRow::NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent)

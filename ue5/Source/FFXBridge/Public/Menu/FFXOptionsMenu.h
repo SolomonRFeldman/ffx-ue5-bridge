@@ -22,6 +22,7 @@ protected:
 
     virtual UWidget* BuildScreen();
     virtual void PlaceOption(UFFXMenuOption& Option);
+    virtual void HandleSelectAction();
 
     UFFXMenuOption* AddOption(const FText& Label, FSimpleDelegate OnChosen);
 
@@ -32,7 +33,6 @@ protected:
     TObjectPtr<UWidget> OptionsScreen;
 
 private:
-    void HandleSelectAction();
     UFFXMenuOption* FocusedOption() const;
 
     UPROPERTY()
