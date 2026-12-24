@@ -1,0 +1,236 @@
+# Game state API
+
+The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Nothing is built but a timing test.
+
+## Settled with the user
+
+- **Read only.** No hub has a call that changes FFX, or stores a mod's own data. Common writes, such as giving an item,
+  may come later as hub calls with our FFX code behind them, so that a modder needs no Fahrenheit mod.
+- **Everything is exposed**, also what the player can't see, such as an unscanned enemy's HP.
+- **One hub per area.** No object gathers or re-exports them.
+- **One public channel API under everything.** Our own data uses the calls mods use, with no special cases, so today's
+  channels move onto it before any hub is built.
+- **The modder never deals with transport**: no memory, layouts, sizes or timing.
+- **Hubs only serve state.** Spawning stand-ins is a job for separate classes, which use the hubs as a mod would.
+- **No backward compatibility.** Not for old names, today's hubs, older checkouts or the harness. Change every caller in the
+  same work.
+- **No recovery for lost updates.** The two games run in lockstep. A skipped update is a bug in the gate.
+
+```
+FFX memory ─► one reader per area ─► Ue5Channels ═══► channel hub ─► one hub per area ─► mods, C++ or Blueprint
+              a mod's own reader  ─►  (mod DLL)      (FFXBridge) ─► that mod's own UE5 half
+```
+
+## Hubs
+
+*Today*: FFXBridge has it, mostly C++ only. *Harness*: read in test runs only (`ffx/src/GameHarness`). *Mapped*: the
+address or field is known, not read. *Research*: needs Ghidra.
+
+| Hub | Today | Harness | Mapped | Research | Events |
+|---|---|---|---|---|---|
+| Session | FFX running, game started, paused, update number | encounter booster | which save, play time, language, options | | game loaded, new game, saved, FFX started or stopped, paused |
+| Actor | position, model, visible, animation and frame, attached to, tint, talking, stand-ins | | speed, look target, which character | | appeared, left, animation started, talking started or stopped |
+| Level | room name, place name | room number, exits, walkable ground | entrance used, previous room, underwater | | room left, room entered |
+| Camera | position, field of view, fade, battle swirl | | | script driving it, shot cuts | shot cut, script took or gave it back, fade started or ended |
+| Field | script holds the player, the room's effects | which actor is the player, ground under them | who is controlled | | control gained or lost, character changed |
+| Battle | spells being cast, hits of followed effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
+| Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
+| Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
+| Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
+| Wind | direction, strength, speed | | | | changed |
+| Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
+| Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
+| Interaction | | | | in reach, talking to, chests, save spheres, shops, and their contents | in reach, started, ended, treasure received |
+| Sphere Grid | | | open or not | active nodes, who activated them | opened, closed, node activated |
+| Menu | | pause menu, save list, battle lists, popups, cursor | HUD showing | other submenus | opened, closed, cursor moved, HUD shown or hidden |
+| Data | | character and command names | item, monster and gear ability names, descriptions, command cost, power and element, item and gear ability effects, monster base stats | prices | none: ids in, FFX's fixed tables out |
+
+Out of scope: minigames while they run, arena unlocks, random numbers, enemy AI.
+
+A value lives in one hub:
+- **Script holds the player** is one flag in FFX, set for scenes, talks and chests alike. Field has it, and it doesn't mean
+  "cutscene".
+- **Talking** is one flag per actor, for the moving mouth. Actor has it. It doesn't tell whose line is showing.
+- **The player's place** is Actor's. Field says which actor is the player.
+- **Dialogue choices** are Dialogue's. Menu has every other menu.
+
+These look the same and aren't:
+- **Aeons:** Party has each one's stats and joined flag (`PlySave`). Story has the save's separate unlock flags for Anima,
+  Yojimbo and the Magus Sisters.
+- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. When FFX copies one to the other isn't
+  known, so Party and Battle both have it.
+
+### Rules every hub follows
+
+- It answers questions, sends events, and has one state struct. All hubs update first, then events fire, before actors
+  tick, so a handler can ask any hub and sees the same update.
+- Ids are FFX's own. Positions are world transforms in centimetres.
+- With no data it says so. It never shows zeros or old values.
+- `UCLASS(MinimalAPI)` with functions exported one by one and no bodies in headers. Whole-class exports make the packaged
+  game refuse some code mods.
+- `ffx.ShowGameState <hub>` prints it on screen, as `ffx.ShowMotions` does for motions.
+- Loading a save fires `OnGameLoaded` alone, not a change for every value.
+- An actor handle links actors, combatants, the player, speakers and stand-ins. Battle numbers link combatants to party
+  members: 0-6 the party, 7 Seymour, 8-17 aeons, 20-27 monsters.
+
+## Channel API
+
+`Ue5Channels` in the mod's DLL, the channel hub in FFXBridge. Names here are proposals until they ship.
+
+| Kind | Direction | For |
+|---|---|---|
+| State | both | the latest value: the battle, the room, what UE5 asks FFX to hide |
+| Store | FFX to UE5 | large pieces by key that rarely change: skeletons, motion banks, realized models |
+| Moments | FFX to UE5 | what happened in this update, in order: every hit |
+| Messages | UE5 to FFX | one-off requests, handled on FFX's game thread at its next update |
+
+```csharp
+record struct Blitz(int HomeScore, int AwayScore, float Clock);
+
+_match = Ue5Channels.State<Blitz>("blitz-hud.match");
+Ue5Channels.Receive<AddTime>("blitz-hud.add-time", OnAddTime);
+_match.Set(ReadMatch());                                               // anywhere in FFX's tick
+```
+```cpp
+FBlitz Match;                                                          // a USTRUCT with the same field names
+if (Channels->GetState("blitz-hud.match", Match)) ShowScore(Match);    // false when nothing publishes it
+Channels->Send("blitz-hud.add-time", FAddTime{ 30.f });
+```
+
+- **Format:** field names and types cross once, when the channel opens. After that only values cross. UE5 matches the names
+  to its struct once and keeps the result. Numbers, enums, text, nested structs and lists. Not JSON, see the timing below.
+- **Sent on change:** the API compares and writes only when a value differs, so callers `Set` every update.
+- **Growth:** written in place while it fits, else a new section about twice the size replaces it, as `GenerationalSection`
+  does today. Nothing has a fixed capacity.
+- **Address space:** FFX is 32-bit (large address aware, so 4 GB). State stays mapped. A store maps, writes and unmaps, as
+  `MirrorStore` does.
+- **Timing:** a mod calls `Set` anywhere in FFX's tick, and UE5 has the value in the tick that follows. `Set` only stores it.
+  Once every mod's `PostUpdate` handler has run, the bridge sends what was set last and signals ready. Today it signals from
+  its own `PostUpdate` handler (`SceneCaptureModule`), before mods that load later have run theirs. A hook of ours around
+  `Sg_MainLoop` should run outside Fahrenheit's, which raises the event: prove it with a mod that loads after the bridge.
+- **A slow FFX tick:** UE5 waits 12 ms at most, then draws a frame with the values it has, and takes the new ones once FFX is
+  done.
+- **Names** start with the mod's id, and `ffx.` is ours. Two owners of one name, a wrong type, or a field
+  UE5 asks for that isn't sent, is a clear error in the log.
+- `Ue5Channels` is the only public part of the DLL. The rest stays internal.
+- Fahrenheit loads one shared copy of each mod's DLL, so a mod can call ours directly. `EXCEPTIONS.md` lets it use any licence.
+
+### What the timing test showed
+
+Branch `worktree-channel-poc`, commit 64e47045, 2026-12-24. Local only, not for merging. Every stat of all 31 battle slots,
+sent on each update of battle bsil05_00, UE5 in the editor. One run without the gate fix, one with it.
+
+| Average per update | JSON, 36 KB | Raw struct, 10 KB |
+|---|---|---|
+| FFX: build and write | 0.07-0.11 ms, up to 21 ms once as a battle loaded | 0.004 ms |
+| UE5: read into a struct | about 2.2 ms | 0.002 ms |
+
+- Reading and comparing all 31 slots took about 0.004 ms. The record didn't change while a menu waited, and changed in 18 to
+  20 of 300 updates around an attack.
+- Matching by name, the chosen format, was **not** timed.
+- UE5 missed 19 FFX updates through a load, a battle and an attack, and none on the same route with the gate fix.
+- After FFX restarted, UE5 kept reading the old game's battle until the next battle, as nothing had replaced it.
+
+## Stages
+
+1, 2 and 3 come first, in that order. 4 to 9 don't depend on each other and are in the order to build them. 10 is last.
+
+### 1. build a public channel API between ffx and ue5
+
+The whole API, proven on two channels, so that its calls can be judged and changed while little depends on them.
+
+1. Build the format and time it with the battle above, before anything else. The aim is well under 0.5 ms per update, both
+   sides together.
+2. Close the frame gate's gap. `FFXFrameClock::TakeTickDue` checks that FFX has started the last release, not that UE5 has
+   picked it up, so a slow FFX step can be released over. The test held the release while `HasUnselectedRelease()`. A step
+   that never signals ready must not hang the gate.
+3. Signal ready once every mod's `PostUpdate` handler has run.
+4. Add the four kinds, then move Scene and ActorPlacement, among the lightest and heaviest channels.
+
+Done when:
+- UE5 reads every update once through a load, a room change and a battle.
+- A mod that loads after the bridge sets a value in `PostUpdate`, and UE5 has it in the tick that follows.
+- After FFX restarts, or once data no longer exists, `GetState` returns false.
+- A struct that doesn't match is one clear error in the log. UE5 may ask for fewer fields than are sent.
+- A debug command prints any channel as text.
+- Frame time matches main in a battle and a busy room.
+
+### 2. move every other channel onto the channel API
+
+A commit per area, deleting the old layouts.
+
+| Moves | Channels |
+|---|---|
+| FFX to UE5, state | ActorAnimation, BattleEffects, FieldEffects, Spells, RoomLights, RoomShade, Wind, KeyBindings, Rumble |
+| FFX to UE5, stores | Skeletons, MotionBanks, RealizedModels |
+| UE5 to FFX, state | Suppression, RealizationRequests, AudioLevels, Pause |
+| Editor tools, messages | DevDump, LevelExtract |
+
+The harness's channels move too, which needs a C# reader of the API for its daemon. Its readers in `ffx/src/GameHarness`
+become the hubs' readers and run in every game, so harness and hubs show the same values.
+
+FrameGate, EarlyFrame, EffectFrames, FrameLayers, GameAudio and Input stay as they are: clocks, pictures and streams.
+
+Done when no other channel has a layout of its own, pause and audio levels still reach FFX while it isn't updating, and
+frame time matches main in a battle and a busy room.
+
+It conflicts with any open branch that touches a channel, so start it when few are in flight.
+
+### 3. add session, level and data hubs
+
+The pattern the other hubs follow. `UFFXWeatherHub` holds only the wind, so it becomes `UFFXWindHub`, on the same pattern.
+Done when all of them work from C++ and Blueprint in a packaged game, and one `OnGameLoaded` fires for FFX's own load screen
+as well as the harness's direct load.
+
+Fahrenheit maps `Command`, `AutoAbility`, `KeyItem`, `Shop`, `Treasure` and `MonStats`, and has `MsGetComData`,
+`MsGetRomAbility` and `TkMsGetRomItem`.
+
+### 4. add a battle hub and per-actor events
+
+`BattleReportSource` already reads the battle, for the harness only. `Chr` and `ChrRam` in Fahrenheit map nearly every stat.
+
+`UFFXSpellHub` and `UFFXBattleEffectHub` read casts and effects, and also spawn their stand-ins. The battle hub takes over the
+reading. The spawning becomes classes of its own that listen to it.
+
+`FFX Actor Events` is a component for stand-ins. It sends only the events about the character they replace, so a mod's Tidus
+can react to being hit without checking every hit in the battle. It holds no state of its own.
+
+Done when the hub matches the harness in the same update through a whole battle, and every hit fires, also several in one
+update and from poison, regen and counters. Hits come from a hook, as comparing HP would merge two in one update. Today's
+hook keeps only the effects and spells it follows, so it has to widen.
+
+`battle_state` is 0 with no battle, 1 fighting, then 2 and 25-31 while ending, then 0 (`ffx-battle-state.md`). The results
+screen comes after that, so results is a state of its own. The value during the opening swirl is not known.
+
+### 5. open the channel API to mods
+
+A guide and an example mod with code in both games, using only what is public. Done when it works from the released
+download in both directions, and the log says which half is missing when one is. Check whether a struct made in Blueprint
+matches by its shown names in a packaged game.
+
+### 6. add party and inventory hubs
+
+Fahrenheit maps the save data. Settle first whether the save's HP follows a fight or only its end. Done when both hubs are
+right after a battle, a shop, a chest and a loaded save.
+
+### 7. add a story hub
+
+Story progress and script variables by FFX's ids, plus any save byte by its offset, for flags nobody has named. Done when
+they match the harness across a story scene and a loaded save.
+
+### 8. add actor, field and camera hubs
+
+`UFFXActorHub` reads FFX's actors, spawns their stand-ins and builds poses. Split it: the hub keeps the state, and spawning
+and poses become classes of their own that use it. `UFFXFieldEffectHub` splits the same way, with the field hub serving which
+of the room's effects run. Done when positions match FFX's in the same update, and stand-ins still work in the mods here.
+
+### 9. add dialogue, cutscene and menu hubs
+
+Only what is mapped. Done when each line, choice, scene and menu fires once, through a story scene and the pause menu.
+
+### 10. add interaction and sphere grid hubs, and what else ffx still hides
+
+Reverse engineering first. Both hubs wait on it, as the table shows. The rest goes into the hubs that exist by then: base
+prices, who is speaking, scene or short talk, shot cuts, other submenus. Music and sound effects get a hub if FFX's start of
+each track is found. Note here whatever isn't found, with what was tried.
