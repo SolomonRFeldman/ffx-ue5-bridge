@@ -271,7 +271,7 @@ namespace FFXClothNaturalness
     double FarthestFromReference(FHangingCloth Cloth)
     {
         constexpr int32 TipsAt = 30, TipsBackAt = 60, RunsAt = 90, StopsAt = 120, EndsAt = 180;
-        constexpr double RunCentimetresPerFrame = 12.0, FullTrailCentimetres = 17.0, TrailShare = 0.5;
+        constexpr double RunCentimetresPerFrame = 12.0, RunForFullTrailCentimetres = 17.0, TrailShare = 0.5;
         Cloth.Model.TrailHorizontal = TrailShare;
 
         // Bot: A lens in front of the cloth, which tips onto it.
@@ -301,7 +301,7 @@ namespace FFXClothNaturalness
             Hanging.ActorLocation += Moved;
             Hanging.Run(FrameSeconds * 0.5, FVector::ZeroVector);
 
-            const TArray<FVector> Expected = Reference.Solve(Before, Last, Hanging.Down * FallPerFrame - Moved * (FMath::Square(Run / FullTrailCentimetres) * TrailShare));
+            const TArray<FVector> Expected = Reference.Solve(Before, Last, Hanging.Down * FallPerFrame - Moved * (FMath::Square(Run / RunForFullTrailCentimetres) * TrailShare));
             Before = Last;
             for (int32 Point = 0; Point < Last.Num(); ++Point)
             {
