@@ -4,11 +4,11 @@ Clone or check out the version you want to target, and [build it](BUILD.md):
 
 ```powershell
 # a new clone
-git clone --branch v0.1.1 https://github.com/SolomonRFeldman/ffx-ue5-bridge.git
+git clone --branch v0.2.0 https://github.com/SolomonRFeldman/ffx-ue5-bridge.git
 
 # or in a clone you already have
 git fetch --tags
-git checkout v0.1.1
+git checkout v0.2.0
 ```
 
 A mod is an Unreal plugin. To make one:
@@ -36,13 +36,13 @@ A mod is an Unreal plugin. To make one:
 1. Turn the mod off in Edit > Plugins and close the editor. Package the game, once per version:
 
    ```powershell
-   .\ue5-tools\package.ps1 -Version 0.1.1 -Configuration Shipping
+   .\ue5-tools\package.ps1 -Version 0.2.0 -Configuration Shipping
    ```
 
 2. Build the mod, and put it in your installed game:
 
    ```powershell
-   .\ue5-tools\build_mod.ps1 -Mod MyMod -Release 0.1.1 -InstallTo "<Fahrenheit>\mods\ffx-ue5-bridge"
+   .\ue5-tools\build_mod.ps1 -Mod MyMod -Release 0.2.0 -InstallTo "<Fahrenheit>\mods\ffx-ue5-bridge"
    ```
 
 3. Add `MyMod` to `loadorder` in that folder's `FFXUE5Bridge\Mods`, and play.
