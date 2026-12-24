@@ -30,6 +30,7 @@ FFFXSettingValue FFFXSettingValue::OfKey(const FKey& Value)
 
 bool FFFXSettingDefinition::Accepts(const FFFXSettingValue& Value) const
 {
+    if (IsDerived()) return false;
     switch (Kind)
     {
     case EFFXSettingKind::Bool:

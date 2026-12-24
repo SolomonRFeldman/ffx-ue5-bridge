@@ -197,7 +197,7 @@ void UFFXSettingsMenu::StartListening(FName Key)
 void UFFXSettingsMenu::HandleCapturedKey(const FKey& Pressed)
 {
     if (ListeningKey.IsNone()) return;
-    const FFFXSettingDefinition* Definition = AllDefinitions.FindByPredicate([this](const FFFXSettingDefinition& Each) { return Each.Key == ListeningKey; });
+    const FFFXSettingDefinition* Definition = DefinitionOf(ListeningKey);
     const FFFXSettingValue Value = FFFXSettingValue::OfKey(Pressed);
     // Bot: A pause key cancels, but FFX's own Pause defaults to Start, so its row can be put back on it.
     const bool bCancels = IsPauseKey(Pressed) && !(Definition && Definition->Default.Key == Pressed);
@@ -410,9 +410,20 @@ void UFFXSettingsMenu::RefreshRows()
     ApplyButton->SetIsEnabled(!Pending.IsEmpty());
 }
 
+const FFFXSettingDefinition* UFFXSettingsMenu::DefinitionOf(FName Key) const
+{
+    return AllDefinitions.FindByPredicate([Key](const FFFXSettingDefinition& Each) { return Each.Key == Key; });
+}
+
 FFFXSettingValue UFFXSettingsMenu::ShownValue(FName Key) const
 {
     if (const FFFXSettingValue* Waiting = Pending.Find(Key)) return *Waiting;
+    const FFFXSettingDefinition* Definition = DefinitionOf(Key);
+    if (Definition && Definition->IsDerived())
+    {
+        const double* Number = Definition->DerivedFrom.Numbers.Find(ShownValue(Definition->DerivedFrom.Key).Choice);
+        if (Number) return FFFXSettingValue::OfNumber(*Number);
+    }
     return Registry.IsValid() ? Registry->GetValue(Key) : FFFXSettingValue();
 }
 
@@ -424,6 +435,7 @@ FText UFFXSettingsMenu::ShownText(const FFFXSettingDefinition& Definition) const
 
 bool UFFXSettingsMenu::IsShownAvailable(const FFFXSettingDefinition& Definition) const
 {
+    if (Definition.IsDerived()) return false;
     const FFFXSettingCondition& Condition = Definition.AvailableWhen;
     return Condition.Key.IsNone() || Condition.Choices.Contains(ShownValue(Condition.Key).Choice);
 }
