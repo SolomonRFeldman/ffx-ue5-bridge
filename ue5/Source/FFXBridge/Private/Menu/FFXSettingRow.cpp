@@ -12,6 +12,7 @@
 #include "Menu/FFXKeyGlyph.h"
 #include "Menu/FFXMenuMotion.h"
 #include "Menu/FFXMenuPage.h"
+#include "Menu/FFXMenuSounds.h"
 
 namespace
 {
@@ -226,7 +227,10 @@ float UFFXSettingRow::KeyWidth(int32 Column, const FFXTextStyle& Style) const
 
 void UFFXSettingRow::SelectColumn(int32 Column)
 {
-    SelectedColumn = FMath::Clamp(Column, 0, KeyCount - 1);
+    const int32 Selected = FMath::Clamp(Column, 0, KeyCount - 1);
+    if (Selected == SelectedColumn) return;
+    SelectedColumn = Selected;
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Move);
 }
 
 int32 UFFXSettingRow::ColumnUnder(const FGeometry& Geometry, const FPointerEvent& MouseEvent) const
@@ -267,6 +271,7 @@ void UFFXSettingRow::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent)
 {
     Super::NativeOnAddedToFocusPath(InFocusEvent);
     bFocused = true;
+    if (InFocusEvent.GetCause() == EFocusCause::Navigation) UFFXMenuSounds::Play(*this, EFFXMenuSound::Move);
     OnFocused.ExecuteIfBound();
 }
 

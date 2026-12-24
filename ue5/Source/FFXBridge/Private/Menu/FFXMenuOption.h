@@ -12,8 +12,8 @@ class UHorizontalBox;
 class USizeBox;
 
 // Bot: One line of a plain vertical menu, on the bar FFX's title screen puts behind New Game and Load. FFX's cursor points
-// at it while it is focused. The mouse focuses it by hovering and chooses it by
-// clicking; for the keys, the menu holding it calls Choose.
+// at it while it is focused. The mouse focuses it by hovering and chooses it by clicking; for the keys, the menu holding it
+// calls Choose.
 UCLASS()
 class UFFXMenuOption : public UUserWidget
 {
@@ -34,7 +34,7 @@ public:
     // Bot: Off where no key chooses the focused option.
     void SetCursorShown(bool bShown);
 
-    void Choose() { OnChosen.ExecuteIfBound(); }
+    void Choose();
 
     FSimpleDelegate OnChosen;
 
@@ -49,6 +49,7 @@ protected:
 
 private:
     void Draw(FFXMenuPainter& Painter) const;
+
     UPROPERTY()
     TObjectPtr<const UFFXMenuArt> Art;
 

@@ -55,6 +55,7 @@ protected:
 private:
     void BuildTabs();
     void ShowTab(int32 Index);
+    void PickTab(int32 Index);
     void StepTab(int32 Direction);
     void BuildRows();
     void AddOwner(FName Owner);

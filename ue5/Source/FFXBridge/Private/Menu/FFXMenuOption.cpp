@@ -11,6 +11,7 @@
 #include "Menu/FFXDrawing.h"
 #include "Menu/FFXKeyGlyph.h"
 #include "Menu/FFXMenuMotion.h"
+#include "Menu/FFXMenuSounds.h"
 #include "Menu/FFXText.h"
 
 namespace
@@ -92,6 +93,12 @@ void UFFXMenuOption::SlideIn(int32 Order)
     SetRenderTranslation(FVector2D(-SlideDistance, 0.0));
 }
 
+void UFFXMenuOption::Choose()
+{
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Confirm);
+    OnChosen.ExecuteIfBound();
+}
+
 void UFFXMenuOption::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
@@ -120,6 +127,7 @@ void UFFXMenuOption::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent)
 {
     Super::NativeOnAddedToFocusPath(InFocusEvent);
     bInFocusPath = true;
+    if (InFocusEvent.GetCause() == EFocusCause::Navigation) UFFXMenuSounds::Play(*this, EFFXMenuSound::Move);
 }
 
 void UFFXMenuOption::NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent)

@@ -39,7 +39,7 @@ protected:
     virtual void PlaceOption(UFFXMenuOption& Option) override;
     virtual void HandleSelectAction() override;
     virtual FNavigationReply NativeOnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent, const FNavigationReply& InDefaultReply) override;
-    virtual void HandlePauseAction() override { DeactivateWidget(); }
+    virtual void HandlePauseAction() override;
     virtual bool NativeOnHandleBackAction() override;
 
 private:

@@ -20,6 +20,8 @@ class FFXBRIDGE_API UFFXPauseMenu : public UFFXOptionsMenu
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeOnActivated() override;
+    virtual void HandlePauseAction() override;
+    virtual bool NativeOnHandleBackAction() override;
 
 private:
     void DrawBackdrop(FFXMenuPainter& Painter) const;

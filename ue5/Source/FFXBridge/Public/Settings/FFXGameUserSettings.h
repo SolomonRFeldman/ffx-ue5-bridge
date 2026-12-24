@@ -22,7 +22,8 @@ enum class EFFXUpscalerQuality : uint8
     UltraPerformance,
 };
 
-// Bot: The levels on the Sound page, as percentages. Master scales everything UE5 plays; the rest are FFX's own.
+// Bot: The levels on the Sound page, as percentages. Master scales everything UE5 plays; the rest are FFX's own,
+// though Sfx also sets UE5's menu sounds.
 UENUM(BlueprintType)
 enum class EFFXVolume : uint8
 {

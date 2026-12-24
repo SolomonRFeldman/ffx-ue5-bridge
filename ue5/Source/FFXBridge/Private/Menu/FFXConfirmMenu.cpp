@@ -17,6 +17,7 @@
 #include "Menu/FFXMenuKeys.h"
 #include "Menu/FFXMenuOption.h"
 #include "Menu/FFXMenuPage.h"
+#include "Menu/FFXMenuSounds.h"
 #include "Menu/FFXText.h"
 
 namespace
@@ -146,12 +147,19 @@ void UFFXConfirmMenu::ShowKeys()
 
 void UFFXConfirmMenu::HandleSelectAction()
 {
-    if (Keys->IsGamepadInUse()) Answer(true);
+    if (Keys->IsGamepadInUse()) YesOption->Choose();
     else Super::HandleSelectAction();
+}
+
+void UFFXConfirmMenu::HandlePauseAction()
+{
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Cancel);
+    DeactivateWidget();
 }
 
 bool UFFXConfirmMenu::NativeOnHandleBackAction()
 {
+    UFFXMenuSounds::Play(*this, EFFXMenuSound::Cancel);
     if (Keys->IsGamepadInUse()) Answer(false);
     else DeactivateWidget();
     return true;
