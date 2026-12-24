@@ -6,7 +6,7 @@
 class UFFXGameUserSettings;
 enum class EFFXVolume : uint8;
 
-// Bot: Core's Audio page: Master, Music, Voice and SFX, as percentages kept in FFX's game user settings. Applying them
+// Bot: Core's Sound page: Master, Music, Voice and SFX, as percentages kept in FFX's game user settings. Applying them
 // is the audio levels subsystem's, on each change.
 class FFXAudioSettings : public IFFXSettingSource
 {

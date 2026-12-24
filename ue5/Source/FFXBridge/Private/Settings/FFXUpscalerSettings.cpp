@@ -54,7 +54,7 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXUpscalerSettings::UpscalerKey;
         Setting.Page = UpscalerGraphicsPage;
-        Setting.Order = 1;
+        Setting.Order = 4;
         Setting.DisplayName = LOCTEXT("Upscaler", "Upscaler");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options.Add({ IdOf(EFFXUpscaler::Tsr), LOCTEXT("Tsr", "TSR") });
@@ -68,7 +68,7 @@ namespace
         FFFXSettingDefinition Setting;
         Setting.Key = FFXUpscalerSettings::UpscalerQualityKey;
         Setting.Page = UpscalerGraphicsPage;
-        Setting.Order = 2;
+        Setting.Order = 5;
         Setting.DisplayName = LOCTEXT("UpscalerQuality", "Upscaler quality");
         Setting.Kind = EFFXSettingKind::Choice;
         Setting.Options =
