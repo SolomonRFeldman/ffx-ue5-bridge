@@ -37,7 +37,8 @@ FText FFXSettingHelp::Of(const FFFXSettingDefinition& Definition)
             ? LOCTEXT("Button", "Choose the button for {0}.")
             : LOCTEXT("Key", "Choose the key for {0}."), Definition.DisplayName);
     }
-    return Sentences().FindRef(Definition.Key);
+    const FText* Sentence = Sentences().Find(Definition.Key);
+    return Sentence ? *Sentence : Definition.Description;
 }
 
 #undef LOCTEXT_NAMESPACE
