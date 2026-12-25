@@ -152,6 +152,10 @@ struct FFXBRIDGE_API FFFXSettingDefinition
     UPROPERTY(BlueprintReadOnly, Category = "FFX|Settings")
     FFFXSettingDerivation DerivedFrom;
 
+    // Bot: Optional: a sentence on what the setting does, for a menu to show as its help.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX|Settings")
+    FText Description;
+
     bool IsDerived() const { return !DerivedFrom.Key.IsNone(); }
 
     // Bot: How far one step moves a Number.

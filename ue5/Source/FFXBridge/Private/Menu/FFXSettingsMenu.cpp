@@ -378,7 +378,8 @@ void UFFXSettingsMenu::AddOwner(FName Owner)
     AddHeading(FText::FromName(Owner), 1.0f);
 
     const TArray<FFFXSettingDefinition> Settings = Registry->GetSettingsOf(Owner);
-    TArray<FName> Pages;
+    // Bot: Settings of no page come first: they have no heading, so after a page they would look like part of it.
+    TArray<FName> Pages = {NAME_None};
     for (const FFFXSettingDefinition& Definition : Settings) Pages.AddUnique(Definition.Page);
 
     for (const FName& ModPage : Pages)
