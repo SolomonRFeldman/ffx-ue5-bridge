@@ -162,6 +162,7 @@ void UFFXSettingsMenu::NativeOnActivated()
     Keys->SetCancelKeysGoBack(false);
     Pending.Reset();
     LastFocusedKey = NAME_None;
+    Page->SetHelp(FText::GetEmpty());
     BuildTabs();
     ShowTab(ActiveTab);
     UnfoldStart = FFXMenuMotion::Now();

@@ -5,6 +5,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Menu/FFXDrawing.h"
+#include "Menu/FFXMenuMotion.h"
 #include "Menu/FFXMenuPage.h"
 #include "Menu/FFXMenuTabButton.h"
 
@@ -46,6 +47,14 @@ void UFFXSettingsPage::NativeOnInitialized()
     FFXMenuPage::Place(*Layers, *Drawing, FVector2D::ZeroVector, FFXMenuPage::Size);
     FFXMenuPage::Place(*Layers, *TabButtons, FVector2D::ZeroVector, FFXMenuPage::Size);
     WidgetTree->RootWidget = Layers;
+}
+
+void UFFXSettingsPage::SetHelp(const FText& InHelp)
+{
+    const FString Shown = InHelp.ToString();
+    if (Shown == Help) return;
+    Help = Shown;
+    HelpShownAt = FFXMenuMotion::Now();
 }
 
 void UFFXSettingsPage::SetTabs(TConstArrayView<FText> Titles)
@@ -94,7 +103,7 @@ void UFFXSettingsPage::PaintHelp(FFXMenuPainter& Painter) const
     }
     Painter.Picture(Shown, Strip, FColor::White, {0.0f, 1850.0f});
     Painter.Picture(Art->HelpLabel, FFXMenuPainter::Box(183.0f, 93.0f, 118.0f, 49.5f));
-    Painter.Text(Help, FVector2f(311.0f, 161.0f), FFXTextStyle::Help(), HAlign_Left, HelpWidth);
+    Painter.ScrollingText(Help, FVector2f(311.0f, 161.0f), FFXTextStyle::Help(), HelpWidth, FFXMenuMotion::Now() - HelpShownAt);
 }
 
 void UFFXSettingsPage::PaintTabs(FFXMenuPainter& Painter) const

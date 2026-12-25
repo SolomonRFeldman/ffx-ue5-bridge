@@ -16,7 +16,7 @@ class UFFXSettingsPage : public UUserWidget
     GENERATED_BODY()
 
 public:
-    void SetHelp(const FText& InHelp) { Help = InHelp.ToString(); }
+    void SetHelp(const FText& InHelp);
     void SetTabs(TConstArrayView<FText> Titles);
     void SetActiveTab(int32 Index) { ActiveTab = Index; }
 
@@ -40,6 +40,7 @@ private:
     TObjectPtr<UCanvasPanel> TabButtons;
 
     FString Help;
+    double HelpShownAt = 0.0;
     TArray<FString> Tabs;
     int32 ActiveTab = 0;
 };
