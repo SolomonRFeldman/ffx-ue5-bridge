@@ -13,6 +13,14 @@ namespace
     constexpr double UnfoldFrames = 11.0;
 }
 
+float FFXMenuMotion::TextScrolled(double Seconds, float Overflow)
+{
+    constexpr double SecondsStill = 1.7;
+    constexpr double UnitsPerSecond = 75.0;
+    const double Round = SecondsStill + Overflow / UnitsPerSecond + SecondsStill;
+    return FMath::Clamp((FMath::Fmod(Seconds, Round) - SecondsStill) * UnitsPerSecond, 0.0, Overflow);
+}
+
 double FFXMenuMotion::Now()
 {
     return FSlateApplication::Get().GetCurrentTime();

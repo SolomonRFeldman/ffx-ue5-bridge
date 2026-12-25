@@ -15,6 +15,10 @@ namespace FFXMenuMotion
     // Bot: How far a list has unfolded from its top, 0 to 1, as the main menu's commands do while they fade in.
     float Unfolded(double Seconds);
 
+    // Bot: How far a text that is Overflow too long has moved left, in our page's units, as a long name in FFX's battle lists
+    // does: it stays still, slides until its end shows, stays still again and jumps back.
+    float TextScrolled(double Seconds, float Overflow);
+
     // Bot: A clock the game's pause doesn't stop.
     double Now();
 }

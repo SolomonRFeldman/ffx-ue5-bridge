@@ -42,6 +42,9 @@ public:
     // Bot: Y is the middle of the capitals. Text wider than MaxWidth is squeezed into it; 0 sets no limit.
     void Text(const FString& String, FVector2f Position, FFXTextStyle Style, EHorizontalAlignment Alignment = HAlign_Left, float MaxWidth = 0.0f);
 
+    // Bot: From Position on. Text wider than MaxWidth slides within it to show its end, Seconds after it showed.
+    void ScrollingText(const FString& String, FVector2f Position, const FFXTextStyle& Style, float MaxWidth, double Seconds);
+
     // Bot: Blurs everything behind the widget by Radius, in the widget's units.
     void Blur(float Radius);
 

@@ -4,7 +4,9 @@
 #include "Art/FFXMenuFont.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Layout/Clipping.h"
 #include "Layout/Geometry.h"
+#include "Menu/FFXMenuMotion.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/WidgetStyle.h"
 
@@ -19,6 +21,8 @@ namespace
     constexpr float LettersStart = 2.0f;
     const FVector2f DropShadow[] = {{3.0f, 3.0f}};
     const FVector2f Outline[] = {{-3.0f, 0.0f}, {3.0f, 0.0f}, {0.0f, -3.0f}, {0.0f, 3.0f}, {-2.0f, -2.0f}, {2.0f, 2.0f}, {-2.0f, 2.0f}, {2.0f, -2.0f}};
+    // Bot: Room for the outline past either end of a text's width.
+    constexpr float TextOverhang = 6.0f;
 
     float FadeAt(float X, const FBox2f& Whole, const FFXFade& Fade)
     {
@@ -158,6 +162,22 @@ void FFXMenuPainter::Text(const FString& String, FVector2f Position, FFXTextStyl
     // Bot: Tiled, as the margin of a sheet's first column is the empty end of its rows.
     for (int32 Sheet = 0; Sheet < 2; ++Sheet) Draw(&Art.Shadows[Sheet], ShadowVertices[Sheet], ESlateBatchDrawFlag::TileU);
     for (int32 Sheet = 0; Sheet < 2; ++Sheet) Draw(&Art.Letters[Sheet], LetterVertices[Sheet], ESlateBatchDrawFlag::TileU);
+}
+
+void FFXMenuPainter::ScrollingText(const FString& String, FVector2f Position, const FFXTextStyle& Style, float MaxWidth, double Seconds)
+{
+    const float Width = FFXMenuFont(Art).WidthOf(String, Style);
+    if (Width <= MaxWidth)
+    {
+        Text(String, Position, Style);
+        return;
+    }
+
+    const float Height = FFXMenuFont::CellHeight * Style.Scale.Y;
+    const FBox2f Shown = Box(Position.X - TextOverhang, Position.Y - Height / 2.0f, MaxWidth + 2.0f * TextOverhang, Height);
+    Elements.PushClip(FSlateClippingZone(Geometry.ToPaintGeometry(Shown.GetSize(), FSlateLayoutTransform(Shown.Min))));
+    Text(String, FVector2f(Position.X - FFXMenuMotion::TextScrolled(Seconds, Width - MaxWidth), Position.Y), Style);
+    Elements.PopClip();
 }
 
 void FFXMenuPainter::AddLetters(const TArray<FSlateBrush>& Letters, const FString& String, FVector2f TopLeft, const FFXTextStyle& Style, FColor Top, FColor Bottom, FVertices (&Sheets)[2]) const
