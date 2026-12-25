@@ -30,15 +30,14 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Hub | Today | Harness | Mapped | Research | Events |
 |---|---|---|---|---|---|
 | Session | FFX running, game started, paused, update number | encounter booster | which save, play time, language, options | | game loaded, new game, saved, FFX started or stopped, paused |
-| Actor | position, model, visible, animation and frame, attached to, tint, talking, stand-ins | | speed, look target, which character | | appeared, left, animation started, talking started or stopped |
-| Level | room name, place name | room number, exits, walkable ground | entrance used, previous room, underwater | | room left, room entered |
+| Actor | position, model, visible, animation and frame, attached to, tint, talking, its stand-ins, motion replaced | | speed, look target, which character | | appeared, left, animation started, talking started or stopped, stand-in appeared or left |
+| Level | room name, place name, which room parts are replaced, its effects and their stand-ins, lights, fog, shade on the ground, wind | room number, exits, walkable ground | entrance used, previous room, underwater | | room left, room entered, lighting changed, wind changed, effect stand-in appeared or left |
 | Camera | position, field of view, fade, battle swirl | | | script driving it, shot cuts | shot cut, script took or gave it back, fade started or ended |
-| Field | script holds the player, the room's effects | which actor is the player, ground under them | who is controlled | | control gained or lost, character changed |
-| Battle | spells being cast, hits of followed effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
+| Player | script holds the player | which actor is the player, ground under them | which character that is | | control gained or lost, character changed |
+| Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards, stand-in appeared or left |
 | Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
 | Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
-| Wind | direction, strength, speed | | | | changed |
 | Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
 | Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
 | Interaction | | | | in reach, talking to, chests, save spheres, shops, and their contents | in reach, started, ended, treasure received |
@@ -48,11 +47,14 @@ address or field is known, not read. *Research*: needs Ghidra.
 
 Out of scope: minigames while they run, arena unlocks, random numbers, enemy AI.
 
-A value lives in one hub:
-- **Script holds the player** is one flag in FFX, set for scenes, talks and chests alike. Field has it, and it doesn't mean
+A value lives in one hub, the one for the thing it is about. Level has what means nothing without the room: FFX names an
+effect by its room and number. An actor is the same in any room and in battle, so actors have their own hub.
+- **Script holds the player** is one flag in FFX, set for scenes, talks and chests alike. Player has it, and it doesn't mean
   "cutscene".
+- **Wind** is one global value in FFX, but each room's script sets it, so Level has it.
 - **Talking** is one flag per actor, for the moving mouth. Actor has it. It doesn't tell whose line is showing.
-- **The player's place** is Actor's. Field says which actor is the player.
+- **The player** is to actors what a PlayerController is to its Pawn. Player says which actor is the player's now, and Actor
+  has its place, model and the rest.
 - **Dialogue choices** are Dialogue's. Menu has every other menu.
 
 These look the same and aren't:
@@ -61,10 +63,24 @@ These look the same and aren't:
 - **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. When FFX copies one to the other isn't
   known, so Party and Battle both have it.
 
+### Replacements
+
+What stands in for a thing is a fact about that thing, so its own hub answers it: Actor for actors, weapons and motions, Battle
+for spells and battle effects, Level for room parts and the room's effects. Where Blueprints stand in, the hub answers
+both ways, which Blueprint replaces this actor and which actor this Blueprint replaces, and lists what adds to it as well.
+
+The hubs only remember the link:
+- `UFFXReplacementSubsystem` decides which stand-in wins, and turns stand-ins on and off, as today.
+- The spawning classes create and remove stand-ins, and tell the hub.
+
+This state starts in UE5, so it doesn't use the channel API.
+
 ### Rules every hub follows
 
 - It answers questions, sends events, and has one state struct. All hubs update first, then events fire, before actors
   tick, so a handler can ask any hub and sees the same update.
+- A hub reads its data when it's asked. It compares with the last update, to fire events, only while something is
+  listening.
 - Ids are FFX's own. Positions are world transforms in centimetres.
 - With no data it says so. It never shows zeros or old values.
 - `UCLASS(MinimalAPI)` with functions exported one by one and no bodies in headers. Whole-class exports make the packaged
@@ -101,6 +117,8 @@ Channels->Send("blitz-hud.add-time", FAddTime{ 30.f });
 - **Format:** field names and types cross once, when the channel opens. After that only values cross. UE5 matches the names
   to its struct once and keeps the result. Numbers, enums, text, nested structs and lists. Not JSON, see the timing below.
 - **Sent on change:** the API compares and writes only when a value differs, so callers `Set` every update.
+- **Prepared on boot:** a channel prepares its packing code when it opens, as FFX starts, so the first send of a battle
+  doesn't cause a hitch.
 - **Growth:** written in place while it fits, else a new section about twice the size replaces it, as `GenerationalSection`
   does today. Nothing has a fixed capacity.
 - **Address space:** FFX is 32-bit (large address aware, so 4 GB). State stays mapped. A store maps, writes and unmaps, as
@@ -179,7 +197,10 @@ It conflicts with any open branch that touches a channel, so start it when few a
 
 ### 3. add session, level and data hubs
 
-The pattern the other hubs follow. `UFFXWeatherHub` holds only the wind, so it becomes `UFFXWindHub`, on the same pattern.
+The pattern the other hubs follow. The level hub takes over the wind, and `UFFXWeatherHub` goes. It takes over the room's
+lights and shade too, which only `AFFXRoomLights` reads today, and answers how lit a point on the ground is. `AFFXRoomLights`
+and the wind component then read the hub.
+
 Done when all of them work from C++ and Blueprint in a packaged game, and one `OnGameLoaded` fires for FFX's own load screen
 as well as the harness's direct load.
 
@@ -219,10 +240,10 @@ right after a battle, a shop, a chest and a loaded save.
 Story progress and script variables by FFX's ids, plus any save byte by its offset, for flags nobody has named. Done when
 they match the harness across a story scene and a loaded save.
 
-### 8. add actor, field and camera hubs
+### 8. add actor, player and camera hubs
 
 `UFFXActorHub` reads FFX's actors, spawns their stand-ins and builds poses. Split it: the hub keeps the state, and spawning
-and poses become classes of their own that use it. `UFFXFieldEffectHub` splits the same way, with the field hub serving which
+and poses become classes of their own that use it. `UFFXFieldEffectHub` splits the same way, with the level hub serving which
 of the room's effects run. Done when positions match FFX's in the same update, and stand-ins still work in the mods here.
 
 ### 9. add dialogue, cutscene and menu hubs
