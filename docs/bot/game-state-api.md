@@ -5,35 +5,37 @@ is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e.
 
 ## Settled with the user
 
-- **Read only.** No hub has a call that changes FFX, or stores a mod's own data. Common writes, such as giving an item,
-  may come later as hub calls with our FFX code behind them, so that a modder needs no Fahrenheit mod.
+- **Read only.** No subsystem has a call that changes FFX, or stores a mod's own data. Common writes, such as giving an item,
+  may come later as subsystem calls with our FFX code behind them, so that a modder needs no Fahrenheit mod.
+- **One place to read and write a thing.** When writes come, they go on the subsystem that answers for it: the actor
+  subsystem gives an actor's position, and would set it too. Underneath, reading and writing can be classes of their own.
 - **Everything is exposed**, also what the player can't see, such as an unscanned enemy's HP.
-- **One hub per area.** No object gathers or re-exports them.
+- **One subsystem per area.** No object gathers or re-exports them.
 - **Details, not bare ids.** "Yuna cast command 57" arrives with the command's name, description, cost, power and element.
-- **Hubs for what's true now, tables for what's always true.** The hubs fill in details from FFX's fixed tables, and mods can
-  look things up in the same tables. There is no data hub.
+- **Subsystems for what's true now, tables for what's always true.** The subsystems fill in details from FFX's fixed tables,
+  and mods can look things up in the same tables. There is no data subsystem.
 - **One public channel API under everything.** Our own data uses the calls mods use, with no special cases, so today's
-  channels move onto it before any hub is built.
+  channels move onto it before any subsystem is built.
 - **The modder never deals with transport**: no memory, layouts, sizes or timing.
-- **Hubs only serve state.** Spawning stand-ins is a job for separate classes, which use the hubs as a mod would.
+- **Subsystems only serve state.** Spawning stand-ins is a job for separate classes, which use the subsystems as a mod would.
 - **No backward compatibility.** Not for old names, today's hubs, older checkouts or the harness. Change every caller in the
   same work.
 - **No recovery for lost updates.** The two games run in lockstep. A skipped update is a bug in the gate.
 
 ```
-FFX memory ─► one reader per area ─► Ue5Channels ═══► channel hub ─► one hub per area ─► mods, C++ or Blueprint
-              a mod's own reader  ─►  (mod DLL)      (FFXBridge) ─► that mod's own UE5 half
-                                                         └─ once ─► FFX's tables ─► the hubs, and mods
+FFX memory ─► one reader per area ─► Ue5Channels ═══► channel subsystem ─► one subsystem per area ─► mods, C++ or Blueprint
+              a mod's own reader  ─►  (mod DLL)         (FFXBridge)     ─► that mod's own UE5 half
+                                                             └─ once ───► FFX's tables ─► the subsystems, and mods
 ```
 
-Mods normally use the hubs. A mod's own reader is only for what no hub has.
+Mods normally use the subsystems. A mod's own reader is only for what no subsystem has.
 
-## Hubs
+## Subsystems
 
 *Today*: FFXBridge has it, mostly C++ only. *Harness*: read in test runs only (`ffx/src/GameHarness`). *Mapped*: the
 address or field is known, not read. *Research*: needs Ghidra.
 
-| Hub | Today | Harness | Mapped | Research | Events |
+| Subsystem | Today | Harness | Mapped | Research | Events |
 |---|---|---|---|---|---|
 | Session | FFX running, game started, paused, update number | encounter booster | which save, play time, language, options | | game loaded, new game, saved, FFX started or stopped, paused |
 | Actor | position, model, visible, animation and frame, attached to, tint, talking, its stand-ins, motion replaced | | speed, look target, which character | | appeared, left, animation started, talking started or stopped, stand-in appeared or left |
@@ -52,8 +54,8 @@ address or field is known, not read. *Research*: needs Ghidra.
 
 Out of scope: minigames while they run, arena unlocks, random numbers, enemy AI.
 
-A value lives in one hub, the one for the thing it is about. Level has what means nothing without the room: FFX names an
-effect by its room and number. An actor is the same in any room and in battle, so actors have their own hub.
+A value lives in one subsystem, the one for the thing it is about. Level has what means nothing without the room: FFX names
+an effect by its room and number. An actor is the same in any room and in battle, so actors have their own subsystem.
 - **Script holds the player** is one flag in FFX, set for scenes, talks and chests alike. Player has it, and it doesn't mean
   "cutscene".
 - **Wind** is one global value in FFX, but each room's script sets it, so Level has it.
@@ -70,46 +72,49 @@ These look the same and aren't:
 
 ### Replacements
 
-What stands in for a thing is a fact about that thing, so its own hub answers it: Actor for actors, weapons and motions, Battle
-for spells and battle effects, Level for room parts and the room's effects. Where Blueprints stand in, the hub answers
-both ways, which Blueprint replaces this actor and which actor this Blueprint replaces, and lists what adds to it as well.
+What stands in for a thing is a fact about that thing, so its own subsystem answers it: Actor for actors, weapons and
+motions, Battle for spells and battle effects, Level for room parts and the room's effects. Where Blueprints stand in, the
+subsystem answers both ways, which Blueprint replaces this actor and which actor this Blueprint replaces, and lists what adds
+to it as well.
 
-The hubs only remember the link:
+The subsystems only remember the link:
 - `UFFXReplacementSubsystem` decides which stand-in wins, and turns stand-ins on and off, as today.
-- The spawning classes create and remove stand-ins, and tell the hub.
+- The spawning classes create and remove stand-ins, and tell the subsystem.
 
 This state starts in UE5, so it doesn't use the channel API.
 
-### Rules every hub follows
+### Rules every subsystem follows
 
-- It answers questions, sends events, and has one state struct. All hubs update first, then events fire, before actors
-  tick, so a handler can ask any hub and sees the same update.
-- A hub reads its data when it's asked. It compares with the last update, to fire events, only while something is
+- Its class is `UFFX<Area>Subsystem`, such as `UFFXBattleSubsystem`: Unreal's own word for one shared object.
+- It answers questions, sends events, and has one state struct. All subsystems update first, then events fire, before actors
+  tick, so a handler can ask any subsystem and sees the same update.
+- A subsystem reads its data when it's asked. It compares with the last update, to fire events, only while something is
   listening. When its channel hasn't changed since it last looked, it does neither and keeps what it has.
-- Ids are FFX's own. A command, item, gear ability, monster or character comes with its id and its details filled in, in state
-  and events alike. Positions are world transforms in centimetres.
+- Ids are FFX's own. A command, item, gear ability, monster or character comes with its id and its details filled in, in
+  state and events alike. Positions are world transforms in centimetres.
 - With no data it says so. It never shows zeros or old values.
 - `UCLASS(MinimalAPI)` with functions exported one by one and no bodies in headers. Whole-class exports make the packaged
   game refuse some code mods.
-- `ffx.ShowGameState <hub>` prints it on screen, as `ffx.ShowMotions` does for motions.
+- `ffx.ShowGameState <subsystem>` prints it on screen, as `ffx.ShowMotions` does for motions.
 - Loading a save fires `OnGameLoaded` alone, not a change for every value.
 - An actor handle links actors, combatants, the player, speakers and stand-ins. Battle numbers link combatants to party
   members: 0-6 the party, 7 Seymour, 8-17 aeons, 20-27 monsters.
 
 ## FFX's tables
 
-FFX's static data, which the hubs use under the hood. The tables cross to UE5 once. After that FFX sends only ids, and the
-hubs fill in the rest, so updates stay small and mods still get everything about a thing. Mods can read the tables too.
+FFX's static data, which the subsystems use under the hood. The tables cross to UE5 once. After that FFX sends only ids, and
+the subsystems fill in the rest, so updates stay small and mods still get everything about a thing. Mods can read the tables
+too.
 
 ```
 FFX's static data ───── once ─────► FFX's tables ── Get FFX Command ──► mods
                                          │ details of 57
                                          ▼
-Yuna cast command 57 ─ on change ─►  Battle hub ─── Yuna cast Fire ───► mods
+Yuna cast command 57 ─ on change ─►  Battle subsystem ─ Yuna cast Fire ──► mods
 ```
 
-If the answer depends on what's happening in the game, it belongs in a hub. If it's the same on any save at any moment, it's
-a table. A room's exits never change, but which room you're in does, so Level has them.
+If the answer depends on what's happening in the game, it belongs in a subsystem. If it's the same on any save at any moment,
+it's a table. A room's exits never change, but which room you're in does, so Level has them.
 
 | Table | Harness | Mapped | Research |
 |---|---|---|---|
@@ -121,7 +126,7 @@ a table. A room's exits never change, but which room you're in does, so Level ha
 
 ### Lookups
 
-For what no hub is showing: a bestiary, or a mod that names an item itself.
+For what no subsystem is showing: a bestiary, or a mod that names an item itself.
 
 | Struct | One by id | All of them |
 |---|---|---|
@@ -131,7 +136,7 @@ For what no hub is showing: a bestiary, or a mod that names an item itself.
 | `FFFXMonster` | `Get FFX Monster` | `Get All FFX Monsters` |
 | `FFFXCharacter` | `Get FFX Character` | `Get All FFX Characters` |
 
-- The hubs use the same structs: the command in "Yuna cast Fire" is the `FFFXCommand` that `Get FFX Command` returns.
+- The subsystems use the same structs: the command in "Yuna cast Fire" is the `FFFXCommand` that `Get FFX Command` returns.
 - One by id returns false when FFX has no such id, or isn't running.
 - A new lookup needs a fixed FFX table behind it.
 - No search by name, as names change with the game's language.
@@ -180,7 +185,8 @@ Channels->Send("blitz-hud.add-time", FAddTime{ 30.f });
 - **Names** start with the mod's id, and `ffx.` is ours. Two owners of one name, a wrong type, or a field
   UE5 asks for that isn't sent, is a clear error in the log.
 - `Ue5Channels` is the only public part of the DLL. The rest stays internal.
-- Fahrenheit loads one shared copy of each mod's DLL, so a mod can call ours directly. `EXCEPTIONS.md` lets it use any licence.
+- Fahrenheit loads one shared copy of each mod's DLL, so a mod can call ours directly. `EXCEPTIONS.md` lets it use any
+  licence.
 
 ### What the timing test showed
 
@@ -198,26 +204,26 @@ sent on each update of battle bsil05_00, UE5 in the editor. One run without the 
 - UE5 missed 19 FFX updates through a load, a battle and an attack, and none on the same route with the gate fix.
 - After FFX restarted, UE5 kept reading the old game's battle until the next battle, as nothing had replaced it.
 
-### What every hub at once would cost
+### What every subsystem at once would cost
 
 Simulated 2026-12-26 on stage 1's channels (3fa3517c) in the live game, UE5 in the editor, one room (bsil05) and one battle
-(bsil05_00) waiting at its command menu. About 80 KB, the size expected of the hubs, mostly read from FFX's memory. Not
-in it: the actor and camera hubs, about 0.02 ms at today's cost, filling in details from FFX's tables, and the mods' own
-handlers for events.
+(bsil05_00) waiting at its command menu. About 80 KB, the size expected of the subsystems, mostly read from FFX's memory. Not
+in it: the actor and camera subsystems, about 0.02 ms at today's cost, filling in details from FFX's tables, and the mods'
+own handlers for events.
 
 | CPU per update, both sides | Field | Battle |
 |---|---|---|
-| Today's channels for state that moves into hubs, actors included | 0.10 ms | 0.07 ms |
+| Today's channels for state that moves into subsystems, actors included | 0.10 ms | 0.07 ms |
 | Simulated, nothing asks | 0.019 ms | 0.025 ms |
-| Simulated, every hub read and compared for events | 0.038 ms | 0.050 ms |
-| The same, skipping hubs whose channel didn't change | 0.026 ms | 0.032 ms |
+| Simulated, every subsystem read and compared for events | 0.038 ms | 0.050 ms |
+| The same, skipping subsystems whose channel didn't change | 0.026 ms | 0.032 ms |
 
 - FFX's side is 0.018 ms in the field and 0.024 ms in battle of each simulated row. UE5 waits on it, so it matters as much
   as UE5's own.
 - Battle's first send took 3.2 ms, and 0.24 ms once prepared. Preparing seven channels took 44 ms as FFX started.
-- Most of UE5's cost today is working out every room and battle effect on each update, though no mod uses them. The hubs
-  must not: that work waits until something asks.
-- Values were mostly copied from memory. One that FFX has to work out costs more, so time each hub as it is built.
+- Most of UE5's cost today is working out every room and battle effect on each update, though no mod uses them. The
+  subsystems must not: that work waits until something asks.
+- Values were mostly copied from memory. One that FFX has to work out costs more, so time each subsystem as it is built.
 
 ## Stages
 
@@ -255,7 +261,7 @@ A commit per area, deleting the old layouts.
 | Editor tools, messages | DevDump, LevelExtract |
 
 The harness's channels move too, which needs a C# reader of the API for its daemon. Its readers in `ffx/src/GameHarness`
-become the hubs' readers and run in every game, so harness and hubs show the same values.
+become the subsystems' readers and run in every game, so harness and subsystems show the same values.
 
 FrameGate, EarlyFrame, EffectFrames, FrameLayers, GameAudio and Input stay as they are: clocks, pictures and streams.
 
@@ -264,13 +270,13 @@ frame time matches main in a battle and a busy room.
 
 It conflicts with any open branch that touches a channel, so start it when few are in flight.
 
-### 3. add session and level hubs, and ffx's tables
+### 3. add session and level subsystems, and ffx's tables
 
-The pattern the other hubs follow. The level hub takes over the wind, and `UFFXWeatherHub` goes. It takes over the room's
-lights and shade too, which only `AFFXRoomLights` reads today, and answers how lit a point on the ground is. `AFFXRoomLights`
-and the wind component then read the hub.
+The pattern the other subsystems follow. The level subsystem takes over the wind, and `UFFXWeatherHub` goes. It takes over
+the room's lights and shade too, which only `AFFXRoomLights` reads today, and answers how lit a point on the ground is.
+`AFFXRoomLights` and the wind component then read the subsystem.
 
-The tables and their lookups come with them, as the battle hub fills in details from the tables.
+The tables and their lookups come with them, as the battle subsystem fills in details from the tables.
 Check first whether FFX has every monster's stats in memory, or loads them per battle. If per battle, `Get All FFX Monsters`
 needs them read from FFX's files.
 
@@ -280,18 +286,18 @@ as well as the harness's direct load.
 Fahrenheit maps `Command`, `AutoAbility`, `KeyItem`, `Shop`, `Treasure` and `MonStats`, and has `MsGetComData`,
 `MsGetRomAbility` and `TkMsGetRomItem`.
 
-### 4. add a battle hub and per-actor events
+### 4. add a battle subsystem and per-actor events
 
 `BattleReportSource` already reads the battle, for the harness only. `Chr` and `ChrRam` in Fahrenheit map nearly every stat.
 
-`UFFXSpellHub` and `UFFXBattleEffectHub` read casts and effects, and also spawn their stand-ins. The battle hub takes over the
-reading. The spawning becomes classes of its own that listen to it.
+`UFFXSpellHub` and `UFFXBattleEffectHub` read casts and effects, and also spawn their stand-ins. The battle subsystem takes
+over the reading. The spawning becomes classes of its own that listen to it.
 
 `FFX Actor Events` is a component for stand-ins. It sends only the events about the character they replace, so a mod's Tidus
 can react to being hit without checking every hit in the battle. It holds no state of its own.
 
-Done when the hub matches the harness in the same update through a whole battle, and every hit fires, also several in one
-update and from poison, regen and counters. Hits come from a hook, as comparing HP would merge two in one update. Today's
+Done when the subsystem matches the harness in the same update through a whole battle, and every hit fires, also several in
+one update and from poison, regen and counters. Hits come from a hook, as comparing HP would merge two in one update. Today's
 hook keeps only the effects and spells it follows, so it has to widen.
 
 `battle_state` is 0 with no battle, 1 fighting, then 2 and 25-31 while ending, then 0 (`ffx-battle-state.md`). The results
@@ -303,28 +309,29 @@ A guide and an example mod with code in both games, using only what is public. D
 download in both directions, and the log says which half is missing when one is. Check whether a struct made in Blueprint
 matches by its shown names in a packaged game.
 
-### 6. add party and inventory hubs
+### 6. add party and inventory subsystems
 
-Fahrenheit maps the save data. Settle first whether the save's HP follows a fight or only its end. Done when both hubs are
-right after a battle, a shop, a chest and a loaded save.
+Fahrenheit maps the save data. Settle first whether the save's HP follows a fight or only its end. Done when both subsystems
+are right after a battle, a shop, a chest and a loaded save.
 
-### 7. add a story hub
+### 7. add a story subsystem
 
 Story progress and script variables by FFX's ids, plus any save byte by its offset, for flags nobody has named. Done when
 they match the harness across a story scene and a loaded save.
 
-### 8. add actor, player and camera hubs
+### 8. add actor, player and camera subsystems
 
-`UFFXActorHub` reads FFX's actors, spawns their stand-ins and builds poses. Split it: the hub keeps the state, and spawning
-and poses become classes of their own that use it. `UFFXFieldEffectHub` splits the same way, with the level hub serving which
-of the room's effects run. Done when positions match FFX's in the same update, and stand-ins still work in the mods here.
+`UFFXActorHub` reads FFX's actors, spawns their stand-ins and builds poses. Split it: the subsystem keeps the state, and
+spawning and poses become classes of their own that use it. `UFFXFieldEffectHub` splits the same way, with the level
+subsystem serving which of the room's effects run. Done when positions match FFX's in the same update, and stand-ins still
+work in the mods here.
 
-### 9. add dialogue, cutscene and menu hubs
+### 9. add dialogue, cutscene and menu subsystems
 
 Only what is mapped. Done when each line, choice, scene and menu fires once, through a story scene and the pause menu.
 
-### 10. add interaction and sphere grid hubs, and what else ffx still hides
+### 10. add interaction and sphere grid subsystems, and what else ffx still hides
 
-Reverse engineering first. Both hubs wait on it, as the table shows. The rest goes into the hubs that exist by then: base
-prices, who is speaking, scene or short talk, shot cuts, other submenus. Music and sound effects get a hub if FFX's start of
-each track is found. Note here whatever isn't found, with what was tried.
+Reverse engineering first. Both subsystems wait on it, as the table shows. The rest goes into the subsystems that exist by
+then: base prices, who is speaking, scene or short talk, shot cuts, other submenus. Music and sound effects get a subsystem
+if FFX's start of each track is found. Note here whatever isn't found, with what was tried.
