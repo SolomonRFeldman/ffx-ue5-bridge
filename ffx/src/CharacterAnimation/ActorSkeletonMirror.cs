@@ -4,17 +4,15 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Mirrors each model's geometry-free 'FXSK' skeleton into the skeleton store, keyed by its id in hex,
-// from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its asset.
-// Read by the plugin's FFXActorSkeletonMirror.h.
+// Bot: The store ffx.skeletons, read by the plugin's FFXActorSkeletonMirror.h: each model's geometry-free 'FXSK' skeleton,
+// keyed by its id in hex, from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its
+// asset.
 internal sealed class ActorSkeletonMirror
 {
-    public const string StoreName = "FFX_UE5_Skeletons";
-
     private const int ResidencyCheckInterval = 30;
 
     private readonly FhLogger                   _logger;
-    private readonly MirrorStore                _store = new(StoreName);
+    private readonly StoreSender<ModelFile>    _store = Ue5Channels.SendStore<ModelFile>("ffx.skeletons");
     private readonly CharacterSkeletonExtractor _extractor;
 
     private readonly HashSet<ushort>            _mirrored = new();
@@ -29,10 +27,6 @@ internal sealed class ActorSkeletonMirror
         _extractor = new CharacterSkeletonExtractor(logger);
     }
 
-    public bool IsOpen => _store.IsOpen;
-
-    public void Open() => _store.Open(_logger);
-
     public void Sync()
     {
         WithdrawReleased();
@@ -43,8 +37,6 @@ internal sealed class ActorSkeletonMirror
 
             Publish(slot, modelId);
         }
-
-        _store.Commit();
     }
 
     private void WithdrawReleased()
@@ -64,7 +56,7 @@ internal sealed class ActorSkeletonMirror
             _mirrored.Remove(modelId);
             _settled.Remove(modelId);
 
-            _store.Withdraw(KeyFor(modelId));
+            _store.Remove(KeyFor(modelId));
         }
     }
 
@@ -87,7 +79,7 @@ internal sealed class ActorSkeletonMirror
         ChrData? chr = ChrDataReader.ReadLive(ActorArray.Address(actorSlot));
         if (chr == null) return;
 
-        _store.Publish(KeyFor(modelId), CharacterSkeletonWriter.ToBytes(cluster, modelId, chr, meshes));
+        _store.Set(KeyFor(modelId), new ModelFile(CharacterSkeletonWriter.ToBytes(cluster, modelId, chr, meshes)));
         _mirrored.Add(modelId);
     }
 

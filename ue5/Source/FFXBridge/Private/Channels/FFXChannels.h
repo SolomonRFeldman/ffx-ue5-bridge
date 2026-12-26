@@ -3,45 +3,50 @@
 #include "Channels/FFXChannelEndpoints.h"
 #include "Channels/FFXIncomingChannel.h"
 #include "Channels/FFXOutgoingChannel.h"
-#include "Internationalization/LocKeyFuncs.h"
 
-// Bot: Every channel of one play session: those UE5 has asked FFX for, and those it sends.
-struct FFFXChannels
+// Bot: Every channel of one play session, as the mod's Ue5Channels.cs keeps FFX's.
+class FFFXChannels
 {
-    // Bot: False, with one error in the log, for a name without a mod's id before it.
-    bool IsNameValid(const FString& Name);
+public:
+    // Bot: Each gives the channel open already, when it is the same. With an error in the log, one that does nothing when it
+    // can't be opened.
+    TSharedRef<FFFXOutgoingState>  SendState(const FString& Name, const UScriptStruct& Struct);
+    TSharedRef<FFFXOutgoingEvents> SendEvents(const FString& Name, const UScriptStruct& Struct);
+    TSharedRef<FFFXOutgoingStore>  SendStore(const FString& Name, const UScriptStruct& Struct);
+    TSharedRef<FFFXIncomingState>  ReceiveState(const FString& Name, const UScriptStruct& Struct);
+    TSharedRef<FFFXIncomingEvents> ReceiveEvents(const FString& Name, const UScriptStruct& Struct);
+    TSharedRef<FFFXIncomingStore>  ReceiveStore(const FString& Name, const UScriptStruct& Struct);
 
-    // Bot: Opened when first asked for; null while FFX doesn't send it.
-    FFFXIncomingChannel* Incoming(const FString& Name);
-    FFFXOutgoingChannel* Outgoing(const FString& Name, EFFXChannelKind Kind, const UScriptStruct& Struct);
-    FFFXOutgoingChannel* FindOutgoing(const FString& Name);
+    // Bot: A frame starts; FFX's update is in; FFX is about to be released.
+    void BeginFrame();
+    void ReceiveFromFfx();
+    void SendToFfx();
 
-    void FollowSession();
-    void RefreshIncoming();
-    void Flush();
+    // Bot: Looks at once for what FFX holds, for a channel Blueprint opens as it asks.
+    void Catch(FFFXIncomingChannel& Channel);
 
-    // Bot: The FFX update that came in this frame, if one did.
-    TOptional<uint32> Update;
+    // Bot: Null when UE5 sends no such channel.
+    TSharedPtr<FFFXOutgoingChannel> FindSender(const FString& Name, EFFXChannelKind Kind) const;
+    TArray<FString> GetStoredKeys(const FString& Name) const;
 
-    FFFXRemoteEndpoint Ffx;
+    uint32 GetFfxSession() const { return Ffx->GetSession(); }
+    uint32 GetOwnSession() const { return Ue5.GetSession(); }
 
 private:
-    struct FIncoming
-    {
-        TUniquePtr<FFFXIncomingChannel> Channel;
-        bool bSent = false;
-        // Bot: FFX's channel count when this one was last looked for.
-        uint32 LookedAtRevision = MAX_uint32;
-    };
+    template <typename TChannel, typename... TArgs>
+    TSharedRef<TChannel> Send(const FString& Name, EFFXChannelKind Kind, const UScriptStruct& Struct, TArgs&&... Args);
+    template <typename TChannel, typename... TArgs>
+    TSharedRef<TChannel> Receive(const FString& Name, EFFXChannelKind Kind, const UScriptStruct& Struct, TArgs&&... Args);
 
-    void Refresh(FIncoming& Incoming);
-
-    // Bot: By case, as the mod and shared memory names are.
-    template <typename T>
-    using TByName = TMap<FString, T, FDefaultSetAllocator, FLocKeyMapFuncs<T>>;
+    // Bot: By index, as a handler may open a channel.
+    void RefreshIncoming(bool bOnlyNew);
 
     FFFXOwnEndpoint Ue5;
-    TByName<FIncoming> IncomingChannels;
-    TByName<TUniquePtr<FFFXOutgoingChannel>> OutgoingChannels;
-    TSet<FString> InvalidNames;
+    TSharedRef<FFFXRemoteEndpoint> Ffx = MakeShared<FFFXRemoteEndpoint>();
+    TArray<TSharedRef<FFFXOutgoingChannel>> Outgoing;
+    TArray<TSharedRef<FFFXIncomingChannel>> Incoming;
+    TSet<FString> Failing;
+
+    // Bot: The number of the send that came in this frame, if one did.
+    TOptional<uint32> LastSend;
 };

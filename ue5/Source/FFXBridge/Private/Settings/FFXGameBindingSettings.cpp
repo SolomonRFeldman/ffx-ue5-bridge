@@ -1,5 +1,7 @@
 #include "Settings/FFXGameBindingSettings.h"
 
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "Input/FFXKeyboardCodes.h"
 #include "Input/FFXPadButtons.h"
 #include "Settings/FFXGameUserSettings.h"
@@ -39,15 +41,10 @@ namespace
     }
 }
 
-FFXGameBindingSettings::FFXGameBindingSettings(UFFXGameUserSettings& InUserSettings)
+FFXGameBindingSettings::FFXGameBindingSettings(UFFXGameUserSettings& InUserSettings, const UGameInstance& InGameInstance)
     : UserSettings(InUserSettings)
+    , GameInstance(InGameInstance)
 {
-    if (!Channel.Open())
-    {
-        UE_LOG(LogTemp, Error, TEXT("FFXBridge: FFX's key bindings can't be shown or set: their shared memory didn't open."));
-        return;
-    }
-    SendToFFX();
 }
 
 FName FFXGameBindingSettings::KeyOf(EFFXBindingDevice Device, int32 Slot)
@@ -63,16 +60,11 @@ FName FFXGameBindingSettings::GetOwner() const
 TArray<FFFXSettingDefinition> FFXGameBindingSettings::GetSettings() const
 {
     TArray<FFFXSettingDefinition> Settings;
-    TArray<FFXBindingRow> Rows;
-    if (!Channel.Read(Rows)) return Settings;
-
-    for (const FFXBindingRow& Row : Rows)
+    for (const FFFXKeyBindingRow& Row : GetRows())
     {
-        for (int32 Column = 0; Column < UE_ARRAY_COUNT(Row.Slots); ++Column)
+        for (int32 Column = 0; Column < Row.Slots.Num(); ++Column)
         {
-            const FFXBindingSlot& Slot = Row.Slots[Column];
-            if (!Slot.IsShown()) continue;
-
+            const FFFXKeyBindingSlot& Slot = Row.Slots[Column];
             const bool bSecond = Column > 0;
             FFFXSettingDefinition Setting;
             Setting.Key = KeyOf(Row.Device, Slot.Slot);
@@ -84,7 +76,7 @@ TArray<FFFXSettingDefinition> FFXGameBindingSettings::GetSettings() const
             Setting.Kind = EFFXSettingKind::Key;
             Setting.AcceptedKeys = KeysOf(Row.Device, bSecond);
             Setting.Default = FFFXSettingValue::OfKey(BindingKeyOf(Row.Device, Slot.DefaultCode));
-            if (!bSecond && Row.Slots[1].IsShown()) Setting.SecondKey = KeyOf(Row.Device, Row.Slots[1].Slot);
+            if (!bSecond && Row.Slots.IsValidIndex(1)) Setting.SecondKey = KeyOf(Row.Device, Row.Slots[1].Slot);
             Settings.Add(MoveTemp(Setting));
         }
     }
@@ -116,26 +108,28 @@ void FFXGameBindingSettings::SetValue(FName Key, const FFFXSettingValue& Value)
 void FFXGameBindingSettings::Apply()
 {
     UserSettings.SaveSettings();
-    SendToFFX();
+    if (UFFXKeyBindingsSubsystem* Playing = PlayingBindings()) Playing->Apply();
 }
 
-void FFXGameBindingSettings::SendToFFX()
+UFFXKeyBindingsSubsystem* FFXGameBindingSettings::PlayingBindings() const
 {
-    TArray<FFXBinding> Bindings;
-    for (const TPair<int32, int32>& Each : UserSettings.GetFFXKeyBindings()) Bindings.Add({Each.Key, Each.Value});
-    Channel.Write(Bindings);
+    const UWorld* World = GameInstance.GetWorld();
+    return World ? World->GetSubsystem<UFFXKeyBindingsSubsystem>() : nullptr;
+}
+
+TArray<FFFXKeyBindingRow> FFXGameBindingSettings::GetRows() const
+{
+    const UFFXKeyBindingsSubsystem* Playing = PlayingBindings();
+    return Playing ? Playing->GetRows() : TArray<FFFXKeyBindingRow>();
 }
 
 TOptional<FFXGameBindingSettings::FBoundSlot> FFXGameBindingSettings::FindSlot(FName Key) const
 {
-    TArray<FFXBindingRow> Rows;
-    if (!Channel.Read(Rows)) return {};
-
-    for (const FFXBindingRow& Row : Rows)
+    for (const FFFXKeyBindingRow& Row : GetRows())
     {
-        for (const FFXBindingSlot& Slot : Row.Slots)
+        for (const FFFXKeyBindingSlot& Slot : Row.Slots)
         {
-            if (Slot.IsShown() && KeyOf(Row.Device, Slot.Slot) == Key) return FBoundSlot{Row.Device, Slot};
+            if (KeyOf(Row.Device, Slot.Slot) == Key) return FBoundSlot{Row.Device, Slot};
         }
     }
     return {};

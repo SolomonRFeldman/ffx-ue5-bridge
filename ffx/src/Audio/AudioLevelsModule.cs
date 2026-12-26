@@ -1,7 +1,5 @@
-using System;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Threading;
 
 using Fahrenheit;
 
@@ -14,7 +12,6 @@ public sealed unsafe class AudioLevelsModule : FhModule
 {
     // Bot: FUN_0067a600, posts Master, Music, Voice and SFX from FFX's config to its sound thread.
     private const nint OffsetApplySoundConfig = 0x27A600;
-    private static readonly TimeSpan CheckEvery = TimeSpan.FromMilliseconds(50);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void d_ApplySoundConfig();
@@ -22,20 +19,18 @@ public sealed unsafe class AudioLevelsModule : FhModule
     private static FhCallHandle<d_ApplySoundConfig> ApplySoundConfig
         => new(new FhCallLocation("FFX.exe", OffsetApplySoundConfig));
 
-    private readonly AudioLevelsChannel _channel = new();
+    private readonly StateReceiver<AudioLevels> _levels = Ue5Channels.ReceiveState<AudioLevels>("ffx.audio-levels");
     private readonly FfxSoundCommands _commands = new();
-    private uint _appliedVersion;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        _channel.Open(_logger);
         if (!ApplySoundConfig.hook(this, h_apply_sound_config))
         {
             _logger.Error("[audio-levels] Failed to hook FFX's sound config; UE5's Music, Voice and SFX levels won't reach FFX.");
             return false;
         }
 
-        new Thread(FollowUe5Levels) { IsBackground = true, Name = "ffx-ue5-bridge audio levels" }.Start();
+        _levels.Changed += ApplyUe5Levels;
         return true;
     }
 
@@ -45,20 +40,8 @@ public sealed unsafe class AudioLevelsModule : FhModule
         ApplyUe5Levels();
     }
 
-    private void FollowUe5Levels()
-    {
-        while (true)
-        {
-            Thread.Sleep(CheckEvery);
-            if (_channel.Version != Volatile.Read(ref _appliedVersion)) ApplyUe5Levels();
-        }
-    }
-
     private void ApplyUe5Levels()
     {
-        uint version = _channel.Version;
-        if (version == 0) return;
-
-        if (_commands.TryApply(_channel.Levels)) Volatile.Write(ref _appliedVersion, version);
+        if (_levels.TryGet(out AudioLevels levels)) _commands.Apply(levels);
     }
 }

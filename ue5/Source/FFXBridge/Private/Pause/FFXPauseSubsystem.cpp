@@ -1,32 +1,14 @@
 #include "Pause/FFXPauseSubsystem.h"
 
+#include "Channels/FFXChannelSubsystem.h"
 #include "Kismet/GameplayStatics.h"
-
-namespace
-{
-    // Bot: Mirrored by the mod's PauseChannel.cs.
-    constexpr TCHAR PauseMemoryName[] = TEXT("FFX_UE5_Pause");
-    constexpr int32 PauseMemorySize = 8;
-    constexpr int32 RequestedOffset = 0;
-    constexpr int32 FfxInPlayOffset = 4;
-}
 
 void UFFXPauseSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-
-    if (!Channel.Open(PauseMemoryName, PauseMemorySize, true))
-    {
-        UE_LOG(LogTemp, Warning, TEXT("FFXBridge: couldn't open %s; pausing won't pause FFX."), PauseMemoryName);
-    }
-    Channel.WriteUInt32(RequestedOffset, 0);
-}
-
-void UFFXPauseSubsystem::Deinitialize()
-{
-    Channel.WriteUInt32(RequestedOffset, 0);
-    Channel.Close();
-    Super::Deinitialize();
+    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
+    Request = Channels.SendState<FFFXPauseRequest>(TEXT("ffx.pause"));
+    PlayState = Channels.ReceiveState<FFFXPlayState>(TEXT("ffx.play-state"));
 }
 
 void UFFXPauseSubsystem::SetPaused(bool bShouldPause)
@@ -38,13 +20,14 @@ void UFFXPauseSubsystem::SetPaused(bool bShouldPause)
     }
 
     bPaused = bShouldPause;
-    Channel.WriteUInt32(RequestedOffset, bPaused ? 1u : 0u);
+    Request.Set({ bPaused });
     OnPausedChanged.Broadcast(bPaused);
 }
 
 bool UFFXPauseSubsystem::IsFfxInPlay() const
 {
-    return Channel.ReadUInt32(FfxInPlayOffset) != 0;
+    FFFXPlayState State;
+    return PlayState.TryGet(State) && State.bInPlay;
 }
 
 bool UFFXPauseSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const

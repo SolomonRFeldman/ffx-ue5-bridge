@@ -1,11 +1,10 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Realization/Cloth/FFXClothModel.h"
 #include "Realization/FFXPartSurface.h"
-#include "Realization/FFXRealizationRequestChannel.h"
 #include "Realization/FFXRealizedLooks.h"
-#include "Realization/FFXRealizedModelMirror.h"
 #include "Realization/FFXTextureAlphaReader.h"
 #include "Containers/Queue.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -14,6 +13,7 @@
 
 class UFFXRealizedMeshFactory;
 struct FFFXCharacterSource;
+struct FFFXModelFile;
 struct FReferenceSkeleton;
 class USkeletalMesh;
 
@@ -35,6 +35,15 @@ struct FFFXRealizedMesh
     TArray<FFFXPartSurface> Surfaces;
     TArray<FFFXRealizedPoint> Points;
     TSharedPtr<const FFFXClothModel> Cloth;
+};
+
+// Bot: The channel ffx.realized-models: the models UE5 asks FFX for, by the names of the mod's RealizedModelMirror.cs.
+USTRUCT()
+struct FFFXRealizationRequests
+{
+    GENERATED_BODY()
+
+    UPROPERTY() TArray<uint16> ModelIds;
 };
 
 struct FFFXRealizedModelLooks
@@ -108,6 +117,10 @@ private:
     static FPrepared Prepare(uint16 ModelId, uint32 Ticket, const TArray<uint8>& Payload, const FFFXCharacterSource& Source,
                              const FReferenceSkeleton& SourceSkeleton);
 
+    // Bot: The mod sent, replaced or withdrew a model's geometry or looks.
+    void ForgetGeometry(const FString& ModelKey);
+    void MarkLooksStale(const FString& ModelKey);
+
     void StartBuild(uint16 ModelId, FRealizedModel& Realized);
     void BuildPrepared();
     void Finish(uint16 ModelId, uint32 Ticket, USkeletalMesh* Mesh, FFFXRealizedMesh Built);
@@ -116,10 +129,10 @@ private:
     void PublishRequests();
     void Fail(const FString& Reason);
 
-    FFXRealizedModelMirror Mirror;
-    FFXRealizationRequestChannel Requests;
+    TFFXStateSender<FFFXRealizationRequests> Requests;
+    TFFXStoreReceiver<FFFXModelFile> Geometry;
+    TFFXStoreReceiver<FFFXSentLooks> SentLooks;
     FFXTextureAlphaReader TextureAlphas;
-    bool bMirrorOpen = false;
 
     TMap<uint16, FRealizedModel> Models;
     TObjectPtr<UFFXRealizedMeshFactory> Factory;

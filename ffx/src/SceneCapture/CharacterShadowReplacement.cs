@@ -15,7 +15,7 @@ internal sealed class CharacterShadowReplacement
 
     public bool IsActive => _isActive;
 
-    public void SetSuppression(IReadOnlyList<(string Cluster, string Shape)> entries)
+    public void SetSuppression(IReadOnlyList<SuppressedShape> entries)
     {
         _levels.Clear();
         foreach ((string level, string shape) in entries)

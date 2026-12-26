@@ -1,36 +1,32 @@
 #include "CharacterAnimation/Transport/FFXActorSkeletonMirror.h"
 
+#include "Channels/FFXChannelSubsystem.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
+#include "CharacterAnimation/Transport/FFXModelFile.h"
 #include "Misc/Parse.h"
 
-namespace
+FFXActorSkeletonMirror::FFXActorSkeletonMirror(UFFXChannelSubsystem& Channels)
+    : Store(Channels.ReceiveStore<FFFXModelFile>(TEXT("ffx.skeletons")))
 {
-    // Bot: The mod's ActorSkeletonMirror.StoreName.
-    const TCHAR* SkeletonStoreName = TEXT("FFX_UE5_Skeletons");
-
-    FString KeyFor(uint16 ModelId) { return FString::Printf(TEXT("%04X"), ModelId); }
+    Store.Changed().AddRaw(this, &FFXActorSkeletonMirror::MarkChanged);
 }
 
-FFXActorSkeletonMirror::FFXActorSkeletonMirror()
-    : Store(SkeletonStoreName)
+FFXActorSkeletonMirror::~FFXActorSkeletonMirror()
 {
+    Store.Changed().RemoveAll(this);
 }
 
-FFXActorSkeletonMirror::EResult FFXActorSkeletonMirror::FindSkeleton(uint16 ModelId, FFFXModelSkeleton& Out, FString& Error)
+FFXActorSkeletonMirror::EResult FFXActorSkeletonMirror::FindSkeleton(uint16 ModelId, FFFXModelSkeleton& Out, FString& Error) const
 {
-    const FString Key = KeyFor(ModelId);
+    const FString Key = FString::Printf(TEXT("%04X"), ModelId);
 
-    TArray<uint8> Payload;
-    if (!Store.Copy(Key, Payload)) return EResult::NotMirrored;
+    FFFXModelFile File;
+    if (!Store.TryGet(Key, File)) return EResult::NotMirrored;
 
-    return FFFXSkeletonFile::ParseSkeleton(Payload, FString::Printf(TEXT("skeleton %s"), *Key), Out, Error) ? EResult::Found : EResult::Invalid;
+    return FFFXSkeletonFile::ParseSkeleton(File.Bytes, FString::Printf(TEXT("skeleton %s"), *Key), Out, Error) ? EResult::Found : EResult::Invalid;
 }
 
-TArray<uint16> FFXActorSkeletonMirror::TakeUnloaded()
+void FFXActorSkeletonMirror::MarkChanged(const FString& Key)
 {
-    Store.Refresh();
-
-    TArray<uint16> Unloaded;
-    for (const FString& Key : Store.TakeLeft()) Unloaded.Add(static_cast<uint16>(FParse::HexNumber(*Key)));
-    return Unloaded;
+    Changed.Add(static_cast<uint16>(FParse::HexNumber(*Key)));
 }

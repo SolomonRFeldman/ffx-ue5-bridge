@@ -4,10 +4,13 @@
 #include "ActorReplacement/FFXCharacterSource.h"
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXPointSockets.h"
+#include "Channels/FFXChannelSubsystem.h"
 #include "CharacterAnimation/Skeleton/FFXModelBasis.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXVanillaSkeletonProfile.h"
+#include "CharacterAnimation/Transport/FFXModelFile.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Misc/Parse.h"
 #include "Realization/FFXRealizedMeshBuilder.h"
 #include "Realization/FFXRealizedMeshFactory.h"
 #include "Tasks/Task.h"
@@ -17,6 +20,10 @@ namespace
     // Bot: Valefor, whose blended parts look solid, has at most 9% of any part sheer; the parts of Shiva that look
     // see-through, her lace, hair tips and skirt, have at least 50%, and the ice of her entrance 30%.
     constexpr float SheerPartShare = 0.25f;
+
+    // Bot: As the mod's RealizedModelMirror.cs keys its stores.
+    FString KeyOf(uint16 ModelId) { return FString::Printf(TEXT("%04X"), ModelId); }
+    uint16 ModelOf(const FString& Key) { return static_cast<uint16>(FParse::HexNumber(*Key)); }
 }
 
 bool UFFXRealizationSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -27,15 +34,20 @@ bool UFFXRealizationSubsystem::DoesSupportWorldType(const EWorldType::Type World
 void UFFXRealizationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
+    Requests = Channels.SendState<FFFXRealizationRequests>(TEXT("ffx.realized-models"));
+    Geometry = Channels.ReceiveStore<FFFXModelFile>(TEXT("ffx.realized-geometry"));
+    Geometry.Changed().AddUObject(this, &UFFXRealizationSubsystem::ForgetGeometry);
+    SentLooks = Channels.ReceiveStore<FFFXSentLooks>(TEXT("ffx.realized-looks"));
+    SentLooks.Changed().AddUObject(this, &UFFXRealizationSubsystem::MarkLooksStale);
+
     Factory = NewObject<UFFXRealizedMeshFactory>(this);
     if (!Factory->Start(this)) Fail(TEXT("glTFRuntime couldn't start a parser"));
-    PublishRequests();
 }
 
 void UFFXRealizationSubsystem::Deinitialize()
 {
     Models.Reset();
-    PublishRequests();
     Super::Deinitialize();
 }
 
@@ -76,22 +88,26 @@ void UFFXRealizationSubsystem::Tick(float DeltaTime)
 {
     BuildPrepared();
 
-    if (!bMirrorOpen) bMirrorOpen = Mirror.Open();
-    if (!bMirrorOpen || Models.IsEmpty()) return;
-
-    const FFXRealizedModelMirror::FChanges Changes = Mirror.TakeChanges();
     for (TPair<uint16, FRealizedModel>& Realized : Models)
     {
-        if (Changes.Geometry.Contains(Realized.Key))
-        {
-            Realized.Value.Mesh.Reset();
-            Realized.Value.BuildTicket = 0;
-            Realized.Value.bGeometryRejected = false;
-            Realized.Value.SheerParts.Reset();
-        }
-        if (Changes.Looks.Contains(Realized.Key)) Realized.Value.bLooksStale = true;
         if (Realized.Value.bLooksStale) ReadLooks(Realized.Key, Realized.Value);
     }
+}
+
+void UFFXRealizationSubsystem::ForgetGeometry(const FString& ModelKey)
+{
+    FRealizedModel* Realized = Models.Find(ModelOf(ModelKey));
+    if (!Realized) return;
+
+    Realized->Mesh.Reset();
+    Realized->BuildTicket = 0;
+    Realized->bGeometryRejected = false;
+    Realized->SheerParts.Reset();
+}
+
+void UFFXRealizationSubsystem::MarkLooksStale(const FString& ModelKey)
+{
+    if (FRealizedModel* Realized = Models.Find(ModelOf(ModelKey))) Realized->bLooksStale = true;
 }
 
 const FFFXRealizedMesh* UFFXRealizationSubsystem::FindMesh(uint16 ModelId)
@@ -99,7 +115,7 @@ const FFFXRealizedMesh* UFFXRealizationSubsystem::FindMesh(uint16 ModelId)
     FRealizedModel* Realized = Models.Find(ModelId);
     if (!ensureMsgf(Realized, TEXT("%s's mesh asked for while it isn't realized"), *FFXModelPath::Describe(ModelId))) return nullptr;
 
-    if (!Realized->Mesh && !Realized->BuildTicket && !Realized->bGeometryRejected && bMirrorOpen) StartBuild(ModelId, *Realized);
+    if (!Realized->Mesh && !Realized->BuildTicket && !Realized->bGeometryRejected) StartBuild(ModelId, *Realized);
     return Realized->Mesh.GetPtrOrNull();
 }
 
@@ -120,11 +136,11 @@ TOptional<bool> UFFXRealizationSubsystem::IsSheer(uint16 ModelId, FFFXSegmentId 
     if (!Look || Section == INDEX_NONE) return NullOpt;
 
     float Share = 0.0f;
-    if (Look->TextureId != INDEX_NONE)
+    if (Look->Paint.TextureId != INDEX_NONE)
     {
-        const FFFXTextureAlpha* Alpha = TextureAlphas.Find(Realized->Looks->Session, Look->TextureId);
+        const FFFXTextureAlpha* Alpha = TextureAlphas.Find(Realized->Looks->Session, Look->Paint.TextureId);
         if (!Alpha) return NullOpt;
-        Share = Realized->Mesh->Surfaces[Section].SheerShare(*Alpha, Look->AlphaThreshold);
+        Share = Realized->Mesh->Surfaces[Section].SheerShare(*Alpha, Look->Paint.AlphaThreshold);
     }
 
     UE_LOG(LogTemp, Log, TEXT("[realized] %s mesh %d part %d: %.0f%% sheer"), *FFXModelPath::Describe(ModelId), Part.Mesh, Part.Segment, Share * 100.0f);
@@ -133,8 +149,8 @@ TOptional<bool> UFFXRealizationSubsystem::IsSheer(uint16 ModelId, FFFXSegmentId 
 
 void UFFXRealizationSubsystem::StartBuild(uint16 ModelId, FRealizedModel& Realized)
 {
-    TArray<uint8> Payload;
-    if (!Mirror.CopyGeometry(ModelId, Payload)) return;
+    FFFXModelFile File;
+    if (!Geometry.TryGet(KeyOf(ModelId), File)) return;
 
     // Bot: The skeleton mirror publishes a model as soon as an actor of it is enabled, well before the mod reads the
     // geometry back; until then the hub has nothing and reports why.
@@ -145,7 +161,7 @@ void UFFXRealizationSubsystem::StartBuild(uint16 ModelId, FRealizedModel& Realiz
     const uint32 Ticket = Realized.BuildTicket = ++LastTicket;
     FReferenceSkeleton SourceSkeleton = Source->SourceMesh->GetRefSkeleton();
     UE::Tasks::Launch(UE_SOURCE_LOCATION,
-        [Queue = Prepared, ModelId, Ticket, Payload = MoveTemp(Payload), Source = MoveTemp(Source), SourceSkeleton = MoveTemp(SourceSkeleton)]
+        [Queue = Prepared, ModelId, Ticket, Payload = MoveTemp(File.Bytes), Source = MoveTemp(Source), SourceSkeleton = MoveTemp(SourceSkeleton)]
         {
             Queue->Enqueue(Prepare(ModelId, Ticket, Payload, *Source, SourceSkeleton));
         });
@@ -242,28 +258,22 @@ UFFXRealizationSubsystem::FRealizedModel* UFFXRealizationSubsystem::FindBuilding
 
 void UFFXRealizationSubsystem::ReadLooks(uint16 ModelId, FRealizedModel& Realized)
 {
-    TArray<uint8> Payload;
-    if (!Mirror.CopyLooks(ModelId, Payload)) return;
+    FFFXSentLooks Sent;
+    if (!SentLooks.TryGet(KeyOf(ModelId), Sent)) return;
     Realized.bLooksStale = false;
 
     FFFXRealizedLooks Looks;
-    uint32 Session = 0;
-    FString Error;
-    if (!FFXRealizedLookPayload::Parse(Payload, Session, Looks, Error))
-    {
-        Fail(FString::Printf(TEXT("%s's looks don't parse: %s"), *FFXModelPath::Describe(ModelId), *Error));
-        return;
-    }
+    for (FFFXRealizedSegmentLook& Look : Sent.Segments) Looks.Add({ Look.Mesh, Look.Segment }, MoveTemp(Look));
 
     const uint32 Revision = Realized.Looks ? Realized.Looks->Revision + 1 : 1;
-    Realized.Looks = FFFXRealizedModelLooks{ MoveTemp(Looks), Session, Revision };
+    Realized.Looks = FFFXRealizedModelLooks{ MoveTemp(Looks), Sent.Session, Revision };
 }
 
 void UFFXRealizationSubsystem::PublishRequests()
 {
     TArray<uint16> ModelIds;
     Models.GetKeys(ModelIds);
-    Requests.Publish(ModelIds);
+    Requests.Set({ MoveTemp(ModelIds) });
 }
 
 void UFFXRealizationSubsystem::Fail(const FString& Reason)

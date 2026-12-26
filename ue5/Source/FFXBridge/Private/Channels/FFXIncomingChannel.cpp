@@ -1,188 +1,214 @@
 #include "Channels/FFXIncomingChannel.h"
 
+#include "Channels/FFXMirrorStoreReader.h"
 #include "Channels/Format/FFXValueBytes.h"
 #include "Channels/Format/FFXValueDecoder.h"
-#include "Channels/Format/FFXValueText.h"
 
 namespace
 {
-    constexpr int32 CopyAttempts = 4;
+    const TCHAR* const NotWhole = TEXT("a value is shorter than its fields");
 
     const TCHAR* DescribeKind(EFFXChannelKind Kind)
     {
         switch (Kind)
         {
-        case EFFXChannelKind::State:   return TEXT("state");
-        case EFFXChannelKind::Store:   return TEXT("a store");
-        case EFFXChannelKind::Moments: return TEXT("moments");
-        default:                       return TEXT("messages");
+        case EFFXChannelKind::State: return TEXT("state");
+        case EFFXChannelKind::Event: return TEXT("events");
+        default:                     return TEXT("a store");
         }
     }
 }
 
-FFFXIncomingChannel::FFFXIncomingChannel(const FString& InName, uint32 Session)
+FFFXIncomingChannel::FFFXIncomingChannel(const FString& InName, EFFXChannelKind InKind, const UScriptStruct& InStruct)
     : Name(InName)
-    , Section(FFXChannelLayout::SectionName(Session, InName), FFXChannelLayout::Version)
-    , Store(FFXChannelLayout::StoreName(Session, InName))
+    , Kind(InKind)
+    , Struct(&InStruct)
 {
 }
 
-bool FFFXIncomingChannel::Refresh()
+FFFXIncomingChannel::~FFFXIncomingChannel() = default;
+
+bool FFFXIncomingChannel::Receives(const FString& InName, EFFXChannelKind InKind, const UScriptStruct& InStruct) const
 {
-    if (!bOpen && !Section.Open()) return false;
-    bOpen = true;
+    return Kind == InKind && Struct.Get() == &InStruct && Name.Equals(InName, ESearchCase::CaseSensitive);
+}
 
-    if (Section.Refresh() != FFXGenerationalSection::EChange::None) ReadShape();
-    if (!Shape) return false;
+void FFFXIncomingChannel::Follow(uint32 InSender)
+{
+    if (InSender == Sender) return;
 
-    if (Kind != EFFXChannelKind::Store) CopyValue();
-    else if (bStoreOpen)
+    Section = InSender == 0 ? nullptr : MakeUnique<FFFXChannelSectionReader>(InSender, Name);
+    LookedAtRevision = 0;
+    Decoder.Reset();
+    bRefused = false;
+    bNew = true;
+    Sender = InSender;
+    Forget();
+}
+
+void FFFXIncomingChannel::Refresh(uint32 Revision, TOptional<uint32> LastSend)
+{
+    bNew = false;
+    if (!Section || bRefused || (!Section->IsFound() && LookedAtRevision == Revision)) return;
+
+    const bool bOpen = Section->Refresh();
+    LookedAtRevision = Revision;
+    if (!bOpen) return;
+
+    FString Error;
+    if (!Decoder && !Match(*Section, Error)) Refuse(Error);
+    else if (!Receive(*Section, LastSend)) Refuse(NotWhole);
+}
+
+bool FFFXIncomingChannel::Match(const FFFXChannelSectionReader& From, FString& OutError)
+{
+    if (From.GetKind() != Kind)
     {
-        Store.Refresh();
-        Store.TakeLeft(); // Bot: gathers every replaced key until taken, and nothing here needs them
+        OutError = FString::Printf(TEXT("it holds %s, not %s"), DescribeKind(From.GetKind()), DescribeKind(Kind));
+        return false;
     }
-    else bStoreOpen = Store.Open();
+
+    FFFXValueReader Reader(From.GetShape());
+    const TSharedPtr<const FFFXValueShape> Shape = FFFXValueShape::Read(Reader);
+    if (!Shape)
+    {
+        OutError = TEXT("its field names and types can't be read");
+        return false;
+    }
+    Decoder = FFFXValueDecoder::Make(*Shape, *Struct, OutError);
+    return Decoder.IsValid();
+}
+
+void FFFXIncomingChannel::Refuse(const FString& Reason)
+{
+    bRefused = true;
+    Forget();
+    Report(Reason);
+}
+
+void FFFXIncomingChannel::Report(const FString& Problem) const
+{
+    UE_LOG(LogTemp, Error, TEXT("[channels] can't read '%s' from FFX: %s"), *Name, *Problem);
+}
+
+FFFXIncomingState::FFFXIncomingState(const FString& InName, const UScriptStruct& InStruct)
+    : FFFXIncomingChannel(InName, EFFXChannelKind::State, InStruct)
+    , Latest(&InStruct)
+{
+}
+
+bool FFFXIncomingState::TryGet(void* Out) const
+{
+    if (bHasLatest) Struct->CopyScriptStruct(Out, Latest.GetStructMemory());
+    return bHasLatest;
+}
+
+bool FFFXIncomingState::Receive(FFFXChannelSectionReader& From, TOptional<uint32> LastSend)
+{
+    if (!From.TryRead(Sent)) return true;
+
+    From.MarkTaken(Sent);
+    if (!Sent.bHasValue)
+    {
+        Forget();
+        return true;
+    }
+
+    FFFXValueReader Reader(Sent.Bytes);
+    if (!Decoder->Decode(Reader, Latest.GetStructMemory())) return false;
+    bHasLatest = true;
+    Handlers.Broadcast();
     return true;
 }
 
-void FFFXIncomingChannel::ReadShape()
+void FFFXIncomingState::Forget()
 {
-    const FFXSharedMemoryChannel& In = Section.Current();
-    const int32 Length = static_cast<int32>(In.ReadUInt32(FFXChannelLayout::OffShapeLength));
-    OffValue = FFXChannelLayout::OffShape + Length;
-    Kind = static_cast<EFFXChannelKind>(In.ReadUInt32(FFXChannelLayout::OffKind));
-    if (Shape) return;
+    if (!bHasLatest) return;
 
-    FFFXValueReader Reader(TConstArrayView<uint8>(In.BytesAt(FFXChannelLayout::OffShape), Length));
-    Shape = FFFXValueShape::Read(Reader);
-    if (!Shape) FailOnce(TEXT("its field names and types can't be read"));
+    bHasLatest = false;
+    Handlers.Broadcast();
 }
 
-void FFFXIncomingChannel::CopyValue()
+FFFXIncomingEvents::FFFXIncomingEvents(const FString& InName, const UScriptStruct& InStruct, uint32 InOwnSession)
+    : FFFXIncomingChannel(InName, EFFXChannelKind::Event, InStruct)
+    , OwnSession(InOwnSession)
 {
-    const FFXSharedMemoryChannel& In = Section.Current();
-    for (int32 Attempt = 0; Attempt < CopyAttempts; ++Attempt)
+}
+
+FFFXIncomingEvents::~FFFXIncomingEvents()
+{
+    Resize(0);
+}
+
+bool FFFXIncomingEvents::Receive(FFFXChannelSectionReader& From, TOptional<uint32> LastSend)
+{
+    if (!LastSend || !From.TryRead(Sent)) return true;
+
+    // Bot: Those of an earlier send stay in the section until the next ones replace them.
+    From.MarkTaken(Sent);
+    if (!Sent.bHasValue || LastSend != Sent.Send || Sent.Receiver != OwnSession) return true;
+
+    FFFXValueReader Reader(Sent.Bytes);
+    Resize(Reader.Count());
+    const int32 Stride = Struct->GetStructureSize();
+    for (int32 Index = 0; Index < Count; ++Index)
     {
-        const uint32 Before = In.ReadUInt32(FFXChannelLayout::OffSequence);
-        if (Before == Sequence) return;
-        if ((Before & 1) != 0) continue;
-
-        FPlatformMisc::MemoryBarrier();
-        const uint32 Length = In.ReadUInt32(FFXChannelLayout::OffLength);
-        const uint32 SentStamp = In.ReadUInt32(FFXChannelLayout::OffStamp);
-        const bool bSent = Length != FFXChannelLayout::NoValue;
-        Value.SetNumUninitialized(bSent ? Length : 0, EAllowShrinking::No);
-        In.ReadBytes(OffValue, Value.GetData(), Value.Num());
-        FPlatformMisc::MemoryBarrier();
-        if (In.ReadUInt32(FFXChannelLayout::OffSequence) != Before) continue;
-
-        Sequence = Before;
-        Stamp = SentStamp;
-        bHasValue = bSent;
-        return;
+        if (!Decoder->Decode(Reader, Events.GetData() + Index * Stride)) return false;
     }
+    for (int32 Index = 0; Index < Count; ++Index) Handlers.Broadcast(Events.GetData() + Index * Stride);
+    return Reader.IsWhole();
 }
 
-const FFFXValueDecoder* FFFXIncomingChannel::DecoderFor(EFFXChannelKind Wanted, const UScriptStruct& Struct)
+void FFFXIncomingEvents::Resize(int32 NewCount)
 {
-    if (Kind != Wanted)
-    {
-        FailOnce(FString::Printf(TEXT("it holds %s, not %s"), DescribeKind(Kind), DescribeKind(Wanted)));
-        return nullptr;
-    }
-    if (const FDecoder* Known = Decoders.FindByPredicate([&Struct](const FDecoder& Each) { return Each.Struct == &Struct; })) return Known->Decoder.Get();
-
-    FString Error;
-    const TSharedPtr<const FFFXValueDecoder> Decoder = FFFXValueDecoder::Make(*Shape, Struct, Error);
-    if (!Decoder) FailOnce(Error);
-    Decoders.Add({ &Struct, Decoder });
-    return Decoder.Get();
+    if (Count > 0) Struct->DestroyStruct(Events.GetData(), Count);
+    Count = NewCount;
+    Events.SetNumUninitialized(Count * Struct->GetStructureSize(), EAllowShrinking::No);
+    if (Count > 0) Struct->InitializeStruct(Events.GetData(), Count);
 }
 
-bool FFFXIncomingChannel::Decode(const FFFXValueDecoder& Decoder, FFFXValueReader& Reader, void* Out)
+FFFXIncomingStore::FFFXIncomingStore(const FString& InName, const UScriptStruct& InStruct)
+    : FFFXIncomingChannel(InName, EFFXChannelKind::Store, InStruct)
 {
-    if (Decoder.Decode(Reader, Out)) return true;
-    FailOnce(TEXT("a value is shorter than its fields"));
+}
+
+FFFXIncomingStore::~FFFXIncomingStore() = default;
+
+TArray<FString> FFFXIncomingStore::GetKeys() const
+{
+    return Store ? Store->GetKeys() : TArray<FString>();
+}
+
+bool FFFXIncomingStore::TryGet(const FString& Key, void* Out) const
+{
+    TArray<uint8> Bytes;
+    if (!Store || !Decoder || !Store->Copy(Key, Bytes)) return false;
+
+    FFFXValueReader Reader(Bytes);
+    if (Decoder->Decode(Reader, Out)) return true;
+
+    Report(FString::Printf(TEXT("piece %s: %s"), *Key, NotWhole));
     return false;
 }
 
-bool FFFXIncomingChannel::ReadState(const UScriptStruct& Struct, void* Out)
+bool FFFXIncomingStore::Receive(FFFXChannelSectionReader& From, TOptional<uint32> LastSend)
 {
-    const FFFXValueDecoder* Decoder = Shape ? DecoderFor(EFFXChannelKind::State, Struct) : nullptr;
-    if (!Decoder || !bHasValue) return false;
-
-    FFFXValueReader Reader(Value);
-    return Decode(*Decoder, Reader, Out);
+    if (!Store) Store = MakeUnique<FFFXMirrorStoreReader>(FFXChannelLayout::StoreName(Sender, Name));
+    Store->Refresh();
+    Raise(Store->TakeChanged());
+    return true;
 }
 
-int32 FFFXIncomingChannel::ReadMoments(uint32 FrameId, const UScriptStruct& Struct, TFunctionRef<void*(int32)> Resize)
+void FFFXIncomingStore::Forget()
 {
-    const FFFXValueDecoder* Decoder = Shape ? DecoderFor(EFFXChannelKind::Moments, Struct) : nullptr;
-    if (!Decoder || !bHasValue || Stamp != FrameId) return 0;
+    if (!Store) return;
 
-    FFFXValueReader Reader(Value);
-    const int32 Count = Reader.Count();
-    uint8* Out = static_cast<uint8*>(Resize(Count));
-    for (int32 Index = 0; Index < Count; ++Index)
-    {
-        if (Decode(*Decoder, Reader, Out + Index * Struct.GetStructureSize())) continue;
-        Resize(Index);
-        return Index;
-    }
-    return Count;
+    const TArray<FString> Keys = Store->GetKeys();
+    Store.Reset();
+    Raise(Keys);
 }
 
-bool FFFXIncomingChannel::ReadStored(const FString& Key, const UScriptStruct& Struct, void* Out)
+void FFFXIncomingStore::Raise(const TArray<FString>& Keys)
 {
-    const FFFXValueDecoder* Decoder = Shape ? DecoderFor(EFFXChannelKind::Store, Struct) : nullptr;
-    TArray<uint8> Bytes;
-    if (!Decoder || !bStoreOpen || !Store.Copy(Key, Bytes)) return false;
-
-    FFFXValueReader Reader(Bytes);
-    return Decode(*Decoder, Reader, Out);
-}
-
-int32 FFFXIncomingChannel::GetStoredVersion(const FString& Key) const
-{
-    return Store.GetVersion(Key);
-}
-
-TArray<FString> FFFXIncomingChannel::GetStoredKeys() const
-{
-    return Store.GetKeys();
-}
-
-FString FFFXIncomingChannel::Describe()
-{
-    if (!Shape) return TEXT("nothing sends it");
-
-    const FString Title = DescribeKind(Kind) + FString(TEXT(" from FFX"));
-    if (Kind == EFFXChannelKind::Store)
-    {
-        FString Text = Title;
-        for (const FString& Key : Store.GetKeys())
-        {
-            TArray<uint8> Bytes;
-            if (!Store.Copy(Key, Bytes)) continue;
-            FFFXValueReader Reader(Bytes);
-            Text += FString::Printf(TEXT("\n  [%s]"), *Key) + FFXValueText::Describe(*Shape, Reader, 2);
-        }
-        return Text;
-    }
-    if (!bHasValue) return Title + TEXT(", nothing sent");
-
-    FFFXValueReader Reader(Value);
-    if (Kind == EFFXChannelKind::State) return Title + FFXValueText::Describe(*Shape, Reader, 1);
-
-    const int32 Count = Reader.Count();
-    FString Text = Title + FString::Printf(TEXT(", %d in update %u"), Count, Stamp);
-    for (int32 Index = 0; Index < Count; ++Index) Text += FString::Printf(TEXT("\n  [%d]"), Index) + FFXValueText::Describe(*Shape, Reader, 2);
-    return Text;
-}
-
-void FFFXIncomingChannel::FailOnce(const FString& Reason)
-{
-    bool bKnown = false;
-    Failures.Add(Reason, &bKnown);
-    if (!bKnown) UE_LOG(LogTemp, Error, TEXT("[channels] can't read '%s' from FFX: %s"), *Name, *Reason);
+    for (const FString& Key : Keys) Handlers.Broadcast(Key);
 }

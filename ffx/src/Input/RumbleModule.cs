@@ -29,12 +29,11 @@ public sealed class RumbleModule : FhModule
     private readonly CachedCall<d_SetMotors>      _setMotors      = CachedCall<d_SetMotors>.InFfx(OffsetSetMotors);
     private readonly CachedCall<d_XInputSetState> _xinputSetState = CachedCall<d_XInputSetState>.InFfx(OffsetXInputSetState);
 
-    private readonly RumbleChannel _channel = new();
+    private readonly StateSender<Rumble> _rumble = Ue5Channels.SendState<Rumble>("ffx.rumble");
+    private uint _count;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        _channel.Open(_logger);
-
         if (!_setMotors.Hook(this, h_set_motors))
             _logger.Error("Couldn't hook FFX's rumble; controllers don't rumble.");
         if (!_xinputSetState.Hook(this, h_xinput_set_state))
@@ -49,7 +48,7 @@ public sealed class RumbleModule : FhModule
         {
             // Bot: As FFX itself, no rumble while the player is on the keyboard.
             bool onPad = new FfxInputManager(manager).PadUsedLast;
-            _channel.Write(onPad ? (byte)large / FullSpeed : 0f, onPad ? (byte)small / FullSpeed : 0f);
+            _rumble.Set(new Rumble(onPad ? (byte)large / FullSpeed : 0f, onPad ? (byte)small / FullSpeed : 0f, ++_count));
         }
 
         _setMotors.Next(manager, pad, small, large);

@@ -95,7 +95,6 @@ internal sealed unsafe class SceneDrawCapture
         _textureAnimation = new ChrTextureAnimationCapture(_pipeline, pixelConstants);
         _realizedModels = new RealizedModelMirror(
             logger, _pipeline, pixelConstants, _materialParameters, _textureAnimation, _materialProbe, _textureShare);
-        _realizedModels.Open();
     }
 
     // Bot: Game-function hooks install at load rather than when the device appears.
@@ -128,11 +127,11 @@ internal sealed unsafe class SceneDrawCapture
     }
 
     // Bot: The flush makes meshes suppressed mid-scene disappear instead of lingering as stale builds.
-    public void ApplySuppression(SuppressionSnapshot snapshot)
+    public void ApplySuppression(Suppression suppression)
     {
-        _geometryIdentity.SetSuppression(snapshot.Shapes);
-        _characterShadows.SetSuppression(snapshot.Shapes);
-        _effectReplacement.ApplySuppression(snapshot);
+        _geometryIdentity.SetSuppression(suppression.Shapes);
+        _characterShadows.SetSuppression(suppression.Shapes);
+        _effectReplacement.ApplySuppression(suppression);
         _sceneGeneration.Bump();
     }
 

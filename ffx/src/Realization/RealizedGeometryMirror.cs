@@ -13,14 +13,14 @@ internal readonly record struct RealizedSegment(ushort ModelId, ushort Mesh, ush
 // Bot: A model's geometry on its way back from the GPU, with the cluster objects and buffer slots it was asked of.
 internal sealed record PendingReadback(ushort ModelId, int ActorSlot, IReadOnlyList<nint> ClusterObjects, int SlotCount);
 
-// Bot: Mirrors the 'FXSK' with geometry of each model UE5 realizes, keyed by its id in hex. FFX keeps geometry only on
-// the GPU, so it is read back once per model while an actor of it is enabled; withdrawn when UE5 stops realizing the
+// Bot: The store ffx.realized-geometry: the 'FXSK' with geometry of each model UE5 realizes, keyed by its id in hex. FFX
+// keeps geometry only on the GPU, so it is read back once per model while an actor of it is enabled; withdrawn when UE5 stops realizing the
 // model or Fahrenheit's cluster map no longer lists the objects it was read from. Game thread, except OnDraw and
 // SegmentsByAddress.
 internal sealed class RealizedGeometryMirror
 {
     private readonly FhLogger                   _logger;
-    private readonly MirrorStore                _store;
+    private readonly StoreSender<ModelFile>    _store = Ue5Channels.SendStore<ModelFile>("ffx.realized-geometry");
     private readonly CharacterSkeletonExtractor _extractor;
     private readonly GpuBufferReadback          _readback = new();
 
@@ -33,10 +33,9 @@ internal sealed class RealizedGeometryMirror
 
     private PendingReadback? _awaitingReadback;
 
-    public RealizedGeometryMirror(FhLogger logger, MirrorStore store)
+    public RealizedGeometryMirror(FhLogger logger)
     {
         _logger    = logger;
-        _store     = store;
         _extractor = new CharacterSkeletonExtractor(logger);
     }
 
@@ -131,7 +130,7 @@ internal sealed class RealizedGeometryMirror
         ChrCloth? cloth = ChrClothReader.ReadLive(ActorArray.Address(pending.ActorSlot), modelId, meshes, out string? clothError);
         if (cloth == null) _logger.Error($"[realized] {cluster}: its cloth can't be read ({clothError}); it stays rigid.");
 
-        _store.Publish(RealizedStoreKeys.Geometry(modelId), CharacterSkeletonWriter.ToBytes(cluster, modelId, chr, meshes, cloth));
+        _store.Set(RealizedStoreKeys.Of(modelId), new ModelFile(CharacterSkeletonWriter.ToBytes(cluster, modelId, chr, meshes, cloth)));
         _clusterObjectsByModel[modelId] = pending.ClusterObjects;
         IndexSegments(modelId, meshes);
         changed.Add(modelId);
@@ -168,7 +167,7 @@ internal sealed class RealizedGeometryMirror
             _clusterObjectsByModel.Remove(modelId);
             if (!_segmentsByModel.Remove(modelId)) continue;
 
-            _store.Withdraw(RealizedStoreKeys.Geometry(modelId));
+            _store.Remove(RealizedStoreKeys.Of(modelId));
             changed.Add(modelId);
             withdrewSegments = true;
         }

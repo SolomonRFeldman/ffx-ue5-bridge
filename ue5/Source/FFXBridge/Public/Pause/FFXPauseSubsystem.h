@@ -1,11 +1,29 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
-#include "FFXSharedMemoryChannel.h"
 #include "FFXPauseSubsystem.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXPausedChanged, bool, bPaused);
+
+// Bot: The channel ffx.pause, which the mod's NativePauseModule.cs follows.
+USTRUCT()
+struct FFFXPauseRequest
+{
+    GENERATED_BODY()
+
+    UPROPERTY() bool bPaused = false;
+};
+
+// Bot: The channel ffx.play-state, from the same module.
+USTRUCT()
+struct FFFXPlayState
+{
+    GENERATED_BODY()
+
+    UPROPERTY() bool bInPlay = false;
+};
 
 // Bot: Pauses UE5 and FFX together: UE5's game the standard way (SetGamePaused), and FFX through the mod, which has FFX
 // pause itself as its Esc menu does. FFXBridge ticks through the pause, so the frame gate and the mirror keep running.
@@ -17,7 +35,6 @@ class FFXBRIDGE_API UFFXPauseSubsystem : public UWorldSubsystem
 
 public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
-    virtual void Deinitialize() override;
 
     UFUNCTION(BlueprintCallable, Category = "FFX|Pause")
     void SetPaused(bool bShouldPause);
@@ -39,6 +56,7 @@ protected:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
-    FFXSharedMemoryChannel Channel;
+    TFFXStateSender<FFFXPauseRequest> Request;
+    TFFXStateReceiver<FFFXPlayState> PlayState;
     bool bPaused = false;
 };

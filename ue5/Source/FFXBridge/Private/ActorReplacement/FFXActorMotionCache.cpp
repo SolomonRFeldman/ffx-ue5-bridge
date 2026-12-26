@@ -10,11 +10,10 @@
 #include "CharacterAnimation/Transport/FFXMotionBankMirror.h"
 #include "Engine/SkeletalMesh.h"
 
-bool FFFXActorMotionCache::Open()
+FFFXActorMotionCache::FFFXActorMotionCache(UFFXChannelSubsystem& Channels)
+    : Skeletons(MakeShared<FFXActorSkeletonMirror>(Channels))
+    , Banks(MakeShared<FFXMotionBankMirror>(Channels))
 {
-    Skeletons = MakeShared<FFXActorSkeletonMirror>();
-    Banks     = MakeShared<FFXMotionBankMirror>();
-    return Skeletons->Open() && Banks->Open();
 }
 
 TSharedPtr<FFFXMotionClipLibrary> FFFXActorMotionCache::GetMotionLibrary(uint16 ModelId)
@@ -35,7 +34,7 @@ TSharedPtr<FFFXMotionClipLibrary> FFFXActorMotionCache::GetMotionLibrary(uint16 
         Fail(FString::Printf(TEXT("no animations for %s: %s"), *FFXModelPath::Describe(ModelId), *Error));
         break;
     case FFXActorSkeletonMirror::EResult::Found:
-        Library = MakeShared<FFFXMotionClipLibrary>(Banks.ToSharedRef(), MoveTemp(Model));
+        Library = MakeShared<FFFXMotionClipLibrary>(Banks, MoveTemp(Model));
         break;
     }
 
@@ -74,7 +73,7 @@ void FFFXActorMotionCache::Sync()
 
     Banks->ForEachReadBank([this](const FString& BankKey, const TArray<int32>& MotionIds) { ReplacingAnimations.LoadBank(BankKey, MotionIds); });
 
-    for (const uint16 ModelId : Skeletons->TakeUnloaded())
+    for (const uint16 ModelId : Skeletons->TakeChanged())
     {
         MotionLibraries.Remove(ModelId);
 

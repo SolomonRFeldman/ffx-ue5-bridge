@@ -2,6 +2,7 @@
 
 #include "Blueprint/BlueprintExceptionInfo.h"
 #include "Channels/FFXChannels.h"
+#include "Channels/FFXChannelText.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -65,106 +66,57 @@ void UFFXChannelSubsystem::Deinitialize()
 
 void UFFXChannelSubsystem::BeginFrame()
 {
-    Channels->Update.Reset();
-    Channels->FollowSession();
+    Channels->BeginFrame();
 }
 
-void UFFXChannelSubsystem::ReceiveUpdate(uint32 FrameId)
+void UFFXChannelSubsystem::ReceiveFromFfx()
 {
-    Channels->Update = FrameId;
-    Channels->RefreshIncoming();
+    Channels->ReceiveFromFfx();
 }
 
-void UFFXChannelSubsystem::SendPending()
+void UFFXChannelSubsystem::SendToFfx()
 {
-    Channels->Flush();
-}
-
-int32 UFFXChannelSubsystem::GetStoredVersion(const FString& Name, const FString& Key)
-{
-    const FFFXIncomingChannel* Channel = Channels->Incoming(Name);
-    return Channel ? Channel->GetStoredVersion(Key) : 0;
-}
-
-TArray<FString> UFFXChannelSubsystem::GetStoredKeys(const FString& Name)
-{
-    const FFFXIncomingChannel* Channel = Channels->Incoming(Name);
-    return Channel ? Channel->GetStoredKeys() : TArray<FString>();
-}
-
-void UFFXChannelSubsystem::ClearState(const FString& Name)
-{
-    if (FFFXOutgoingChannel* Channel = Channels->FindOutgoing(Name)) Channel->Clear();
+    Channels->SendToFfx();
 }
 
 FString UFFXChannelSubsystem::Describe(const FString& Name)
 {
     TArray<FString> Ways;
-    if (FFFXIncomingChannel* Channel = Channels->Incoming(Name)) Ways.Add(Channel->Describe());
-    if (const FFFXOutgoingChannel* Channel = Channels->FindOutgoing(Name)) Ways.Add(Channel->Describe());
+    if (const FString Text = FFXChannelText::Describe(Channels->GetFfxSession(), Name); !Text.IsEmpty()) Ways.Add(TEXT("from FFX, ") + Text);
+    if (const FString Text = FFXChannelText::Describe(Channels->GetOwnSession(), Name); !Text.IsEmpty()) Ways.Add(TEXT("to FFX, ") + Text);
     if (!Ways.IsEmpty()) return FString::Join(Ways, TEXT("\n"));
-    return Channels->Ffx.GetSession() == 0 ? TEXT("FFX isn't running") : TEXT("nothing sends it");
+    return Channels->GetFfxSession() == 0 ? TEXT("FFX isn't running") : TEXT("nothing sends it");
 }
 
-bool UFFXChannelSubsystem::ReadState(const FString& Name, const UScriptStruct& Struct, void* Out)
+TSharedRef<IFFXStateSender> UFFXChannelSubsystem::OpenStateSender(const FString& Name, const UScriptStruct& Struct) { return Channels->SendState(Name, Struct); }
+TSharedRef<IFFXEventSender> UFFXChannelSubsystem::OpenEventSender(const FString& Name, const UScriptStruct& Struct) { return Channels->SendEvents(Name, Struct); }
+TSharedRef<IFFXStoreSender> UFFXChannelSubsystem::OpenStoreSender(const FString& Name, const UScriptStruct& Struct) { return Channels->SendStore(Name, Struct); }
+TSharedRef<IFFXStateReceiver> UFFXChannelSubsystem::OpenStateReceiver(const FString& Name, const UScriptStruct& Struct) { return Channels->ReceiveState(Name, Struct); }
+TSharedRef<IFFXEventReceiver> UFFXChannelSubsystem::OpenEventReceiver(const FString& Name, const UScriptStruct& Struct) { return Channels->ReceiveEvents(Name, Struct); }
+TSharedRef<IFFXStoreReceiver> UFFXChannelSubsystem::OpenStoreReceiver(const FString& Name, const UScriptStruct& Struct) { return Channels->ReceiveStore(Name, Struct); }
+
+void UFFXChannelSubsystem::K2_ClearState(const FString& Name)
 {
-    FFFXIncomingChannel* Channel = Channels->Incoming(Name);
-    return Channel && Channel->ReadState(Struct, Out);
+    if (const TSharedPtr<FFFXOutgoingChannel> Channel = Channels->FindSender(Name, EFFXChannelKind::State)) StaticCastSharedPtr<FFFXOutgoingState>(Channel)->Clear();
 }
 
-int32 UFFXChannelSubsystem::ReadMoments(const FString& Name, const UScriptStruct& Struct, TFunctionRef<void*(int32)> Resize)
+void UFFXChannelSubsystem::K2_RemoveStored(const FString& Name, const FString& Key)
 {
-    FFFXIncomingChannel* Channel = Channels->Incoming(Name);
-    return Channel && Channels->Update ? Channel->ReadMoments(*Channels->Update, Struct, Resize) : 0;
+    if (const TSharedPtr<FFFXOutgoingChannel> Channel = Channels->FindSender(Name, EFFXChannelKind::Store)) StaticCastSharedPtr<FFFXOutgoingStore>(Channel)->Remove(Key);
 }
 
-bool UFFXChannelSubsystem::ReadStored(const FString& Name, const FString& Key, const UScriptStruct& Struct, void* Out)
+TArray<FString> UFFXChannelSubsystem::K2_GetStoredKeys(const FString& Name)
 {
-    FFFXIncomingChannel* Channel = Channels->Incoming(Name);
-    return Channel && Channel->ReadStored(Key, Struct, Out);
-}
-
-void UFFXChannelSubsystem::WriteState(const FString& Name, const UScriptStruct& Struct, const void* Value)
-{
-    if (FFFXOutgoingChannel* Channel = Channels->Outgoing(Name, EFFXChannelKind::State, Struct)) Channel->Set(Value);
-}
-
-bool UFFXChannelSubsystem::WriteMessage(const FString& Name, const UScriptStruct& Struct, const void* Message)
-{
-    FFFXOutgoingChannel* Channel = Channels->Outgoing(Name, EFFXChannelKind::Messages, Struct);
-    if (!Channel || Channels->Ffx.GetSession() == 0) return false;
-
-    Channel->Add(Message);
-    return true;
+    return Channels->GetStoredKeys(Name);
 }
 
 // Bot: Blueprint calls the thunks below in place of these.
-bool UFFXChannelSubsystem::K2_GetState(const FString& Name, int32& Value) { checkNoEntry(); return false; }
-int32 UFFXChannelSubsystem::K2_GetMoments(const FString& Name, TArray<int32>& Moments) { checkNoEntry(); return 0; }
-bool UFFXChannelSubsystem::K2_GetStored(const FString& Name, const FString& Key, int32& Value) { checkNoEntry(); return false; }
 void UFFXChannelSubsystem::K2_SetState(const FString& Name, const int32& Value) { checkNoEntry(); }
-bool UFFXChannelSubsystem::K2_Send(const FString& Name, const int32& Message) { checkNoEntry(); return false; }
-
-DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_GetState)
-{
-    P_GET_PROPERTY(FStrProperty, Name);
-    const FStructArgument Value = StepStruct(Stack);
-    P_FINISH;
-    P_NATIVE_BEGIN;
-    *static_cast<bool*>(RESULT_PARAM) = Value.Struct && P_THIS->ReadState(Name, *Value.Struct, Value.Value);
-    P_NATIVE_END;
-}
-
-DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_GetStored)
-{
-    P_GET_PROPERTY(FStrProperty, Name);
-    P_GET_PROPERTY(FStrProperty, Key);
-    const FStructArgument Value = StepStruct(Stack);
-    P_FINISH;
-    P_NATIVE_BEGIN;
-    *static_cast<bool*>(RESULT_PARAM) = Value.Struct && P_THIS->ReadStored(Name, Key, *Value.Struct, Value.Value);
-    P_NATIVE_END;
-}
+bool UFFXChannelSubsystem::K2_SendEvent(const FString& Name, const int32& Event) { checkNoEntry(); return false; }
+void UFFXChannelSubsystem::K2_SetStored(const FString& Name, const FString& Key, const int32& Piece) { checkNoEntry(); }
+bool UFFXChannelSubsystem::K2_GetState(const FString& Name, int32& Value) { checkNoEntry(); return false; }
+int32 UFFXChannelSubsystem::K2_GetEvents(const FString& Name, TArray<int32>& Events) { checkNoEntry(); return 0; }
+bool UFFXChannelSubsystem::K2_GetStored(const FString& Name, const FString& Key, int32& Piece) { checkNoEntry(); return false; }
 
 DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_SetState)
 {
@@ -172,21 +124,67 @@ DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_SetState)
     const FStructArgument Value = StepStruct(Stack);
     P_FINISH;
     P_NATIVE_BEGIN;
-    if (Value.Struct) P_THIS->WriteState(Name, *Value.Struct, Value.Value);
+    if (Value.Struct) P_THIS->Channels->SendState(Name, *Value.Struct)->Set(Value.Value);
     P_NATIVE_END;
 }
 
-DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_Send)
+DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_SendEvent)
 {
     P_GET_PROPERTY(FStrProperty, Name);
-    const FStructArgument Message = StepStruct(Stack);
+    const FStructArgument Event = StepStruct(Stack);
     P_FINISH;
     P_NATIVE_BEGIN;
-    *static_cast<bool*>(RESULT_PARAM) = Message.Struct && P_THIS->WriteMessage(Name, *Message.Struct, Message.Value);
+    *static_cast<bool*>(RESULT_PARAM) = Event.Struct && P_THIS->Channels->SendEvents(Name, *Event.Struct)->Send(Event.Value);
     P_NATIVE_END;
 }
 
-DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_GetMoments)
+DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_SetStored)
+{
+    P_GET_PROPERTY(FStrProperty, Name);
+    P_GET_PROPERTY(FStrProperty, Key);
+    const FStructArgument Piece = StepStruct(Stack);
+    P_FINISH;
+    P_NATIVE_BEGIN;
+    if (Piece.Struct) P_THIS->Channels->SendStore(Name, *Piece.Struct)->Set(Key, Piece.Value);
+    P_NATIVE_END;
+}
+
+DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_GetState)
+{
+    P_GET_PROPERTY(FStrProperty, Name);
+    const FStructArgument Value = StepStruct(Stack);
+    P_FINISH;
+    P_NATIVE_BEGIN;
+    bool bFound = false;
+    if (Value.Struct)
+    {
+        const TSharedRef<FFFXIncomingState> Channel = P_THIS->Channels->ReceiveState(Name, *Value.Struct);
+        P_THIS->Channels->Catch(*Channel);
+        bFound = Channel->TryGet(Value.Value);
+    }
+    *static_cast<bool*>(RESULT_PARAM) = bFound;
+    P_NATIVE_END;
+}
+
+DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_GetStored)
+{
+    P_GET_PROPERTY(FStrProperty, Name);
+    P_GET_PROPERTY(FStrProperty, Key);
+    const FStructArgument Piece = StepStruct(Stack);
+    P_FINISH;
+    P_NATIVE_BEGIN;
+    bool bFound = false;
+    if (Piece.Struct)
+    {
+        const TSharedRef<FFFXIncomingStore> Channel = P_THIS->Channels->ReceiveStore(Name, *Piece.Struct);
+        P_THIS->Channels->Catch(*Channel);
+        bFound = Channel->TryGet(Key, Piece.Value);
+    }
+    *static_cast<bool*>(RESULT_PARAM) = bFound;
+    P_NATIVE_END;
+}
+
+DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_GetEvents)
 {
     P_GET_PROPERTY(FStrProperty, Name);
     Stack.MostRecentProperty = nullptr;
@@ -197,14 +195,16 @@ DEFINE_FUNCTION(UFFXChannelSubsystem::execK2_GetMoments)
     P_FINISH;
     P_NATIVE_BEGIN;
     int32 Count = 0;
-    if (Array && Address)
+    const FStructProperty* Element = Array && Address ? CastField<FStructProperty>(Array->Inner) : nullptr;
+    if (Element)
     {
-        FScriptArrayHelper Moments(Array, Address);
-        Moments.EmptyValues();
-        if (const FStructProperty* Element = CastField<FStructProperty>(Array->Inner))
-        {
-            Count = P_THIS->ReadMoments(Name, *Element->Struct, [&Moments](int32 Num) -> void* { Moments.Resize(Num); return Num > 0 ? Moments.GetRawPtr() : nullptr; });
-        }
+        const TSharedRef<FFFXIncomingEvents> Channel = P_THIS->Channels->ReceiveEvents(Name, *Element->Struct);
+        P_THIS->Channels->Catch(*Channel);
+        Count = Channel->GetCurrentCount();
+        FScriptArrayHelper Events(Array, Address);
+        Events.EmptyValues();
+        Events.Resize(Count);
+        if (Count > 0) Element->Struct->CopyScriptStruct(Events.GetRawPtr(), Channel->GetCurrent().GetData(), Count);
     }
     *static_cast<int32*>(RESULT_PARAM) = Count;
     P_NATIVE_END;

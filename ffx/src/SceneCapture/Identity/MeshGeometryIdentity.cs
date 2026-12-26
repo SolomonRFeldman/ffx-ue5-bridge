@@ -29,7 +29,7 @@ internal sealed unsafe class MeshGeometryIdentity
 
     private readonly Dictionary<nint, MeshAsset> _assetByMesh = new();
 
-    private readonly List<(string Cluster, string Shape)> _suppressionEntries = new();
+    private readonly List<SuppressedShape> _suppressionEntries = new();
     private readonly HashSet<nint> _suppressedMeshes = new();
 
     private FrozenSet<nint> _suppressedSegments = FrozenSet<nint>.Empty;
@@ -63,7 +63,7 @@ internal sealed unsafe class MeshGeometryIdentity
         if (suppressed || wasSuppressed) PublishSuppressedSegments();
     }
 
-    public void SetSuppression(IReadOnlyList<(string Cluster, string Shape)> entries)
+    public void SetSuppression(IReadOnlyList<SuppressedShape> entries)
     {
         _suppressionEntries.Clear();
         _suppressionEntries.AddRange(entries);

@@ -9,7 +9,7 @@ namespace FfxUe5;
 [FhLoad(FhGameId.FFX)]
 public sealed class DataSyncModule : FhModule
 {
-    private readonly StateChannel<SceneIdentity> _channel = Ue5Channels.State<SceneIdentity>("ffx.scene");
+    private readonly StateSender<SceneIdentity> _channel = Ue5Channels.SendState<SceneIdentity>("ffx.scene");
 
     private SceneIdentitySource? _identity;
 

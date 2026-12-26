@@ -1,33 +1,24 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 
 using Windows.Win32.Graphics.Direct3D11;
 
 namespace FfxUe5;
 
-// Bot: Records how FFX draws each segment of the models UE5 realizes and mirrors it as the model's 'FXLK' looks, read
-// by the plugin's FFXRealizedLooks.h. UE5 hides a realized model's draws, but FFX still makes them, so its texture,
+// Bot: Records how FFX draws each segment of the models UE5 realizes, for the store ffx.realized-looks. UE5 hides a realized model's draws, but FFX still makes them, so its texture,
 // AlphaThreshold, MaterialColour, blending and CHR_TEXTURE_ANIMATION patches are read from each one. Only main-pass draws:
 // FFX draws characters a second time, depth test off, into its shadow map. A part FFX hides it stops drawing, so each
 // segment's hidden flag is read apart from its draws.
 internal sealed unsafe class RealizedLookCapture
 {
-    private const uint   PayloadMagic   = 0x4B4C5846; // 'FXLK'
-    private const ushort PayloadVersion = 4;
-
     // Bot: In a PMeshSegment: FFX sets it on every segment of a part it hides (FUN_0063bc80).
     private const int SegmentHidden = 0x14;
 
-    // Bot: A segment's look in its payload layout: i32 texture id, f32 alpha threshold, f32 x4 MaterialColour,
-    // i32 1 where FFX blends it or 0, then per patch i32 texture id, f32 translate u, v, scale u, v and weight. Texture ids name the
-    // FFX_GPU_Texture_<session>_<id> shares; a missing texture is -1, and a patch without one weighs 0.
-    private const int BlendsAt   = sizeof(int) + 5 * sizeof(float);
-    private const int PatchesAt  = BlendsAt + sizeof(int);
-    private const int PatchBytes = sizeof(int) + 5 * sizeof(float);
-    private const int LookBytes  = PatchesAt + ChrTextureAnimationCapture.PatchCount * PatchBytes;
+    private sealed record Look(SegmentPaint Paint, TexturePatch[] Patches);
+
+    private readonly StoreSender<RealizedLooks> _store = Ue5Channels.SendStore<RealizedLooks>("ffx.realized-looks");
 
     private readonly RealizedGeometryMirror     _geometry;
     private readonly PipelineStateShadow        _pipeline;
@@ -38,7 +29,7 @@ internal sealed unsafe class RealizedLookCapture
     private readonly SceneTextureShare          _textureShare;
     private readonly BlendStateUse              _blendStates = new();
 
-    private readonly ConcurrentDictionary<RealizedSegment, byte[]> _looks = new();
+    private readonly ConcurrentDictionary<RealizedSegment, Look> _looks = new();
     private readonly ConcurrentDictionary<ushort, byte>            _changedModels = new();
     private readonly HashSet<RealizedSegment>                      _hidden = new();
 
@@ -64,12 +55,13 @@ internal sealed unsafe class RealizedLookCapture
         nint textureView = _pipeline.PixelShaderResource(0);
         if (textureView == 0) return;
 
-        Span<byte> look = stackalloc byte[LookBytes];
-        if (!TryWriteLook(look, deviceContext, device, textureView, pixelShader)) return;
+        if (!TryReadPaint(deviceContext, device, textureView, pixelShader, out SegmentPaint paint)) return;
+        Span<TexturePatch> patches = stackalloc TexturePatch[ChrTextureAnimationCapture.PatchCount];
+        ReadPatches(patches, deviceContext, device, pixelShader);
 
-        if (_looks.TryGetValue(realized, out byte[]? known) && look.SequenceEqual(known)) return;
+        if (_looks.TryGetValue(realized, out Look? known) && paint == known.Paint && patches.SequenceEqual(known.Patches)) return;
 
-        _looks[realized] = look.ToArray();
+        _looks[realized] = new Look(paint, patches.ToArray());
         _changedModels[realized.ModelId] = 0;
     }
 
@@ -83,10 +75,11 @@ internal sealed unsafe class RealizedLookCapture
             if (segment.ModelId == modelId) _looks.TryRemove(segment, out _);
         }
         _hidden.RemoveWhere(segment => segment.ModelId == modelId);
+        if (!_geometry.IsPublished(modelId)) _store.Remove(RealizedStoreKeys.Of(modelId));
     }
 
     // Bot: Game thread. Republishes the looks of each published model drawn differently, or hidden, since the last call.
-    public void Publish(MirrorStore store)
+    public void Publish()
     {
         foreach ((nint address, RealizedSegment segment) in _geometry.SegmentsByAddress)
         {
@@ -97,36 +90,18 @@ internal sealed unsafe class RealizedLookCapture
         foreach (ushort modelId in _changedModels.Keys)
         {
             _changedModels.TryRemove(modelId, out _);
-            if (_geometry.IsPublished(modelId)) store.Publish(RealizedStoreKeys.Looks(modelId), Payload(modelId));
+            if (_geometry.IsPublished(modelId)) _store.Set(RealizedStoreKeys.Of(modelId), LooksOf(modelId));
         }
     }
 
-    // Bot: u32 magic, u16 version, u16 patch count, u32 session, i32 segment count, then per segment u16 mesh, u16
-    // segment, i32 1 where FFX hides it or 0, and its look.
-    private byte[] Payload(ushort modelId)
+    private RealizedLooks LooksOf(ushort modelId)
     {
-        List<(RealizedSegment Segment, byte[] Look)> entries = new();
-        foreach ((RealizedSegment segment, byte[] look) in _looks)
+        List<RealizedSegmentLook> segments = new();
+        foreach ((RealizedSegment segment, Look look) in _looks)
         {
-            if (segment.ModelId == modelId) entries.Add((segment, look));
+            if (segment.ModelId == modelId) segments.Add(new RealizedSegmentLook(segment.Mesh, segment.Segment, _hidden.Contains(segment), look.Paint, look.Patches));
         }
-
-        using MemoryStream stream = new();
-        using BinaryWriter writer = new(stream);
-        writer.Write(PayloadMagic);
-        writer.Write(PayloadVersion);
-        writer.Write((ushort)ChrTextureAnimationCapture.PatchCount);
-        writer.Write(FfxSession.Id);
-        writer.Write(entries.Count);
-        foreach ((RealizedSegment segment, byte[] look) in entries)
-        {
-            writer.Write(segment.Mesh);
-            writer.Write(segment.Segment);
-            writer.Write(_hidden.Contains(segment) ? 1 : 0);
-            writer.Write(look);
-        }
-        writer.Flush();
-        return stream.ToArray();
+        return new RealizedLooks(FfxSession.Id, segments.ToArray());
     }
 
     // Bot: FFX cuts holes in a blended segment by the shader's discard, and in a solid one by alpha to coverage, whose
@@ -136,8 +111,9 @@ internal sealed unsafe class RealizedLookCapture
             ? _materialParameters.TryGetAlphaThresholdOffset(pixelShader, out byteOffset)
             : _materialParameters.TryGetDiscardThresholdOffset(pixelShader, out byteOffset);
 
-    private bool TryWriteLook(Span<byte> look, ID3D11DeviceContext* deviceContext, ID3D11Device* device, nint textureView, nint pixelShader)
+    private bool TryReadPaint(ID3D11DeviceContext* deviceContext, ID3D11Device* device, nint textureView, nint pixelShader, out SegmentPaint paint)
     {
+        paint = default;
         if (!_materialParameters.TryGetMaterialColourOffset(pixelShader, out uint colourOffset)) return false;
         if (!_constants.TryOpen(out PixelConstants constants)) return false;
         if (!constants.TryRead(colourOffset, out Vector4 colour)) return false;
@@ -146,31 +122,23 @@ internal sealed unsafe class RealizedLookCapture
         if (TryGetCutoffOffset(pixelShader, out uint thresholdOffset)
          && !constants.TryRead(thresholdOffset, out threshold)) return false;
 
-        BitConverter.TryWriteBytes(look,       ResolveTextureId(textureView, deviceContext, device));
-        BitConverter.TryWriteBytes(look[4..],  threshold);
-        BitConverter.TryWriteBytes(look[8..],  colour.X);
-        BitConverter.TryWriteBytes(look[12..], colour.Y);
-        BitConverter.TryWriteBytes(look[16..], colour.Z);
-        BitConverter.TryWriteBytes(look[20..], colour.W);
-        BitConverter.TryWriteBytes(look[BlendsAt..], _blendStates.Blends(_pipeline.BlendState) ? 1 : 0);
-
-        Span<ChrTexturePatch> patches = stackalloc ChrTexturePatch[ChrTextureAnimationCapture.PatchCount];
-        bool animated = _textureAnimation.TryRead(pixelShader, patches);
-
-        for (int patch = 0; patch < ChrTextureAnimationCapture.PatchCount; patch++)
-        {
-            Span<byte> at = look.Slice(PatchesAt + patch * PatchBytes, PatchBytes);
-            ChrTexturePatch read = animated ? patches[patch] : default;
-            int textureId = read.View != 0 ? ResolveTextureId(read.View, deviceContext, device) : -1;
-
-            BitConverter.TryWriteBytes(at,         textureId);
-            BitConverter.TryWriteBytes(at[4..],    read.TranslateU);
-            BitConverter.TryWriteBytes(at[8..],    read.TranslateV);
-            BitConverter.TryWriteBytes(at[12..],   read.ScaleU);
-            BitConverter.TryWriteBytes(at[16..],   read.ScaleV);
-            BitConverter.TryWriteBytes(at[20..],   textureId != -1 ? read.Weight : 0.0f);
-        }
+        paint = new SegmentPaint(ResolveTextureId(textureView, deviceContext, device), threshold,
+                                 new MaterialColour(colour.X, colour.Y, colour.Z, colour.W), _blendStates.Blends(_pipeline.BlendState));
         return true;
+    }
+
+    private void ReadPatches(Span<TexturePatch> patches, ID3D11DeviceContext* deviceContext, ID3D11Device* device, nint pixelShader)
+    {
+        Span<ChrTexturePatch> drawn = stackalloc ChrTexturePatch[ChrTextureAnimationCapture.PatchCount];
+        bool animated = _textureAnimation.TryRead(pixelShader, drawn);
+
+        for (int index = 0; index < patches.Length; index++)
+        {
+            ChrTexturePatch patch = animated ? drawn[index] : default;
+            int textureId = patch.View != 0 ? ResolveTextureId(patch.View, deviceContext, device) : -1;
+            patches[index] = new TexturePatch(textureId, new Vector4(patch.TranslateU, patch.TranslateV, patch.ScaleU, patch.ScaleV),
+                                              textureId != -1 ? patch.Weight : 0.0f);
+        }
     }
 
     private int ResolveTextureId(nint view, ID3D11DeviceContext* deviceContext, ID3D11Device* device) =>

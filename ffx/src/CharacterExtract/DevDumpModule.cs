@@ -69,7 +69,9 @@ public sealed class DevDumpModule : FhModule
     {
         try
         {
-            if (!_motionDump!.IsRunning && !_skeletonDump!.IsRunning && !TryStart()) return;
+            bool running = _motionDump!.IsRunning || _skeletonDump!.IsRunning;
+            if (running) JoinRunningDump();
+            else if (!TryStart()) return;
 
             bool finished = _motionDump.IsRunning ? _motionDump.Step(BudgetMilliseconds) && !_skeletonDump!.IsRunning
                                                   : _skeletonDump!.Step();
@@ -90,6 +92,9 @@ public sealed class DevDumpModule : FhModule
             _channel.Respond(DevDumpChannel.ResponseCode.Error);
         }
     }
+
+    // Bot: A request made while a dump runs, as from an editor that was restarted, gets that dump's result.
+    private void JoinRunningDump() => _channel.TryTakeRequest();
 
     private bool TryStart()
     {
