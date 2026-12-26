@@ -80,7 +80,7 @@ This state starts in UE5, so it doesn't use the channel API.
 - It answers questions, sends events, and has one state struct. All hubs update first, then events fire, before actors
   tick, so a handler can ask any hub and sees the same update.
 - A hub reads its data when it's asked. It compares with the last update, to fire events, only while something is
-  listening.
+  listening. When its channel hasn't changed since it last looked, it does neither and keeps what it has.
 - Ids are FFX's own. Positions are world transforms in centimetres.
 - With no data it says so. It never shows zeros or old values.
 - `UCLASS(MinimalAPI)` with functions exported one by one and no bodies in headers. Whole-class exports make the packaged
@@ -149,6 +149,26 @@ sent on each update of battle bsil05_00, UE5 in the editor. One run without the 
 - Matching by name, the chosen format, was **not** timed.
 - UE5 missed 19 FFX updates through a load, a battle and an attack, and none on the same route with the gate fix.
 - After FFX restarted, UE5 kept reading the old game's battle until the next battle, as nothing had replaced it.
+
+### What every hub at once would cost
+
+Simulated 2026-12-26 on stage 1's channels (3fa3517c) in the live game, UE5 in the editor, one room (bsil05) and one battle
+(bsil05_00) waiting at its command menu. About 80 KB, the size expected of the hubs, mostly read from FFX's memory. Not
+in it: the actor and camera hubs, about 0.02 ms at today's cost, the data hub, and the mods' own handlers for events.
+
+| CPU per update, both sides | Field | Battle |
+|---|---|---|
+| Today's channels for state that moves into hubs, actors included | 0.10 ms | 0.07 ms |
+| Simulated, nothing asks | 0.019 ms | 0.025 ms |
+| Simulated, every hub read and compared for events | 0.038 ms | 0.050 ms |
+| The same, skipping hubs whose channel didn't change | 0.026 ms | 0.032 ms |
+
+- FFX's side is 0.018 ms in the field and 0.024 ms in battle of each simulated row. UE5 waits on it, so it matters as much
+  as UE5's own.
+- Battle's first send took 3.2 ms, and 0.24 ms once prepared. Preparing seven channels took 44 ms as FFX started.
+- Most of UE5's cost today is working out every room and battle effect on each update, though no mod uses them. The hubs
+  must not: that work waits until something asks.
+- Values were mostly copied from memory. One that FFX has to work out costs more, so time each hub as it is built.
 
 ## Stages
 
