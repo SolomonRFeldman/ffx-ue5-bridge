@@ -9,13 +9,13 @@ namespace FfxUe5;
 
 // Bot: Serves the UE5 editor's "dump the whole game" request: every motion bank on disk (a time budget per
 // update), then every model's skeleton and geometry (one cluster load per update), then the battle effect, field
-// effect and spell catalogs. Idle cost is one MMF poll per update.
+// effect and spell catalogs. It costs nothing while idle.
 [FhLoad(FhGameId.FFX)]
 public sealed class DevDumpModule : FhModule
 {
     private const double BudgetMilliseconds = 12.0;
 
-    private readonly DevDumpChannel      _channel = new();
+    private readonly StateChannel<DumpProgress> _progress = Ue5Channels.State<DumpProgress>("ffx.dump");
     private readonly VertexBufferCapture _capture = VertexBufferCapture.Shared;
     private readonly GpuBufferReadback   _readback;
 
@@ -24,6 +24,9 @@ public sealed class DevDumpModule : FhModule
     private string             _effectCatalogPath = "";
     private string             _fieldEffectCatalogPath = "";
     private string             _spellCatalogPath = "";
+
+    private uint? _asked;
+    private uint  _request;
 
     public DevDumpModule()
     {
@@ -38,7 +41,7 @@ public sealed class DevDumpModule : FhModule
         _effectCatalogPath = Path.Join(extract, "effects", "battle_effects.json");
         _fieldEffectCatalogPath = Path.Join(extract, "effects", "field_effects.json");
         _spellCatalogPath = Path.Join(extract, "effects", "spells.json");
-        _channel.Open(_logger);
+        Ue5Channels.Receive<DumpRequest>("ffx.dump", asked => _asked = asked.Request);
 
         RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
         RenderingEvents.DrawIndexed.Subscribe(on_draw_indexed);
@@ -73,35 +76,42 @@ public sealed class DevDumpModule : FhModule
 
             bool finished = _motionDump.IsRunning ? _motionDump.Step(BudgetMilliseconds) && !_skeletonDump!.IsRunning
                                                   : _skeletonDump!.Step();
-            _channel.Progress(_motionDump, _skeletonDump!);
-
-            if (!finished) return;
+            if (!finished)
+            {
+                Report(DumpStage.Running);
+                return;
+            }
 
             WriteEffectCatalog();
             WriteFieldEffectCatalog();
             WriteSpellCatalog();
-            _channel.Respond(DevDumpChannel.ResponseCode.Success);
+            Report(DumpStage.Done);
         }
         catch (Exception ex)
         {
             _logger.Error($"[dev-dump] dump threw: {ex}");
             _motionDump!.Abandon();
             _skeletonDump!.Abandon();
-            _channel.Respond(DevDumpChannel.ResponseCode.Error);
+            Report(DumpStage.Failed);
         }
     }
 
     private bool TryStart()
     {
-        if (!_channel.TryTakeRequest()) return false;
+        if (_asked is not uint request) return false;
+        _asked   = null;
+        _request = request;
         if (_motionDump!.Start() && _skeletonDump!.Start()) return true;
 
         _logger.Warning("[dev-dump] not ready: FFX has not loaded its model tables, or the vertex capture or GPU readback is not set up");
         _motionDump.Abandon();
         _skeletonDump!.Abandon();
-        _channel.Respond(DevDumpChannel.ResponseCode.NotReady);
+        Report(DumpStage.NotReady);
         return false;
     }
+
+    private void Report(DumpStage stage) => _progress.Set(new DumpProgress(
+        _request, stage, _motionDump!.Done + _skeletonDump!.Done, _motionDump.Total + _skeletonDump.Total, _motionDump.Clips, _motionDump.Errors, _skeletonDump.Written));
 
     private void WriteEffectCatalog()
     {

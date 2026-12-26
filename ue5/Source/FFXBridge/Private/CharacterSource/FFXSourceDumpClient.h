@@ -1,31 +1,49 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "FFXSourceDumpClient.generated.h"
+
+class FFFXEditorChannels;
+
+// Bot: The message ffx.dump to the mod's DevDumpModule.cs: dump the whole game. Request is its number.
+USTRUCT()
+struct FFFXDumpRequest
+{
+    GENERATED_BODY()
+
+    UPROPERTY() uint32 Request = 0;
+};
+
+UENUM()
+enum class EFFXDumpStage : uint8 { Running, Done, NotReady, Failed };
+
+// Bot: The channel ffx.dump from that module: how the dump last asked for is getting on.
+USTRUCT()
+struct FFFXDumpProgress
+{
+    GENERATED_BODY()
+
+    UPROPERTY() uint32 Request = 0;
+    UPROPERTY() EFFXDumpStage Stage = EFFXDumpStage::Running;
+    UPROPERTY() int32 Done = 0;
+    UPROPERTY() int32 Total = 0;
+    UPROPERTY() int32 Clips = 0;
+    UPROPERTY() int32 Errors = 0;
+    UPROPERTY() int32 Skeletons = 0;
+};
 
 #if WITH_EDITOR
 
-#include "Containers/Ticker.h"
-#include "FFXSharedMemoryChannel.h"
-
-// Bot: Asks the running game for the whole-game dev dump over the FFX_UE5_DevDump MMF the mod's
-// DevDumpChannel.cs serves, reporting its progress as it goes. One request in flight at a time; it times
-// out when the game makes no progress for a while (e.g. it is not running).
+// Bot: Asks the running game for the whole-game dev dump, reporting its progress as it goes. One request in flight at a
+// time; it times out when the game makes no progress for a while (e.g. it is not running).
 class FFXSourceDumpClient
 {
 public:
-    enum class EResult : uint8 { Success, NotReady, Error, Timeout, Busy, LayoutMismatch };
+    enum class EResult : uint8 { Success, NotReady, Error, Timeout, Busy };
 
-    struct FProgress
-    {
-        int32 Done   = 0;
-        int32 Total  = 0;
-        int32 Clips  = 0;
-        int32 Errors = 0;
-        int32 Skeletons = 0;
-    };
-
-    using FOnProgress = TFunction<void(const FProgress&)>;
-    using FOnComplete = TFunction<void(EResult, const FProgress&)>;
+    using FOnProgress = TFunction<void(const FFFXDumpProgress&)>;
+    using FOnComplete = TFunction<void(EResult, const FFFXDumpProgress&)>;
 
     ~FFXSourceDumpClient() { Stop(); }
 
@@ -35,31 +53,15 @@ public:
     static const TCHAR* ResultToString(EResult Result);
 
 private:
-    // Bot: The mod's DevDumpChannel.ResponseCode.
-    enum class EResponseCode : uint32 { None = 0, Success = 1, NotReady = 3, Error = 4 };
-
-    static constexpr uint32 LayoutVersion = 1;
-
-    static constexpr int32 ChannelSize      = 64;
-    static constexpr int32 OffLayoutVersion = 0;
-    static constexpr int32 OffRequestSeq    = 4;
-    static constexpr int32 OffResponseSeq   = 8;
-    static constexpr int32 OffResponseCode  = 12;
-    static constexpr int32 OffDone          = 16;
-    static constexpr int32 OffTotal         = 20;
-    static constexpr int32 OffClips         = 24;
-    static constexpr int32 OffErrors        = 28;
-    static constexpr int32 OffSkeletons     = 32;
-
     bool Poll();
-    FProgress ReadProgress() const;
     void Finish(EResult Result);
     void Stop();
 
-    FFXSharedMemoryChannel Channel;
+    TSharedPtr<FFFXEditorChannels> Channels;
     FTSTicker::FDelegateHandle PollHandle;
-    uint32 PendingSeq = 0;
-    int32  LastDone = -1;
+    uint32 PendingRequest = 0;
+    bool bSent = false;
+    FFFXDumpProgress Last;
     double StallDeadline = 0.0;
     FOnProgress Progress;
     FOnComplete Complete;

@@ -16,7 +16,7 @@ namespace
     TUniquePtr<FFXSourceDumpClient> SourceDumpClient;
     FDelegateHandle SourceDumpButtonStartupHandle;
 
-    FText DescribeProgress(const FFXSourceDumpClient::FProgress& Progress)
+    FText DescribeProgress(const FFFXDumpProgress& Progress)
     {
         return FText::FromString(FString::Printf(TEXT("Dumping FFX: %d / %d files"), Progress.Done, Progress.Total));
     }
@@ -31,11 +31,11 @@ namespace
         if (Toast) Toast->SetCompletionState(SNotificationItem::CS_Pending);
 
         SourceDumpClient->Request(
-            [Toast](const FFXSourceDumpClient::FProgress& Progress)
+            [Toast](const FFFXDumpProgress& Progress)
             {
                 if (Toast) Toast->SetText(DescribeProgress(Progress));
             },
-            [Toast](FFXSourceDumpClient::EResult Result, const FFXSourceDumpClient::FProgress& Progress)
+            [Toast](FFXSourceDumpClient::EResult Result, const FFFXDumpProgress& Progress)
             {
                 const bool bSuccess = Result == FFXSourceDumpClient::EResult::Success;
                 const FString Message = !bSuccess
