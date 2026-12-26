@@ -54,6 +54,11 @@ uint32 FFFXRemoteEndpoint::GetRevision() const
     return Section.ReadUInt32(FFXChannelLayout::OffEndpointRevision);
 }
 
+uint32 FFFXRemoteEndpoint::GetLastSend() const
+{
+    return Section.ReadUInt32(FFXChannelLayout::OffEndpointSend);
+}
+
 FFFXOwnEndpoint::FFFXOwnEndpoint()
     : Session(FMath::Max(GetTypeHash(FGuid::NewGuid()), 1u))
 {
@@ -62,6 +67,7 @@ FFFXOwnEndpoint::FFFXOwnEndpoint()
     Section.WriteUInt32(FFXChannelLayout::OffEndpointVersion, FFXChannelLayout::Version);
     Section.WriteUInt32(FFXChannelLayout::OffEndpointProcess, FPlatformProcess::GetCurrentProcessId());
     Section.WriteUInt32(FFXChannelLayout::OffEndpointRevision, 0);
+    Section.WriteUInt32(FFXChannelLayout::OffEndpointSend, 0);
     FPlatformMisc::MemoryBarrier();
     Section.WriteUInt32(FFXChannelLayout::OffEndpointSession, Session);
 }
@@ -76,4 +82,10 @@ void FFFXOwnEndpoint::AnnounceChannel()
 {
     FPlatformMisc::MemoryBarrier();
     Section.WriteUInt32(FFXChannelLayout::OffEndpointRevision, ++Revision);
+}
+
+uint32 FFFXOwnEndpoint::BeginSend()
+{
+    Section.WriteUInt32(FFXChannelLayout::OffEndpointSend, ++Send);
+    return Send;
 }

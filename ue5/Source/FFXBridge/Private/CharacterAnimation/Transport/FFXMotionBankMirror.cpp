@@ -5,21 +5,34 @@
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXMotionBankMirror)
 
-const TCHAR* const FFXMotionBankMirror::StoreName = TEXT("ffx.motion-banks");
-
-TArray<FString> FFXMotionBankMirror::Sync(UFFXChannelSubsystem& Channels)
+namespace
 {
-    FFFXStoreFollower::FChanges Changes = Store.Follow(Channels);
-    for (const FString& BankKey : Changes.Left) Banks.Remove(BankKey);
+    const TCHAR* const MotionBanksName = TEXT("ffx.motion-banks");
+}
 
-    for (const FString& BankKey : Changes.Arrived)
+FFXMotionBankMirror::FFXMotionBankMirror(UFFXChannelSubsystem& Channels)
+    : Store(Channels.ReceiveStore<FFFXMirroredMotionBank>(MotionBanksName))
+{
+    Store.Changed().AddRaw(this, &FFXMotionBankMirror::MarkChanged);
+}
+
+FFXMotionBankMirror::~FFXMotionBankMirror()
+{
+    Store.Changed().RemoveAll(this);
+}
+
+TSet<FString> FFXMotionBankMirror::Sync()
+{
+    for (const FString& BankKey : Changed)
     {
+        Banks.Remove(BankKey);
+
         FFFXMirroredMotionBank Mirrored;
-        if (!Channels.GetStored(StoreName, BankKey, Mirrored)) continue;
+        if (!Store.TryGet(BankKey, Mirrored)) continue;
 
         Banks.Add(BankKey, UE::Tasks::Launch(UE_SOURCE_LOCATION, [Mirrored = MoveTemp(Mirrored)]() mutable { return Read(MoveTemp(Mirrored)); }));
     }
-    return MoveTemp(Changes.Left);
+    return MoveTemp(Changed);
 }
 
 TSharedPtr<const FFFXMotionClip> FFXMotionBankMirror::FindClip(const FString& BankKey, int32 ClipIndex, FString& Error)
@@ -27,7 +40,7 @@ TSharedPtr<const FFFXMotionClip> FFXMotionBankMirror::FindClip(const FString& Ba
     UE::Tasks::TTask<TSharedPtr<const FBank>>* Reading = Banks.Find(BankKey);
     if (!Reading)
     {
-        Error = FString::Printf(TEXT("bank %s is not loaded in FFX (not in %s)"), *BankKey, StoreName);
+        Error = FString::Printf(TEXT("bank %s is not loaded in FFX (not in %s)"), *BankKey, MotionBanksName);
         return nullptr;
     }
 

@@ -1,8 +1,10 @@
 #pragma once
 
-#include "Channels/FFXStoreFollower.h"
+#include "Channels/FFXChannelHandles.h"
+#include "CoreMinimal.h"
 
 class UFFXChannelSubsystem;
+struct FFFXModelFile;
 struct FFFXModelSkeleton;
 
 // Bot: The store ffx.skeletons, from the mod's ActorSkeletonMirror.cs: the skeletons of models FFX holds, by model id. One
@@ -10,16 +12,20 @@ struct FFFXModelSkeleton;
 class FFXActorSkeletonMirror
 {
 public:
+    explicit FFXActorSkeletonMirror(UFFXChannelSubsystem& Channels);
+    ~FFXActorSkeletonMirror();
+
     enum class EResult { Found, NotMirrored, Invalid };
 
     // Bot: NotMirrored until the mod publishes the model's skeleton; Invalid, with Error, when it won't parse.
-    static EResult FindSkeleton(UFFXChannelSubsystem& Channels, uint16 ModelId, FFFXModelSkeleton& Out, FString& Error);
+    EResult FindSkeleton(uint16 ModelId, FFFXModelSkeleton& Out, FString& Error) const;
 
-    // Bot: Models FFX has released since the last call.
-    TArray<uint16> TakeUnloaded(UFFXChannelSubsystem& Channels);
+    // Bot: Models whose skeleton FFX sent, replaced or released since the last call.
+    TSet<uint16> TakeChanged() { return MoveTemp(Changed); }
 
 private:
-    static const TCHAR* const StoreName;
+    void MarkChanged(const FString& Key);
 
-    FFFXStoreFollower Store{ StoreName };
+    TFFXStoreReceiver<FFFXModelFile> Store;
+    TSet<uint16> Changed;
 };

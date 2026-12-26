@@ -41,7 +41,7 @@ internal static class GameUpdate
         }
         _updated = false;
         Ended?.Invoke();
-        Ue5Channels.SendToUe5(frameId);
+        Ue5Channels.SendToUe5();
         Sent?.Invoke(frameId);
     }
 }

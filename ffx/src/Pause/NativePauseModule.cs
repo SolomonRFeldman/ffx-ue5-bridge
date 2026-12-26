@@ -32,8 +32,8 @@ public sealed unsafe class NativePauseModule : FhModule
     private static FhCallHandle<d_IsEscMenuOpen> IsEscMenuOpen
         => new(new FhCallLocation("FFX.exe", OffsetIsEscMenuOpen));
 
-    private readonly StateChannel<PlayState> _playState = Ue5Channels.State<PlayState>("ffx.play-state");
-    private readonly ReceivedState<PauseRequest> _request = Ue5Channels.StateFromUe5<PauseRequest>("ffx.pause");
+    private readonly StateSender<PlayState> _playState = Ue5Channels.SendState<PlayState>("ffx.play-state");
+    private readonly StateReceiver<PauseRequest> _request = Ue5Channels.ReceiveState<PauseRequest>("ffx.pause");
 
     private uint _followedStep;
     private bool _paused;

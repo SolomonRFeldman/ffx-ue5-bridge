@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXPauseSubsystem.generated.h"
@@ -33,6 +34,8 @@ class FFXBRIDGE_API UFFXPauseSubsystem : public UWorldSubsystem
     GENERATED_BODY()
 
 public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
     UFUNCTION(BlueprintCallable, Category = "FFX|Pause")
     void SetPaused(bool bShouldPause);
 
@@ -53,5 +56,7 @@ protected:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+    TFFXStateSender<FFFXPauseRequest> Request;
+    TFFXStateReceiver<FFFXPlayState> PlayState;
     bool bPaused = false;
 };

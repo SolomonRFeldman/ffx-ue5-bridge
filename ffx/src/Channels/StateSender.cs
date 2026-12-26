@@ -2,23 +2,17 @@ using System;
 
 namespace FfxUe5;
 
-internal interface IOutgoingChannel
-{
-    // Bot: Game thread, once every mod has run its part of the update.
-    void Flush(uint frameId);
-}
-
 /// <summary>Bot: The latest value of something, such as the battle or the room. Game thread only.</summary>
-public sealed class StateChannel<T> : IOutgoingChannel where T : struct
+public sealed class StateSender<T> : IOutgoingChannel where T : struct
 {
-    private readonly ChannelSection? _section;
+    private readonly ChannelSectionWriter? _section;
     private ValueWriter _next = new();
     private ValueWriter _sent = new();
     private T?   _latest;
     private bool _touched;
     private bool _holdsValue;
 
-    internal StateChannel(ChannelSection? section) => _section = section;
+    internal StateSender(ChannelSectionWriter? section) => _section = section;
 
     /// <summary>Bot: Sets the value UE5 has from this update on. Call it every update: it crosses only when it differs. Leave its lists and arrays as they are until the update ends.</summary>
     public void Set(T value)
@@ -27,14 +21,14 @@ public sealed class StateChannel<T> : IOutgoingChannel where T : struct
         _touched = true;
     }
 
-    /// <summary>Bot: There is no value any more: UE5's GetState returns false until the next Set.</summary>
+    /// <summary>Bot: There is no value any more: UE5's TryGet returns false until the next Set.</summary>
     public void Clear()
     {
         _latest  = null;
         _touched = true;
     }
 
-    void IOutgoingChannel.Flush(uint frameId)
+    void IOutgoingChannel.Flush(uint send)
     {
         if (_section is null) return;
 
@@ -45,7 +39,7 @@ public sealed class StateChannel<T> : IOutgoingChannel where T : struct
         _touched = false;
     }
 
-    private void Send(ChannelSection section)
+    private void Send(ChannelSectionWriter section)
     {
         if (_latest is not T value)
         {
@@ -58,7 +52,7 @@ public sealed class StateChannel<T> : IOutgoingChannel where T : struct
         ValueEncoder<T>.Write(_next, value);
         if (_holdsValue && _next.Written.SequenceEqual(_sent.Written)) return;
 
-        section.Write(_next, 0);
+        section.Write(_next);
         _holdsValue = true;
         (_next, _sent) = (_sent, _next);
     }

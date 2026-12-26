@@ -8,9 +8,9 @@ using static FfxUe5.ChannelLayout;
 
 namespace FfxUe5;
 
-// Bot: One channel's shared memory as FFX sends it. A value is written in place while it fits; one that doesn't gets a new
+// Bot: One channel's shared memory as its sender writes it. A value is written in place while it fits; one that doesn't gets a new
 // section with room for twice its size.
-internal sealed class ChannelSection
+internal sealed class ChannelSectionWriter
 {
     private readonly FhLogger _logger;
     private readonly Action _announce;
@@ -20,7 +20,7 @@ internal sealed class ChannelSection
     private int  _capacity = -1;
     private uint _sequence;
 
-    public ChannelSection(FhLogger logger, uint session, string name, ChannelKind kind, ValueShape shape, Action announce)
+    public ChannelSectionWriter(FhLogger logger, uint session, string name, ChannelKind kind, ValueShape shape, Action announce)
     {
         var writer = new ValueWriter();
         shape.Write(writer);
@@ -31,7 +31,7 @@ internal sealed class ChannelSection
         _section  = new GenerationalSection(SectionName(session, name), ChannelLayout.Version);
     }
 
-    // Bot: Before each send. Makes the channel's memory and tells UE5 of it, the first time there is room.
+    // Bot: Before each send. Makes the channel's memory and tells the receiver of it, the first time there is room.
     public void EnsurePublished()
     {
         if (_capacity >= 0) return;
@@ -42,11 +42,11 @@ internal sealed class ChannelSection
         _announce();
     }
 
-    public void Clear() => Write([], 0, NoValue, 0);
+    public void Clear() => Write([], 0, NoValue, 0, 0);
 
-    public void Write(ValueWriter value, uint stamp) => Write(value.Buffer, value.Length, (uint)value.Length, stamp);
+    public void Write(ValueWriter value, uint send = 0, uint receiver = 0) => Write(value.Buffer, value.Length, (uint)value.Length, send, receiver);
 
-    private void Write(byte[] value, int count, uint length, uint stamp)
+    private void Write(byte[] value, int count, uint length, uint send, uint receiver)
     {
         bool grows = count > _capacity;
         if (grows)
@@ -64,7 +64,8 @@ internal sealed class ChannelSection
             _section.WriteBytes(OffShape, _shape, _shape.Length);
         }
         _section.WriteUInt32(OffLength, length);
-        _section.WriteUInt32(OffStamp, stamp);
+        _section.WriteUInt32(OffSend, send);
+        _section.WriteUInt32(OffReceiver, receiver);
         if (count > 0) _section.WriteBytes(OffShape + _shape.Length, value, count);
         Thread.MemoryBarrier();
         _section.WriteUInt32(OffSequence, ++_sequence);

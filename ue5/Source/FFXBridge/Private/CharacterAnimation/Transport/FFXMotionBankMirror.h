@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Channels/FFXStoreFollower.h"
+#include "Channels/FFXChannelHandles.h"
 #include "Tasks/Task.h"
 #include "FFXMotionBankMirror.generated.h"
 
@@ -33,8 +33,11 @@ struct FFFXMirroredMotionBank
 class FFXMotionBankMirror
 {
 public:
-    // Bot: Starts reading the banks FFX loaded since the last call, and returns those it unloaded.
-    TArray<FString> Sync(UFFXChannelSubsystem& Channels);
+    explicit FFXMotionBankMirror(UFFXChannelSubsystem& Channels);
+    ~FFXMotionBankMirror();
+
+    // Bot: Starts reading the banks FFX loaded since the last call, and returns those it loaded, replaced or unloaded.
+    TSet<FString> Sync();
 
     // Bot: Null, with the reason, while the clip's bank is still being read, or when FFX hasn't loaded the bank or
     // the bank holds no such clip.
@@ -52,8 +55,9 @@ private:
 
     static TSharedPtr<const FBank> Read(FFFXMirroredMotionBank Mirrored);
 
-    static const TCHAR* const StoreName;
+    void MarkChanged(const FString& BankKey) { Changed.Add(BankKey); }
 
-    FFFXStoreFollower Store{ StoreName };
+    TFFXStoreReceiver<FFFXMirroredMotionBank> Store;
+    TSet<FString> Changed;
     TMap<FString, UE::Tasks::TTask<TSharedPtr<const FBank>>> Banks;
 };

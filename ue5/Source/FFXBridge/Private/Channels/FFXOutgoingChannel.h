@@ -1,54 +1,96 @@
 #pragma once
 
-#include "Channels/FFXChannelLayout.h"
-#include "Channels/FFXGenerationalSectionWriter.h"
+#include "Channels/FFXChannelHandles.h"
+#include "Channels/FFXChannelSectionWriter.h"
+#include "Hash/Blake3.h"
+#include "Internationalization/LocKeyFuncs.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/StructOnScope.h"
 
+class FFFXMirrorStoreWriter;
 class FFFXOwnEndpoint;
-class UScriptStruct;
-struct FFFXValueShape;
+class FFFXRemoteEndpoint;
 
-// Bot: One channel UE5 sends. What is set or sent waits here until Flush, while FFX is idle at the gate.
+// Bot: One channel UE5 sends. What it is given waits until Flush.
 class FFFXOutgoingChannel
 {
 public:
-    // Bot: Null, with an error in the log, when the struct can't be sent.
-    static TUniquePtr<FFFXOutgoingChannel> Open(FFFXOwnEndpoint& Endpoint, const FString& Name, EFFXChannelKind Kind, const UScriptStruct& Struct);
+    FFFXOutgoingChannel(const FString& InName, EFFXChannelKind InKind, const UScriptStruct& InStruct) : Name(InName), Kind(InKind), Struct(&InStruct) {}
+    virtual ~FFFXOutgoingChannel() = default;
 
-    // Bot: False, with an error in the log, when the channel was opened as another kind or with another struct.
-    bool Accepts(EFFXChannelKind InKind, const UScriptStruct& InStruct);
+    bool IsNamed(const FString& InName) const { return Name.Equals(InName, ESearchCase::CaseSensitive); }
+    EFFXChannelKind GetKind() const { return Kind; }
+    bool Sends(EFFXChannelKind InKind, const UScriptStruct& InStruct) const { return Kind == InKind && Struct.Get() == &InStruct; }
 
-    void Set(const void* Value);
-    void Clear();
-    void Add(const void* Message);
-    void DropMessages();
+    bool IsOpen() const { return Section.IsValid(); }
 
-    // Bot: Messages are for the FFX of that session alone, so a restarted one never takes the last one's.
-    void Flush(uint32 FfxSession);
+    // Bot: Gives it memory. Without, what it's given goes nowhere.
+    virtual void Open(uint32 Session, const FFFXValueShape& Shape);
 
-    FString Describe() const;
+    // Bot: For one that is open, while FFX is idle at the gate. Send is the number of this send. False when there was no room for all of it, and
+    // the rest waits for the next.
+    virtual bool Flush(FFFXOwnEndpoint& Endpoint, uint32 Send) = 0;
+
+    const FString Name;
+
+protected:
+    const EFFXChannelKind Kind;
+    const TStrongObjectPtr<const UScriptStruct> Struct;
+    TUniquePtr<FFFXChannelSectionWriter> Section;
+};
+
+class FFFXOutgoingState : public FFFXOutgoingChannel, public IFFXStateSender
+{
+public:
+    FFFXOutgoingState(const FString& InName, const UScriptStruct& InStruct);
+
+    virtual void Set(const void* Value) override;
+    virtual void Clear() override;
+    virtual bool Flush(FFFXOwnEndpoint& Endpoint, uint32 Send) override;
 
 private:
-    FFFXOutgoingChannel(FFFXOwnEndpoint& Endpoint, const FString& InName, EFFXChannelKind InKind, const UScriptStruct& InStruct, TSharedRef<const FFFXValueShape> InShape);
+    bool SendLatest();
 
-    // Bot: False when there is no room for it; nothing has changed then.
-    bool Write(TConstArrayView<uint8> Value, uint32 Length, uint32 Stamp);
+    FStructOnScope Latest;
+    bool bHasLatest = false;
+    bool bTouched = false;
+    bool bHoldsValue = false;
+    TArray<uint8> Sent;
+};
 
-    FString Name;
-    EFFXChannelKind Kind;
-    TWeakObjectPtr<const UScriptStruct> Struct;
-    TSharedRef<const FFFXValueShape> Shape;
-    TArray<uint8> ShapeBytes;
-    FFFXGenerationalSectionWriter Section;
-    uint32 Sequence = 0;
-    int32 Capacity = -1;
+class FFFXOutgoingEvents : public FFFXOutgoingChannel, public IFFXEventSender
+{
+public:
+    FFFXOutgoingEvents(const FString& InName, const UScriptStruct& InStruct, TSharedRef<const FFFXRemoteEndpoint> InReceiver);
 
-    // Bot: A state's value, unset while cleared.
-    TOptional<TArray<uint8>> Latest;
-    TOptional<TArray<uint8>> Written;
+    virtual bool Send(const void* Value) override;
+    virtual bool Flush(FFFXOwnEndpoint& Endpoint, uint32 Send) override;
 
-    // Bot: Messages not yet flushed.
+private:
+    void Drop();
+
+    TSharedRef<const FFFXRemoteEndpoint> Receiver;
     TArray<uint8> Pending;
-    int32 PendingCount = 0;
+    int32 Count = 0;
+    uint32 PendingFor = 0;
+};
 
-    bool bWarned = false;
+class FFFXOutgoingStore : public FFFXOutgoingChannel, public IFFXStoreSender
+{
+public:
+    FFFXOutgoingStore(const FString& InName, const UScriptStruct& InStruct);
+    virtual ~FFFXOutgoingStore() override;
+
+    virtual void Open(uint32 Session, const FFFXValueShape& Shape) override;
+    virtual void Set(const FString& Key, const void* Piece) override;
+    virtual void Remove(const FString& Key) override;
+    virtual bool Flush(FFFXOwnEndpoint& Endpoint, uint32 Send) override;
+
+private:
+    template <typename T>
+    using TByKey = TMap<FString, T, FDefaultSetAllocator, FLocKeyMapFuncs<T>>;
+
+    TUniquePtr<FFFXMirrorStoreWriter> Store;
+    TByKey<FBlake3Hash> Hashes;
+    TByKey<TArray<uint8>> Unsent;
 };

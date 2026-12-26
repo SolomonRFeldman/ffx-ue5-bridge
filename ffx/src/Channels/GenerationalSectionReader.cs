@@ -16,6 +16,7 @@ internal sealed class GenerationalSectionReader(string name)
     public MemoryMappedViewAccessor? Current { get; private set; }
 
     public bool IsFound => _anchor is not null;
+    public uint Session { get; private set; }
 
     // Bot: Maps the section the anchor names, if it is new. False while there is none.
     public bool Refresh(out bool replaced)
@@ -26,10 +27,12 @@ internal sealed class GenerationalSectionReader(string name)
 
         uint generation = _anchor.ReadUInt32(OffGeneration);
         if (generation == _generation) return Current is not null;
-        if (OpenExisting($"{name}_{_anchor.ReadUInt32(OffSession)}_{generation}", 0) is not MemoryMappedViewAccessor next) return Current is not null;
+        uint session = _anchor.ReadUInt32(OffSession);
+        if (OpenExisting($"{name}_{session}_{generation}", 0) is not MemoryMappedViewAccessor next) return Current is not null;
 
         Current?.Dispose();
         Current     = next;
+        Session     = session;
         _generation = generation;
         replaced    = true;
         return true;
@@ -42,7 +45,8 @@ internal sealed class GenerationalSectionReader(string name)
         Current = _anchor = null;
     }
 
-    private static MemoryMappedViewAccessor? OpenExisting(string section, long size)
+    // Bot: A size of 0 maps all of it.
+    public static MemoryMappedViewAccessor? OpenExisting(string section, long size)
     {
         try
         {

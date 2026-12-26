@@ -29,7 +29,7 @@ public sealed class RumbleModule : FhModule
     private readonly CachedCall<d_SetMotors>      _setMotors      = CachedCall<d_SetMotors>.InFfx(OffsetSetMotors);
     private readonly CachedCall<d_XInputSetState> _xinputSetState = CachedCall<d_XInputSetState>.InFfx(OffsetXInputSetState);
 
-    private readonly StateChannel<Rumble> _rumble = Ue5Channels.State<Rumble>("ffx.rumble");
+    private readonly StateSender<Rumble> _rumble = Ue5Channels.SendState<Rumble>("ffx.rumble");
     private uint _count;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)

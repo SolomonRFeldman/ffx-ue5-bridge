@@ -1,0 +1,51 @@
+namespace FfxUe5;
+
+/// <summary>Bot: What happens, in order, such as every hit. UE5 receives each once. Game thread only.</summary>
+public sealed class EventSender<T> : IOutgoingChannel where T : struct
+{
+    private readonly ChannelSectionWriter? _section;
+    private readonly RemoteEndpoint _receiver;
+    private readonly ValueWriter _pending = new();
+    private readonly ValueWriter _batch = new();
+    private int  _count;
+    private uint _pendingFor;
+
+    internal EventSender(ChannelSectionWriter? section, RemoteEndpoint receiver)
+    {
+        _section  = section;
+        _receiver = receiver;
+    }
+
+    /// <summary>Bot: Sends one as this update ends. False when UE5 isn't playing to receive it.</summary>
+    public bool Send(T value)
+    {
+        if (_section is null || _receiver.Session == 0) return false;
+
+        if (_pendingFor != _receiver.Session) Drop();
+        _pendingFor = _receiver.Session;
+        ValueEncoder<T>.Write(_pending, value);
+        _count++;
+        return true;
+    }
+
+    void IOutgoingChannel.Flush(uint send)
+    {
+        if (_section is null) return;
+
+        _section.EnsurePublished();
+        if (_pendingFor != _receiver.Session) Drop();
+        if (_count == 0) return;
+
+        _batch.Reset();
+        _batch.Number(_count);
+        _batch.Bytes(_pending.Written);
+        _section.Write(_batch, send, _pendingFor);
+        Drop();
+    }
+
+    private void Drop()
+    {
+        _pending.Reset();
+        _count = 0;
+    }
+}
