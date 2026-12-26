@@ -7,7 +7,7 @@ namespace FFXFrameGateLayout
 {
     inline constexpr const TCHAR* SectionName      = TEXT("FFX_UE5_FrameGate");
     inline constexpr const TCHAR* ReleaseEventName = TEXT("FFX_UE5_FrameGate_Release");
-    inline constexpr int32 SectionSize = 72;
+    inline constexpr int32 SectionSize = 76;
 
     inline constexpr int32 OffReleased        = 4;
     inline constexpr int32 OffConsumed        = 8;
@@ -19,6 +19,8 @@ namespace FFXFrameGateLayout
     inline constexpr int32 OffHeldMirrorFrames  = 32;
     inline constexpr int32 OffBootHold        = 64;
     inline constexpr int32 OffBootHoldRelease = 68;
+
+    inline constexpr int32 OffFfxSession      = 72;
 
     inline constexpr int32 HeldMirrorFrameCapacity = 8;
 

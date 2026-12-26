@@ -8,7 +8,7 @@
 class FFXBRIDGE_API FFXGenerationalSection
 {
 public:
-    FFXGenerationalSection(const TCHAR* InName, uint32 InLayoutVersion);
+    FFXGenerationalSection(const FString& InName, uint32 InLayoutVersion);
 
     // Bot: False until the mod has created the anchor, or when its layout differs. Refresh maps a section.
     bool Open();
@@ -25,7 +25,7 @@ public:
 private:
     bool IsLayoutCurrent() const;
 
-    const TCHAR* Name;
+    FString Name;
     uint32 LayoutVersion;
 
     FFXSharedMemoryChannel Anchor;

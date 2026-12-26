@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "FFXSharedMemoryChannel.h"
 
-// Bot: One game update as the mod's EarlyFrameChannel published it at PostUpdate, before FFX drew it.
+// Bot: One game update as the mod's EarlyFrameChannel published it as the update ended, before FFX drew it.
 struct FFFXEarlyFrame
 {
     static constexpr int32 BlockFloats = 48;
@@ -11,6 +11,8 @@ struct FFFXEarlyFrame
     uint32 Step = 0;
     uint32 FrameId = 0;
     bool bHasCamera = false;
+    // Bot: FFX ran no update in the step, as while paused, so there is no new frame to show.
+    bool bSkipped = false;
     float CameraBlock[BlockFloats] = {};
 };
 

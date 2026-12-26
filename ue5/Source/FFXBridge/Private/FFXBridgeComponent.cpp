@@ -1,6 +1,7 @@
 #include "FFXBridgeComponent.h"
 
 #include "FFXBridgeCameraComponent.h"
+#include "Channels/FFXChannelSubsystem.h"
 #include "Display/FFXScreenAspect.h"
 #include "Effects/FFXEffectStreamSubsystem.h"
 #include "Pause/FFXPauseSubsystem.h"
@@ -115,11 +116,21 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
         Effects->AddHeldMirrorFrames(HeldFrames);
     }
     FrameClock.HoldMirrorFrames(HeldFrames);
-    if (FrameClock.TakeTickDue()) FrameClock.Release();
+    UFFXChannelSubsystem& Channels = *World->GetSubsystem<UFFXChannelSubsystem>();
+    Channels.BeginFrame();
+    if (FrameClock.TakeTickDue())
+    {
+        Channels.SendPending();
+        FrameClock.Release();
+    }
 
     // Bot: Waiting here, before anything ticks, means everything UE5 does this frame sees the FFX frame it shows.
     FFFXEarlyFrame Frame;
-    if (FrameClock.AwaitReleasedFrame(EarlyFrames, Frame)) SelectReleasedFrame(Frame);
+    if (FrameClock.AwaitReleasedFrame(EarlyFrames, Frame))
+    {
+        Channels.ReceiveUpdate(Frame.FrameId);
+        SelectReleasedFrame(Frame);
+    }
 
     ShowFrame(DeltaSeconds);
 }

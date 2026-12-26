@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO.MemoryMappedFiles;
+using System.Linq;
 using System.Text;
 
 using Fahrenheit;
@@ -11,17 +12,15 @@ namespace FfxUe5;
 // {store}_{session}_p{id}; a directory of every key, replaced whole on Commit, names the current ones.
 internal sealed class MirrorStore
 {
-    private const uint LayoutVersion = 2;
+    private const uint LayoutVersion = 3;
 
     private const int OffEntryCount = 0;
     private const int OffEntries    = 16;
 
-    private const int EntryStride      = 64;
-    private const int EntryPayloadId   = 0;
-    private const int EntryLength      = 4;
-    private const int EntryKeyLength   = 8;
-    private const int EntryKey         = 9;
-    private const int EntryKeyCapacity = EntryStride - EntryKey;
+    private const int EntryPayloadId = 0;
+    private const int EntryLength    = 4;
+    private const int EntryKeyLength = 8;
+    private const int EntryKey       = 12;
 
     private sealed record Payload(uint Id, int Length, byte[] Key, MemoryMappedFile Section);
 
@@ -30,7 +29,8 @@ internal sealed class MirrorStore
     private readonly Dictionary<string, Payload> _payloads = new();
     private readonly List<MemoryMappedFile>      _unlisted = new();
 
-    private uint _lastPayloadId;
+    // Bot: Starts elsewhere each time FFX does, as UE5 tells a replaced piece by its id.
+    private uint _lastPayloadId = (uint)Random.Shared.Next(1 << 30);
     private bool _changed;
 
     public MirrorStore(string name)
@@ -53,14 +53,18 @@ internal sealed class MirrorStore
 
     public void Publish(string key, byte[] payload)
     {
-        byte[] keyBytes = Encoding.ASCII.GetBytes(key);
-        if (keyBytes.Length > EntryKeyCapacity) throw new ArgumentException($"{_name} key {key} exceeds {EntryKeyCapacity} bytes");
-
+        byte[] keyBytes = Encoding.UTF8.GetBytes(key);
         uint id = ++_lastPayloadId;
         MemoryMappedFile section = MemoryMappedFile.CreateNew($"{_name}_{_directory.Session}_p{id}", payload.Length);
-        using (MemoryMappedViewAccessor view = section.CreateViewAccessor(0, payload.Length, MemoryMappedFileAccess.ReadWrite))
+        try
         {
+            using MemoryMappedViewAccessor view = section.CreateViewAccessor(0, payload.Length, MemoryMappedFileAccess.ReadWrite);
             view.WriteArray(0, payload, 0, payload.Length);
+        }
+        catch
+        {
+            section.Dispose();
+            throw;
         }
 
         Unlist(key);
@@ -77,9 +81,8 @@ internal sealed class MirrorStore
     public void Commit()
     {
         if (!_changed) return;
-        _changed = false;
 
-        _directory.Replace(OffEntries + _payloads.Count * EntryStride);
+        _directory.Replace(OffEntries + _payloads.Values.Sum(payload => EntryKey + payload.Key.Length));
         _directory.WriteUInt32(OffEntryCount, (uint)_payloads.Count);
 
         int at = OffEntries;
@@ -87,12 +90,13 @@ internal sealed class MirrorStore
         {
             _directory.WriteUInt32(at + EntryPayloadId, payload.Id);
             _directory.WriteUInt32(at + EntryLength,    (uint)payload.Length);
-            _directory.WriteByte  (at + EntryKeyLength, (byte)payload.Key.Length);
+            _directory.WriteUInt32(at + EntryKeyLength, (uint)payload.Key.Length);
             _directory.WriteBytes (at + EntryKey, payload.Key, payload.Key.Length);
-            at += EntryStride;
+            at += EntryKey + payload.Key.Length;
         }
 
         _directory.Publish();
+        _changed = false;
 
         foreach (MemoryMappedFile section in _unlisted) section.Dispose();
         _unlisted.Clear();

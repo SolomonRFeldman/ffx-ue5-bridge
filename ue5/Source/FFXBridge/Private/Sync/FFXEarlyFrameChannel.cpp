@@ -12,6 +12,7 @@ namespace
     constexpr int32 OffBlock              = 16;
 
     constexpr uint32 FlagHasCamera = 1u << 0;
+    constexpr uint32 FlagSkipped   = 1u << 1;
 
     constexpr int32 EarlyFrameTearRetries = 4;
 }
@@ -28,6 +29,7 @@ bool FFXEarlyFrameChannel::TryRead(FFFXEarlyFrame& Out)
         Out.Step = Channel.ReadUInt32(OffStep);
         Out.FrameId = Channel.ReadUInt32(OffFrameId);
         const uint32 Flags = Channel.ReadUInt32(OffFlags);
+        Out.bSkipped = (Flags & FlagSkipped) != 0;
         Out.bHasCamera = (Flags & FlagHasCamera) != 0;
         Channel.ReadBytes(OffBlock, reinterpret_cast<uint8*>(Out.CameraBlock), sizeof(Out.CameraBlock));
 

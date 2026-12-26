@@ -323,7 +323,7 @@ e.g. `mtgz0200/24465`: the name is in the script chunk, and the thread's `pc` st
 `Btl_110` and `Btl_122`. The scripts are fixed data on disc, so a site is the same every time: 9,037 of them over the
 397 events, nearly all one per spoken line, with or without a voice, plus the battles'. The log prints each as it starts.
 
-**Mirror stores** (`MirrorStore.cs` / `FFXMirrorStore`, layout 2): each payload its own section
+**Mirror stores** (`MirrorStore.cs` / `FFXMirrorStore`, layout 3): each payload its own section
 `{store}_{session}_p{id}`, listed by key in a directory that is a generational section, replaced whole on
 each `Commit` and read without a seqlock. A withdrawn payload is freed once a directory no longer lists it.
 
@@ -334,10 +334,10 @@ each `Commit` and read without a seqlock. A withdrawn payload is freed once a di
   data, from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its
   asset (polled every 30 updates).
 
-**`FFX_UE5_ActorPlacement`** (layout 3): at PostUpdate, a generation per actor array like the animation
-channel, holding one record stamped with the update's frameId: every slot's model, enabled and drawn flags and
-render matrix. The hub reads both actor channels once, on the UE5 frame that selects the update (FFX then waits at
-the frame gate), and holds them until the next; a record under another frameId is reported, not used.
+**`ffx.actors`** (state on the channel API, `ActorPlacement.cs` / `FFXActorPlacement.h`): once each update ends, every
+slot's model, whether it is enabled and drawn, render matrix, attachment, cloth and look. The hub reads it and the
+animation channel once, on the UE5 frame that selects the update (FFX then waits at the frame gate), and holds them until
+the next.
 
 FFX sizes its actor array per event: `max(36, chunk[0x36] − chunk[0x14] − chunk[0x16] − chunk[0x1C] +
 area[+4] + 8)` from the event's script chunk (`FUN_00875510` → `FUN_0083b460` → `FUN_00825670`). Across the
@@ -440,7 +440,7 @@ Built on that API:
   eyes shut or open and 0x11 to 0x14 are expressions, chosen by a script (`Ch_078`, `Btl_0E2`) or a clip's event.
 - `UFFXActorPlacementComponent`, on an actor the hub spawns: each FFX update, moves the root to the FFX actor in the
   shown frame, hidden while FFX doesn't draw it. An actor FFX attaches to another's model point (the mod's
-  `ActorAttachments` hooks FFX's attach, placement channel layout v5) is attached by its origin, as FFX attaches its
+  `ActorAttachments` hooks FFX's attach) is attached by its origin, as FFX attaches its
   model's, to the holder's stand-in where `FFXPointSockets::Find` puts that point (authored, or from FFX Meta Human Points
   below); to sit otherwise it offsets its own components, in its Blueprint or as it plays. A holder without it logs
   once and the actor stays where FFX puts it. An actor FFX detaches (a thrown weapon) stands where FFX puts it again.
@@ -577,7 +577,7 @@ game thread, its `FFFXHandsOnBodies` works out where the palms go:
 - It only looks while a field script holds the player and the actor plays a room's motion (an `_roomNN_` bank), never in
   battle, and steps aside while a mod's own animation plays instead. The mod reads the first from the field's script
   controller (`0x1325BA3` bit `0x10`, set by `FUN_00871f30` while the player lacks control or a message is open) and sends
-  it with the scene on `FFX_UE5_Scene` (`UFFXLevelDirectorSubsystem::IsScriptTakeover`).
+  it with the scene on `ffx.scene` (`UFFXLevelDirectorSubsystem::IsScriptTakeover`).
 - FFX's palm is measured off 14 limb segments of each body near it. It touches a limb within that limb's own distance
   (8 cm for a hand, 18 for the spine) if it faces it, and the touch fades over the 10 cm past that.
 - The mesh's palm goes as far off the same limbs of that character's stand-in, then out of the stand-in's physics asset's

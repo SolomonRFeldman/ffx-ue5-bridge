@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Nothing is built but a timing test.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stage 1 is built.
 
 ## Settled with the user
 
@@ -147,14 +147,23 @@ A monster's details are its base stats. What it has now, such as its HP, is Batt
 
 ## Channel API
 
-`Ue5Channels` in the mod's DLL, the channel hub in FFXBridge. Names here are proposals until they ship.
+`Ue5Channels` in the mod's DLL (`ffx/src/Channels`), `UFFXChannelSubsystem` in FFXBridge (`Channels/FFXChannelSubsystem.h`), which
+Blueprint has as nodes too. The layout both sides share is `ChannelLayout.cs` and `FFXChannelLayout.h`.
 
 | Kind | Direction | For |
 |---|---|---|
 | State | both | the latest value: the battle, the room, what UE5 asks FFX to hide |
 | Store | FFX to UE5 | large pieces by key that rarely change: skeletons, motion banks, realized models |
 | Moments | FFX to UE5 | what happened in this update, in order: every hit |
-| Messages | UE5 to FFX | one-off requests, handled on FFX's game thread at its next update |
+| Messages | UE5 to FFX | one-off requests, handled on FFX's game thread as its next step begins, also while paused |
+
+| | Mod | UE5 |
+|---|---|---|
+| State | `State<T>(name)`, then `Set`, `Clear` | `GetState(name, out)` |
+| State from UE5 | `StateFromUe5<T>(name)`, then `TryGet` | `SetState(name, value)`, `ClearState(name)` |
+| Store | `Store<T>(name)`, then `Set(key, value)`, `Remove(key)` | `GetStored(name, key, out)`, `GetStoredKeys`, `GetStoredVersion` |
+| Moments | `Moments<T>(name)`, then `Add` | `GetMoments(name, outArray)`, empty on a UE5 frame with no new update |
+| Messages | `Receive<T>(name, handler)` | `Send(name, message)` |
 
 ```csharp
 record struct Blitz(int HomeScore, int AwayScore, float Clock);
@@ -178,14 +187,20 @@ Channels->Send("blitz-hud.add-time", FAddTime{ 30.f });
   does today. Nothing has a fixed capacity.
 - **Address space:** FFX is 32-bit (large address aware, so 4 GB). State stays mapped. A store maps, writes and unmaps, as
   `MirrorStore` does.
-- **Timing:** a mod calls `Set` anywhere in FFX's tick, and UE5 has the value in the tick that follows. `Set` only stores it.
-  Once every mod's `PostUpdate` handler has run, the bridge sends what was set last and signals ready. Today it signals from
-  its own `PostUpdate` handler (`SceneCaptureModule`), before mods that load later have run theirs. A hook of ours around
-  `Sg_MainLoop` should run outside Fahrenheit's, which raises the event: prove it with a mod that loads after the bridge.
+- **Timing:** a mod calls `Set` anywhere in FFX's tick, and UE5 has the value in the tick that follows. `Set` only stores it,
+  so a list or array in it must stay as it is until the update ends.
+  Once every mod's `PostUpdate` handler has run, the bridge sends what was set last and signals ready (`GameUpdate`). A hook
+  of ours on `Sg_MainLoop` would run inside Fahrenheit's, which raises the event and loads last, so `GameUpdateModule` hooks
+  `FUN_0042fa00`, the call after FFX's update loop. That loop, `FUN_00822840`, can't be hooked: it jumps back into the bytes
+  a hook replaces. FFX updates after its frame step returns, so a step that never gets to it is ended as the next begins.
+  One without an update, as while paused, sends nothing and UE5 keeps the last frame.
+- **Several updates in one step:** FFX does this to catch up, mostly around loads. UE5 gets them as one: state is the last
+  value, moments are all of theirs in order.
 - **A slow FFX tick:** UE5 waits 12 ms at most, then draws a frame with the values it has, and takes the new ones once FFX is
   done.
-- **Names** start with the mod's id, and `ffx.` is ours. Two owners of one name, a wrong type, or a field
-  UE5 asks for that isn't sent, is a clear error in the log.
+- `ffx.ShowChannel <name>` in UE5's console prints any channel as text.
+- **Names** start with the mod's id, and `ffx.` is ours. Case counts, in store keys too. Two owners of one name, a wrong
+  type, or a field UE5 asks for that isn't sent, is a clear error in the log.
 - `Ue5Channels` is the only public part of the DLL. The rest stays internal.
 - Fahrenheit loads one shared copy of each mod's DLL, so a mod can call ours directly. `EXCEPTIONS.md` lets it use any
   licence.
@@ -202,7 +217,9 @@ sent on each update of battle bsil05_00, UE5 in the editor. One run without the 
 
 - Reading and comparing all 31 slots took about 0.004 ms. The record didn't change while a menu waited, and changed in 18 to
   20 of 300 updates around an attack.
-- Matching by name, the chosen format, was **not** timed.
+- Matching by name, as built, both games running: FFX's half took 0.019 ms with every other channel's (0.11 ms at most in a
+  steady battle, and 0.14 ms for its first send as one loads), UE5 0.003 ms to copy and 0.009 ms to read into a
+  struct. Stage 1 aimed under 0.5.
 - UE5 missed 19 FFX updates through a load, a battle and an attack, and none on the same route with the gate fix.
 - After FFX restarted, UE5 kept reading the old game's battle until the next battle, as nothing had replaced it.
 
@@ -235,11 +252,13 @@ own handlers for events.
 
 The whole API, proven on two channels, so that its calls can be judged and changed while little depends on them.
 
+Built 2026-12-24. `ffx.scene` and `ffx.actors` are on it.
+
 1. Build the format and time it with the battle above, before anything else. The aim is well under 0.5 ms per update, both
    sides together.
-2. Close the frame gate's gap. `FFXFrameClock::TakeTickDue` checks that FFX has started the last release, not that UE5 has
-   picked it up, so a slow FFX step can be released over. The test held the release while `HasUnselectedRelease()`. A step
-   that never signals ready must not hang the gate.
+2. Close the frame gate's gap: a slow FFX step could be released over before UE5 had picked it up. Now
+   `FFXFrameClock::TakeTickDue` holds the release while `HasUnselectedRelease()`. A step that never signals ready must not
+   hang the gate.
 3. Signal ready once every mod's `PostUpdate` handler has run.
 4. Add the four kinds, then move Scene and ActorPlacement, among the lightest and heaviest channels.
 

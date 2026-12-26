@@ -40,7 +40,7 @@ internal sealed unsafe class SceneDrawCapture
     private readonly SceneMirrorRenderer _mirror;
     private readonly EffectFrame _effects;
     private readonly DrawnCameraBlock _drawnCamera;
-    private readonly ActorPlacementChannel _actorPlacement;
+    private readonly ActorPlacementPublisher _actorPlacement;
     private readonly NativeDrawGate _nativeDraws;
     private readonly EffectReplacement _effectReplacement;
     private readonly CharacterShadowReplacement _characterShadows = new();
@@ -91,8 +91,7 @@ internal sealed unsafe class SceneDrawCapture
             logger, _clearColours, new MaterialFade(pixelConstants, _materialParameters));
         _effects = new EffectFrame(logger, _drawnCamera);
         _effectReplacement = new EffectReplacement(logger);
-        _actorPlacement = new ActorPlacementChannel(logger);
-        _actorPlacement.Open(logger);
+        _actorPlacement = new ActorPlacementPublisher(logger);
         _textureAnimation = new ChrTextureAnimationCapture(_pipeline, pixelConstants);
         _realizedModels = new RealizedModelMirror(
             logger, _pipeline, pixelConstants, _materialParameters, _textureAnimation, _materialProbe, _textureShare);
@@ -170,19 +169,20 @@ internal sealed unsafe class SceneDrawCapture
         FfxUiRooms.OnFrame(_sceneGeneration.Current);
     }
 
-    // Bot: Game thread, at PostUpdate or as a pass of FFX's opening begins. Placements are final by now (measured equal
-    // to Present's), and the camera comes from game state, so UE5 takes both under this update's frameId before FFX
-    // draws it.
-    public void PublishEarlyFrame()
+    // Bot: Game thread, as an update ends. Placements are final by now (measured equal to Present's).
+    public void PublishActors() => _actorPlacement.Publish();
+
+    // Bot: Game thread, once the update's channels are sent. The camera comes from game state, so UE5 takes it under this
+    // update's frameId before FFX draws it.
+    public void PublishEarlyFrame(uint frameId)
     {
-        uint frameId = FrameSequence.Current;
         EarlyCameraSample camera = _earlyCamera.Read();
         _publishedCameras.Put(frameId, camera);
-        _actorPlacement.Publish(frameId);
 
-        uint step = FrameGateChannel.Consumed;
-        _earlyFrame.Publish(step, frameId, camera.Block);
+        _earlyFrame.Publish(FrameGateChannel.Consumed, frameId, camera.Block);
     }
+
+    public void PublishSkippedFrame(uint frameId) => _earlyFrame.PublishSkipped(FrameGateChannel.Consumed, frameId);
 
     // Bot: Render thread. A captured frame is exactly the draws FFX presents together.
     private void BeginFrame()

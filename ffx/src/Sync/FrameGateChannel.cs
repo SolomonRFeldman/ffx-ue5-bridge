@@ -65,5 +65,10 @@ internal static unsafe class FrameGateChannel
         set => Write(OffBootHold, value);
     }
 
+    public static uint FfxSession
+    {
+        set => Write(OffFfxSession, value);
+    }
+
     public static uint BootHoldRelease => Read(OffBootHoldRelease);
 }

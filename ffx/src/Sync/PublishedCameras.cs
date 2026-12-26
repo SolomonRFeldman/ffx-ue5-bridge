@@ -12,7 +12,7 @@ internal sealed class PublishedCameras
     private readonly EarlyCameraSample[] _cameras = new EarlyCameraSample[Capacity];
     private readonly object _lock = new();
 
-    // Bot: Game thread, at PostUpdate.
+    // Bot: Game thread, as an update ends.
     public void Put(uint frameId, EarlyCameraSample camera)
     {
         lock (_lock)

@@ -8,7 +8,7 @@ internal static class FrameGateLayout
 {
     public const string MmfName          = "FFX_UE5_FrameGate";
     public const string ReleaseEventName = "FFX_UE5_FrameGate_Release";
-    public const int    Size             = 72;
+    public const int    Size             = 76;
 
     public const int OffReleased        = 4;
     public const int OffConsumed        = 8;
@@ -20,6 +20,7 @@ internal static class FrameGateLayout
     public const int OffHeldMirrorFrames  = 32;
     public const int OffBootHold        = 64; // Bot: the holding FFX's generation, 0 while none holds
     public const int OffBootHoldRelease = 68;
+    public const int OffFfxSession      = 72; // Bot: which FFX runs, so UE5 never waits for a frame the last one didn't finish
 
     public const int HeldMirrorFrameCapacity = 8;
 

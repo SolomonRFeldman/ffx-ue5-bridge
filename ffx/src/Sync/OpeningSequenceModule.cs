@@ -24,9 +24,6 @@ public sealed unsafe class OpeningSequenceModule : FhModule
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
     private delegate int d_DrawOpening(nint renderer);
 
-    // Bot: Raised on the game thread as each pass of the opening begins its frame.
-    public static event Action? FrameStarted;
-
     private readonly CachedCall<d_DrawOpening> _drawOpening = CachedCall<d_DrawOpening>.InFfx(OffsetDrawOpening);
     private readonly bool _waitsForUe5 = Environment.GetEnvironmentVariable(GameHarnessLayout.LaunchFlag) == null;
 
@@ -43,7 +40,9 @@ public sealed unsafe class OpeningSequenceModule : FhModule
         if (_waitsForUe5) FrameGate.Shared.AwaitBootRelease(_logger);
         bool pacedByUe5 = FrameGate.Shared.BeginFrame(_logger);
         SetPassSleep(pacedByUe5 ? (byte)0 : PassSleepMilliseconds);
-        FrameStarted?.Invoke();
+        GameUpdate.BeginStep();
+        GameUpdate.MarkUpdated();
+        GameUpdate.EndStep();
         return _drawOpening.Next(renderer);
     }
 

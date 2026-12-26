@@ -24,7 +24,7 @@ public:
     // FFX's own name for the room it is in now, e.g. "map/bsil/bsil05" or, in battle, "btlmap/bsil/bsil05_a"; empty while
     // no FFX runs. Known before the room's UE5 levels load.
     UFUNCTION(BlueprintPure, Category = "FFX|Levels")
-    FString GetRoomName();
+    FString GetRoomName() const;
 
     // Bot: Whether a field script holds the player: a scene, a talk or a chest. Never in battle.
     bool IsScriptTakeover() const { return bScriptTakeover; }
@@ -60,14 +60,13 @@ private:
         void SettleLoadedLevels();
     };
 
-    FFXSceneIdentityReader IdentityReader;
-
     FString ActiveLevelName;
     bool bScriptTakeover = false;
 
     FResidentRoom ResidentField;
     FResidentRoom ResidentBattle;
 
+    bool ReadScene(FFFXSceneIdentity& Scene) const;
     bool ApplyKey(const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels);
     bool StreamRoom(FResidentRoom& Room, const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels);
     static TArray<FFXRoomLevelAsset> ResolveLevels(const FSceneKey& Key);

@@ -7,7 +7,7 @@ namespace FfxUe5;
 
 // Bot: Numbers FFX's frame steps (WinMain's one call per frame: input, game update, render). Each
 // step presents exactly once (measured: 3349 steps, 3349 Presents through a battle), so a step's number is the frameId
-// its game update is published under at PostUpdate and the one its Present stamps on the mirror pixels and filters.
+// its game update is published under as it ends and the one its Present stamps on the mirror pixels and filters.
 // A step can begin before the previous one has presented, so Presents take the numbers in step order.
 internal static class FrameSequence
 {

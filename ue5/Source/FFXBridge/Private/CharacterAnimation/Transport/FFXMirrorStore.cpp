@@ -2,20 +2,18 @@
 
 namespace
 {
-    constexpr uint32 MirrorStoreLayoutVersion = 2;
+    constexpr uint32 MirrorStoreLayoutVersion = 3;
 
     constexpr int32 OffEntryCount = 0;
     constexpr int32 OffEntries    = 16;
 
-    constexpr int32 EntryStride      = 64;
-    constexpr int32 EntryPayloadId   = 0;
-    constexpr int32 EntryLength      = 4;
-    constexpr int32 EntryKeyLength   = 8;
-    constexpr int32 EntryKey         = 9;
-    constexpr int32 EntryKeyCapacity = EntryStride - EntryKey;
+    constexpr int32 EntryPayloadId = 0;
+    constexpr int32 EntryLength    = 4;
+    constexpr int32 EntryKeyLength = 8;
+    constexpr int32 EntryKey       = 12;
 }
 
-FFXMirrorStore::FFXMirrorStore(const TCHAR* InName)
+FFXMirrorStore::FFXMirrorStore(const FString& InName)
     : Name(InName)
     , Directory(InName, MirrorStoreLayoutVersion)
 {
@@ -38,18 +36,16 @@ bool FFXMirrorStore::Refresh()
     const FFXSharedMemoryChannel& Listing = Directory.Current();
     const int32 EntryCount = static_cast<int32>(Listing.ReadUInt32(OffEntryCount));
 
-    TMap<FString, FPayload> Listed;
-    for (int32 Entry = 0; Entry < EntryCount; ++Entry)
+    TPayloads Listed;
+    for (int32 Entry = 0, At = OffEntries; Entry < EntryCount; ++Entry)
     {
-        const int32 At = OffEntries + Entry * EntryStride;
+        const int32 KeyLength = static_cast<int32>(Listing.ReadUInt32(At + EntryKeyLength));
+        const FUtf8StringView Key(reinterpret_cast<const UTF8CHAR*>(Listing.BytesAt(At + EntryKey)), KeyLength);
 
-        const int32 KeyLength = FMath::Min<int32>(Listing.ReadByte(At + EntryKeyLength), EntryKeyCapacity);
-        ANSICHAR Key[EntryKeyCapacity + 1] = {};
-        Listing.ReadBytes(At + EntryKey, reinterpret_cast<uint8*>(Key), KeyLength);
-
-        FPayload& Payload = Listed.Add(FString(ANSI_TO_TCHAR(Key)));
+        FPayload& Payload = Listed.Add(FString(Key));
         Payload.Id     = Listing.ReadUInt32(At + EntryPayloadId);
         Payload.Length = Listing.ReadUInt32(At + EntryLength);
+        At += EntryKey + KeyLength;
     }
 
     // Bot: After a game restart every key has left, even one listed again under the same payload id.
@@ -70,12 +66,18 @@ TArray<FString> FFXMirrorStore::GetKeys() const
     return Keys;
 }
 
+uint32 FFXMirrorStore::GetVersion(const FString& Key) const
+{
+    const FPayload* Payload = Payloads.Find(Key);
+    return Payload ? Payload->Id : 0;
+}
+
 bool FFXMirrorStore::Locate(const FString& Key, FString& OutSectionName, int32& OutLength) const
 {
     const FPayload* Payload = Payloads.Find(Key);
     if (!Payload) return false;
 
-    OutSectionName = FString::Printf(TEXT("%s_%u_p%u"), Name, Directory.GetSession(), Payload->Id);
+    OutSectionName = FString::Printf(TEXT("%s_%u_p%u"), *Name, Directory.GetSession(), Payload->Id);
     OutLength      = static_cast<int32>(Payload->Length);
     return true;
 }
@@ -87,11 +89,12 @@ TArray<FString> FFXMirrorStore::TakeLeft()
 
 bool FFXMirrorStore::Copy(const FString& Key, TArray<uint8>& Out)
 {
-    if (!Payloads.Contains(Key)) Refresh();
-
     FString SectionName;
     int32   Length = 0;
-    return Locate(Key, SectionName, Length) && ReadSection(SectionName, Length, Out);
+    if (Locate(Key, SectionName, Length) && ReadSection(SectionName, Length, Out)) return true;
+
+    // Bot: FFX frees a payload as it replaces it, so one that is gone has a successor in a newer directory.
+    return Refresh() && Locate(Key, SectionName, Length) && ReadSection(SectionName, Length, Out);
 }
 
 bool FFXMirrorStore::ReadSection(const FString& SectionName, int32 Length, TArray<uint8>& Out)

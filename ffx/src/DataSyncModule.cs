@@ -9,17 +9,16 @@ namespace FfxUe5;
 [FhLoad(FhGameId.FFX)]
 public sealed class DataSyncModule : FhModule
 {
-    private readonly SceneIdentityChannel _channel = new();
+    private readonly StateChannel<SceneIdentity> _channel = Ue5Channels.State<SceneIdentity>("ffx.scene");
 
     private SceneIdentitySource? _identity;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
         _identity = new SceneIdentitySource(_logger);
-        _channel.Open(_logger);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         return true;
     }
 
-    private void on_post_update(UpdateLoopEventArgs e) => _channel.Publish(_identity!.Read());
+    private void on_post_update(UpdateLoopEventArgs e) => _channel.Set(_identity!.Read());
 }

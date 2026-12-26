@@ -8,7 +8,7 @@ namespace
     constexpr int32 AnchorSize       = 16;
 }
 
-FFXGenerationalSection::FFXGenerationalSection(const TCHAR* InName, uint32 InLayoutVersion)
+FFXGenerationalSection::FFXGenerationalSection(const FString& InName, uint32 InLayoutVersion)
     : Name(InName)
     , LayoutVersion(InLayoutVersion)
 {
@@ -16,7 +16,7 @@ FFXGenerationalSection::FFXGenerationalSection(const TCHAR* InName, uint32 InLay
 
 bool FFXGenerationalSection::Open()
 {
-    if (!Anchor.OpenExisting(Name, AnchorSize)) return false;
+    if (!Anchor.OpenExisting(*Name, AnchorSize)) return false;
     if (IsLayoutCurrent()) return true;
 
     Anchor.Close();
@@ -40,7 +40,7 @@ FFXGenerationalSection::EChange FFXGenerationalSection::Refresh()
     // Bot: Size 0 maps the whole section. One already replaced is gone, and a later Refresh finds its successor.
     FFXSharedMemoryChannel& Next = Sections[1 - CurrentIndex];
     Next.Close();
-    if (!Next.OpenExisting(*FString::Printf(TEXT("%s_%u_%u"), Name, AnchorSession, AnchorGeneration), 0)) return EChange::None;
+    if (!Next.OpenExisting(*FString::Printf(TEXT("%s_%u_%u"), *Name, AnchorSession, AnchorGeneration), 0)) return EChange::None;
 
     if (bNewSession) Sections[CurrentIndex].Close();
     CurrentIndex = 1 - CurrentIndex;
@@ -54,6 +54,6 @@ bool FFXGenerationalSection::IsLayoutCurrent() const
     const uint32 Layout = Anchor.ReadUInt32(OffLayoutVersion);
     if (Layout == LayoutVersion) return true;
 
-    UE_LOG(LogTemp, Error, TEXT("[generational-section] %s layout %u, expected %u; is the mod running and current?"), Name, Layout, LayoutVersion);
+    UE_LOG(LogTemp, Error, TEXT("[generational-section] %s layout %u, expected %u; is the mod running and current?"), *Name, Layout, LayoutVersion);
     return false;
 }

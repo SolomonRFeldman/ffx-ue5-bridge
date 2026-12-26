@@ -24,6 +24,7 @@ public sealed class FrameGateModule : FhModule
 
         // Bot: An FFX killed while held leaves its generation behind.
         FrameGateChannel.BootHold = 0;
+        FrameGateChannel.FfxSession = FfxSession.Id;
 
         if (!Handle.hook(this, h_frame_step))
             _logger.Warning("Failed to hook FFX's frame step; UE5 can't pace FFX.");
@@ -33,7 +34,9 @@ public sealed class FrameGateModule : FhModule
     private int h_frame_step()
     {
         FrameGate.Shared.AwaitBootRelease(_logger);
+        GameUpdate.EndLastStep();
         FrameGate.Shared.BeginFrame(_logger);
+        GameUpdate.BeginStep();
         return Handle.chain_from(h_frame_step).fnptr!();
     }
 }
