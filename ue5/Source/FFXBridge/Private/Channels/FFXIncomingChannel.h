@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CharacterAnimation/Transport/FFXMirrorStore.h"
+#include "Channels/FFXMirrorStore.h"
 #include "Channels/FFXChannelLayout.h"
 #include "FFXGenerationalSection.h"
 
@@ -48,6 +48,7 @@ private:
     };
 
     FString Name;
+    uint32 Session = 0;
     FFXGenerationalSection Section;
     FFXMirrorStore Store;
     bool bOpen = false;

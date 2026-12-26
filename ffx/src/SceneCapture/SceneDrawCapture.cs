@@ -95,7 +95,6 @@ internal sealed unsafe class SceneDrawCapture
         _textureAnimation = new ChrTextureAnimationCapture(_pipeline, pixelConstants);
         _realizedModels = new RealizedModelMirror(
             logger, _pipeline, pixelConstants, _materialParameters, _textureAnimation, _materialProbe, _textureShare);
-        _realizedModels.Open();
     }
 
     // Bot: Game-function hooks install at load rather than when the device appears.

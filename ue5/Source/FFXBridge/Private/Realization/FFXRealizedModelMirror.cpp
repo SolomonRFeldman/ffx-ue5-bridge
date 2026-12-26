@@ -1,39 +1,36 @@
 #include "Realization/FFXRealizedModelMirror.h"
 
+#include "Channels/FFXChannelSubsystem.h"
+#include "CharacterAnimation/Transport/FFXModelFile.h"
 #include "Misc/Parse.h"
+#include "Realization/FFXRealizedLooks.h"
+
+const TCHAR* const FFXRealizedModelMirror::GeometryName = TEXT("ffx.realized-geometry");
+const TCHAR* const FFXRealizedModelMirror::LooksName = TEXT("ffx.realized-looks");
 
 namespace
 {
-    // Bot: The mod's RealizedModelMirror.StoreName and RealizedStoreKeys.LooksSuffix.
-    const TCHAR* RealizedStoreName = TEXT("FFX_UE5_RealizedModels");
-    const TCHAR* RealizedLooksSuffix = TEXT(".tex");
-}
+    FString RealizedKeyOf(uint16 ModelId) { return FString::Printf(TEXT("%04X"), ModelId); }
 
-FFXRealizedModelMirror::FFXRealizedModelMirror()
-    : Store(RealizedStoreName)
-{
-}
-
-FFXRealizedModelMirror::FChanges FFXRealizedModelMirror::TakeChanges()
-{
-    Store.Refresh();
-
-    FChanges Changes;
-    for (const FString& Key : Store.TakeLeft())
+    TSet<uint16> RealizedModelsOf(const TArray<FString>& Keys)
     {
-        const uint16 ModelId = static_cast<uint16>(FParse::HexNumber(*Key.Left(4)));
-        if (Key.EndsWith(RealizedLooksSuffix)) Changes.Looks.Add(ModelId);
-        else                                   Changes.Geometry.Add(ModelId);
+        TSet<uint16> Models;
+        for (const FString& Key : Keys) Models.Add(static_cast<uint16>(FParse::HexNumber(*Key)));
+        return Models;
     }
-    return Changes;
 }
 
-FString FFXRealizedModelMirror::GeometryKey(uint16 ModelId)
+FFXRealizedModelMirror::FChanges FFXRealizedModelMirror::TakeChanges(UFFXChannelSubsystem& Channels)
 {
-    return FString::Printf(TEXT("%04X"), ModelId);
+    return { RealizedModelsOf(Geometry.Follow(Channels).Left), RealizedModelsOf(Looks.Follow(Channels).Left) };
 }
 
-FString FFXRealizedModelMirror::LooksKey(uint16 ModelId)
+bool FFXRealizedModelMirror::ReadGeometry(UFFXChannelSubsystem& Channels, uint16 ModelId, FFFXModelFile& Out)
 {
-    return GeometryKey(ModelId) + RealizedLooksSuffix;
+    return Channels.GetStored(GeometryName, RealizedKeyOf(ModelId), Out);
+}
+
+bool FFXRealizedModelMirror::ReadLooks(UFFXChannelSubsystem& Channels, uint16 ModelId, FFFXSentLooks& Out)
+{
+    return Channels.GetStored(LooksName, RealizedKeyOf(ModelId), Out);
 }
