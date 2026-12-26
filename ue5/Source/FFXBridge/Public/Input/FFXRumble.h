@@ -40,6 +40,7 @@ private:
     TFFXStateReceiver<FFFXRumbleState> Receiver;
     FMotor Large;
     FMotor Small;
-    uint32 LastCount = 0;
+    // Bot: Unset until FFX's first count comes, which may be from before play.
+    TOptional<uint32> LastCount;
     double CountMovedSeconds = 0.0;
 };
