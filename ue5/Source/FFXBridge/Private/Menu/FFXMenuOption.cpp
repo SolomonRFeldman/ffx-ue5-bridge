@@ -1,6 +1,7 @@
 #include "Menu/FFXMenuOption.h"
 
 #include "Art/FFXMenuArt.h"
+#include "Art/FFXMenuMotion.h"
 #include "Art/FFXMenuPainter.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/HorizontalBox.h"
@@ -10,7 +11,7 @@
 #include "Components/SizeBox.h"
 #include "Menu/FFXDrawing.h"
 #include "Menu/FFXKeyGlyph.h"
-#include "Menu/FFXMenuMotion.h"
+#include "Menu/FFXMenuPage.h"
 #include "Menu/FFXMenuSounds.h"
 #include "Menu/FFXText.h"
 
@@ -46,9 +47,7 @@ void UFFXMenuOption::NativeOnInitialized()
     Box->SetWidthOverride(BarSize.X);
     Box->SetHeightOverride(BarSize.Y);
     UOverlay* Layers = WidgetTree->ConstructWidget<UOverlay>();
-    UOverlaySlot* DrawingSlot = Layers->AddChildToOverlay(UFFXDrawing::Make(*this, UFFXDrawing::FDraw::CreateUObject(this, &UFFXMenuOption::Draw)));
-    DrawingSlot->SetHorizontalAlignment(HAlign_Fill);
-    DrawingSlot->SetVerticalAlignment(VAlign_Fill);
+    FFXMenuPage::Fill(*Layers, *UFFXDrawing::Make(*this, UFFXDrawing::FDraw::CreateUObject(this, &UFFXMenuOption::Draw)));
     UOverlaySlot* LineSlot = Layers->AddChildToOverlay(Line);
     LineSlot->SetVerticalAlignment(VAlign_Center);
     LineSlot->SetPadding(FMargin(BarLabelLeft, 0.0f, 0.0f, 0.0f));
@@ -111,15 +110,13 @@ void UFFXMenuOption::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 void UFFXMenuOption::Draw(FFXMenuPainter& Painter) const
 {
     const FVector2f Size = Painter.Size();
-    if (!bCentered) Painter.Picture(Art->TitleBar, FFXMenuPainter::Box(0.0f, 0.0f, Size.X, Size.Y), BarTint, BarFade);
+    if (!bCentered) Painter.Picture(Art->TitleBar, Painter.Whole(), BarTint, BarFade);
 
     // Bot: FFX's cursor too waits until its list has arrived.
     if (bInFocusPath && bCursorShown && !SlideStart)
     {
         const float LabelLeft = bCentered ? (Size.X - Line->GetDesiredSize().X) / 2.0f : BarLabelLeft;
-        const FVector2f CursorSize = bCentered ? CenteredCursorSize : BarCursorSize;
-        const float Left = LabelLeft - OptionCursorGap - CursorSize.X + FFXMenuMotion::CursorSway();
-        Painter.Picture(Art->Cursor, FFXMenuPainter::Box(Left, (Size.Y - CursorSize.Y) / 2.0f, CursorSize.X, CursorSize.Y));
+        Painter.Cursor({LabelLeft - OptionCursorGap, Size.Y / 2.0f}, bCentered ? CenteredCursorSize : BarCursorSize);
     }
 }
 

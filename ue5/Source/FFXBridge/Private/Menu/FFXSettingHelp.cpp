@@ -6,8 +6,6 @@
 
 namespace
 {
-    const FName ButtonsPage(TEXT("controller"));
-
     const TMap<FName, FText>& Sentences()
     {
         static const TMap<FName, FText> Each =
@@ -33,7 +31,7 @@ FText FFXSettingHelp::Of(const FFFXSettingDefinition& Definition)
 {
     if (Definition.Kind == EFFXSettingKind::Key)
     {
-        return FText::Format(Definition.Page == ButtonsPage
+        return FText::Format(Definition.AcceptedKeys.ContainsByPredicate([](const FKey& Each) { return Each.IsGamepadKey(); })
             ? LOCTEXT("Button", "Choose the button for {0}.")
             : LOCTEXT("Key", "Choose the key for {0}."), Definition.DisplayName);
     }

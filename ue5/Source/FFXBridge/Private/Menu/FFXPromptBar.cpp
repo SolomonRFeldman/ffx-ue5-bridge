@@ -30,7 +30,8 @@ UFFXKeyPrompt* UFFXPromptBar::AddPrompt(const FText& Label, const FFXPromptActio
 {
     UFFXKeyPrompt* Prompt = CreateWidget<UFFXKeyPrompt>(this, UFFXKeyPrompt::StaticClass());
     Prompt->SetActions(Actions);
-    Prompt->SetLabel(Label, Style);
+    Prompt->SetLabel(Label);
+    Prompt->SetTextStyle(Style);
     Prompt->OnChosen = MoveTemp(OnChosen);
     Line->AddChildToHorizontalBox(Prompt)->SetPadding(FMargin(50.0f, 0.0f, 0.0f, 0.0f));
     return Prompt;

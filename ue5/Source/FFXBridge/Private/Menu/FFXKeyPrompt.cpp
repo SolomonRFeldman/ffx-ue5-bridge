@@ -14,8 +14,14 @@ void UFFXKeyPrompt::NativeOnInitialized()
     Super::NativeOnInitialized();
 
     Glyph = CreateWidget<UFFXKeyGlyph>(this, UFFXKeyGlyph::StaticClass());
-    Line = WidgetTree->ConstructWidget<UHorizontalBox>();
+    UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
     Line->AddChildToHorizontalBox(Glyph)->SetVerticalAlignment(VAlign_Center);
+
+    LabelText = UFFXText::Make(*this);
+    LabelText->SetVisibility(ESlateVisibility::Collapsed);
+    UHorizontalBoxSlot* LabelSlot = Line->AddChildToHorizontalBox(LabelText);
+    LabelSlot->SetVerticalAlignment(VAlign_Center);
+    LabelSlot->SetPadding(FMargin(10.0f, 0.0f, 0.0f, 0.0f));
 
     UFFXPlainButton* Button = WidgetTree->ConstructWidget<UFFXPlainButton>();
     Button->SetContent(Line);
@@ -32,16 +38,15 @@ void UFFXKeyPrompt::SetActions(const FFXPromptActions& InActions)
     ShowKey();
 }
 
-void UFFXKeyPrompt::SetLabel(const FText& Label, const FFXTextStyle& Style)
+void UFFXKeyPrompt::SetLabel(const FText& Label)
 {
-    if (!LabelText)
-    {
-        LabelText = UFFXText::Make(*this, Style);
-        UHorizontalBoxSlot* LabelSlot = Line->AddChildToHorizontalBox(LabelText);
-        LabelSlot->SetVerticalAlignment(VAlign_Center);
-        LabelSlot->SetPadding(FMargin(10.0f, 0.0f, 0.0f, 0.0f));
-    }
     LabelText->SetText(Label);
+    LabelText->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UFFXKeyPrompt::SetTextStyle(const FFXTextStyle& Style)
+{
+    LabelText->SetStyle(Style);
 }
 
 void UFFXKeyPrompt::ShowKey()

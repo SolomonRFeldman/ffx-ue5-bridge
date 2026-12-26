@@ -3,7 +3,6 @@
 #include "Art/FFXArtSheet.h"
 #include "FFXControllerModels.h"
 #include "GameLaunch/FFXDataArchive.h"
-#include "GameLaunch/FFXInstall.h"
 #include "GameLaunch/FFXInstallLocator.h"
 #include "Input/FFXKeyNames.h"
 
@@ -55,7 +54,7 @@ const FSlateBrush* UFFXKeyGlyphs::Find(const FKey& Key)
 void UFFXKeyGlyphs::Load()
 {
     bLoaded = true;
-    const TUniquePtr<FFXDataArchive> Archive = FFXDataArchive::Open(FFXInstallLocator::Locate().DataArchive());
+    const TUniquePtr<FFXDataArchive> Archive = FFXInstallLocator::OpenDataArchive();
     if (!Archive) return;
     LoadKeyboard(*Archive);
     LoadPads(*Archive);

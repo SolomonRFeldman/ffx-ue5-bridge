@@ -2,11 +2,11 @@
 
 #include "Art/FFXMenuArt.h"
 #include "Art/FFXMenuFont.h"
+#include "Art/FFXMenuMotion.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Layout/Clipping.h"
 #include "Layout/Geometry.h"
-#include "Menu/FFXMenuMotion.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/WidgetStyle.h"
 
@@ -126,6 +126,11 @@ void FFXMenuPainter::Stretched(const FSlateBrush& Brush, const FBox2f& Area, flo
     Draw(&Brush, Strip);
 }
 
+void FFXMenuPainter::Cursor(FVector2f Tip, FVector2f CursorSize)
+{
+    Picture(Art.Cursor, Box(Tip.X - CursorSize.X + FFXMenuMotion::CursorSway(), Tip.Y - CursorSize.Y / 2.0f, CursorSize.X, CursorSize.Y));
+}
+
 void FFXMenuPainter::Tiled(const FSlateBrush& Brush, const FBox2f& Area, float TileWidth, FColor Tint, const FFXFade& Fade)
 {
     FVertices Strip;
@@ -154,14 +159,14 @@ void FFXMenuPainter::Text(const FString& String, FVector2f Position, FFXTextStyl
     Style.Tracking *= Squeeze;
 
     const FVector2f TopLeft(X + LettersStart, Position.Y - (FFXMenuFont::CapitalsTop + FFXMenuFont::CapitalsBottom) / 2.0f * Style.Scale.Y);
-    FVertices ShadowVertices[2];
-    FVertices LetterVertices[2];
+    FVertices ShadowVertices[FFXMenuFont::SheetCount];
+    FVertices LetterVertices[FFXMenuFont::SheetCount];
     const TConstArrayView<FVector2f> Offsets = Style.bOutlined ? TConstArrayView<FVector2f>(Outline) : TConstArrayView<FVector2f>(DropShadow);
     for (const FVector2f& Offset : Offsets) AddLetters(Art.Shadows, String, TopLeft + Offset, Style, Style.Shadow, Style.Shadow, ShadowVertices);
     AddLetters(Art.Letters, String, TopLeft, Style, Style.Top, Style.Bottom, LetterVertices);
     // Bot: Tiled, as the margin of a sheet's first column is the empty end of its rows.
-    for (int32 Sheet = 0; Sheet < 2; ++Sheet) Draw(&Art.Shadows[Sheet], ShadowVertices[Sheet], ESlateBatchDrawFlag::TileU);
-    for (int32 Sheet = 0; Sheet < 2; ++Sheet) Draw(&Art.Letters[Sheet], LetterVertices[Sheet], ESlateBatchDrawFlag::TileU);
+    for (int32 Sheet = 0; Sheet < FFXMenuFont::SheetCount; ++Sheet) Draw(&Art.Shadows[Sheet], ShadowVertices[Sheet], ESlateBatchDrawFlag::TileU);
+    for (int32 Sheet = 0; Sheet < FFXMenuFont::SheetCount; ++Sheet) Draw(&Art.Letters[Sheet], LetterVertices[Sheet], ESlateBatchDrawFlag::TileU);
 }
 
 void FFXMenuPainter::ScrollingText(const FString& String, FVector2f Position, const FFXTextStyle& Style, float MaxWidth, double Seconds)
@@ -180,7 +185,7 @@ void FFXMenuPainter::ScrollingText(const FString& String, FVector2f Position, co
     Elements.PopClip();
 }
 
-void FFXMenuPainter::AddLetters(const TArray<FSlateBrush>& Letters, const FString& String, FVector2f TopLeft, const FFXTextStyle& Style, FColor Top, FColor Bottom, FVertices (&Sheets)[2]) const
+void FFXMenuPainter::AddLetters(const TArray<FSlateBrush>& Letters, const FString& String, FVector2f TopLeft, const FFXTextStyle& Style, FColor Top, FColor Bottom, FVertices (&Sheets)[FFXMenuFont::SheetCount]) const
 {
     const FFXMenuFont Font(Art);
     // Bot: The colour changes over the capitals only.
@@ -197,7 +202,7 @@ void FFXMenuPainter::AddLetters(const TArray<FSlateBrush>& Letters, const FStrin
             const int32 Letter = FFXMenuFont::LetterOf(Each);
             const FBox2f UV = Letters[Letter].GetUVRegion();
             const float Width = Letters[Letter].ImageSize.X * Style.Scale.X;
-            FVertices& Sheet = Sheets[Letter % 2];
+            FVertices& Sheet = Sheets[Letter % FFXMenuFont::SheetCount];
             for (int32 Row = 0; Row < UE_ARRAY_COUNT(Rows); ++Row)
             {
                 const float Y = TopLeft.Y + Rows[Row].Key * Style.Scale.Y;

@@ -14,9 +14,9 @@ class UFFXKeyPrompt;
 class UFFXMenuKeys;
 class UFFXPromptBar;
 class UFFXSettingRow;
+class UFFXSettingsList;
 class UFFXSettingsPage;
 class UFFXSettingsSubsystem;
-class UScrollBox;
 struct FFXConfirmation;
 struct FFXSettingRowValue;
 
@@ -44,7 +44,6 @@ class FFXBRIDGE_API UFFXSettingsMenu : public UFFXMenu
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeOnActivated() override;
-    virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
     virtual UWidget* NativeGetDesiredFocusTarget() const override;
     virtual FReply NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent) override;
     virtual void NativeOnDeactivated() override;
@@ -59,17 +58,12 @@ private:
     void StepTab(int32 Direction);
     void BuildRows();
     void AddOwner(FName Owner);
-    void AddHeading(const FText& Heading, float Scale);
     void AddRows(TConstArrayView<FFFXSettingDefinition> Settings);
-    void AddColumnHeadings();
-    void AddToList(UWidget& Row);
     void AddRow(const FFFXSettingDefinition& Definition, const FFFXSettingDefinition* Second);
     void RefreshRows();
     void RefreshPrompts();
     void AddPrompts(UCanvasPanel& Screen);
     void AddTabPrompt(UCanvasPanel& Screen, const UInputAction* Action, int32 Direction, double Middle);
-    void BuildList();
-    void UnfoldRows(float Unfolded);
     void ShowHelp();
 
     const FFFXSettingDefinition* DefinitionOf(FName Key) const;
@@ -98,6 +92,8 @@ private:
     bool IsAsking() const;
     bool IsShownTabChanged() const;
     void Ask(FFXConfirmation Confirmation);
+    // Bot: Sounds refused instead when it isn't possible.
+    void AskIf(bool bPossible, FFXConfirmation Confirmation);
     void HandleQuestionChanged(UCommonActivatableWidget* Question);
     void AskToRevert();
     void AskToReset();
@@ -118,7 +114,7 @@ private:
     TObjectPtr<UFFXSettingsPage> Page;
 
     UPROPERTY()
-    TObjectPtr<UScrollBox> List;
+    TObjectPtr<UFFXSettingsList> List;
 
     UPROPERTY()
     TObjectPtr<UFFXPromptBar> Prompts;
@@ -143,8 +139,6 @@ private:
     // Bot: The setting of the row focused last, which takes the focus back after a question or a click beside the rows.
     FName LastFocusedKey;
     TMap<FName, FFFXSettingValue> Pending;
-    // Bot: Unset once the rows have unfolded.
-    TOptional<double> UnfoldStart;
     // Bot: The key binding waiting for its next key, or None.
     FName ListeningKey;
     TSharedPtr<IInputProcessor> KeyCapture;

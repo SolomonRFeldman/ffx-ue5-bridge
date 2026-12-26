@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Art/FFXMenuFont.h"
 #include "Art/FFXTextStyle.h"
 #include "Rendering/RenderingCommon.h"
 #include "Types/SlateEnums.h"
@@ -36,6 +37,9 @@ public:
     // Bot: Its ends, Cap wide in the picture, keep their width as DrawnCap while the middle stretches.
     void Stretched(const FSlateBrush& Brush, const FBox2f& Area, float Cap, float DrawnCap, FColor Tint = FColor::White);
 
+    // Bot: FFX's cursor, swaying, with the tip of its finger at Tip.
+    void Cursor(FVector2f Tip, FVector2f CursorSize);
+
     // Bot: Side by side from the left, each TileWidth wide.
     void Tiled(const FSlateBrush& Brush, const FBox2f& Area, float TileWidth, FColor Tint, const FFXFade& Fade);
 
@@ -52,6 +56,7 @@ public:
     void BlendOpacity(float InOpacity) { Opacity *= InOpacity; }
 
     FVector2f Size() const;
+    FBox2f Whole() const { return FBox2f(FVector2f::ZeroVector, Size()); }
 
     int32 NextLayer() const { return Layer; }
 
@@ -64,7 +69,7 @@ private:
 
     void AddColumn(FVertices& Strip, float X, const FBox2f& Area, float U, const FBox2f& UV, FColor Color) const;
     void AddStrip(FVertices& Strip, const FBox2f& Part, const FBox2f& UV, FColor Color, const FBox2f& Whole, const FFXFade& Fade) const;
-    void AddLetters(const TArray<FSlateBrush>& Letters, const FString& String, FVector2f TopLeft, const FFXTextStyle& Style, FColor Top, FColor Bottom, FVertices (&Sheets)[2]) const;
+    void AddLetters(const TArray<FSlateBrush>& Letters, const FString& String, FVector2f TopLeft, const FFXTextStyle& Style, FColor Top, FColor Bottom, FVertices (&Sheets)[FFXMenuFont::SheetCount]) const;
     void Draw(const FSlateBrush* Brush, FVertices& Strip, ESlateBatchDrawFlag Flags = ESlateBatchDrawFlag::None);
     void EngineText(const FString& String, float X, float MiddleY, const FFXTextStyle& Style);
     FColor Faded(FColor Color, float Alpha) const;

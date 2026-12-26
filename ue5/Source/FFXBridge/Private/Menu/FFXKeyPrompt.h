@@ -1,15 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Art/FFXTextStyle.h"
 #include "Blueprint/UserWidget.h"
 #include "FFXKeyPrompt.generated.h"
 
 class UFFXKeyGlyph;
 class UFFXMenuKeys;
-class UHorizontalBox;
 class UInputAction;
 class UFFXText;
+struct FFXTextStyle;
 
 // Bot: The actions a prompt shows the keys of: one for the keyboard and mouse, one for a controller.
 struct FFXPromptActions
@@ -26,7 +25,8 @@ class UFFXKeyPrompt : public UUserWidget
 
 public:
     void SetActions(const FFXPromptActions& InActions);
-    void SetLabel(const FText& Label, const FFXTextStyle& Style = FFXTextStyle::List());
+    void SetLabel(const FText& Label);
+    void SetTextStyle(const FFXTextStyle& Style);
 
     FSimpleDelegate OnChosen;
 
@@ -51,10 +51,7 @@ private:
     UPROPERTY()
     TObjectPtr<UFFXKeyGlyph> Glyph;
 
-    UPROPERTY()
-    TObjectPtr<UHorizontalBox> Line;
-
-    // Bot: Null while it shows a key alone.
+    // Bot: Collapsed while it shows a key alone.
     UPROPERTY()
     TObjectPtr<UFFXText> LabelText;
 };

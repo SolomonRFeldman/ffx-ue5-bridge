@@ -67,6 +67,9 @@ public:
     // Bot: A value per column. An unavailable row is greyed out, and takes focus but no change.
     void Refresh(TConstArrayView<FFXSettingRowValue> Values, bool bNowAvailable);
 
+    // Bot: Off while its list unfolds, as in FFX.
+    void SetCursorShown(bool bShown) { bCursorShown = bShown; }
+
     FFFXSettingStep OnStep;
     FFFXSettingSlide OnSlide;
     FFFXSettingActivate OnActivate;
@@ -93,8 +96,9 @@ private:
     // has no picture.
     void Draw(FFXMenuPainter& Painter) const;
     UFFXPlainButton* AddArrow(float Middle);
+    bool IsKey() const { return !KeyGlyphs.IsEmpty(); }
     void SelectColumn(int32 Column);
-    void PaintSlider(FFXMenuPainter& Painter) const;
+    void PaintSlider(FFXMenuPainter& Painter, const FFXTextStyle& Style, FColor Tint) const;
     void PaintKeys(FFXMenuPainter& Painter, const FFXTextStyle& Style) const;
     // Bot: What a key column takes up: FFX's square, or more for a key shown as text.
     float KeyWidth(int32 Column, const FFXTextStyle& Style) const;
@@ -113,18 +117,17 @@ private:
     UPROPERTY()
     TObjectPtr<UFFXSettingSlider> Slider;
 
-    // Bot: Parallel to Values.
+    // Bot: Parallel to Values, or empty for a value that isn't a key.
     UPROPERTY()
     TArray<TObjectPtr<UFFXKeyGlyph>> KeyGlyphs;
 
     FString Name;
     TArray<FString> Values;
     FString Units;
-    // Bot: 0 for a value that isn't a key.
-    int32 KeyCount = 0;
     int32 SelectedColumn = 0;
     int32 AwaitingColumn = INDEX_NONE;
     bool bPlacingSlider = false;
     bool bFocused = false;
+    bool bCursorShown = true;
     bool bAvailable = true;
 };

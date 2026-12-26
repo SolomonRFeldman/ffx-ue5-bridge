@@ -7,7 +7,6 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/VerticalBox.h"
@@ -45,7 +44,7 @@ namespace
     void DrawWindow(FFXMenuPainter& Painter, const FSlateBrush& Background)
     {
         const FVector2f Size = Painter.Size();
-        const FBox2f Window = FFXMenuPainter::Box(0.0f, 0.0f, Size.X, Size.Y);
+        const FBox2f Window = Painter.Whole();
         Painter.Fill(Window.ShiftBy(FVector2f(ShadowOffset)), WindowShadow);
 
         // Bot: The menu background's stone, as large as it is there.
@@ -92,12 +91,10 @@ UWidget* UFFXConfirmMenu::BuildScreen()
     }
 
     UOverlay* Window = WidgetTree->ConstructWidget<UOverlay>();
-    UOverlaySlot* DrawingSlot = Window->AddChildToOverlay(UFFXDrawing::Make(*this, UFFXDrawing::FDraw::CreateWeakLambda(this, [this](FFXMenuPainter& Painter)
+    FFXMenuPage::Fill(*Window, *UFFXDrawing::Make(*this, UFFXDrawing::FDraw::CreateWeakLambda(this, [this](FFXMenuPainter& Painter)
     {
         DrawWindow(Painter, UFFXMenuArt::Of(*this).Background);
     })));
-    DrawingSlot->SetHorizontalAlignment(HAlign_Fill);
-    DrawingSlot->SetVerticalAlignment(VAlign_Fill);
     Window->AddChildToOverlay(Lines)->SetPadding(WindowPadding);
 
     Page = WidgetTree->ConstructWidget<UCanvasPanel>();

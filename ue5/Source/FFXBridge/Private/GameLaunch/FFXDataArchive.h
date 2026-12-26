@@ -35,6 +35,7 @@ private:
 
     bool LocateTables();
     const FEntry* Find(const FString& Name) const;
+    bool ReadFound(const FString& Name, const FEntry* Entry, int64 Start, TOptional<int64> Length, TArray64<uint8>& OutBytes) const;
     bool ReadBlocks(const FEntry& Entry, int64 Start, int64 Length, TArray64<uint8>& OutBytes) const;
     int64 StoredLength(int64 Block) const;
 
