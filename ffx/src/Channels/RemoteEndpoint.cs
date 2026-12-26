@@ -25,6 +25,9 @@ internal sealed class RemoteEndpoint
     // Bot: The number of its last send.
     public uint LastSend => _section.ReadUInt32(OffEndpointSend);
 
+    // Bot: Before its first send, as while it loads, it misses what is sent.
+    public bool IsInStep => Session != 0 && LastSend != 0;
+
     public RemoteEndpoint(FhLogger logger)
     {
         _logger = logger;

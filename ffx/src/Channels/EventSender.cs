@@ -20,7 +20,7 @@ public sealed class EventSender<T> : IOutgoingChannel where T : struct
     /// <summary>Bot: Sends one as this update ends. False when UE5 isn't playing to receive it.</summary>
     public bool Send(T value)
     {
-        if (_section is null || _receiver.Session == 0) return false;
+        if (_section is null || !_receiver.IsInStep) return false;
 
         if (_pendingFor != _receiver.Session) Drop();
         _pendingFor = _receiver.Session;

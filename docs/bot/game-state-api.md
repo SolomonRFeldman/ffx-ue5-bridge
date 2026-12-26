@@ -202,8 +202,8 @@ of this frame's update), `Set Stored`, `Remove Stored`, `Get Stored`, `Get Store
   done.
 - `ffx.ShowChannel <name>` in UE5's console prints any channel as text.
 - **Names** start with the mod's id, and `ffx.` is ours. Case counts, in store keys too. Opening a channel again with
-  the same kind and struct gives the one already open. A different kind or struct, or a field the receiver asks for that
-  isn't sent, is a clear error in the log.
+  the same kind and struct gives the one already open. Sending one name as two kinds or structs, receiving it as another
+  kind, or asking for a field that isn't sent, is a clear error in the log. Receivers may each use a struct of their own.
 - `Ue5Channels` and the senders and receivers it opens are the only public part of the DLL. The rest stays internal.
 - Fahrenheit loads one shared copy of each mod's DLL, so a mod can call ours directly. `EXCEPTIONS.md` lets it use any
   licence.
