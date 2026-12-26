@@ -19,6 +19,9 @@ namespace FFXMenuMotion
     // does: it stays still, slides until its end shows, stays still again and jumps back.
     float TextScrolled(double Seconds, float Overflow);
 
+    // Bot: How far a message's window has opened from its left, 0 to 1. It closes the same way back.
+    float WindowOpened(double Seconds);
+
     // Bot: A clock the game's pause doesn't stop.
     double Now();
 }

@@ -4,6 +4,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "FFXMenuSounds.generated.h"
 
+class USoundBase;
 class USoundWavePCMBuffer;
 class UUserWidget;
 
@@ -24,6 +25,9 @@ class UFFXMenuSounds : public UGameInstanceSubsystem
 
 public:
     static void Play(const UUserWidget& Widget, EFFXMenuSound Sound);
+
+    // Bot: One of UE5's, at the same level. None is silent.
+    static void Play(const UUserWidget& Widget, USoundBase* Sound);
 
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 

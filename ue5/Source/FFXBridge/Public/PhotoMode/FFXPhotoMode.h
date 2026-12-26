@@ -7,6 +7,7 @@
 class AFFXFreeCamera;
 class UInputAction;
 class UInputMappingContext;
+class USoundBase;
 
 // Bot: The player flies the camera through the paused game and takes screenshots, with nothing drawn over it. A mod adds its
 // own overlay in a widget Blueprint made from this class, and its own keys for the IA_FFXPhoto actions by setting its Input
@@ -44,6 +45,17 @@ protected:
     virtual void NativeOnDeactivated() override;
     virtual TOptional<FUIInputConfig> GetDesiredInputConfig() const override;
 
+    // Bot: Once a screenshot is in Folder. What a mod shows here isn't in the picture.
+    UFUNCTION(BlueprintNativeEvent, Category = "FFX|Photo Mode")
+    void OnScreenshotSaved(const FString& Folder);
+
+    // Bot: Hides or shows everything it draws.
+    virtual void ShowOverlay(bool bShown);
+
+    // Bot: Played as a screenshot is saved. None is silent.
+    UPROPERTY(EditDefaultsOnly, Category = "FFX|Photo Mode")
+    TObjectPtr<USoundBase> ShutterSound;
+
     // Bot: The keys, or controller buttons and sticks, that do the action, in the mapping context's order.
     TArray<FKey> KeysOf(const TSoftObjectPtr<UInputAction>& Action, bool bGamepad) const;
 
@@ -51,7 +63,6 @@ private:
     void Bind(const UInputAction* Action, void (UFFXPhotoMode::*Handler)());
     void SetFfxInterfaceShown(bool bShown);
     void ToggleOverlay();
-    void ShowOverlay(bool bShown);
 
     bool bOverlayShown = true;
 

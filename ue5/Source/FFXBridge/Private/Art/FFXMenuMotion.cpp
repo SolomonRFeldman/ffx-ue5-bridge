@@ -11,6 +11,7 @@ namespace
     constexpr double SlideLeftAfterFrame = 0.68;
     constexpr float SlideArrived = 0.002f;
     constexpr double UnfoldFrames = 11.0;
+    constexpr double WindowOpenFrames = 12.0;
 }
 
 float FFXMenuMotion::TextScrolled(double Seconds, float Overflow)
@@ -41,4 +42,9 @@ float FFXMenuMotion::SlideLeft(double Seconds, int32 Order)
 float FFXMenuMotion::Unfolded(double Seconds)
 {
     return FMath::Clamp(Seconds * FramesPerSecond / UnfoldFrames, 0.0, 1.0);
+}
+
+float FFXMenuMotion::WindowOpened(double Seconds)
+{
+    return FMath::Clamp(Seconds * FramesPerSecond / WindowOpenFrames, 0.0, 1.0);
 }

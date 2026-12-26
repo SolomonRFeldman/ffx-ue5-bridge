@@ -33,7 +33,11 @@ void UFFXMenuSounds::Initialize(FSubsystemCollectionBase& Collection)
 
 void UFFXMenuSounds::Play(const UUserWidget& Widget, EFFXMenuSound Sound)
 {
-    USoundWavePCMBuffer* Wave = UGameInstance::GetSubsystem<UFFXMenuSounds>(Widget.GetGameInstance())->Sounds.FindRef(SoundNames[static_cast<int32>(Sound)]);
+    Play(Widget, UGameInstance::GetSubsystem<UFFXMenuSounds>(Widget.GetGameInstance())->Sounds.FindRef(SoundNames[static_cast<int32>(Sound)]));
+}
+
+void UFFXMenuSounds::Play(const UUserWidget& Widget, USoundBase* Sound)
+{
     const int32 Volume = UFFXGameUserSettings::GetFFXGameUserSettings()->GetVolume(EFFXVolume::Sfx);
-    if (Wave) UGameplayStatics::PlaySound2D(&Widget, Wave, Volume / static_cast<float>(UFFXGameUserSettings::FullVolume));
+    if (Sound) UGameplayStatics::PlaySound2D(&Widget, Sound, Volume / static_cast<float>(UFFXGameUserSettings::FullVolume));
 }

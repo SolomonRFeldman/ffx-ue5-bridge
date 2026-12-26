@@ -49,6 +49,10 @@ public:
     // Bot: From Position on. Text wider than MaxWidth slides within it to show its end, Seconds after it showed.
     void ScrollingText(const FString& String, FVector2f Position, const FFXTextStyle& Style, float MaxWidth, double Seconds);
 
+    // Bot: What is drawn until PopClip shows only within Area.
+    void PushClip(const FBox2f& Area);
+    void PopClip();
+
     // Bot: Blurs everything behind the widget by Radius, in the widget's units.
     void Blur(float Radius);
 

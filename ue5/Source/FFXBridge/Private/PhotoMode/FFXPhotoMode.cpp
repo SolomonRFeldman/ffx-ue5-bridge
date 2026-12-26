@@ -11,6 +11,8 @@
 #include "PhotoMode/FFXFreeCamera.h"
 #include "PhotoMode/FFXPhotoModeInputSettings.h"
 #include "PhotoMode/FFXScreenshot.h"
+#include "Sound/SoundBase.h"
+#include "UObject/ConstructorHelpers.h"
 
 UFFXPhotoMode::UFFXPhotoMode(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -19,6 +21,9 @@ UFFXPhotoMode::UFFXPhotoMode(const FObjectInitializer& ObjectInitializer)
     bIsModal = true;
     // Bot: Not focusable, so CommonUI hands focus to the game viewport, whose keys and mouse fly the camera.
     SetIsFocusable(false);
+
+    static ConstructorHelpers::FObjectFinder<USoundBase> CameraShutter(TEXT("/Engine/VREditor/Sounds/UI/Camera_Shutter.Camera_Shutter"));
+    ShutterSound = CameraShutter.Object;
 }
 
 void UFFXPhotoMode::NativeOnInitialized()
@@ -51,6 +56,7 @@ void UFFXPhotoMode::NativeOnActivated()
     Camera = GetWorld()->SpawnActor<AFFXFreeCamera>(Transient);
     Camera->TakeOver(*GetOwningPlayer());
     SetFfxInterfaceShown(false);
+    bOverlayShown = true;
     ShowOverlay(true);
 
     // Bot: Last, so a Blueprint's On Activated finds the camera flying.
@@ -105,18 +111,29 @@ void UFFXPhotoMode::TakeScreenshot()
 {
     FFXScreenshot::Take(*GetWorld(), [WeakThis = TWeakObjectPtr<UFFXPhotoMode>(this)](bool bSaved)
     {
-        if (WeakThis.IsValid()) UFFXMenuSounds::Play(*WeakThis, bSaved ? EFFXMenuSound::Confirm : EFFXMenuSound::Refused);
+        if (!WeakThis.IsValid()) return;
+        if (!bSaved)
+        {
+            UFFXMenuSounds::Play(*WeakThis, EFFXMenuSound::Refused);
+            return;
+        }
+        UFFXMenuSounds::Play(*WeakThis, WeakThis->ShutterSound);
+        WeakThis->OnScreenshotSaved(FFXScreenshot::Folder());
     });
+}
+
+void UFFXPhotoMode::OnScreenshotSaved_Implementation(const FString& Folder)
+{
 }
 
 void UFFXPhotoMode::ToggleOverlay()
 {
-    ShowOverlay(!bOverlayShown);
+    bOverlayShown = !bOverlayShown;
+    ShowOverlay(bOverlayShown);
 }
 
 void UFFXPhotoMode::ShowOverlay(bool bShown)
 {
-    bOverlayShown = bShown;
     if (WidgetTree->RootWidget) WidgetTree->RootWidget->SetVisibility(bShown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }
 
