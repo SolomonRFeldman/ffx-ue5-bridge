@@ -14,15 +14,6 @@
 
 namespace
 {
-    FString PicturesFolder()
-    {
-        PWSTR Path = nullptr;
-        const HRESULT Result = SHGetKnownFolderPath(FOLDERID_Pictures, KF_FLAG_DEFAULT, nullptr, &Path);
-        const FString Folder = SUCCEEDED(Result) ? FString(Path) : FString();
-        CoTaskMemFree(Path);
-        return Folder;
-    }
-
     // Bot: UE5 adds the extension: .exr for an HDR screen's picture.
     bool IsSaved(const FString& File)
     {
@@ -36,13 +27,21 @@ namespace
     }
 }
 
+FString FFXScreenshot::Folder()
+{
+    PWSTR Path = nullptr;
+    const HRESULT Result = SHGetKnownFolderPath(FOLDERID_Pictures, KF_FLAG_DEFAULT, nullptr, &Path);
+    const FString Pictures = SUCCEEDED(Result) ? FString(Path) : FString();
+    CoTaskMemFree(Path);
+    return Pictures.IsEmpty() ? FString() : Pictures + TEXT("\\FFX UE5 Bridge");
+}
+
 void FFXScreenshot::Take(const UWorld& World, TFunction<void(bool bSaved)> OnDone)
 {
     const UGameViewportClient* GameViewport = World.GetGameViewport();
-    const FString Pictures = PicturesFolder();
-    const FString Folder = Pictures / TEXT("FFX UE5 Bridge");
-    const FString File = Folder / FDateTime::Now().ToString(TEXT("%Y-%m-%d %H-%M-%S-%s"));
-    if (!GameViewport || !GameViewport->Viewport || Pictures.IsEmpty() || !IFileManager::Get().MakeDirectory(*Folder, true))
+    const FString SavedIn = Folder();
+    const FString File = SavedIn / FDateTime::Now().ToString(TEXT("%Y-%m-%d %H-%M-%S-%s"));
+    if (!GameViewport || !GameViewport->Viewport || SavedIn.IsEmpty() || !IFileManager::Get().MakeDirectory(*SavedIn, true))
     {
         Finish(File, false, OnDone);
         return;

@@ -179,9 +179,18 @@ void FFXMenuPainter::ScrollingText(const FString& String, FVector2f Position, co
     }
 
     const float Height = FFXMenuFont::CellHeight * Style.Scale.Y;
-    const FBox2f Shown = Box(Position.X - TextOverhang, Position.Y - Height / 2.0f, MaxWidth + 2.0f * TextOverhang, Height);
-    Elements.PushClip(FSlateClippingZone(Geometry.ToPaintGeometry(Shown.GetSize(), FSlateLayoutTransform(Shown.Min))));
+    PushClip(Box(Position.X - TextOverhang, Position.Y - Height / 2.0f, MaxWidth + 2.0f * TextOverhang, Height));
     Text(String, FVector2f(Position.X - FFXMenuMotion::TextScrolled(Seconds, Width - MaxWidth), Position.Y), Style);
+    PopClip();
+}
+
+void FFXMenuPainter::PushClip(const FBox2f& Area)
+{
+    Elements.PushClip(FSlateClippingZone(Geometry.ToPaintGeometry(Area.GetSize(), FSlateLayoutTransform(Area.Min))));
+}
+
+void FFXMenuPainter::PopClip()
+{
     Elements.PopClip();
 }
 
