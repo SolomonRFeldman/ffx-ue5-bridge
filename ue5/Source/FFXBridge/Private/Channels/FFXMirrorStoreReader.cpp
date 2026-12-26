@@ -2,11 +2,9 @@
 
 #include "Channels/FFXMirrorStoreLayout.h"
 
-using namespace FFXMirrorStoreLayout;
-
 FFFXMirrorStoreReader::FFFXMirrorStoreReader(const FString& InName)
     : Name(InName)
-    , Directory(InName, Version)
+    , Directory(InName, FFXMirrorStoreLayout::Version)
 {
 }
 
@@ -38,13 +36,13 @@ bool FFFXMirrorStoreReader::Copy(const FString& Key, TArray<uint8>& Out)
 void FFFXMirrorStoreReader::Relist(const FFXSharedMemoryChannel& Listing)
 {
     FPayloads Listed;
-    int32 At = OffEntries;
-    for (int32 Left = Listing.ReadUInt32(OffEntryCount); Left > 0; --Left)
+    int32 At = FFXMirrorStoreLayout::OffEntries;
+    for (int32 Left = Listing.ReadUInt32(FFXMirrorStoreLayout::OffEntryCount); Left > 0; --Left)
     {
-        const int32 KeyLength = Listing.ReadUInt32(At + EntryKeyLength);
-        const FUtf8StringView Key(reinterpret_cast<const UTF8CHAR*>(Listing.BytesAt(At + EntryKey)), KeyLength);
-        Listed.Add(FString(Key), { Listing.ReadUInt32(At + EntryPayloadId), static_cast<int32>(Listing.ReadUInt32(At + EntryLength)) });
-        At += EntryKey + KeyLength;
+        const int32 KeyLength = Listing.ReadUInt32(At + FFXMirrorStoreLayout::EntryKeyLength);
+        const FUtf8StringView Key(reinterpret_cast<const UTF8CHAR*>(Listing.BytesAt(At + FFXMirrorStoreLayout::EntryKey)), KeyLength);
+        Listed.Add(FString(Key), { Listing.ReadUInt32(At + FFXMirrorStoreLayout::EntryPayloadId), static_cast<int32>(Listing.ReadUInt32(At + FFXMirrorStoreLayout::EntryLength)) });
+        At += FFXMirrorStoreLayout::EntryKey + KeyLength;
     }
 
     // Bot: AddUnique would take keys that differ in case for one.
@@ -70,7 +68,7 @@ bool FFFXMirrorStoreReader::CopyListed(const FString& Key, TArray<uint8>& Out) c
     if (!Payload) return false;
 
     FFXSharedMemoryChannel Section;
-    if (!Section.OpenExisting(*PayloadName(Name, Directory.GetSession(), Payload->Id), Payload->Length)) return false;
+    if (!Section.OpenExisting(*FFXMirrorStoreLayout::PayloadName(Name, Directory.GetSession(), Payload->Id), Payload->Length)) return false;
 
     Out.SetNumUninitialized(Payload->Length);
     Section.ReadBytes(0, Out.GetData(), Payload->Length);
