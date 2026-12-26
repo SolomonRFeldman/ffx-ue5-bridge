@@ -25,6 +25,7 @@ void UFFXBridgeComponent::BeginPlay()
 
     InputForwarder.Open();
     FrameClock.Open();
+    GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->AttachBridge();
     WorldTickStartHandle = FWorldDelegates::OnWorldTickStart.AddUObject(this, &UFFXBridgeComponent::OnWorldTickStart);
 
     EnsureCamera();
