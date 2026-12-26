@@ -20,11 +20,10 @@ void FFXRumble::Play(APlayerController& Player)
 {
     const double Now = FPlatformTime::Seconds();
     FFFXRumbleState Sent;
-    Receiver.TryGet(Sent);
-    if (Sent.Count != LastCount)
+    if (Receiver.TryGet(Sent))
     {
+        if (LastCount && *LastCount != Sent.Count) CountMovedSeconds = Now;
         LastCount = Sent.Count;
-        CountMovedSeconds = Now;
     }
 
     const bool bFresh = Now - CountMovedSeconds < StaleSeconds;
