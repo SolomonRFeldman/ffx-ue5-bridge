@@ -20,10 +20,11 @@ namespace
     }
 }
 
-FFFXIncomingChannel::FFFXIncomingChannel(const FString& InName, uint32 Session)
+FFFXIncomingChannel::FFFXIncomingChannel(const FString& InName, uint32 InSession)
     : Name(InName)
-    , Section(FFXChannelLayout::SectionName(Session, InName), FFXChannelLayout::Version)
-    , Store(FFXChannelLayout::StoreName(Session, InName))
+    , Session(InSession)
+    , Section(FFXChannelLayout::SectionName(InSession, InName), FFXChannelLayout::Version)
+    , Store(FFXChannelLayout::StoreName(InSession, InName))
 {
 }
 
@@ -36,11 +37,7 @@ bool FFFXIncomingChannel::Refresh()
     if (!Shape) return false;
 
     if (Kind != EFFXChannelKind::Store) CopyValue();
-    else if (bStoreOpen)
-    {
-        Store.Refresh();
-        Store.TakeLeft(); // Bot: gathers every replaced key until taken, and nothing here needs them
-    }
+    else if (bStoreOpen) Store.Refresh();
     else bStoreOpen = Store.Open();
     return true;
 }
@@ -144,7 +141,11 @@ bool FFFXIncomingChannel::ReadStored(const FString& Key, const UScriptStruct& St
 
 int32 FFFXIncomingChannel::GetStoredVersion(const FString& Key) const
 {
-    return Store.GetVersion(Key);
+    const uint32 Version = Store.GetVersion(Key);
+    if (Version == 0) return 0;
+
+    // Bot: A restarted FFX numbers its pieces from the start again, so the number alone would hide the change.
+    return static_cast<int32>(FMath::Max(HashCombineFast(Session, Version), 1u));
 }
 
 TArray<FString> FFFXIncomingChannel::GetStoredKeys() const

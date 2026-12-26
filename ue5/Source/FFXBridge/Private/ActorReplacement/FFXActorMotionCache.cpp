@@ -10,11 +10,11 @@
 #include "CharacterAnimation/Transport/FFXMotionBankMirror.h"
 #include "Engine/SkeletalMesh.h"
 
-bool FFFXActorMotionCache::Open()
+FFFXActorMotionCache::FFFXActorMotionCache(UFFXChannelSubsystem& InChannels)
+    : Channels(InChannels)
+    , Skeletons(MakeShared<FFXActorSkeletonMirror>())
+    , Banks(MakeShared<FFXMotionBankMirror>())
 {
-    Skeletons = MakeShared<FFXActorSkeletonMirror>();
-    Banks     = MakeShared<FFXMotionBankMirror>();
-    return Skeletons->Open() && Banks->Open();
 }
 
 TSharedPtr<FFFXMotionClipLibrary> FFFXActorMotionCache::GetMotionLibrary(uint16 ModelId)
@@ -25,7 +25,7 @@ TSharedPtr<FFFXMotionClipLibrary> FFFXActorMotionCache::GetMotionLibrary(uint16 
     FFFXModelSkeleton Model;
     TSharedPtr<FFFXMotionClipLibrary> Library;
 
-    switch (Skeletons->FindSkeleton(ModelId, Model, Error))
+    switch (FFXActorSkeletonMirror::FindSkeleton(Channels, ModelId, Model, Error))
     {
     // Bot: Not cached, so the model builds once the mod publishes its skeleton.
     case FFXActorSkeletonMirror::EResult::NotMirrored:
@@ -35,7 +35,7 @@ TSharedPtr<FFFXMotionClipLibrary> FFFXActorMotionCache::GetMotionLibrary(uint16 
         Fail(FString::Printf(TEXT("no animations for %s: %s"), *FFXModelPath::Describe(ModelId), *Error));
         break;
     case FFXActorSkeletonMirror::EResult::Found:
-        Library = MakeShared<FFFXMotionClipLibrary>(Banks.ToSharedRef(), MoveTemp(Model));
+        Library = MakeShared<FFFXMotionClipLibrary>(Banks, MoveTemp(Model));
         break;
     }
 
@@ -63,7 +63,7 @@ TSharedPtr<const FFFXCharacterSource> FFFXActorMotionCache::GetCharacterSource(u
 
 void FFFXActorMotionCache::Sync()
 {
-    for (const FString& BankKey : Banks->Sync())
+    for (const FString& BankKey : Banks->Sync(Channels))
     {
         for (const auto& Cached : MotionLibraries)
         {
@@ -74,7 +74,7 @@ void FFFXActorMotionCache::Sync()
 
     Banks->ForEachReadBank([this](const FString& BankKey, const TArray<int32>& MotionIds) { ReplacingAnimations.LoadBank(BankKey, MotionIds); });
 
-    for (const uint16 ModelId : Skeletons->TakeUnloaded())
+    for (const uint16 ModelId : Skeletons->TakeUnloaded(Channels))
     {
         MotionLibraries.Remove(ModelId);
 

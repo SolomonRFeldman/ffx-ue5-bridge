@@ -1,4 +1,4 @@
-#include "CharacterAnimation/Transport/FFXMirrorStore.h"
+#include "Channels/FFXMirrorStore.h"
 
 namespace
 {
@@ -27,10 +27,9 @@ bool FFXMirrorStore::Open()
     return true;
 }
 
-bool FFXMirrorStore::Refresh()
+void FFXMirrorStore::Refresh()
 {
-    const FFXGenerationalSection::EChange Change = Directory.Refresh();
-    if (Change == FFXGenerationalSection::EChange::None) return false;
+    if (Directory.Refresh() == FFXGenerationalSection::EChange::None) return;
 
     // Bot: A published directory is never written again, so it reads without a seqlock.
     const FFXSharedMemoryChannel& Listing = Directory.Current();
@@ -48,15 +47,7 @@ bool FFXMirrorStore::Refresh()
         At += EntryKey + KeyLength;
     }
 
-    // Bot: After a game restart every key has left, even one listed again under the same payload id.
-    const bool bRestarted = Change == FFXGenerationalSection::EChange::NewSession;
-    for (const TPair<FString, FPayload>& Known : Payloads)
-    {
-        const FPayload* Now = Listed.Find(Known.Key);
-        if (bRestarted || !Now || Now->Id != Known.Value.Id) Left.Add(Known.Key);
-    }
     Payloads = MoveTemp(Listed);
-    return true;
 }
 
 TArray<FString> FFXMirrorStore::GetKeys() const
@@ -72,35 +63,23 @@ uint32 FFXMirrorStore::GetVersion(const FString& Key) const
     return Payload ? Payload->Id : 0;
 }
 
-bool FFXMirrorStore::Locate(const FString& Key, FString& OutSectionName, int32& OutLength) const
+bool FFXMirrorStore::Copy(const FString& Key, TArray<uint8>& Out)
+{
+    if (CopyListed(Key, Out)) return true;
+
+    // Bot: FFX frees a payload as it replaces it, so one that is gone has a successor in a newer directory.
+    Refresh();
+    return CopyListed(Key, Out);
+}
+
+bool FFXMirrorStore::CopyListed(const FString& Key, TArray<uint8>& Out) const
 {
     const FPayload* Payload = Payloads.Find(Key);
     if (!Payload) return false;
 
-    OutSectionName = FString::Printf(TEXT("%s_%u_p%u"), *Name, Directory.GetSession(), Payload->Id);
-    OutLength      = static_cast<int32>(Payload->Length);
-    return true;
-}
-
-TArray<FString> FFXMirrorStore::TakeLeft()
-{
-    return MoveTemp(Left);
-}
-
-bool FFXMirrorStore::Copy(const FString& Key, TArray<uint8>& Out)
-{
-    FString SectionName;
-    int32   Length = 0;
-    if (Locate(Key, SectionName, Length) && ReadSection(SectionName, Length, Out)) return true;
-
-    // Bot: FFX frees a payload as it replaces it, so one that is gone has a successor in a newer directory.
-    return Refresh() && Locate(Key, SectionName, Length) && ReadSection(SectionName, Length, Out);
-}
-
-bool FFXMirrorStore::ReadSection(const FString& SectionName, int32 Length, TArray<uint8>& Out)
-{
+    const int32 Length = static_cast<int32>(Payload->Length);
     FFXSharedMemoryChannel Section;
-    if (!Section.OpenExisting(*SectionName, Length)) return false;
+    if (!Section.OpenExisting(*FString::Printf(TEXT("%s_%u_p%u"), *Name, Directory.GetSession(), Payload->Id), Length)) return false;
 
     Out.SetNumUninitialized(Length);
     Section.ReadBytes(0, Out.GetData(), Length);
