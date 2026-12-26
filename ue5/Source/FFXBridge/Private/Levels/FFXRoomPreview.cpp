@@ -20,7 +20,7 @@
 
 namespace
 {
-    TUniquePtr<FFXRoomPreview> Instance;
+    TUniquePtr<FFXRoomPreview> ActivePreview;
 
     ALevelInstance* SpawnPreview(UWorld& World, const FString& PackageName)
     {
@@ -47,20 +47,20 @@ namespace
 
 void FFXRoomPreview::Register()
 {
-    Instance = MakeUnique<FFXRoomPreview>();
-    Instance->Bind();
+    ActivePreview = MakeUnique<FFXRoomPreview>();
+    ActivePreview->Bind();
 }
 
 void FFXRoomPreview::Unregister()
 {
-    if (!Instance) return;
-    Instance->Unbind();
-    Instance.Reset();
+    if (!ActivePreview) return;
+    ActivePreview->Unbind();
+    ActivePreview.Reset();
 }
 
 FFXRoomPreview& FFXRoomPreview::Get()
 {
-    return *Instance;
+    return *ActivePreview;
 }
 
 void FFXRoomPreview::Bind()
@@ -160,9 +160,9 @@ void FFXRoomPreview::RecheckNextTick()
     bRecheckQueued = true;
     GEditor->GetTimerManager()->SetTimerForNextTick([]
     {
-        if (!Instance) return;
-        Instance->bRecheckQueued = false;
-        Instance->Recheck();
+        if (!ActivePreview) return;
+        ActivePreview->bRecheckQueued = false;
+        ActivePreview->Recheck();
     });
 }
 

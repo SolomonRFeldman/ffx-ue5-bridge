@@ -32,8 +32,8 @@ namespace
     constexpr float ValueWidth = 440.0f;
     constexpr float LeftArrowMiddle = 924.0f;
     constexpr float RightArrowMiddle = 1436.0f;
-    const FVector2f ArrowSize(54.0f, 36.0f);
-    const FVector2D ArrowReach(90.0, 80.0);
+    const FVector2f ValueArrowSize(54.0f, 36.0f);
+    const FVector2D ValueArrowReach(90.0, 80.0);
 
     constexpr float SliderLeft = 924.0f;
     constexpr float SliderLength = 374.0f;
@@ -93,7 +93,7 @@ void UFFXSettingRow::NativeOnInitialized()
 UFFXPlainButton* UFFXSettingRow::AddArrow(float Middle)
 {
     UFFXPlainButton* Button = WidgetTree->ConstructWidget<UFFXPlainButton>();
-    FFXMenuPage::Place(*Canvas, *Button, FVector2D(Middle, MiddleY), ArrowReach, FVector2D(0.5, 0.5));
+    FFXMenuPage::Place(*Canvas, *Button, FVector2D(Middle, MiddleY), ValueArrowReach, FVector2D(0.5, 0.5));
     Arrows.Add(Button);
     return Button;
 }
@@ -177,8 +177,8 @@ void UFFXSettingRow::Draw(FFXMenuPainter& Painter) const
     else if (Slider) PaintSlider(Painter, Style, Tint);
     else
     {
-        Painter.Picture(Art->LeftArrow, FFXMenuPainter::Centered(LeftArrowMiddle, MiddleY - 1.0f, ArrowSize.X, ArrowSize.Y), Tint);
-        Painter.Picture(Art->RightArrow, FFXMenuPainter::Centered(RightArrowMiddle, MiddleY - 1.0f, ArrowSize.X, ArrowSize.Y), Tint);
+        Painter.Picture(Art->LeftArrow, FFXMenuPainter::Centered(LeftArrowMiddle, MiddleY - 1.0f, ValueArrowSize.X, ValueArrowSize.Y), Tint);
+        Painter.Picture(Art->RightArrow, FFXMenuPainter::Centered(RightArrowMiddle, MiddleY - 1.0f, ValueArrowSize.X, ValueArrowSize.Y), Tint);
         Painter.Text(Values[0], FVector2f(ValueMiddle, TextY), Style, HAlign_Center, ValueWidth);
     }
 }
