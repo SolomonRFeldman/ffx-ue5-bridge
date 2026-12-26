@@ -365,7 +365,7 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
   actor replacement does, or none to only hide. Rules stack, as actor replacements do: every enabled rule
   matching an effect spawns its own stand-in, side by side, and none outranks another. `UFFXReplacementSubsystem`
   indexes each family's rules by key at every publish (`FFXEffectRules`, `TFFXEffectRules`); the mod's suppression
-  snapshot, the hubs and the FFX Effects tab all read that one index. The tab's edits (`FFXRuleEdits.h`) run through
+  state, the hubs and the FFX Effects tab all read that one index. The tab's edits (`FFXRuleEdits.h`) run through
   `UFFXReplacementSubsystem::EditMap`, which saves and publishes when one changed the map.
 - **Hubs**: `UFFXFieldEffectHub`, `UFFXSpellHub` and `UFFXBattleEffectHub` (world subsystems, play worlds only)
   read their channel each tick, publish every live effect to `UFFXEffectRegistry`, spawn a stand-in per live
@@ -452,7 +452,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     the asynchronous one is named by `AsyncMapLoad`, but an asynchronous switch between rooms with the same entry
     count would keep the old room's matrices for entries FFX hasn't run yet.
   - `FieldEffectSuppression` takes the loaded room's entries from the rules' (room, entry) pairs.
-  - The suppression snapshot carries the field effect entries by room after the shapes. Level payload v3 carries the
+  - `ffx.suppression` carries the field effect entries by room. Level payload v3 carries the
     room's entries (index, definition, reach, script ID, transform, kind, models).
   - `FieldEffectPlacement` hooks `FUN_00728ac0`, which pppFpLoop calls per entry to compute its world
     matrix into `g_pppWorldMtx` (bone and map-part bindings included), and keeps every entry's
@@ -462,7 +462,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     room every game update, replaced or not (layout 4): entry, run state, matrix (FFX field space,
     y down). UE5's field effect hub spawns stand-ins at the entries its rules list; the FFX
     Effects tab lights the rows of running entries through the catalog, from the play session's hub.
-  - The suppression snapshot carries replaced magic ids after the field effect entries. `SpellCastReader`
+  - `ffx.suppression` carries the replaced magic ids. `SpellCastReader`
     reads every battle character whose effect state is Start/Hit/Finish, with its cast counter and
     targets; `SpellCastChannel` (`FFX_UE5_Spells`, layout 6) publishes every playing cast with its caster,
     targets and hits, and the same per-chr character table as the battle effect channel
@@ -593,7 +593,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     children to their root), and `EffectDrawScope` skips the replaced ones. `BattleEffectChannel`
     (`FFX_UE5_BattleEffects`, layout 9, 64 effects) publishes every live one with its source,
     effNo and the chr it is drawn on, placed by the per-chr character table the spell channel shares
-    (`BattleCharacterLayout`). The suppression snapshot carries the packed keys the enabled rules list (see
+    (`BattleCharacterLayout`). `ffx.suppression` carries the packed keys the enabled rules list (see
     Rule keys above) after the magic ids.
   - UE5: `UFFXBattleEffectHub` spawns one stand-in per instance and rule covering it, bound to the character it is
     drawn on, and retires it when the effect ends. `ffx.BattleEffects.Log 1` logs every
