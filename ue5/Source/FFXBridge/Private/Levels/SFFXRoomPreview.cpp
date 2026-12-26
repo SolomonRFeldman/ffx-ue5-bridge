@@ -67,7 +67,7 @@ FText SFFXRoomPreview::Status() const
     if (Preview.GetRoom().IsEmpty())
         return INVTEXT("Open a room level (/<Mod>/FFX/Levels/..._<room>) to preview the levels around it, or make one with New FFX Room Level.");
     if (!Preview.IsEditedListed())
-        return FText::FromString(FString::Printf(TEXT("%s's mod isn't in Mods/loadorder, so the game never streams it; add it to see where it ranks."), *Preview.GetEditedPackage()));
+        return FText::FromString(FString::Printf(TEXT("%s's mod isn't in Mods/loadorder, so the editor never streams it; add it to see where it ranks."), *Preview.GetEditedPackage()));
     return FText::FromString(FString::Printf(TEXT("Editing %s, a level of %s. Levels below are in Mods/loadorder's order: later lines win."),
                                              *FPackageName::GetShortName(Preview.GetEditedPackage()), *Preview.GetRoom()));
 }

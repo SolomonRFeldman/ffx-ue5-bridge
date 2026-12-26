@@ -29,15 +29,17 @@ TUniquePtr<FFXDataArchive> FFXInstallLocator::OpenDataArchive()
     return FFXDataArchive::Open(Locate().DataArchive());
 }
 
-// Bot: The one the command line names, else the settings, else the one around a release, which ships the game inside the
+// Bot: The one the command line names, else the editor's settings, else the one around a release, which ships the game inside the
 // mod's folder, else the one install-fahrenheit.ps1 put in the checkout.
 FString FFXInstallLocator::LocateFahrenheit()
 {
     FString Named;
     if (FParse::Value(FCommandLine::Get(), TEXT("FahrenheitDirectory="), Named)) return Named;
 
+#if WITH_EDITOR
     const FString& Configured = GetDefault<UFFXBridgeSettings>()->FahrenheitDirectory.Path;
     if (!Configured.IsEmpty()) return Configured;
+#endif
 
     const FString Around = FromProject(TEXT("../../.."));
     if (HoldsFahrenheit(Around)) return Around;

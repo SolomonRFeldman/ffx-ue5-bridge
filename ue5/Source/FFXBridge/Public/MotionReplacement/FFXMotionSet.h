@@ -26,7 +26,7 @@ struct FFXBRIDGE_API FFFXMotionSetRow
 };
 
 // The FFX motions a mod replaces with its own animations. It applies wherever it sits in the mod's content; where two mods replace
-// the same motion, the one later in Mods/loadorder wins.
+// the same motion, the one later in the load order wins.
 UCLASS(BlueprintType)
 class FFXBRIDGE_API UFFXMotionSet : public UDataAsset
 {

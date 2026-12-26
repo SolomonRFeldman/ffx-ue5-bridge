@@ -34,7 +34,7 @@ public:
     // Bot: FFX's name for the open level's room ("map/bsil/bsil05"); empty when the open level isn't a room level.
     const FString& GetRoom() const { return Room; }
     const FString& GetEditedPackage() const { return EditedPackage; }
-    // Bot: Whether the open level's mod is in Mods/loadorder; if not, the game never streams it.
+    // Bot: Whether the open level's mod is in Mods/loadorder; if not, the editor never streams it.
     bool IsEditedListed() const { return bEditedListed; }
     // Bot: The base first, then the room's levels in load order, lowest priority first.
     const TArray<FLevel>& GetLevels() const { return Levels; }

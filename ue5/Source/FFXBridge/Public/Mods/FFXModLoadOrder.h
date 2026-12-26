@@ -2,8 +2,9 @@
 
 #include "CoreMinimal.h"
 
-// Bot: The player's mod priority, read from Mods/loadorder: one mod (plugin) name per line, later lines
-// overriding earlier ones, as Fahrenheit's own loadorder does. The project's own content ranks below every mod.
+// Bot: The player's mod priority: one mod (plugin) name per line of a loadorder, later lines overriding earlier ones. The
+// packaged game reads Fahrenheit's own, whose mods hold the plugins; the editor reads the project's Mods/loadorder, for the
+// mods' sources. The project's own content ranks below every mod.
 class FFXBRIDGE_API FFXModLoadOrder
 {
 public:
@@ -14,9 +15,11 @@ public:
 
     static FFXModLoadOrder Read();
 
-    // Bot: Rewrites Mods/loadorder with these mods, lowest priority first.
+    // Bot: Rewrites the loadorder with these mods, lowest priority first.
     static bool Write(const TArray<FString>& Mods);
 
+    // Bot: Holds the loadorder and a folder per mod. Safe to ask before UObjects exist.
+    static FString ModsDirectory();
     static FString FilePath();
 
     // Bot: Lowest priority first.

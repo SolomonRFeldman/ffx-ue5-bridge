@@ -5,7 +5,7 @@ game or a custom engine. A release and a mod each take one command:
 
 ```powershell
 .\package.ps1 -Version 1.0 -Configuration Shipping       # the game, and what mods for 1.0 build and bind against
-.\build_mod.ps1 -Mod MyMod -Release 1.0 -InstallTo <dir>  # MyMod's C++ and content for 1.0, installed into <dir>
+.\build_mod.ps1 -Mod MyMod -Release 1.0                  # MyMod's C++ and content for 1.0, as a Fahrenheit mod
 ```
 
 ## How it works
@@ -27,16 +27,15 @@ still record where every function landed, though.
    environment can't enable plugins itself. Its game DLLs are staged with its cooked content, and in the staged copies
    `hide_game_imports.py` moves the imports from the game past the empty entry that ends a DLL's import list, where
    Windows doesn't look; it would refuse to load a DLL whose imports it can't find.
-3. **Game start-up.** The project's `FFXCodeModLoader` module (loading phase `PostConfigInit`) checks the imports of
-   each installed mod listed in `Mods/loadorder` against the table, refusing any mod that calls something missing or
-   builds on an unlisted mod's C++ (a listed mod with no C++ of its own that builds on one is named as an error), then
-   loads the rest through Windows' own loader, which binds their other imports. A DLL load notification points the
-   hidden ones at the game's real functions, by name alone, before any mod code runs, and the loader
-   registers each mod module with the module manager as if it were linked in,
-   so the plugin manager starts it at the mod's own loading phase. An installed mod's plugin is enabled whether or not
-   it is listed, and a monolithic game won't start with an enabled plugin's module missing, so the loader takes an
-   unlisted mod's modules off its plugin's list: its code never loads, a lookup of its modules finds nothing, as for a
-   mod that isn't installed, and the framework ignores its content as it does any unlisted mod's. `Saved/Logs/CodeMods.log` records what loaded and why anything didn't, in every configuration.
+3. **Game start-up.** Before the engine settles which plugins are on, the project's `FFXCodeModLoader` module gives it
+   the plugin of each mod Fahrenheit's `mods/loadorder` lists, from the mod's own folder. An unlisted mod's is never
+   seen. A mod that needs a plugin that is neither in the game nor another loaded mod's is left out, since the game
+   wouldn't start with it. Then, in its loading phase (`PostConfigInit`), the module checks the imports of each loaded
+   mod against the table, refusing any mod that calls something missing, then loads the rest through Windows' own
+   loader, which binds their other imports. A DLL load notification points the hidden ones at the game's real
+   functions, by name alone, before any mod code runs, and the loader registers each mod module with the module
+   manager as if it were linked in, so the plugin manager starts it at the mod's own loading phase.
+   `Saved/Logs/CodeMods.log` records what loaded and why anything didn't, in every configuration.
 
 `lib.exe` and `link.exe` can't open paths of 260 characters or more, and UBT's library paths run long, so both
 commands reach the SDK through a drive letter mapped for the step (`sdk-drive.ps1`).

@@ -24,6 +24,8 @@ which needs the user's explicit yes.
 - `ue5-tools/ue5-project.ps1` finds the engine the `.uproject` names, through the Epic Games Launcher or Unreal's own list of
   source builds
 - The harness's runs live in the main checkout only
+- UE5 mods: their sources are plugins in a checkout's `ue5/Mods`, which its editor loads and `ue5/Mods/loadorder` orders. Built
+  by `ue5-tools/build_mod.ps1`, each is a Fahrenheit mod, which the packaged game loads from Fahrenheit's `mods` by its `loadorder`
 - There is one Fahrenheit folder, so FFX runs the mod of whichever checkout launched it last
 
 # Which starts which
