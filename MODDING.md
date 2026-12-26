@@ -21,6 +21,8 @@ A mod is an Unreal plugin. To make one:
      "Version": 1,
      "VersionName": "0.1.0",
      "FriendlyName": "My Mod",
+     "Description": "What it does.",
+     "CreatedBy": "Me",
      "CanContainContent": true,
      "EnabledByDefault": false,
      "Plugins": []
@@ -42,7 +44,7 @@ A mod is an Unreal plugin. To make one:
 2. Build the mod, and put it in your installed game:
 
    ```powershell
-   .\ue5-tools\build_mod.ps1 -Mod MyMod -Release 0.2.0 -InstallTo "<Fahrenheit>\mods\ffx-ue5-bridge"
+   .\ue5-tools\build_mod.ps1 -Mod MyMod -Release 0.2.0 -InstallTo "<Fahrenheit>"
    ```
 
-3. Add `MyMod` to `loadorder` in that folder's `FFXUE5Bridge\Mods`, and play.
+3. Enable the mod in Fahrenheit's launcher, and play.

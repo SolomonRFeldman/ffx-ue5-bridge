@@ -1,7 +1,7 @@
 using UnrealBuildTool;
 
-// Bot: Loads the C++ of the installed mods listed in Mods/loadorder into the packaged, monolithic game, binding their
-// engine calls through the game's symbol table. Its own module so it can load before any other plugin's; it does nothing
+// Bot: Loads the UE5 plugins of the Fahrenheit mods the player listed into the packaged, monolithic game, binding their
+// C++'s engine calls through the game's symbol table. Its own module so it can load before any other plugin's; it does nothing
 // in modular builds (the editor).
 public class FFXCodeModLoader : ModuleRules
 {
@@ -10,6 +10,6 @@ public class FFXCodeModLoader : ModuleRules
         PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
         CppStandard = CppStandardVersion.Cpp20;
 
-        PrivateDependencyModuleNames.AddRange(new string[] { "Core", "Projects", "FFXBridge" });
+        PrivateDependencyModuleNames.AddRange(new string[] { "Core", "Projects", "PakFile", "FFXBridge" });
     }
 }

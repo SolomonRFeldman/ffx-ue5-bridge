@@ -1,5 +1,7 @@
 #include "Mods/FFXModLoadOrder.h"
 
+#include "GameLaunch/FFXInstall.h"
+#include "GameLaunch/FFXInstallLocator.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/SoftObjectPath.h"
@@ -23,9 +25,19 @@ bool FFXModLoadOrder::Write(const TArray<FString>& Mods)
     return FFileHelper::SaveStringArrayToFile(Mods, *FilePath());
 }
 
+FString FFXModLoadOrder::ModsDirectory()
+{
+#if WITH_EDITOR
+    return FPaths::ProjectModsDir();
+#else
+    static const FString Directory = FFXInstallLocator::Locate().ModsDirectory();
+    return Directory;
+#endif
+}
+
 FString FFXModLoadOrder::FilePath()
 {
-    return FPaths::Combine(FPaths::ProjectModsDir(), TEXT("loadorder"));
+    return FPaths::Combine(ModsDirectory(), TEXT("loadorder"));
 }
 
 TArray<FString> FFXModLoadOrder::Roots() const

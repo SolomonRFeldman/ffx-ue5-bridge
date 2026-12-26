@@ -43,7 +43,6 @@ finally {
 
 $projectName = [IO.Path]::GetFileNameWithoutExtension($Project)
 $installedGame = Join-Path $packaged "Windows\$projectName"
-New-Item -ItemType Directory -Force (Join-Path $installedGame "Mods") | Out-Null
 
 Copy-ThirdPartyLicenses $thirdPartyLicenses (Join-Path $archivedPlatform "Licenses")
 
