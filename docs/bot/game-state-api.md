@@ -279,7 +279,6 @@ A commit per area, deleting the old layouts.
 | FFX to UE5, state | KeyBindings, Rumble |
 | FFX to UE5, stores | Skeletons, MotionBanks, RealizedModels |
 | UE5 to FFX, state | Suppression, RealizationRequests, AudioLevels, Pause |
-| Editor tools, messages | DevDump, LevelExtract |
 
 The others move with the subsystem that takes them over, so that they change once, not twice:
 
@@ -294,10 +293,13 @@ runs in every game, in the stage that builds that subsystem, so harness and subs
 needs a C# reader of the API for the harness's daemon. What the harness writes, its commands and trace requests, is the
 harness's own and never goes in the channel code.
 
+The editor tools' DevDump and LevelExtract stay as they are too: they are for development only and run with no game playing,
+when no world has the channels.
+
 FrameGate, EarlyFrame, EffectFrames, FrameLayers, GameAudio and Input stay as they are: clocks, pictures and streams.
 
-Done when only the harness's channels and those left to stages 3, 4 and 8 have a layout of their own, pause and audio levels
-still reach FFX while it isn't updating, and frame time matches main in a battle and a busy room.
+Done when only the channels of the harness and the editor tools, and those left to stages 3, 4 and 8, have a layout of their
+own, pause and audio levels still reach FFX while it isn't updating, and frame time matches main in a battle and a busy room.
 
 It conflicts with any open branch that touches a channel, so start it when few are in flight.
 

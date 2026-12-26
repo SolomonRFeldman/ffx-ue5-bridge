@@ -2,43 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
-#include "FFXLevelExtractClient.generated.h"
+#include "FFXSharedMemoryChannel.h"
 
-class FFFXEditorChannels;
-
-// Bot: The message ffx.level-extract to the mod's LevelExtractModule.cs: write a level cluster's geometry to a file.
-// Request is its number.
-USTRUCT()
-struct FFFXLevelExtractRequest
-{
-    GENERATED_BODY()
-
-    UPROPERTY() uint32 Request = 0;
-    UPROPERTY() FString ClusterPath;
-    UPROPERTY() FString OutputPath;
-};
-
-UENUM()
-enum class EFFXLevelExtractOutcome : uint8 { Success, NoData, NotReady, Error };
-
-// Bot: The channel ffx.level-extract from that module: how the last request ended.
-USTRUCT()
-struct FFFXLevelExtractAnswer
-{
-    GENERATED_BODY()
-
-    UPROPERTY() uint32 Request = 0;
-    UPROPERTY() EFFXLevelExtractOutcome Outcome = EFFXLevelExtractOutcome::Error;
-};
-
-#if WITH_EDITOR
-
-// Bot: Asks the running game to extract a level cluster to a payload file. One request in flight at a time; the mod
-// answers within a game tick plus the extraction itself.
+// Bot: Asks the running game to extract a level cluster to a payload file, over the
+// FFX_UE5_LevelExtract MMF the mod's LevelExtractModule serves. One request in flight at a time;
+// the mod answers within a game tick plus the extraction itself.
 class FFXLevelExtractClient
 {
 public:
-    enum class EResult : uint8 { Success, NoData, NotReady, Error, Timeout, Busy };
+    enum class EResult : uint8 { Success, NoData, NotReady, Error, Timeout, Busy, ChannelClosed };
 
     using FOnComplete = TFunction<void(EResult)>;
 
@@ -50,16 +22,19 @@ public:
     static const TCHAR* ResultToString(EResult Result);
 
 private:
-    bool Poll();
-    void Finish(EResult Result);
+    static constexpr int32 ChannelSize    = 4096;
+    static constexpr int32 OffRequestSeq  = 0;
+    static constexpr int32 OffResponseSeq = 4;
+    static constexpr int32 OffResponseCode = 8;
+    static constexpr int32 OffClusterLen  = 12;
+    static constexpr int32 OffOutputLen   = 14;
+    static constexpr int32 OffText        = 16;
+
     void CancelPoll();
 
-    TSharedPtr<FFFXEditorChannels> Channels;
+    FFXSharedMemoryChannel Channel;
     FTSTicker::FDelegateHandle PollHandle;
-    FFFXLevelExtractRequest PendingRequest;
-    bool bSent = false;
+    uint32 PendingSeq = 0;
     double Deadline = 0.0;
     FOnComplete Pending;
 };
-
-#endif
