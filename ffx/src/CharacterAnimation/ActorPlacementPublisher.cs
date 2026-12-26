@@ -7,7 +7,7 @@ namespace FfxUe5;
 // Bot: Sends every slot of FFX's actor array to UE5 once per game update.
 internal sealed class ActorPlacementPublisher
 {
-    private readonly StateChannel<ActorPlacements> _channel = Ue5Channels.State<ActorPlacements>("ffx.actors");
+    private readonly StateSender<ActorPlacements> _channel = Ue5Channels.SendState<ActorPlacements>("ffx.actors");
     private readonly ActorModelLooks _looks;
     private readonly ActorClothRuns _cloth;
 

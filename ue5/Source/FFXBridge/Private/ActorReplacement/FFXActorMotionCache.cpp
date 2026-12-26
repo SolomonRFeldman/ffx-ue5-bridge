@@ -10,10 +10,9 @@
 #include "CharacterAnimation/Transport/FFXMotionBankMirror.h"
 #include "Engine/SkeletalMesh.h"
 
-FFFXActorMotionCache::FFFXActorMotionCache(UFFXChannelSubsystem& InChannels)
-    : Channels(InChannels)
-    , Skeletons(MakeShared<FFXActorSkeletonMirror>())
-    , Banks(MakeShared<FFXMotionBankMirror>())
+FFFXActorMotionCache::FFFXActorMotionCache(UFFXChannelSubsystem& Channels)
+    : Skeletons(MakeShared<FFXActorSkeletonMirror>(Channels))
+    , Banks(MakeShared<FFXMotionBankMirror>(Channels))
 {
 }
 
@@ -25,7 +24,7 @@ TSharedPtr<FFFXMotionClipLibrary> FFFXActorMotionCache::GetMotionLibrary(uint16 
     FFFXModelSkeleton Model;
     TSharedPtr<FFFXMotionClipLibrary> Library;
 
-    switch (FFXActorSkeletonMirror::FindSkeleton(Channels, ModelId, Model, Error))
+    switch (Skeletons->FindSkeleton(ModelId, Model, Error))
     {
     // Bot: Not cached, so the model builds once the mod publishes its skeleton.
     case FFXActorSkeletonMirror::EResult::NotMirrored:
@@ -63,7 +62,7 @@ TSharedPtr<const FFFXCharacterSource> FFFXActorMotionCache::GetCharacterSource(u
 
 void FFFXActorMotionCache::Sync()
 {
-    for (const FString& BankKey : Banks->Sync(Channels))
+    for (const FString& BankKey : Banks->Sync())
     {
         for (const auto& Cached : MotionLibraries)
         {
@@ -74,7 +73,7 @@ void FFFXActorMotionCache::Sync()
 
     Banks->ForEachReadBank([this](const FString& BankKey, const TArray<int32>& MotionIds) { ReplacingAnimations.LoadBank(BankKey, MotionIds); });
 
-    for (const uint16 ModelId : Skeletons->TakeUnloaded(Channels))
+    for (const uint16 ModelId : Skeletons->TakeChanged())
     {
         MotionLibraries.Remove(ModelId);
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXKeyBindingsSubsystem.generated.h"
@@ -65,17 +66,14 @@ struct FFFXKeyBindings
 // Bot: Gives FFX the bindings UE5's settings hold as play starts and when they are applied, and keeps the rows FFX shows,
 // which come once FFX has loaded its config and text.
 UCLASS()
-class UFFXKeyBindingsSubsystem : public UTickableWorldSubsystem
+class UFFXKeyBindingsSubsystem : public UWorldSubsystem
 {
     GENERATED_BODY()
 
 public:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
-    virtual void Tick(float DeltaTime) override;
-    virtual bool IsTickable() const override { return Rows.IsEmpty() && Super::IsTickable(); }
-    virtual bool IsTickableWhenPaused() const override { return true; }
-    virtual TStatId GetStatId() const override;
 
     void Apply();
 
@@ -84,5 +82,9 @@ public:
     FSimpleMulticastDelegate OnRowsArrived;
 
 private:
+    void TakeRows();
+
+    TFFXStateSender<FFFXKeyBindings> Sender;
+    TFFXStateReceiver<FFFXKeyBindingRows> Receiver;
     TArray<FFFXKeyBindingRow> Rows;
 };

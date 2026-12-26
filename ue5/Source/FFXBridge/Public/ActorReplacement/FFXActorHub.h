@@ -6,6 +6,7 @@
 #include "CharacterAnimation/SkeletonProfiles/FFXReferenceStance.h"
 #include "CharacterAnimation/Transport/FFXActorAnimationChannel.h"
 #include "ActorReplacement/FFXActorPlacement.h"
+#include "Channels/FFXChannelHandles.h"
 #include "FFXBridgeLink.h"
 #include "Replacement/FFXEffectiveReplacements.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -155,6 +156,7 @@ private:
     void Fail(const FString& Reason);
 
     FFXActorAnimationChannel AnimationChannel;
+    TFFXStateReceiver<FFFXActorPlacements> Placements;
     TSharedPtr<FFFXActorMotionCache> Motion;
     bool bChannelsOpen = false;
     bool bChannelsFailed = false;

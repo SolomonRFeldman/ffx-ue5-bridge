@@ -1,17 +1,18 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Templates/PimplPtr.h"
 #include "FFXChannelSubsystem.generated.h"
 
-struct FFFXChannels;
+class FFFXChannels;
 
-// Bot: Trades named values with a mod's code in FFX, which uses the mod DLL's Ue5Channels. A value is a struct whose
-// properties have the names FFX's have, in any order and case, and a bool may start with a b; it may leave out some that
-// FFX sends. Numbers, bools, enums, strings, arrays and structs of them cross; a number may be a wider type here.
-// Names start with the mod's id, as in "blitz-hud.match". What FFX sent in the update being shown is here before
-// anything ticks. Game thread only.
+// Bot: Trades named values with a mod's code in FFX, which makes the same calls on the mod DLL's Ue5Channels. A value is a
+// struct whose properties have the names FFX's have, in any order and case, and a bool may start with a b; it may leave out
+// some that FFX sends. Numbers, bools, enums, strings, arrays and structs of them cross; a number may be a wider type here.
+// Names start with the mod's id, as in "blitz-hud.match". What FFX sent in the update being shown is here before anything
+// ticks. In C++, open a channel once and keep it; in Blueprint, each node names its channel. Game thread only.
 UCLASS(MinimalAPI)
 class UFFXChannelSubsystem : public UWorldSubsystem
 {
@@ -22,75 +23,78 @@ public:
     FFXBRIDGE_API virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     FFXBRIDGE_API virtual void Deinitialize() override;
 
-    // Bot: The latest value FFX set; false, leaving Value alone, while FFX sends none.
     template <typename T>
-    bool GetState(const FString& Name, T& Value) { return ReadState(Name, *TBaseStructure<T>::Get(), &Value); }
+    TFFXStateSender<T> SendState(const FString& Name) { return TFFXStateSender<T>(OpenStateSender(Name, *TBaseStructure<T>::Get())); }
 
-    // Bot: What happened in the FFX update that came in this frame, in order; none on a frame with no new update.
     template <typename T>
-    int32 GetMoments(const FString& Name, TArray<T>& Moments)
-    {
-        Moments.Reset();
-        return ReadMoments(Name, *TBaseStructure<T>::Get(), [&Moments](int32 Count) -> void* { Moments.SetNum(Count); return Moments.GetData(); });
-    }
+    TFFXEventSender<T> SendEvents(const FString& Name) { return TFFXEventSender<T>(OpenEventSender(Name, *TBaseStructure<T>::Get())); }
 
-    // Bot: A piece FFX keeps under a key. It's read anew each call, so call again only when its version changes.
     template <typename T>
-    bool GetStored(const FString& Name, const FString& Key, T& Value) { return ReadStored(Name, Key, *TBaseStructure<T>::Get(), &Value); }
+    TFFXStoreSender<T> SendStore(const FString& Name) { return TFFXStoreSender<T>(OpenStoreSender(Name, *TBaseStructure<T>::Get())); }
 
-    // Bot: Changes whenever FFX replaces the piece; 0 while it keeps none under that key.
-    UFUNCTION(BlueprintCallable, Category = "FFX|Channels")
-    FFXBRIDGE_API int32 GetStoredVersion(const FString& Name, const FString& Key);
-
-    UFUNCTION(BlueprintCallable, Category = "FFX|Channels")
-    FFXBRIDGE_API TArray<FString> GetStoredKeys(const FString& Name);
-
-    // Bot: Sets a value FFX reads until it's set again or cleared; it reaches FFX's next update.
     template <typename T>
-    void SetState(const FString& Name, const T& Value) { WriteState(Name, *TBaseStructure<T>::Get(), &Value); }
+    TFFXStateReceiver<T> ReceiveState(const FString& Name) { return TFFXStateReceiver<T>(OpenStateReceiver(Name, *TBaseStructure<T>::Get())); }
 
-    UFUNCTION(BlueprintCallable, Category = "FFX|Channels")
-    FFXBRIDGE_API void ClearState(const FString& Name);
-
-    // Bot: Hands FFX one message for its next step, also while paused; false when FFX isn't running.
     template <typename T>
-    bool Send(const FString& Name, const T& Message) { return WriteMessage(Name, *TBaseStructure<T>::Get(), &Message); }
+    TFFXEventReceiver<T> ReceiveEvents(const FString& Name) { return TFFXEventReceiver<T>(OpenEventReceiver(Name, *TBaseStructure<T>::Get())); }
+
+    template <typename T>
+    TFFXStoreReceiver<T> ReceiveStore(const FString& Name) { return TFFXStoreReceiver<T>(OpenStoreReceiver(Name, *TBaseStructure<T>::Get())); }
 
     // Bot: Any channel, either way, as text.
     FFXBRIDGE_API FString Describe(const FString& Name);
 
-    // Bot: The bridge's: a frame starts, FFX's update FrameId is in, and FFX is about to be released.
+    // Bot: The bridge's: a frame starts, FFX's update is in, and FFX is about to be released.
     void BeginFrame();
-    void ReceiveUpdate(uint32 FrameId);
-    void SendPending();
+    void ReceiveFromFfx();
+    void SendToFfx();
 
-    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Get State", CustomStructureParam = "Value"))
-    FFXBRIDGE_API bool K2_GetState(const FString& Name, int32& Value);
-
-    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Get Moments", ArrayParm = "Moments"))
-    FFXBRIDGE_API int32 K2_GetMoments(const FString& Name, TArray<int32>& Moments);
-
-    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Get Stored", CustomStructureParam = "Value"))
-    FFXBRIDGE_API bool K2_GetStored(const FString& Name, const FString& Key, int32& Value);
-
+    // Bot: The value FFX has from its next step on.
     UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Set State", CustomStructureParam = "Value"))
     FFXBRIDGE_API void K2_SetState(const FString& Name, const int32& Value);
 
-    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Send Message", CustomStructureParam = "Message"))
-    FFXBRIDGE_API bool K2_Send(const FString& Name, const int32& Message);
+    UFUNCTION(BlueprintCallable, Category = "FFX|Channels", meta = (DisplayName = "Clear State"))
+    FFXBRIDGE_API void K2_ClearState(const FString& Name);
+
+    // Bot: False when FFX isn't running to receive it.
+    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Send Event", CustomStructureParam = "Event"))
+    FFXBRIDGE_API bool K2_SendEvent(const FString& Name, const int32& Event);
+
+    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Set Stored", CustomStructureParam = "Piece"))
+    FFXBRIDGE_API void K2_SetStored(const FString& Name, const FString& Key, const int32& Piece);
+
+    UFUNCTION(BlueprintCallable, Category = "FFX|Channels", meta = (DisplayName = "Remove Stored"))
+    FFXBRIDGE_API void K2_RemoveStored(const FString& Name, const FString& Key);
+
+    // Bot: False while FFX has set none.
+    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Get State", CustomStructureParam = "Value"))
+    FFXBRIDGE_API bool K2_GetState(const FString& Name, int32& Value);
+
+    // Bot: What happened in the FFX update that came in this frame, in order; none on a frame with no new update.
+    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Get Events", ArrayParm = "Events"))
+    FFXBRIDGE_API int32 K2_GetEvents(const FString& Name, TArray<int32>& Events);
+
+    // Bot: False when FFX keeps nothing under the key.
+    UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Get Stored", CustomStructureParam = "Piece"))
+    FFXBRIDGE_API bool K2_GetStored(const FString& Name, const FString& Key, int32& Piece);
+
+    UFUNCTION(BlueprintCallable, Category = "FFX|Channels", meta = (DisplayName = "Get Stored Keys"))
+    FFXBRIDGE_API TArray<FString> K2_GetStoredKeys(const FString& Name);
 
 private:
-    DECLARE_FUNCTION(execK2_GetState);
-    DECLARE_FUNCTION(execK2_GetMoments);
-    DECLARE_FUNCTION(execK2_GetStored);
     DECLARE_FUNCTION(execK2_SetState);
-    DECLARE_FUNCTION(execK2_Send);
+    DECLARE_FUNCTION(execK2_SendEvent);
+    DECLARE_FUNCTION(execK2_SetStored);
+    DECLARE_FUNCTION(execK2_GetState);
+    DECLARE_FUNCTION(execK2_GetEvents);
+    DECLARE_FUNCTION(execK2_GetStored);
 
-    FFXBRIDGE_API bool ReadState(const FString& Name, const UScriptStruct& Struct, void* Out);
-    FFXBRIDGE_API int32 ReadMoments(const FString& Name, const UScriptStruct& Struct, TFunctionRef<void*(int32)> Resize);
-    FFXBRIDGE_API bool ReadStored(const FString& Name, const FString& Key, const UScriptStruct& Struct, void* Out);
-    FFXBRIDGE_API void WriteState(const FString& Name, const UScriptStruct& Struct, const void* Value);
-    FFXBRIDGE_API bool WriteMessage(const FString& Name, const UScriptStruct& Struct, const void* Message);
+    FFXBRIDGE_API TSharedRef<IFFXStateSender> OpenStateSender(const FString& Name, const UScriptStruct& Struct);
+    FFXBRIDGE_API TSharedRef<IFFXEventSender> OpenEventSender(const FString& Name, const UScriptStruct& Struct);
+    FFXBRIDGE_API TSharedRef<IFFXStoreSender> OpenStoreSender(const FString& Name, const UScriptStruct& Struct);
+    FFXBRIDGE_API TSharedRef<IFFXStateReceiver> OpenStateReceiver(const FString& Name, const UScriptStruct& Struct);
+    FFXBRIDGE_API TSharedRef<IFFXEventReceiver> OpenEventReceiver(const FString& Name, const UScriptStruct& Struct);
+    FFXBRIDGE_API TSharedRef<IFFXStoreReceiver> OpenStoreReceiver(const FString& Name, const UScriptStruct& Struct);
 
     TPimplPtr<FFFXChannels> Channels;
 };

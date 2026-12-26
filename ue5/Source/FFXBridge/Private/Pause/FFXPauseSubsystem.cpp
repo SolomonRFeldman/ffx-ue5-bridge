@@ -1,8 +1,15 @@
 #include "Pause/FFXPauseSubsystem.h"
 
 #include "Channels/FFXChannelSubsystem.h"
-#include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+
+void UFFXPauseSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
+    Request = Channels.SendState<FFFXPauseRequest>(TEXT("ffx.pause"));
+    PlayState = Channels.ReceiveState<FFFXPlayState>(TEXT("ffx.play-state"));
+}
 
 void UFFXPauseSubsystem::SetPaused(bool bShouldPause)
 {
@@ -13,14 +20,14 @@ void UFFXPauseSubsystem::SetPaused(bool bShouldPause)
     }
 
     bPaused = bShouldPause;
-    GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->SetState(TEXT("ffx.pause"), FFFXPauseRequest{ bPaused });
+    Request.Set({ bPaused });
     OnPausedChanged.Broadcast(bPaused);
 }
 
 bool UFFXPauseSubsystem::IsFfxInPlay() const
 {
     FFFXPlayState State;
-    return GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->GetState(TEXT("ffx.play-state"), State) && State.bInPlay;
+    return PlayState.TryGet(State) && State.bInPlay;
 }
 
 bool UFFXPauseSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const

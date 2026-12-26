@@ -8,9 +8,9 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Keyed payloads in shared memory for the plugin's FFXMirrorStore.h. Each payload has its own section
+// Bot: Keyed payloads in shared memory for the plugin's FFXMirrorStoreReader.h. Each payload has its own section
 // {store}_{session}_p{id}; a directory of every key, replaced whole on Commit, names the current ones.
-internal sealed class MirrorStore
+internal sealed class MirrorStoreWriter
 {
     private const uint LayoutVersion = 3;
 
@@ -29,11 +29,11 @@ internal sealed class MirrorStore
     private readonly Dictionary<string, Payload> _payloads = new();
     private readonly List<MemoryMappedFile>      _unlisted = new();
 
-    // Bot: Starts elsewhere each time FFX does, as UE5 tells a replaced piece by its id.
+    // Bot: Starts elsewhere each time FFX does, as the reader tells a replaced piece by its id.
     private uint _lastPayloadId = (uint)Random.Shared.Next(1 << 30);
     private bool _changed;
 
-    public MirrorStore(string name)
+    public MirrorStoreWriter(string name)
     {
         _name      = name;
         _directory = new GenerationalSection(name, LayoutVersion);

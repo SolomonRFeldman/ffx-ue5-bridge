@@ -1,9 +1,11 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "FFXRumble.generated.h"
 
 class APlayerController;
+class UFFXChannelSubsystem;
 
 // Bot: The channel ffx.rumble, from the mod's RumbleModule.cs: how hard FFX runs its motors, 0 to 1. Count moves each time
 // FFX sets them.
@@ -21,6 +23,8 @@ struct FFFXRumbleState
 class FFXBRIDGE_API FFXRumble
 {
 public:
+    void Open(UFFXChannelSubsystem& Channels);
+
     // Bot: Once per frame. Motors FFX stopped updating fall silent.
     void Play(APlayerController& Player);
 
@@ -33,6 +37,7 @@ private:
 
     void Run(APlayerController& Player, FMotor& Motor, bool bLarge, float Strength);
 
+    TFFXStateReceiver<FFFXRumbleState> Receiver;
     FMotor Large;
     FMotor Small;
     uint32 LastCount = 0;

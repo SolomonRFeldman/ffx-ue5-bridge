@@ -13,7 +13,7 @@ internal readonly record struct MirroredMotionClip(int Index, byte[] Record);
 internal sealed class MotionBankMirror
 {
     private readonly FhLogger _logger;
-    private readonly StoreChannel<MirroredMotionBank> _store = Ue5Channels.Store<MirroredMotionBank>("ffx.motion-banks");
+    private readonly StoreSender<MirroredMotionBank> _store = Ue5Channels.SendStore<MirroredMotionBank>("ffx.motion-banks");
     private readonly RegisteredMseq[] _mirrored = new RegisteredMseq[MotionBankReader.MseqSlotCount];
     private readonly string?[]        _keys = new string?[MotionBankReader.MseqSlotCount];
 

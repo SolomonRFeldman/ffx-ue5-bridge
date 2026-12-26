@@ -1,19 +1,19 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Realization/Cloth/FFXClothModel.h"
 #include "Realization/FFXPartSurface.h"
 #include "Realization/FFXRealizedLooks.h"
-#include "Realization/FFXRealizedModelMirror.h"
 #include "Realization/FFXTextureAlphaReader.h"
 #include "Containers/Queue.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "glTFRuntimeParser.h"
 #include "FFXRealizationSubsystem.generated.h"
 
-class UFFXChannelSubsystem;
 class UFFXRealizedMeshFactory;
 struct FFFXCharacterSource;
+struct FFFXModelFile;
 struct FReferenceSkeleton;
 class USkeletalMesh;
 
@@ -117,16 +117,21 @@ private:
     static FPrepared Prepare(uint16 ModelId, uint32 Ticket, const TArray<uint8>& Payload, const FFFXCharacterSource& Source,
                              const FReferenceSkeleton& SourceSkeleton);
 
+    // Bot: The mod sent, replaced or withdrew a model's geometry or looks.
+    void ForgetGeometry(const FString& ModelKey);
+    void MarkLooksStale(const FString& ModelKey);
+
     void StartBuild(uint16 ModelId, FRealizedModel& Realized);
     void BuildPrepared();
     void Finish(uint16 ModelId, uint32 Ticket, USkeletalMesh* Mesh, FFFXRealizedMesh Built);
     FRealizedModel* FindBuilding(uint16 ModelId, uint32 Ticket);
     void ReadLooks(uint16 ModelId, FRealizedModel& Realized);
     void PublishRequests();
-    UFFXChannelSubsystem& Channels() const;
     void Fail(const FString& Reason);
 
-    FFXRealizedModelMirror Mirror;
+    TFFXStateSender<FFFXRealizationRequests> Requests;
+    TFFXStoreReceiver<FFFXModelFile> Geometry;
+    TFFXStoreReceiver<FFFXSentLooks> SentLooks;
     FFXTextureAlphaReader TextureAlphas;
 
     TMap<uint16, FRealizedModel> Models;

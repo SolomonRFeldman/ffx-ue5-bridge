@@ -14,6 +14,15 @@ bool UFFXKeyBindingsSubsystem::DoesSupportWorldType(const EWorldType::Type World
     return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 
+void UFFXKeyBindingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
+    Sender = Channels.SendState<FFFXKeyBindings>(KeyBindingsChannelName);
+    Receiver = Channels.ReceiveState<FFFXKeyBindingRows>(KeyBindingsChannelName);
+    Receiver.Changed().AddUObject(this, &UFFXKeyBindingsSubsystem::TakeRows);
+}
+
 void UFFXKeyBindingsSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
     Super::OnWorldBeginPlay(InWorld);
@@ -27,19 +36,14 @@ void UFFXKeyBindingsSubsystem::Apply()
 
     FFFXKeyBindings Set;
     for (const TPair<int32, int32>& Each : UserSettings->GetFFXKeyBindings()) Set.Bindings.Add({ Each.Key, Each.Value });
-    GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->SetState(KeyBindingsChannelName, Set);
+    Sender.Set(Set);
 }
 
-void UFFXKeyBindingsSubsystem::Tick(float DeltaTime)
+void UFFXKeyBindingsSubsystem::TakeRows()
 {
     FFFXKeyBindingRows Sent;
-    if (!GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->GetState(KeyBindingsChannelName, Sent)) return;
+    if (!Receiver.TryGet(Sent)) return;
 
     Rows = MoveTemp(Sent.Rows);
     OnRowsArrived.Broadcast();
-}
-
-TStatId UFFXKeyBindingsSubsystem::GetStatId() const
-{
-    RETURN_QUICK_DECLARE_CYCLE_STAT(UFFXKeyBindingsSubsystem, STATGROUP_Tickables);
 }

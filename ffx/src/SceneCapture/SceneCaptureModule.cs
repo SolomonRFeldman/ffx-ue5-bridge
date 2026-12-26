@@ -13,7 +13,7 @@ namespace FfxUe5;
 public sealed unsafe class SceneCaptureModule : FhModule
 {
     private readonly SceneDrawCapture _capture;
-    private readonly ReceivedState<Suppression> _suppression = Ue5Channels.StateFromUe5<Suppression>("ffx.suppression");
+    private readonly StateReceiver<Suppression> _suppression = Ue5Channels.ReceiveState<Suppression>("ffx.suppression");
 
     public SceneCaptureModule()
     {
