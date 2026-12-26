@@ -19,17 +19,16 @@ internal sealed unsafe class FfxSoundCommands
     private const int SetSfxVolume    = 0x45;
     private const int FullVolume      = 100;
 
-    // Bot: False before FFX has made its queue; FFX then applies its config at boot, which AudioLevelsModule follows.
-    public bool TryApply(AudioLevels levels)
+    // Bot: Nothing before FFX has made its queue; FFX then applies its config at boot, which AudioLevelsModule follows.
+    public void Apply(AudioLevels levels)
     {
         nint queue = *FhUtil.ptr_at<nint>(OffsetCommandQueue);
-        if (queue == 0) return false;
+        if (queue == 0) return;
 
         Post(queue, SetMasterVolume, FullVolume);
         Post(queue, SetMusicVolume, levels.Music);
         Post(queue, SetVoiceVolume, levels.Voice);
         Post(queue, SetSfxVolume, levels.Sfx);
-        return true;
     }
 
     private static void Post(nint queue, int command, int percent)

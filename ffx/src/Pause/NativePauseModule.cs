@@ -32,7 +32,8 @@ public sealed unsafe class NativePauseModule : FhModule
     private static FhCallHandle<d_IsEscMenuOpen> IsEscMenuOpen
         => new(new FhCallLocation("FFX.exe", OffsetIsEscMenuOpen));
 
-    private readonly PauseChannel _channel = new();
+    private readonly StateChannel<PlayState> _playState = Ue5Channels.State<PlayState>("ffx.play-state");
+    private readonly ReceivedState<PauseRequest> _request = Ue5Channels.StateFromUe5<PauseRequest>("ffx.pause");
 
     private uint _followedStep;
     private bool _paused;
@@ -40,8 +41,6 @@ public sealed unsafe class NativePauseModule : FhModule
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        _channel.Open(_logger);
-        _channel.FfxInPlay = false;
         if (!IsEscMenuOpen.hook(this, h_is_esc_menu_open))
             _logger.Warning("Failed to hook FFX's Esc menu check; UE5 can't pause FFX.");
         return true;
@@ -60,9 +59,9 @@ public sealed unsafe class NativePauseModule : FhModule
         uint step = FrameSequence.Current;
         if (step == _followedStep) return;
         _followedStep = step;
-        _channel.FfxInPlay = FfxPlayState.InPlay;
+        _playState.Set(new PlayState(FfxPlayState.InPlay));
 
-        bool requested = _channel.IsRequested && FrameGateChannel.UeAlive;
+        bool requested = _request.TryGet(out PauseRequest request) && request.Paused && FrameGateChannel.UeAlive;
         if (requested == _paused) return;
 
         _paused = requested;
