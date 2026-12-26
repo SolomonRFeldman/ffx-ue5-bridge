@@ -72,7 +72,14 @@ public sealed class DevDumpModule : FhModule
     {
         try
         {
-            if (!_motionDump!.IsRunning && !_skeletonDump!.IsRunning && !TryStart()) return;
+            if (!_motionDump!.IsRunning && !_skeletonDump!.IsRunning)
+            {
+                if (!TryStart()) return;
+            }
+            else
+            {
+                JoinRunningDump();
+            }
 
             bool finished = _motionDump.IsRunning ? _motionDump.Step(BudgetMilliseconds) && !_skeletonDump!.IsRunning
                                                   : _skeletonDump!.Step();
@@ -108,6 +115,14 @@ public sealed class DevDumpModule : FhModule
         _skeletonDump!.Abandon();
         Report(DumpStage.NotReady);
         return false;
+    }
+
+    // Bot: One dump writes everything, so a request that comes while it runs gets its answer.
+    private void JoinRunningDump()
+    {
+        if (_asked is not uint request) return;
+        _asked   = null;
+        _request = request;
     }
 
     private void Report(DumpStage stage) => _progress.Set(new DumpProgress(
