@@ -22,6 +22,8 @@ UnrealEditor-Cmd.exe FFXUE5Bridge.uproject -run=pythonscript -script=<this file>
 """
 import unreal
 
+import content_source
+
 FOLDER = "/Game/FFXBridge/Input"
 
 ACTIONS = ["IA_FFXPause", "IA_FFXApply", "IA_FFXRevert", "IA_FFXReset", "IA_FFXNextTab", "IA_FFXPreviousTab", "IA_FFXClick", "IA_FFXBack"]
@@ -75,5 +77,5 @@ defaults.set_editor_property("enhanced_input_click_action", actions["IA_FFXClick
 defaults.set_editor_property("enhanced_input_back_action", actions["IA_FFXBack"])
 
 for asset in [*actions.values(), context, input_data]:
-    unreal.EditorAssetLibrary.save_loaded_asset(asset, only_if_is_dirty=False)
+    content_source.save(asset)
 unreal.log(f"create_menu_input: built {FOLDER}")
