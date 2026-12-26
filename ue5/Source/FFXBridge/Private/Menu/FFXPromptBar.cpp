@@ -20,19 +20,33 @@ void UFFXPromptBar::NativeOnInitialized()
     SetShown(true);
 }
 
-void UFFXPromptBar::PlaceIn(UCanvasPanel& Page)
+void UFFXPromptBar::PlaceIn(UCanvasPanel& Page, int32 BarsBelow)
 {
+    constexpr double BarHeight = 72.0;
     // Bot: The lettering ends as far from the frame on the right as below.
-    FFXMenuPage::Place(Page, *this, FVector2D(2483.0, 1348.0), FVector2D::ZeroVector, FVector2D(1.0, 0.5));
+    FFXMenuPage::Place(Page, *this, FVector2D(2483.0, 1348.0 - BarHeight * BarsBelow), FVector2D::ZeroVector, FVector2D(1.0, 0.5));
 }
 
 UFFXKeyPrompt* UFFXPromptBar::AddPrompt(const FText& Label, const FFXPromptActions& Actions, FSimpleDelegate OnChosen)
 {
-    UFFXKeyPrompt* Prompt = CreateWidget<UFFXKeyPrompt>(this, UFFXKeyPrompt::StaticClass());
+    UFFXKeyPrompt* Prompt = AddLabelled(Label);
     Prompt->SetActions(Actions);
+    Prompt->OnChosen = MoveTemp(OnChosen);
+    return Prompt;
+}
+
+UFFXKeyPrompt* UFFXPromptBar::AddPrompt(const FText& Label, const FFXPromptKeys& Keys)
+{
+    UFFXKeyPrompt* Prompt = AddLabelled(Label);
+    Prompt->SetKeys(Keys);
+    return Prompt;
+}
+
+UFFXKeyPrompt* UFFXPromptBar::AddLabelled(const FText& Label)
+{
+    UFFXKeyPrompt* Prompt = CreateWidget<UFFXKeyPrompt>(this, UFFXKeyPrompt::StaticClass());
     Prompt->SetLabel(Label);
     Prompt->SetTextStyle(Style);
-    Prompt->OnChosen = MoveTemp(OnChosen);
     Line->AddChildToHorizontalBox(Prompt)->SetPadding(FMargin(50.0f, 0.0f, 0.0f, 0.0f));
     return Prompt;
 }
@@ -40,7 +54,7 @@ UFFXKeyPrompt* UFFXPromptBar::AddPrompt(const FText& Label, const FFXPromptActio
 UFFXKeyPrompt* UFFXPromptBar::AddBackPrompt(FSimpleDelegate OnChosen)
 {
     // Bot: Escape goes back in every menu, while Cancel's keys don't in the settings.
-    return AddPrompt(LOCTEXT("Back", "Back"), {UFFXMenuInputSettings::Pause(), ICommonInputModule::GetSettings().GetEnhancedInputBackAction()}, MoveTemp(OnChosen));
+    return AddPrompt(LOCTEXT("Back", "Back"), FFXPromptActions{UFFXMenuInputSettings::Pause(), ICommonInputModule::GetSettings().GetEnhancedInputBackAction()}, MoveTemp(OnChosen));
 }
 
 void UFFXPromptBar::SetShown(bool bShown)

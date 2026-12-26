@@ -41,6 +41,11 @@ void UFFXKeyGlyph::SetHeight(float InHeight)
     Refresh();
 }
 
+void UFFXKeyGlyph::SetNameGap(float Gap)
+{
+    CastChecked<UHorizontalBoxSlot>(Name->Slot)->SetPadding(FMargin(0.0f, 0.0f, Gap, 0.0f));
+}
+
 void UFFXKeyGlyph::Refresh()
 {
     UFFXKeyGlyphs* Glyphs = UGameInstance::GetSubsystem<UFFXKeyGlyphs>(GetGameInstance());

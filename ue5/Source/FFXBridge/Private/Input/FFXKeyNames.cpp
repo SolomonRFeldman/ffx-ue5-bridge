@@ -10,8 +10,13 @@ namespace
 {
     using FButtonNames = TMap<FKey, FText>;
 
-    FButtonNames WithDPad(FButtonNames Names)
+    FButtonNames WithSticksAndDPad(FButtonNames Names)
     {
+        Names.Add(EKeys::Gamepad_Left2D, LOCTEXT("LeftStick", "Left stick"));
+        Names.Add(EKeys::Gamepad_Right2D, LOCTEXT("RightStick", "Right stick"));
+        // Bot: Copied first, as adding may move what the map holds.
+        Names.Add(EKeys::Gamepad_LeftTriggerAxis, FText(Names[EKeys::Gamepad_LeftTrigger]));
+        Names.Add(EKeys::Gamepad_RightTriggerAxis, FText(Names[EKeys::Gamepad_RightTrigger]));
         Names.Add(EKeys::Gamepad_DPad_Up, LOCTEXT("DPadUp", "D-pad up"));
         Names.Add(EKeys::Gamepad_DPad_Down, LOCTEXT("DPadDown", "D-pad down"));
         Names.Add(EKeys::Gamepad_DPad_Left, LOCTEXT("DPadLeft", "D-pad left"));
@@ -21,7 +26,7 @@ namespace
 
     FButtonNames PlayStation(const FText& Select, const FText& Start)
     {
-        return WithDPad({
+        return WithSticksAndDPad({
             {EKeys::Gamepad_FaceButton_Bottom, LOCTEXT("Cross", "Cross")},
             {EKeys::Gamepad_FaceButton_Right, LOCTEXT("Circle", "Circle")},
             {EKeys::Gamepad_FaceButton_Left, LOCTEXT("Square", "Square")},
@@ -39,7 +44,7 @@ namespace
 
     FButtonNames Xbox()
     {
-        return WithDPad({
+        return WithSticksAndDPad({
             {EKeys::Gamepad_FaceButton_Bottom, LOCTEXT("XboxA", "A")},
             {EKeys::Gamepad_FaceButton_Right, LOCTEXT("XboxB", "B")},
             {EKeys::Gamepad_FaceButton_Left, LOCTEXT("XboxX", "X")},
@@ -57,7 +62,7 @@ namespace
 
     FButtonNames Switch()
     {
-        return WithDPad({
+        return WithSticksAndDPad({
             {EKeys::Gamepad_FaceButton_Bottom, LOCTEXT("SwitchB", "B")},
             {EKeys::Gamepad_FaceButton_Right, LOCTEXT("SwitchA", "A")},
             {EKeys::Gamepad_FaceButton_Left, LOCTEXT("SwitchY", "Y")},
@@ -96,6 +101,7 @@ FName FFXKeyNames::ControllerUsedLast()
 
 FText FFXKeyNames::NameOf(const FKey& Key)
 {
+    if (Key == EKeys::Mouse2D) return LOCTEXT("Mouse", "Mouse");
     const FText* Printed = Key.IsGamepadKey() ? ButtonNames().Find(Key) : nullptr;
     return Printed ? *Printed : Key.GetDisplayName();
 }

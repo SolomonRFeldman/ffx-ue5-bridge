@@ -13,9 +13,9 @@ void UFFXKeyPrompt::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
-    Glyph = CreateWidget<UFFXKeyGlyph>(this, UFFXKeyGlyph::StaticClass());
+    GlyphLine = WidgetTree->ConstructWidget<UHorizontalBox>();
     UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
-    Line->AddChildToHorizontalBox(Glyph)->SetVerticalAlignment(VAlign_Center);
+    Line->AddChildToHorizontalBox(GlyphLine)->SetVerticalAlignment(VAlign_Center);
 
     LabelText = UFFXText::Make(*this);
     LabelText->SetVisibility(ESlateVisibility::Collapsed);
@@ -28,14 +28,20 @@ void UFFXKeyPrompt::NativeOnInitialized()
     Button->OnClicked.AddDynamic(this, &UFFXKeyPrompt::Choose);
     WidgetTree->RootWidget = Button;
     Keys = &UFFXMenuKeys::Of(*this);
-    Keys->OnChanged.AddUObject(this, &UFFXKeyPrompt::ShowKey);
+    Keys->OnChanged.AddUObject(this, &UFFXKeyPrompt::ShowKeys);
 }
 
 void UFFXKeyPrompt::SetActions(const FFXPromptActions& InActions)
 {
     KeyboardAction = InActions.Keyboard;
     GamepadAction = InActions.Gamepad;
-    ShowKey();
+    ShowKeys();
+}
+
+void UFFXKeyPrompt::SetKeys(const FFXPromptKeys& InKeys)
+{
+    FixedKeys = InKeys;
+    ShowKeys();
 }
 
 void UFFXKeyPrompt::SetLabel(const FText& Label)
@@ -49,8 +55,22 @@ void UFFXKeyPrompt::SetTextStyle(const FFXTextStyle& Style)
     LabelText->SetStyle(Style);
 }
 
-void UFFXKeyPrompt::ShowKey()
+TArray<FKey> UFFXKeyPrompt::KeysToShow() const
 {
     const bool bGamepad = Keys->IsGamepadInUse();
-    Glyph->SetKey(Keys->KeyOf(bGamepad ? GamepadAction : KeyboardAction, bGamepad));
+    if (FixedKeys) return bGamepad ? FixedKeys->Gamepad : FixedKeys->Keyboard;
+    return {Keys->KeyOf(bGamepad ? GamepadAction : KeyboardAction, bGamepad)};
+}
+
+void UFFXKeyPrompt::ShowKeys()
+{
+    const TArray<FKey> Shown = KeysToShow();
+    while (Glyphs.Num() < Shown.Num())
+    {
+        UFFXKeyGlyph* Glyph = CreateWidget<UFFXKeyGlyph>(this, UFFXKeyGlyph::StaticClass());
+        Glyph->SetNameGap(12.0f);
+        GlyphLine->AddChildToHorizontalBox(Glyph)->SetVerticalAlignment(VAlign_Center);
+        Glyphs.Add(Glyph);
+    }
+    for (int32 Index = 0; Index < Glyphs.Num(); ++Index) Glyphs[Index]->SetKey(Shown.IsValidIndex(Index) ? Shown[Index] : FKey());
 }

@@ -18,6 +18,9 @@ public:
     void SetKey(const FKey& InKey);
     void SetHeight(float InHeight);
 
+    // Bot: The room kept after a name, which would run into what follows.
+    void SetNameGap(float Gap);
+
 protected:
     virtual void NativeOnInitialized() override;
 
