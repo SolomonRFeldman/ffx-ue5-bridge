@@ -93,6 +93,8 @@ This state starts in UE5, so it doesn't use the channel API.
 - Ids are FFX's own. A command, item, gear ability, monster or character comes with its id and its details filled in, in
   state and events alike. Positions are world transforms in centimetres.
 - With no data it says so. It never shows zeros or old values.
+- It is one place to ask, and thin. Battle, the biggest, has classes of its own behind it for hits, turns, rewards and so on.
+  What a mod does with the state, such as making a character wet, is never its job.
 - `UCLASS(MinimalAPI)` with functions exported one by one and no bodies in headers. Whole-class exports make the packaged
   game refuse some code mods.
 - `ffx.ShowGameState <subsystem>` prints it on screen, as `ffx.ShowMotions` does for motions.
@@ -293,8 +295,15 @@ Fahrenheit maps `Command`, `AutoAbility`, `KeyItem`, `Shop`, `Treasure` and `Mon
 `UFFXSpellHub` and `UFFXBattleEffectHub` read casts and effects, and also spawn their stand-ins. The battle subsystem takes
 over the reading. The spawning becomes classes of its own that listen to it.
 
-`FFX Actor Events` is a component for stand-ins. It sends only the events about the character they replace, so a mod's Tidus
-can react to being hit without checking every hit in the battle. It holds no state of its own.
+An event about one character can be heard for that character alone. `Battle->OnHit(this)` gives a stand-in only the hits on
+the character it replaces, and `OnAnyHit` gives everyone's. In Blueprint it is one node, `Listen For Hits`, with an output
+that runs on every hit. There is no component to add.
+
+Only for what a stand-in reacts to, not for every event: hit, turn started, HP changed and defeated on Battle, started or
+stopped talking on Actor. The filter is written once, and every subsystem uses it.
+
+A hit carries its own elements, as the command's miss the ones a weapon adds, and there can be several. Not yet found in FFX:
+look for them beside the damage in the hit hook.
 
 Done when the subsystem matches the harness in the same update through a whole battle, and every hit fires, also several in
 one update and from poison, regen and counters. Hits come from a hook, as comparing HP would merge two in one update. Today's
