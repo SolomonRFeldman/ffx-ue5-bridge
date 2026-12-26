@@ -328,8 +328,8 @@ own section `{store}_{session}_p{id}`, listed by key in a directory that is a ge
 each `Commit` and read without a seqlock. A withdrawn payload is freed once a directory no longer lists it.
 
 - `ffx.motion-banks` (`MotionBankMirror.cs` / `FFXMotionBankMirror`): the banks in FFX's 100-slot MSEQ table, each
-  bank's motion ids and clip records, as FFX holds them, under its bank key while any slot holds it, synced every update and
-  before each clip start is published.
+  bank's motion ids and clip records, as FFX holds them, under its bank key while any slot holds it, gathered every
+  update and before each clip start is published, and sent with the other channels as the update ends.
 - `ffx.skeletons` (`ActorSkeletonMirror.cs` / `FFXActorSkeletonMirror`): a model's FXSK without vertex
   data, from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its
   asset (polled every 30 updates).
