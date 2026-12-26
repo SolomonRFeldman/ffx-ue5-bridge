@@ -65,6 +65,7 @@ void UFFXChannelSubsystem::Deinitialize()
 
 void UFFXChannelSubsystem::BeginFrame()
 {
+    bHasBridge = true;
     Channels->Update.Reset();
     Channels->FollowSession();
 }

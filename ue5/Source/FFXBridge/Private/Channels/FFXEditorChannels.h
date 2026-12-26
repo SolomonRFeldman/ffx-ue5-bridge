@@ -7,8 +7,8 @@
 #include "Channels/FFXChannels.h"
 #include "Channels/FFXChannelSubsystem.h"
 
-// Bot: The channels for an editor tool that asks something of FFX, in play or out of it: the play world's while one plays,
-// otherwise its own. FFX follows one session of UE5's at a time, so every tool with a request running shares this one, and
+// Bot: The channels for an editor tool that asks something of FFX, in play or out of it: the play world's while its bridge
+// runs, otherwise its own. FFX follows one session of UE5's at a time, so every tool with a request running shares this one, and
 // it goes with the last of them.
 class FFFXEditorChannels
 {
