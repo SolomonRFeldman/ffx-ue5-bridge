@@ -128,11 +128,11 @@ internal sealed unsafe class SceneDrawCapture
     }
 
     // Bot: The flush makes meshes suppressed mid-scene disappear instead of lingering as stale builds.
-    public void ApplySuppression(SuppressionSnapshot snapshot)
+    public void ApplySuppression(Suppression suppression)
     {
-        _geometryIdentity.SetSuppression(snapshot.Shapes);
-        _characterShadows.SetSuppression(snapshot.Shapes);
-        _effectReplacement.ApplySuppression(snapshot);
+        _geometryIdentity.SetSuppression(suppression.Shapes);
+        _characterShadows.SetSuppression(suppression.Shapes);
+        _effectReplacement.ApplySuppression(suppression);
         _sceneGeneration.Bump();
     }
 
