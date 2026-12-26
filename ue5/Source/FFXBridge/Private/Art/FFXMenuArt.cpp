@@ -5,16 +5,14 @@
 #include "Blueprint/UserWidget.h"
 #include "Engine/GameInstance.h"
 #include "GameLaunch/FFXDataArchive.h"
-#include "GameLaunch/FFXInstall.h"
 #include "GameLaunch/FFXInstallLocator.h"
 
 namespace
 {
     // Bot: Every character FFX's font draws that ours need.
     constexpr int32 LetterCount = 94;
-    constexpr int32 LetterSheets = 2;
     constexpr int32 LettersAcross = 9;
-    const FIntPoint LetterCell(56, 79);
+    const FIntPoint LetterCell(56, static_cast<int32>(FFXMenuFont::CellHeight));
     const FIntPoint LetterSheetSize(512, 1024);
     constexpr int64 LetterWidthsStart = 0x40;
 
@@ -26,7 +24,7 @@ namespace
     TArray<FSlateBrush> CutLetters(const FFXDataArchive& Archive, const TCHAR* Sheet)
     {
         TArray<FFXArtSheet> Sheets;
-        for (int32 Index = 0; Index < LetterSheets; ++Index)
+        for (int32 Index = 0; Index < FFXMenuFont::SheetCount; ++Index)
         {
             const FString Name = SheetPath(*FString::Printf(TEXT("menu_us/base_ftc/d3d11/%s_0_%d"), Sheet, Index));
             TOptional<FFXArtSheet> Read = FFXArtSheet::Read(Archive, Name, LetterSheetSize, true);
@@ -38,9 +36,9 @@ namespace
         TArray<FSlateBrush> Letters;
         for (int32 Letter = 0; Letter < LetterCount; ++Letter)
         {
-            const int32 Cell = Letter / LetterSheets;
+            const int32 Cell = Letter / FFXMenuFont::SheetCount;
             const FIntPoint Corner = FIntPoint(Cell % LettersAcross, Cell / LettersAcross) * LetterCell - FIntPoint(FFXMenuFont::LetterMargin, 0);
-            Letters.Add(Sheets[Letter % LetterSheets].CutWhole(FIntRect(Corner, Corner + LetterCell)));
+            Letters.Add(Sheets[Letter % FFXMenuFont::SheetCount].CutWhole(FIntRect(Corner, Corner + LetterCell)));
         }
         return Letters;
     }
@@ -56,7 +54,7 @@ const UFFXMenuArt& UFFXMenuArt::Of(const UUserWidget& Widget)
 void UFFXMenuArt::Load()
 {
     bLoaded = true;
-    const TUniquePtr<FFXDataArchive> Archive = FFXDataArchive::Open(FFXInstallLocator::Locate().DataArchive());
+    const TUniquePtr<FFXDataArchive> Archive = FFXInstallLocator::OpenDataArchive();
     if (!Archive) return;
     LoadMenus(*Archive);
     LoadFont(*Archive);
@@ -84,7 +82,7 @@ void UFFXMenuArt::LoadMenus(const FFXDataArchive& Archive)
     }
     if (const TOptional<FFXArtSheet> Frames = Sheet(TEXT("menu/d3d11/battle_kuang"), {2048, 1024}))
     {
-        HelpStrip = Frames->Cut(FIntRect(0, 545, 1600, 600));
+        HelpStrip = Frames->Cut(FIntRect(0, 545, 1388, 600));
         SliderTrack = Frames->Cut(FIntRect(0, 255, 432, 267));
         SliderFill = Frames->Cut(FIntRect(872, 260, 1330, 276));
         SliderFrame = Frames->Cut(FIntRect(432, 254, 866, 270));

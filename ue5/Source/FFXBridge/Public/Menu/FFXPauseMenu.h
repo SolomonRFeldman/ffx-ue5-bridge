@@ -20,6 +20,7 @@ class FFXBRIDGE_API UFFXPauseMenu : public UFFXOptionsMenu
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeOnActivated() override;
+    virtual UWidget* BuildScreen() override;
     virtual void HandlePauseAction() override;
     virtual bool NativeOnHandleBackAction() override;
 
@@ -31,7 +32,6 @@ private:
     void HandleScreenChanged(UCommonActivatableWidget* Screen);
 
     double OpenedAt = 0.0;
-    bool bOptionsHidden = false;
 
     // Bot: Holds the screens the options open.
     UPROPERTY()

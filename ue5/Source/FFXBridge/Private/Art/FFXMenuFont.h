@@ -21,6 +21,9 @@ public:
     // screen pixels and the letter loses part of its side.
     static constexpr int32 LetterMargin = 2;
 
+    // Bot: The sheets its letters are on, which take them in turn.
+    static constexpr int32 SheetCount = 2;
+
     static float CapitalHeight(const FFXTextStyle& Style);
     static FSlateFontInfo EngineFont(const FFXTextStyle& Style);
 

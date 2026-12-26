@@ -21,7 +21,6 @@ public:
 
     // Bot: For a picture with empty pixels around it.
     FSlateBrush CutWhole(const FIntRect& Rect) const { return Cut(Rect, 0.0f); }
-    FSlateBrush Whole() const { return Cut(FIntRect(FIntPoint::ZeroValue, Size)); }
 
 private:
     FFXArtSheet(UTexture2D& InTexture, FIntPoint InSize) : Texture(&InTexture), Size(InSize) {}

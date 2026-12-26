@@ -1,4 +1,4 @@
-#include "Menu/FFXMenuMotion.h"
+#include "Art/FFXMenuMotion.h"
 
 #include "Framework/Application/SlateApplication.h"
 

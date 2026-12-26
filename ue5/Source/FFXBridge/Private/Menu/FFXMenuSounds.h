@@ -28,7 +28,7 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
 private:
-    // Bot: In EFFXMenuSound's order.
+    // Bot: By FFX's number for each.
     UPROPERTY()
-    TArray<TObjectPtr<USoundWavePCMBuffer>> Sounds;
+    TMap<FString, TObjectPtr<USoundWavePCMBuffer>> Sounds;
 };

@@ -20,9 +20,7 @@ public:
     static UFFXText* Make(UUserWidget& Owner, const FFXTextStyle& InStyle = FFXTextStyle::List(), const FText& InText = FText::GetEmpty());
 
     void SetText(const FText& InText);
-
-    // Bot: Before it is first shown.
-    void SetStyle(const FFXTextStyle& InStyle) { Style = InStyle; }
+    void SetStyle(const FFXTextStyle& InStyle);
 
     virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 

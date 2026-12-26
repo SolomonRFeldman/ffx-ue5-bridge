@@ -4,7 +4,6 @@
 #include "Blueprint/UserWidget.h"
 #include "Engine/GameInstance.h"
 #include "GameLaunch/FFXDataArchive.h"
-#include "GameLaunch/FFXInstall.h"
 #include "GameLaunch/FFXInstallLocator.h"
 #include "Kismet/GameplayStatics.h"
 #include "Settings/FFXGameUserSettings.h"
@@ -21,18 +20,20 @@ namespace
 void UFFXMenuSounds::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    Sounds.SetNum(UE_ARRAY_COUNT(SoundNames));
 
-    const TUniquePtr<FFXDataArchive> Archive = FFXDataArchive::Open(FFXInstallLocator::Locate().DataArchive());
+    const TUniquePtr<FFXDataArchive> Archive = FFXInstallLocator::OpenDataArchive();
     if (!Archive) return;
     const TOptional<FFXSoundBank> Bank = FFXSoundBank::Open(*Archive, CommonSoundBank);
     if (!Bank) return;
-    for (int32 Index = 0; Index < Sounds.Num(); ++Index) Sounds[Index] = Bank->Read(SoundNames[Index]);
+    for (const TCHAR* Name : SoundNames)
+    {
+        if (!Sounds.Contains(Name)) Sounds.Add(Name, Bank->Read(Name));
+    }
 }
 
 void UFFXMenuSounds::Play(const UUserWidget& Widget, EFFXMenuSound Sound)
 {
-    USoundWavePCMBuffer* Wave = UGameInstance::GetSubsystem<UFFXMenuSounds>(Widget.GetGameInstance())->Sounds[static_cast<int32>(Sound)];
+    USoundWavePCMBuffer* Wave = UGameInstance::GetSubsystem<UFFXMenuSounds>(Widget.GetGameInstance())->Sounds.FindRef(SoundNames[static_cast<int32>(Sound)]);
     const int32 Volume = UFFXGameUserSettings::GetFFXGameUserSettings()->GetVolume(EFFXVolume::Sfx);
     if (Wave) UGameplayStatics::PlaySound2D(&Widget, Wave, Volume / static_cast<float>(UFFXGameUserSettings::FullVolume));
 }

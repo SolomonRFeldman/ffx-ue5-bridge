@@ -6,11 +6,9 @@
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateNoResource.h"
 #include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
 #include "Components/SizeBox.h"
 #include "Menu/FFXDrawing.h"
 #include "Menu/FFXKeyGlyph.h"
-#include "Menu/FFXMenuMotion.h"
 #include "Menu/FFXMenuPage.h"
 #include "Menu/FFXMenuSounds.h"
 
@@ -112,7 +110,6 @@ void UFFXSettingRow::SetName(const FText& InName)
 
 void UFFXSettingRow::ShowKeys(int32 Count)
 {
-    KeyCount = Count;
     Values.SetNum(Count);
     for (UWidget* Each : Arrows) Each->SetVisibility(ESlateVisibility::Collapsed);
     for (int32 Column = 0; Column < Count; ++Column)
@@ -158,7 +155,7 @@ void UFFXSettingRow::Refresh(TConstArrayView<FFXSettingRowValue> InValues, bool 
         const FFXSettingRowValue& Value = InValues[Column];
         if (Value.bAwaitsKey) AwaitingColumn = Column;
         Values[Column] = Value.Key.IsValid() ? FString() : Value.Text.ToString();
-        if (KeyCount > 0) KeyGlyphs[Column]->SetKey(Value.Key);
+        if (IsKey()) KeyGlyphs[Column]->SetKey(Value.Key);
     }
     bAvailable = bNowAvailable;
     for (UWidget* Each : Arrows) Each->SetIsEnabled(bAvailable);
@@ -169,30 +166,25 @@ void UFFXSettingRow::Refresh(TConstArrayView<FFXSettingRowValue> InValues, bool 
 void UFFXSettingRow::Draw(FFXMenuPainter& Painter) const
 {
     const FFXTextStyle Style = bAvailable ? FFXTextStyle::List() : FFXTextStyle::List().Unavailable();
+    const FColor Tint = bAvailable ? FColor::White : UnavailableTint;
 
     PaintPlate(Painter);
-    const float WidthForName = KeyCount > 0 ? KeyColumnX(0, KeyCount) - KeyWidth(0, Style) / 2.0f - NameToKeyGap - NameLeft : NameWidth;
+    const float WidthForName = IsKey() ? KeyColumnX(0, KeyGlyphs.Num()) - KeyWidth(0, Style) / 2.0f - NameToKeyGap - NameLeft : NameWidth;
     Painter.Text(FFXMenuFont(*Art).Shortened(Name, Style, WidthForName / NameSqueeze), FVector2f(NameLeft, TextY), Style, HAlign_Left, WidthForName);
-    // Bot: FFX's cursor too waits until its list has unfolded.
-    if (bFocused && GetRenderOpacity() >= 1.0f)
-    {
-        Painter.Picture(Art->Cursor, FFXMenuPainter::Box(CursorTip - CursorSize.X + FFXMenuMotion::CursorSway(), MiddleY - CursorSize.Y / 2.0f, CursorSize.X, CursorSize.Y));
-    }
+    if (bFocused && bCursorShown) Painter.Cursor({CursorTip, MiddleY}, CursorSize);
 
-    if (KeyCount > 0) PaintKeys(Painter, Style);
-    else if (Slider) PaintSlider(Painter);
+    if (IsKey()) PaintKeys(Painter, Style);
+    else if (Slider) PaintSlider(Painter, Style, Tint);
     else
     {
-        const FColor Tint = bAvailable ? FColor::White : UnavailableTint;
         Painter.Picture(Art->LeftArrow, FFXMenuPainter::Centered(LeftArrowMiddle, MiddleY - 1.0f, ArrowSize.X, ArrowSize.Y), Tint);
         Painter.Picture(Art->RightArrow, FFXMenuPainter::Centered(RightArrowMiddle, MiddleY - 1.0f, ArrowSize.X, ArrowSize.Y), Tint);
         Painter.Text(Values[0], FVector2f(ValueMiddle, TextY), Style, HAlign_Center, ValueWidth);
     }
 }
 
-void UFFXSettingRow::PaintSlider(FFXMenuPainter& Painter) const
+void UFFXSettingRow::PaintSlider(FFXMenuPainter& Painter, const FFXTextStyle& Style, FColor Tint) const
 {
-    const FColor Tint = bAvailable ? FColor::White : UnavailableTint;
     const float Filled = SliderLength * Slider->GetNormalizedValue();
     Painter.Stretched(Art->SliderTrack, FFXMenuPainter::Box(SliderLeft - 8.0f, 30.0f, SliderLength + 16.0f, 18.0f), 16.0f, 21.0f, Tint);
     // Bot: Any shorter, its round ends would overlap; the knob covers it anyway.
@@ -200,7 +192,6 @@ void UFFXSettingRow::PaintSlider(FFXMenuPainter& Painter) const
     Painter.Stretched(Art->SliderFrame, FFXMenuPainter::Box(SliderLeft - 10.0f, 28.0f, SliderLength + 20.0f, 22.0f), 20.0f, 27.0f, Tint);
     Painter.Picture(Art->NumberDisc, FFXMenuPainter::Centered(SliderLeft + Filled, 38.5f, 46.0f, 45.0f), Tint);
 
-    const FFXTextStyle Style = bAvailable ? FFXTextStyle::List() : FFXTextStyle::List().Unavailable();
     Painter.Picture(Art->NumberDisc, FFXMenuPainter::Centered(RightArrowMiddle, 39.5f, 88.0f, 87.0f));
     Painter.Text(Values[0], FVector2f(RightArrowMiddle, MiddleY), Style, HAlign_Center, NumberWidth);
     Painter.Text(Units, FVector2f(UnitsLeft, TextY), Style, HAlign_Left, UnitsWidth);
@@ -208,9 +199,9 @@ void UFFXSettingRow::PaintSlider(FFXMenuPainter& Painter) const
 
 void UFFXSettingRow::PaintKeys(FFXMenuPainter& Painter, const FFXTextStyle& Style) const
 {
-    for (int32 Column = 0; Column < KeyCount; ++Column)
+    for (int32 Column = 0; Column < KeyGlyphs.Num(); ++Column)
     {
-        const float Middle = KeyColumnX(Column, KeyCount);
+        const float Middle = KeyColumnX(Column, KeyGlyphs.Num());
         // Bot: A column waiting for its key holds a sentence, too long for the square.
         if (bFocused && Column == SelectedColumn && Column != AwaitingColumn)
         {
@@ -228,7 +219,7 @@ float UFFXSettingRow::KeyWidth(int32 Column, const FFXTextStyle& Style) const
 
 void UFFXSettingRow::SelectColumn(int32 Column)
 {
-    const int32 Selected = FMath::Clamp(Column, 0, KeyCount - 1);
+    const int32 Selected = FMath::Clamp(Column, 0, KeyGlyphs.Num() - 1);
     if (Selected == SelectedColumn) return;
     SelectedColumn = Selected;
     UFFXMenuSounds::Play(*this, EFFXMenuSound::Move);
@@ -237,9 +228,9 @@ void UFFXSettingRow::SelectColumn(int32 Column)
 int32 UFFXSettingRow::ColumnUnder(const FGeometry& Geometry, const FPointerEvent& MouseEvent) const
 {
     const float X = Geometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition()).X;
-    for (int32 Column = 0; Column < KeyCount; ++Column)
+    for (int32 Column = 0; Column < KeyGlyphs.Num(); ++Column)
     {
-        if (FMath::Abs(X - KeyColumnX(Column, KeyCount)) <= KeyColumnWidth / 2.0f) return Column;
+        if (FMath::Abs(X - KeyColumnX(Column, KeyGlyphs.Num())) <= KeyColumnWidth / 2.0f) return Column;
     }
     return INDEX_NONE;
 }
@@ -253,7 +244,7 @@ FNavigationReply UFFXSettingRow::NativeOnNavigation(const FGeometry& MyGeometry,
     }
 
     const int32 Step = Direction == EUINavigation::Right ? 1 : -1;
-    if (KeyCount > 0) SelectColumn(SelectedColumn + Step);
+    if (IsKey()) SelectColumn(SelectedColumn + Step);
     else OnStep.ExecuteIfBound(Step);
     return FNavigationReply::Stop();
 }

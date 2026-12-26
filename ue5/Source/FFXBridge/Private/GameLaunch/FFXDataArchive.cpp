@@ -9,11 +9,6 @@ namespace
     constexpr uint32 DataArchiveMagic = 0x4B595253; // Bot: "SRYK", little endian.
     constexpr int64 CountsLength = 16;
     constexpr int64 BlockLength = 65536;
-
-    void LogUnreadable(const FString& Name, bool bPresent)
-    {
-        UE_LOG(LogTemp, Error, TEXT("FFXBridge: FFX's data archive %s %s."), bPresent ? TEXT("is damaged at") : TEXT("has no"), *Name);
-    }
 }
 
 TUniquePtr<FFXDataArchive> FFXDataArchive::Open(const FString& Path)
@@ -75,19 +70,18 @@ const FFXDataArchive::FEntry* FFXDataArchive::Find(const FString& Name) const
 
 bool FFXDataArchive::Read(const FString& Name, TArray64<uint8>& OutBytes) const
 {
-    const FEntry* Entry = Find(Name);
-    if (Entry && ReadBlocks(*Entry, 0, Entry->Size, OutBytes)) return true;
-
-    LogUnreadable(Name, Entry != nullptr);
-    return false;
+    return ReadFound(Name, Find(Name), 0, {}, OutBytes);
 }
 
 bool FFXDataArchive::ReadPart(const FString& Name, int64 Start, int64 Length, TArray64<uint8>& OutBytes) const
 {
-    const FEntry* Entry = Find(Name);
-    if (Entry && ReadBlocks(*Entry, Start, Length, OutBytes)) return true;
+    return ReadFound(Name, Find(Name), Start, Length, OutBytes);
+}
 
-    LogUnreadable(Name, Entry != nullptr);
+bool FFXDataArchive::ReadFound(const FString& Name, const FEntry* Entry, int64 Start, TOptional<int64> Length, TArray64<uint8>& OutBytes) const
+{
+    if (Entry && ReadBlocks(*Entry, Start, Length.Get(Entry->Size), OutBytes)) return true;
+    UE_LOG(LogTemp, Error, TEXT("FFXBridge: FFX's data archive %s %s."), Entry ? TEXT("is damaged at") : TEXT("has no"), *Name);
     return false;
 }
 

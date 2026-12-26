@@ -25,6 +25,12 @@ public:
         Invalidate(EInvalidateWidgetReason::Layout);
     }
 
+    void SetStyle(const FFXTextStyle& InStyle)
+    {
+        Style = InStyle;
+        Invalidate(EInvalidateWidgetReason::Layout);
+    }
+
     virtual FVector2D ComputeDesiredSize(float) const override
     {
         if (!Art.IsValid() || Lines.IsEmpty()) return FVector2D::ZeroVector;
@@ -71,6 +77,12 @@ void UFFXText::SetText(const FText& InText)
 {
     Text = InText;
     if (Drawn) Drawn->SetText(Text.ToString());
+}
+
+void UFFXText::SetStyle(const FFXTextStyle& InStyle)
+{
+    Style = InStyle;
+    if (Drawn) Drawn->SetStyle(Style);
 }
 
 TSharedRef<SWidget> UFFXText::RebuildWidget()

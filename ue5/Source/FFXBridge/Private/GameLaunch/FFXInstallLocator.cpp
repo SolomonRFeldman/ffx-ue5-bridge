@@ -2,6 +2,7 @@
 
 #include "Dom/JsonObject.h"
 #include "FFXBridgeSettings.h"
+#include "GameLaunch/FFXDataArchive.h"
 #include "GameLaunch/FFXInstall.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -21,6 +22,11 @@ FFXInstall FFXInstallLocator::Locate()
 {
     const FString Fahrenheit = LocateFahrenheit();
     return FFXInstall(Fahrenheit, PathToGame(FFXInstall(Fahrenheit, FString())));
+}
+
+TUniquePtr<FFXDataArchive> FFXInstallLocator::OpenDataArchive()
+{
+    return FFXDataArchive::Open(Locate().DataArchive());
 }
 
 // Bot: The one the command line names, else the settings, else the one around a release, which ships the game inside the

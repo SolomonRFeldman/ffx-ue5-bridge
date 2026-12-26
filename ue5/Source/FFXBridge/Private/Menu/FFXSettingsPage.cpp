@@ -1,17 +1,18 @@
 #include "Menu/FFXSettingsPage.h"
 
 #include "Art/FFXMenuArt.h"
+#include "Art/FFXMenuMotion.h"
 #include "Art/FFXMenuPainter.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Menu/FFXDrawing.h"
-#include "Menu/FFXMenuMotion.h"
 #include "Menu/FFXMenuPage.h"
 #include "Menu/FFXMenuTabButton.h"
 
 namespace
 {
     constexpr float HelpWidth = 2050.0f;
+    constexpr float HelpStripWidth = 1850.0f;
 
     constexpr float StripLeft = 281.0f;
     constexpr float StripTop = 204.0f;
@@ -93,15 +94,7 @@ void UFFXSettingsPage::Draw(FFXMenuPainter& Painter) const
 
 void UFFXSettingsPage::PaintHelp(FFXMenuPainter& Painter) const
 {
-    // Bot: The fade takes the strip out before its end.
-    const FBox2f Strip = FFXMenuPainter::Box(193.0f, 129.0f, 1850.0f, 73.0f);
-    FSlateBrush Shown = Art->HelpStrip;
-    if (Shown.GetResourceObject())
-    {
-        const FBox2f UV = Shown.GetUVRegion();
-        Shown.SetUVRegion(FBox2f(UV.Min, FVector2f(FMath::Lerp(UV.Min.X, UV.Max.X, 1850.0f / 2133.0f), UV.Max.Y)));
-    }
-    Painter.Picture(Shown, Strip, FColor::White, {0.0f, 1850.0f});
+    Painter.Picture(Art->HelpStrip, FFXMenuPainter::Box(193.0f, 129.0f, HelpStripWidth, 73.0f), FColor::White, {0.0f, HelpStripWidth});
     Painter.Picture(Art->HelpLabel, FFXMenuPainter::Box(183.0f, 93.0f, 118.0f, 49.5f));
     Painter.ScrollingText(Help, FVector2f(311.0f, 161.0f), FFXTextStyle::Help(), HelpWidth, FFXMenuMotion::Now() - HelpShownAt);
 }

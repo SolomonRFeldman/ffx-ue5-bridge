@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 class UCanvasPanel;
-class UCanvasPanelSlot;
+class UOverlay;
 class UWidget;
 class UWidgetTree;
 
@@ -15,5 +15,8 @@ namespace FFXMenuPage
     UWidget* FitToScreen(UWidgetTree& Tree, UWidget& Page);
 
     // Bot: Without a size the widget takes the one it asks for. The alignment is the point of it that Position places.
-    UCanvasPanelSlot* Place(UCanvasPanel& Page, UWidget& Widget, FVector2D Position, FVector2D Size = FVector2D::ZeroVector, FVector2D Alignment = FVector2D::ZeroVector);
+    void Place(UCanvasPanel& Page, UWidget& Widget, FVector2D Position, FVector2D Size = FVector2D::ZeroVector, FVector2D Alignment = FVector2D::ZeroVector);
+
+    // Bot: Over what Layers already holds, as large as it is.
+    void Fill(UOverlay& Layers, UWidget& Widget);
 }
