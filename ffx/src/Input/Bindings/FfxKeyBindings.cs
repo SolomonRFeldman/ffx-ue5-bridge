@@ -12,12 +12,6 @@ public enum FfxBindingDevice : byte
     Pad      = 1,
 }
 
-/// <summary>Bot: One action on FFX's Esc menu's keyboard or controller page, with its binding slots (a second only on the keyboard page).</summary>
-public readonly record struct FfxBindingRow(FfxBindingDevice Device, int Slot, int SecondSlot, string Label)
-{
-    public const int NoSlot = -1;
-}
-
 /// <summary>
 ///     Bot: FFX's key bindings, as its Esc menu's keyboard and controller pages show and edit them: a code per slot in its
 ///     config (keyboard codes 0x1C.., pad semantics 0x0B..), turned into the input manager's binding table on rebuild.
@@ -48,6 +42,8 @@ internal sealed unsafe class FfxKeyBindings
     private const nint OffsetPadNames  = 0x88A680;
     private const int  NamedCodeCount  = 0x80;
 
+    private const int NoSlot = -1;
+
     // Bot: FFX's Esc menu key editor reserves Escape for cancelling an edit; it is never bound.
     private const int EscapeCode = 0x40;
 
@@ -66,7 +62,7 @@ internal sealed unsafe class FfxKeyBindings
         foreach ((int slot, int secondSlot, _, FfxBindingDevice device) in RowTables())
         {
             _slots[slot] = (device, false);
-            if (secondSlot != FfxBindingRow.NoSlot) _slots[secondSlot] = (device, true);
+            if (secondSlot != NoSlot) _slots[secondSlot] = (device, true);
         }
     }
 
@@ -75,15 +71,16 @@ internal sealed unsafe class FfxKeyBindings
     public bool IsReady => Config != null;
 
     // Bot: Reads FFX's menu text, so only once its text is loaded.
-    public IReadOnlyList<FfxBindingRow> ReadRows()
+    public IEnumerable<KeyBindingRow> ReadRows()
     {
-        var rows = new List<FfxBindingRow>(KeyboardRowCount + PadRowCount);
         foreach ((int slot, int secondSlot, int textId, FfxBindingDevice device) in RowTables())
         {
-            rows.Add(new FfxBindingRow(device, slot, secondSlot, MenuText(textId)));
+            KeyBindingSlot[] slots = secondSlot == NoSlot ? [WithDefault(slot)] : [WithDefault(slot), WithDefault(secondSlot)];
+            yield return new KeyBindingRow(device, slots, MenuText(textId));
         }
-        return rows;
     }
+
+    private static KeyBindingSlot WithDefault(int slot) => new(slot, Default(slot));
 
     public static int Default(int slot) => ((int*)FhUtil.ptr_at<byte>(OffsetDefaults))[slot];
 
@@ -94,7 +91,7 @@ internal sealed unsafe class FfxKeyBindings
         foreach ((int slot, int secondSlot, _, _) in RowTables())
         {
             values.Add((ConfigIndex(slot), Default(slot)));
-            if (secondSlot != FfxBindingRow.NoSlot) values.Add((ConfigIndex(secondSlot), Default(secondSlot)));
+            if (secondSlot != NoSlot) values.Add((ConfigIndex(secondSlot), Default(secondSlot)));
         }
         return values;
     }
@@ -137,7 +134,7 @@ internal sealed unsafe class FfxKeyBindings
         for (int i = 0; i < PadRowCount; i++)
         {
             int* row = (int*)FhUtil.ptr_at<byte>(OffsetPadRows + i * PadRowSize);
-            rows.Add((row[0], FfxBindingRow.NoSlot, row[1], FfxBindingDevice.Pad));
+            rows.Add((row[0], NoSlot, row[1], FfxBindingDevice.Pad));
         }
         return rows;
     }

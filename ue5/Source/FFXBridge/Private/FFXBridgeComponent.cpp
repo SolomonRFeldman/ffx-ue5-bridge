@@ -24,7 +24,6 @@ void UFFXBridgeComponent::BeginPlay()
     Super::BeginPlay();
 
     InputForwarder.Open();
-    Rumble.Open();
     FrameClock.Open();
     WorldTickStartHandle = FWorldDelegates::OnWorldTickStart.AddUObject(this, &UFFXBridgeComponent::OnWorldTickStart);
 
@@ -83,7 +82,6 @@ void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     FWorldDelegates::OnWorldTickStart.Remove(WorldTickStartHandle);
     FrameClock.Close();
-    Rumble.Close();
     InputForwarder.Close();
     Super::EndPlay(EndPlayReason);
 }

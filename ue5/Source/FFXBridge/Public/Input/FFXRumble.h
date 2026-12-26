@@ -1,17 +1,26 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "FFXSharedMemoryChannel.h"
+#include "FFXRumble.generated.h"
 
 class APlayerController;
+
+// Bot: The channel ffx.rumble, from the mod's RumbleModule.cs: how hard FFX runs its motors, 0 to 1. Count moves each time
+// FFX sets them.
+USTRUCT()
+struct FFFXRumbleState
+{
+    GENERATED_BODY()
+
+    UPROPERTY() float Large = 0.0f;
+    UPROPERTY() float Small = 0.0f;
+    UPROPERTY() uint32 Count = 0;
+};
 
 // Bot: Plays FFX's rumble on the player's controller, as force feedback UE5 mixes with its own and mutes while paused.
 class FFXBRIDGE_API FFXRumble
 {
 public:
-    void Open();
-    void Close();
-
     // Bot: Once per frame. Motors FFX stopped updating fall silent.
     void Play(APlayerController& Player);
 
@@ -24,7 +33,6 @@ private:
 
     void Run(APlayerController& Player, FMotor& Motor, bool bLarge, float Strength);
 
-    FFXSharedMemoryChannel Channel;
     FMotor Large;
     FMotor Small;
     uint32 LastCount = 0;
