@@ -59,14 +59,10 @@ public:
     // Bot: Any channel, either way, as text.
     FFXBRIDGE_API FString Describe(const FString& Name);
 
-    // Bot: The bridge's: it begins play, a frame starts, FFX's update FrameId is in, and FFX is about to be released.
-    void AttachBridge() { bHasBridge = true; }
+    // Bot: The bridge's: a frame starts, FFX's update FrameId is in, and FFX is about to be released.
     void BeginFrame();
     void ReceiveUpdate(uint32 FrameId);
     void SendPending();
-
-    // Bot: False in a level with no bridge, where nothing reaches FFX or comes from it.
-    bool HasBridge() const { return bHasBridge; }
 
     UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Get State", CustomStructureParam = "Value"))
     FFXBRIDGE_API bool K2_GetState(const FString& Name, int32& Value);
@@ -97,5 +93,4 @@ private:
     FFXBRIDGE_API bool WriteMessage(const FString& Name, const UScriptStruct& Struct, const void* Message);
 
     TPimplPtr<FFFXChannels> Channels;
-    bool bHasBridge = false;
 };

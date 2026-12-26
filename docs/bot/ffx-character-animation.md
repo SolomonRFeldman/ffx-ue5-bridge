@@ -739,8 +739,8 @@ and goal bones against it. Retargeting never reads a source rig's copy.
 
 ### Dump
 
-The **Dump FFX** toolbar button asks the running game with the message `ffx.dump` (`FFXSourceDumpClient` ↔
-`DevDumpModule`), whose state of the same name says how it gets on:
+The **Dump FFX** toolbar button asks the running game over `FFX_UE5_DevDump` (layout 1, `FFXSourceDumpClient` ↔
+`DevDumpChannel`):
 
 - Every motion bank on disk into `motion/` with `motion_names.tsv`: each model's own banks, every room's event groups
   (`m<owner>_room<r>_emg<n>`) and the resident `regmot` (`m<owner>_regmot`).

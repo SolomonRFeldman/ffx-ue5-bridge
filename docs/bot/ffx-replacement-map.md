@@ -144,7 +144,7 @@ stays uncoupled from dev-time tasks, and capture-sourced snapshots would inherit
 the actor stream. The geometry is read on demand from
 the room file the player's own game loads:
 
-- UE5 editor asks for a room with the message `ffx.level-extract`; the mod force-loads the map
+- UE5 editor asks for a room over the `FFX_UE5_LevelExtract` MMF; the mod force-loads the map
   cluster via `ClusterManager::loadPCluster` (works from anywhere, title screen included), captures
   vertex/index bytes off `CreateBuffer` during the load, correlates them to PMesh segments by the
   data block's `m_buffers.m_u` out-slot address, and writes a flat `FXLV` payload (positions,
@@ -152,8 +152,8 @@ the room file the player's own game loads:
   released afterwards.
 - The walk enumerates the cluster's own instances, so actors never appear and culling is
   irrelevant — the room is complete, with authored normals the SO stream cannot carry.
-- Everything lives in the mod (`src/LevelExtract/`); always on — idle cost is a disarmed bool check
-  per CreateBuffer.
+- Everything lives in the mod (`src/LevelExtract/`); always on — idle cost is one MMF poll per
+  tick and a disarmed bool check per CreateBuffer.
 - UE5 side: the "FFX Proxies" toolbar button derives the room from the open level's name, requests
   the payload, and spawns transient one-actor-per-PMeshInstance proxies tagged
   (FFXProxy, level name, shape name) — the click surface for authoring ReplacementMap entries.
