@@ -21,6 +21,9 @@ public:
     // Bot: The number of its last send.
     uint32 GetLastSend() const;
 
+    // Bot: Before its first send, as while it loads, it misses what is sent.
+    bool IsInStep() const { return Session != 0 && GetLastSend() != 0; }
+
 private:
     uint32 ReadSession();
     void CloseProcess();

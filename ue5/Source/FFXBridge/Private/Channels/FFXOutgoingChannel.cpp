@@ -65,7 +65,7 @@ FFFXOutgoingEvents::FFFXOutgoingEvents(const FString& InName, const UScriptStruc
 
 bool FFFXOutgoingEvents::Send(const void* Value)
 {
-    if (!Section || Receiver->GetSession() == 0) return false;
+    if (!Section || !Receiver->IsInStep()) return false;
 
     if (PendingFor != Receiver->GetSession()) Drop();
     PendingFor = Receiver->GetSession();
