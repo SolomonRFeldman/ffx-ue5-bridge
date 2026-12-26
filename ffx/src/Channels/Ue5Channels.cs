@@ -69,9 +69,9 @@ public static class Ue5Channels
             {
                 channel.Follow(_ue5.Session);
                 channel.Refresh(revision, lastSend);
-                _receiveFailures.Forget(channel.Name);
+                _receiveFailures.Forget(channel);
             }
-            catch (Exception problem) { _receiveFailures.Report(channel.Name, problem); }
+            catch (Exception problem) { _receiveFailures.Report(channel, channel.Name, problem); }
         }
     }
 
@@ -84,9 +84,9 @@ public static class Ue5Channels
             try
             {
                 channel.Flush(send);
-                _sendFailures.Forget(name);
+                _sendFailures.Forget(channel);
             }
-            catch (Exception problem) { _sendFailures.Report(name, problem); }
+            catch (Exception problem) { _sendFailures.Report(channel, name, problem); }
         }
     }
 
@@ -102,7 +102,7 @@ public static class Ue5Channels
         }
         catch (Exception problem)
         {
-            _receiveFailures.Report(Session, problem);
+            _receiveFailures.Report(Session, Session, problem);
             return false;
         }
     }

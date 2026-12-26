@@ -101,7 +101,7 @@ public:
     TFFXEventSender() = default;
     explicit TFFXEventSender(TSharedRef<IFFXEventSender> InChannel) : Channel(InChannel) {}
 
-    // Bot: Sends one with FFX's next step. False when FFX isn't running to receive it.
+    // Bot: Sends one with FFX's next step. False while FFX isn't running or is still starting, as it would miss it.
     bool Send(const T& Value) const { return Channel->Send(&Value); }
 
 private:

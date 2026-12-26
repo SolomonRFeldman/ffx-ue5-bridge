@@ -14,6 +14,7 @@ internal sealed class ChannelSectionReader(uint session, string name)
     private const int CopyAttempts = 4;
 
     private readonly GenerationalSectionReader _section = new(SectionName(session, name));
+    private bool _isDescribed;
     private uint _taken;
 
     public bool        IsFound => _section.IsFound;
@@ -24,12 +25,14 @@ internal sealed class ChannelSectionReader(uint session, string name)
     public bool Refresh()
     {
         if (!_section.Refresh(out bool replaced)) return false;
-        if (!replaced) return true;
+        if (replaced) _isDescribed = false;
+        if (_isDescribed) return true;
 
         MemoryMappedViewAccessor section = _section.Current!;
         Kind  = (ChannelKind)section.ReadUInt32(OffKind);
         Shape = new byte[section.ReadInt32(OffShapeLength)];
         section.ReadArray(OffShape, Shape, 0, Shape.Length);
+        _isDescribed = true;
         return true;
     }
 
