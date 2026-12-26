@@ -62,18 +62,27 @@ struct FFFXKeyBindings
     UPROPERTY() TArray<FFFXKeyBinding> Bindings;
 };
 
-// Bot: Gives FFX the bindings UE5's settings hold as play starts and when they are applied, and has the rows FFX shows.
+// Bot: Gives FFX the bindings UE5's settings hold as play starts and when they are applied, and keeps the rows FFX shows,
+// which come once FFX has loaded its config and text.
 UCLASS()
-class UFFXKeyBindingsSubsystem : public UWorldSubsystem
+class UFFXKeyBindingsSubsystem : public UTickableWorldSubsystem
 {
     GENERATED_BODY()
 
 public:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+    virtual void Tick(float DeltaTime) override;
+    virtual bool IsTickable() const override { return Rows.IsEmpty() && Super::IsTickable(); }
+    virtual bool IsTickableWhenPaused() const override { return true; }
+    virtual TStatId GetStatId() const override;
 
     void Apply();
 
-    // Bot: Empty until FFX has loaded its config and text.
-    TArray<FFFXKeyBindingRow> GetRows() const;
+    // Bot: Empty until they arrive.
+    const TArray<FFFXKeyBindingRow>& GetRows() const { return Rows; }
+    FSimpleMulticastDelegate OnRowsArrived;
+
+private:
+    TArray<FFFXKeyBindingRow> Rows;
 };

@@ -30,9 +30,16 @@ void UFFXKeyBindingsSubsystem::Apply()
     GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->SetState(KeyBindingsChannelName, Set);
 }
 
-TArray<FFFXKeyBindingRow> UFFXKeyBindingsSubsystem::GetRows() const
+void UFFXKeyBindingsSubsystem::Tick(float DeltaTime)
 {
     FFFXKeyBindingRows Sent;
-    GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->GetState(KeyBindingsChannelName, Sent);
-    return MoveTemp(Sent.Rows);
+    if (!GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->GetState(KeyBindingsChannelName, Sent)) return;
+
+    Rows = MoveTemp(Sent.Rows);
+    OnRowsArrived.Broadcast();
+}
+
+TStatId UFFXKeyBindingsSubsystem::GetStatId() const
+{
+    RETURN_QUICK_DECLARE_CYCLE_STAT(UFFXKeyBindingsSubsystem, STATGROUP_Tickables);
 }
