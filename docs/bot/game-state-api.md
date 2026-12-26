@@ -150,43 +150,45 @@ A monster's details are its base stats. What it has now, such as its HP, is Batt
 `Ue5Channels` in the mod's DLL (`ffx/src/Channels`), `UFFXChannelSubsystem` in FFXBridge (`Channels/FFXChannelSubsystem.h`), which
 Blueprint has as nodes too. The layout both sides share is `ChannelLayout.cs` and `FFXChannelLayout.h`.
 
-| Kind | Direction | For |
-|---|---|---|
-| State | both | the latest value: the battle, the room, what UE5 asks FFX to hide |
-| Store | FFX to UE5 | large pieces by key that rarely change: skeletons, motion banks, realized models |
-| Moments | FFX to UE5 | what happened in this update, in order: every hit |
-| Messages | UE5 to FFX | one-off requests, handled on FFX's game thread as its next step begins, also while paused |
+A mod's code makes the same calls in both games, and every kind goes both ways. The classes behind them match too, name by
+name.
 
-| | Mod | UE5 |
-|---|---|---|
-| State | `State<T>(name)`, then `Set`, `Clear` | `GetState(name, out)` |
-| State from UE5 | `StateFromUe5<T>(name)`, then `TryGet`, or `Changed` as FFX's next step begins, also while paused | `SetState(name, value)`, `ClearState(name)` |
-| Store | `Store<T>(name)`, then `Set(key, value)`, `Remove(key)` | `GetStored(name, key, out)`, `GetStoredKeys`, `GetStoredVersion` |
-| Moments | `Moments<T>(name)`, then `Add` | `GetMoments(name, outArray)`, empty on a UE5 frame with no new update |
-| Messages | `Receive<T>(name, handler)` | `Send(name, message)` |
+| Kind | For | Open | Sender | Receiver |
+|---|---|---|---|---|
+| State | the latest value: the battle, the room, what UE5 asks FFX to hide | `SendState<T>(name)`, `ReceiveState<T>(name)` | `Set(value)`, `Clear()` | `TryGet(out)`, `Changed` |
+| Events | what happens, each one once and in order: every hit | `SendEvents<T>(name)`, `ReceiveEvents<T>(name)` | `Send(value)`, false while the other game isn't there | `Received` |
+| Store | large pieces by key that rarely change: skeletons, motion banks, realized models | `SendStore<T>(name)`, `ReceiveStore<T>(name)` | `Set(key, piece)`, `Remove(key)` | `TryGet(key, out)`, `Keys` (`GetKeys` in C++), `Changed` with the key |
 
 ```csharp
 record struct Blitz(int HomeScore, int AwayScore, float Clock);
 
-_match = Ue5Channels.State<Blitz>("blitz-hud.match");
-Ue5Channels.Receive<AddTime>("blitz-hud.add-time", OnAddTime);
+_match   = Ue5Channels.SendState<Blitz>("blitz-hud.match");            // once, in the module's init
+_addTime = Ue5Channels.ReceiveEvents<AddTime>("blitz-hud.add-time");
+_addTime.Received += OnAddTime;
 _match.Set(ReadMatch());                                               // anywhere in FFX's tick
 ```
 ```cpp
-FBlitz Match;                                                          // a USTRUCT with the same field names
-if (Channels->GetState("blitz-hud.match", Match)) ShowScore(Match);    // false when nothing publishes it
-Channels->Send("blitz-hud.add-time", FAddTime{ 30.f });
+Match   = Channels.ReceiveState<FBlitz>("blitz-hud.match");            // once; FBlitz is a USTRUCT with the same field names
+AddTime = Channels.SendEvents<FAddTime>("blitz-hud.add-time");
+Match.Changed().AddUObject(this, &UBlitzHud::ShowScore);
+AddTime.Send({ 30.f });
 ```
 
-- **Format:** field names and types cross once, when the channel opens. After that only values cross. UE5 matches the names
+Blueprint names the channel in each node instead: `Set State`, `Clear State`, `Get State`, `Send Event`, `Get Events` (those
+of this frame's update), `Set Stored`, `Remove Stored`, `Get Stored`, `Get Stored Keys`.
+
+- **Callbacks** (`Changed`, `Received`) run as what was sent comes in: in UE5 before anything ticks, in FFX as its next step
+  begins, also while paused. When the other game stops, its state and stores are gone, and `Changed` says so.
+- **Events** go only to a receiver of the session they were sent for, so a game that restarts never gets old ones.
+- **Format:** field names and types cross once, when the channel opens. After that only values cross. The receiver matches the names
   to its struct once and keeps the result. Numbers, enums, text, nested structs and lists. Not JSON, see the timing below.
-- **Sent on change:** the API compares and writes only when a value differs, so callers `Set` every update.
+- **Sent on change:** the API compares and writes only when a value differs, so callers may `Set` every update.
 - **Prepared on boot:** a channel prepares its packing code when it opens, as FFX starts, so the first send of a battle
   doesn't cause a hitch.
 - **Growth:** written in place while it fits, else a new section about twice the size replaces it, as `GenerationalSection`
   does today. Nothing has a fixed capacity.
-- **Address space:** FFX is 32-bit (large address aware, so 4 GB). State stays mapped. A store maps, writes and unmaps, as
-  `MirrorStore` does.
+- **Address space:** FFX is 32-bit (large address aware, so 4 GB). State stays mapped. A store maps a piece only while it writes or
+  reads it.
 - **Timing:** a mod calls `Set` anywhere in FFX's tick, and UE5 has the value in the tick that follows. `Set` only stores it,
   so a list or array in it must stay as it is until the update ends.
   Once every mod's `PostUpdate` handler has run, the bridge sends what was set last and signals ready (`GameUpdate`). A hook
@@ -195,13 +197,13 @@ Channels->Send("blitz-hud.add-time", FAddTime{ 30.f });
   a hook replaces. FFX updates after its frame step returns, so a step that never gets to it is ended as the next begins.
   One without an update, as while paused, sends nothing and UE5 keeps the last frame.
 - **Several updates in one step:** FFX does this to catch up, mostly around loads. UE5 gets them as one: state is the last
-  value, moments are all of theirs in order.
+  value, events are all of theirs in order.
 - **A slow FFX tick:** UE5 waits 12 ms at most, then draws a frame with the values it has, and takes the new ones once FFX is
   done.
 - `ffx.ShowChannel <name>` in UE5's console prints any channel as text.
 - **Names** start with the mod's id, and `ffx.` is ours. Case counts, in store keys too. Two owners of one name, a wrong
-  type, or a field UE5 asks for that isn't sent, is a clear error in the log.
-- `Ue5Channels` is the only public part of the DLL. The rest stays internal.
+  type, or a field the receiver asks for that isn't sent, is a clear error in the log.
+- `Ue5Channels` and the senders and receivers it opens are the only public part of the DLL. The rest stays internal.
 - Fahrenheit loads one shared copy of each mod's DLL, so a mod can call ours directly. `EXCEPTIONS.md` lets it use any
   licence.
 
@@ -260,12 +262,12 @@ Built 2026-12-24. `ffx.scene` and `ffx.actors` are on it.
    `FFXFrameClock::TakeTickDue` holds the release while `HasUnselectedRelease()`. A step that never signals ready must not
    hang the gate.
 3. Signal ready once every mod's `PostUpdate` handler has run.
-4. Add the four kinds, then move Scene and ActorPlacement, among the lightest and heaviest channels.
+4. Add the kinds, then move Scene and ActorPlacement, among the lightest and heaviest channels.
 
 Done when:
 - UE5 reads every update once through a load, a room change and a battle.
 - A mod that loads after the bridge sets a value in `PostUpdate`, and UE5 has it in the tick that follows.
-- After FFX restarts, or once data no longer exists, `GetState` returns false.
+- After FFX restarts, or once data no longer exists, `TryGet` returns false.
 - A struct that doesn't match is one clear error in the log. UE5 may ask for fewer fields than are sent.
 - A debug command prints any channel as text.
 - Frame time matches main in a battle and a busy room.
@@ -279,6 +281,8 @@ A commit per area, deleting the old layouts.
 | FFX to UE5, state | KeyBindings, Rumble |
 | FFX to UE5, stores | Skeletons, MotionBanks, RealizedModels |
 | UE5 to FFX, state | Suppression, RealizationRequests, AudioLevels, Pause |
+
+The API itself became the same on both sides here: stores and events go both ways, and UE5 has handles and callbacks too.
 
 The others move with the subsystem that takes them over, so that they change once, not twice:
 

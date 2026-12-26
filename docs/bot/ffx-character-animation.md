@@ -323,7 +323,7 @@ e.g. `mtgz0200/24465`: the name is in the script chunk, and the thread's `pc` st
 `Btl_110` and `Btl_122`. The scripts are fixed data on disc, so a site is the same every time: 9,037 of them over the
 397 events, nearly all one per spoken line, with or without a voice, plus the battles'. The log prints each as it starts.
 
-**Stores** on the channel API (`StoreChannel`, kept by `MirrorStore.cs` / `FFXMirrorStore`, layout 3): each payload its
+**Stores** on the channel API (`SendStore`, kept by `MirrorStoreWriter.cs` / `FFXMirrorStoreReader`, layout 3): each payload its
 own section `{store}_{session}_p{id}`, listed by key in a directory that is a generational section, replaced whole on
 each `Commit` and read without a seqlock. A withdrawn payload is freed once a directory no longer lists it.
 
