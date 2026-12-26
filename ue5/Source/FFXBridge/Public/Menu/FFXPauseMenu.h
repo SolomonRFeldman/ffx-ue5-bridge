@@ -9,9 +9,10 @@ class UCommonActivatableWidget;
 class UCommonActivatableWidgetStack;
 class UFFXPromptBar;
 
-// Bot: The framework's plain pause menu, shown when no mod claims the slot: Resume, Settings and Quit down the upper left,
+// Bot: The framework's plain pause menu, shown when no mod claims the slot: Resume, Photo Mode, Settings and Quit down the
+// upper left,
 // looking like FFX's title screen over the game, which it blurs and darkens.
-// Settings and Quit's confirmation open over it; Escape and Circle there come back here.
+// Photo Mode, Settings and Quit's confirmation open over it; leaving them comes back here.
 UCLASS()
 class FFXBRIDGE_API UFFXPauseMenu : public UFFXOptionsMenu
 {
@@ -26,6 +27,7 @@ protected:
 
 private:
     void DrawBackdrop(FFXMenuPainter& Painter) const;
+    void OpenPhotoMode();
     void OpenSettings();
     void AskToQuit();
     void Quit();

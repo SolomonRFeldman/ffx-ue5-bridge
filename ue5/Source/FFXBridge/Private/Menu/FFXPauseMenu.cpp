@@ -11,6 +11,7 @@
 #include "Menu/FFXMenuSounds.h"
 #include "Menu/FFXPromptBar.h"
 #include "Menu/FFXSettingsMenu.h"
+#include "PhotoMode/FFXPlainPhotoMode.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
 #define LOCTEXT_NAMESPACE "FFXPauseMenu"
@@ -29,6 +30,7 @@ void UFFXPauseMenu::NativeOnInitialized()
     Super::NativeOnInitialized();
 
     AddOption(LOCTEXT("Resume", "Resume"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::Resume));
+    AddOption(LOCTEXT("PhotoMode", "Photo Mode"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::OpenPhotoMode));
     AddOption(LOCTEXT("Settings", "Settings"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::OpenSettings));
     AddOption(LOCTEXT("Quit", "Quit"), FSimpleDelegate::CreateUObject(this, &UFFXPauseMenu::AskToQuit));
 
@@ -83,6 +85,11 @@ void UFFXPauseMenu::DrawBackdrop(FFXMenuPainter& Painter) const
     Painter.Fill(Painter.Whole(), GameShade);
     const float LeftWidth = Size.X * LeftShadeShareOfWidth;
     Painter.Fill(FFXMenuPainter::Box(0.0f, 0.0f, LeftWidth, Size.Y), LeftShade, {0.0f, LeftWidth, true});
+}
+
+void UFFXPauseMenu::OpenPhotoMode()
+{
+    Screens->AddWidget(UFFXPlainPhotoMode::StaticClass());
 }
 
 void UFFXPauseMenu::OpenSettings()

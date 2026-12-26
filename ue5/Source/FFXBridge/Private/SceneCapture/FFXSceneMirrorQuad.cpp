@@ -57,6 +57,8 @@ namespace
 UFFXSceneMirrorQuad::UFFXSceneMirrorQuad()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    // Bot: The photo mode moves the camera then.
+    PrimaryComponentTick.bTickEvenWhenPaused = true;
 
     PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
 

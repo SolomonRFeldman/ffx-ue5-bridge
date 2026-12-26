@@ -24,9 +24,10 @@ public:
     FFXLayerCompositor(const FAutoRegister& AutoRegister, TSharedRef<FFXShownScene> InScene);
 
     // Bot: Once per UE5 frame, before it renders: the FFX frame it shows, its camera's FFXStreamCamera::GetDepthMapping,
-    // the light UE5 shows as FFX's colours, and UE5's time since the last.
+    // the light UE5 shows as FFX's colours, whether FFX's interface shows, and UE5's time since the last.
     void BeginFrame_RenderThread(
-        uint32 InFrameId, const FVector2f& InDepthMapping, const FFXDisplayInverseInputs& InInverseInputs, float InDeltaSeconds);
+        uint32 InFrameId, const FVector2f& InDepthMapping, const FFXDisplayInverseInputs& InInverseInputs, bool bInInterfaceShown,
+        float InDeltaSeconds);
 
     // Bot: Any thread: the FFX session last drawn; 0 before any.
     uint32 GetShownSession() const { return ShownSession; }
@@ -91,6 +92,7 @@ private:
     uint32 FrameId = 0;
     FVector2f DepthMapping = FVector2f::ZeroVector;
     FFXDisplayInverseInputs InverseInputs;
+    bool bInterfaceShown = true;
     float DeltaSeconds = 0.0f;
     bool bFrameDue = false;
 

@@ -55,13 +55,15 @@ FFXLayerCompositor::FFXLayerCompositor(const FAutoRegister& AutoRegister, TShare
 }
 
 void FFXLayerCompositor::BeginFrame_RenderThread(
-    uint32 InFrameId, const FVector2f& InDepthMapping, const FFXDisplayInverseInputs& InInverseInputs, float InDeltaSeconds)
+    uint32 InFrameId, const FVector2f& InDepthMapping, const FFXDisplayInverseInputs& InInverseInputs, bool bInInterfaceShown,
+    float InDeltaSeconds)
 {
     // Bot: A UE5 frame that wasn't rendered leaves its time to the next.
     DeltaSeconds = bFrameDue ? DeltaSeconds + InDeltaSeconds : InDeltaSeconds;
     FrameId = InFrameId;
     DepthMapping = InDepthMapping;
     InverseInputs = InInverseInputs;
+    bInterfaceShown = bInInterfaceShown;
     bFrameDue = true;
 }
 
@@ -79,6 +81,7 @@ void FFXLayerCompositor::ShowFrame_RenderThread(FRHICommandListImmediate& RHICmd
 
     LayerWait.Take(FrameId, [this] { return LayerSource.TryShow(FrameId); });
     Composition = LayerSource.Compose(DeltaSeconds, FPlatformTime::Seconds());
+    if (!bInterfaceShown) Composition.Layers.RemoveAll([](const FFXComposedLayer& Layer) { return Layer.Kind == EFFXFrameLayerKind::Interface; });
     const FFXMirroredScene Mirrored = LayerSource.GetShownScene();
     Scene->Show_RenderThread(RHICmdList, Mirrored);
     SceneRestore.BeginFrame(Mirrored, DepthMapping, InverseInputs);
