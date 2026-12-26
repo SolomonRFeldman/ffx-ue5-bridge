@@ -594,7 +594,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     (`FFX_UE5_BattleEffects`, layout 9, 64 effects) publishes every live one with its source,
     effNo and the chr it is drawn on, placed by the per-chr character table the spell channel shares
     (`BattleCharacterLayout`). `ffx.suppression` carries the packed keys the enabled rules list (see
-    Rule keys above) after the magic ids.
+    Rule keys above).
   - UE5: `UFFXBattleEffectHub` spawns one stand-in per instance and rule covering it, bound to the character it is
     drawn on, and retires it when the effect ends. `ffx.BattleEffects.Log 1` logs every
     battle effect once as it starts (file, effNo, character, attacker, weapon, targets, replaced or not) and
