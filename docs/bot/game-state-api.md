@@ -15,7 +15,7 @@ is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e.
 - **Subsystems for what's true now, tables for what's always true.** The subsystems fill in details from FFX's fixed tables,
   and mods can look things up in the same tables. There is no data subsystem.
 - **One public channel API under everything.** Our own data uses the calls mods use, with no special cases, so today's
-  channels move onto it before any subsystem is built.
+  channels move onto it: with the subsystem that reworks them, or before any subsystem is built if none does.
 - **The modder never deals with transport**: no memory, layouts, sizes or timing.
 - **Subsystems only serve state.** Spawning stand-ins is a job for separate classes, which use the subsystems as a mod would.
 - **No backward compatibility.** Not for old names, today's hubs, older checkouts or the harness. Change every caller in the
@@ -270,24 +270,32 @@ Done when:
 - A debug command prints any channel as text.
 - Frame time matches main in a battle and a busy room.
 
-### 2. move every other channel onto the channel API
+### 2. move the channels no later stage reworks onto the channel API
 
 A commit per area, deleting the old layouts.
 
 | Moves | Channels |
 |---|---|
-| FFX to UE5, state | ActorAnimation, BattleEffects, FieldEffects, Spells, RoomLights, RoomShade, Wind, KeyBindings, Rumble |
+| FFX to UE5, state | KeyBindings, Rumble |
 | FFX to UE5, stores | Skeletons, MotionBanks, RealizedModels |
 | UE5 to FFX, state | Suppression, RealizationRequests, AudioLevels, Pause |
 | Editor tools, messages | DevDump, LevelExtract |
+
+The others move with the subsystem that takes them over, so that they change once, not twice:
+
+| Stage | Channels |
+|---|---|
+| 3 | Wind, RoomLights, RoomShade |
+| 4 | Spells, BattleEffects |
+| 8 | ActorAnimation, FieldEffects |
 
 The harness's channels move too, which needs a C# reader of the API for its daemon. Its readers in `ffx/src/GameHarness`
 become the subsystems' readers and run in every game, so harness and subsystems show the same values.
 
 FrameGate, EarlyFrame, EffectFrames, FrameLayers, GameAudio and Input stay as they are: clocks, pictures and streams.
 
-Done when no other channel has a layout of its own, pause and audio levels still reach FFX while it isn't updating, and
-frame time matches main in a battle and a busy room.
+Done when only the channels left to stages 3, 4 and 8 have a layout of their own, pause and audio levels still reach FFX
+while it isn't updating, and frame time matches main in a battle and a busy room.
 
 It conflicts with any open branch that touches a channel, so start it when few are in flight.
 
@@ -295,7 +303,8 @@ It conflicts with any open branch that touches a channel, so start it when few a
 
 The pattern the other subsystems follow. The level subsystem takes over the wind, and `UFFXWeatherHub` goes. It takes over
 the room's lights and shade too, which only `AFFXRoomLights` reads today, and answers how lit a point on the ground is.
-`AFFXRoomLights` and the wind component then read the subsystem.
+`AFFXRoomLights` and the wind component then read the subsystem. The Wind, RoomLights and RoomShade channels move onto the
+channel API here, and their old layouts go.
 
 The tables and their lookups come with them, as the battle subsystem fills in details from the tables.
 Check first whether FFX has every monster's stats in memory, or loads them per battle. If per battle, `Get All FFX Monsters`
@@ -312,7 +321,8 @@ Fahrenheit maps `Command`, `AutoAbility`, `KeyItem`, `Shop`, `Treasure` and `Mon
 `BattleReportSource` already reads the battle, for the harness only. `Chr` and `ChrRam` in Fahrenheit map nearly every stat.
 
 `UFFXSpellHub` and `UFFXBattleEffectHub` read casts and effects, and also spawn their stand-ins. The battle subsystem takes
-over the reading. The spawning becomes classes of its own that listen to it.
+over the reading. The spawning becomes classes of its own that listen to it. The Spells and BattleEffects channels move onto
+the channel API here, and their old layouts go.
 
 An event about one character can be heard for that character alone. `Battle->OnHit(this)` gives a stand-in only the hits on
 the character it replaces, and `OnAnyHit` gives everyone's. In Blueprint it is one node, `Listen For Hits`, with an output
@@ -351,8 +361,11 @@ they match the harness across a story scene and a loaded save.
 
 `UFFXActorHub` reads FFX's actors, spawns their stand-ins and builds poses. Split it: the subsystem keeps the state, and
 spawning and poses become classes of their own that use it. `UFFXFieldEffectHub` splits the same way, with the level
-subsystem serving which of the room's effects run. Done when positions match FFX's in the same update, and stand-ins still
-work in the mods here.
+subsystem serving which of the room's effects run. The ActorAnimation and FieldEffects channels move onto the channel API
+here, and their old layouts go, the last ones left.
+
+Done when positions match FFX's in the same update, stand-ins still work in the mods here, and frame time matches main in a
+battle and a busy room.
 
 ### 9. add dialogue, cutscene and menu subsystems
 
