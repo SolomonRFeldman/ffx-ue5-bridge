@@ -21,7 +21,7 @@ FFX is replacement-ignorant. The full wire relationship:
 
 | what | direction | when |
 |---|---|---|
-| suppression set (identities to stop capturing) | UE5 → mod | versioned snapshot, republished on startup and on every edit |
+| suppression set (identities to stop capturing) | UE5 → mod | the channel `ffx.suppression`, set as play starts and on every change during play |
 | level name (the scene key) + display name | mod → UE5 | unconditional |
 | actor lifecycle + transforms | mod → UE5 | unconditional, from the `Actor` struct |
 | captured draws/geometry/materials | mod → UE5 | everything not suppressed |
@@ -61,14 +61,11 @@ lighting already covers — baked shadow decals, light-shaft cards, the sky dome
 first character (normalize before matching), and per-room (path, shape) uniqueness should be
 confirmed from one session's logs — no hash/GUID layer unless a real collision shows up.
 
-**Transport: one more named MMF section** on the existing `SharedMemoryChannel.cs` ↔
-`FFXSharedMemoryChannel.cpp` pattern (both sides create-or-open; the input path already proves the
-UE5→mod direction). Snapshot layout: seqlock version counter (odd while writing), entry count, flat
-UTF-8 (cluster path, shape name) entries. A flat whole-game set suffices — map cluster paths encode
-`<area>/<room>` in themselves, so no per-room push protocol exists. The current accessor API is
-scalar-only and needs a byte-span read added. MMF is the wire, not the store.
+**Transport: the state `ffx.suppression`** on the channel API, sent by `UFFXSuppressionSubsystem` while a game plays. An
+editor that isn't playing sends nothing. A flat whole-game set suffices: map cluster paths encode `<area>/<room>` in
+themselves, so no per-room push protocol exists. The channel is the wire, not the store.
 
-**The mod evaluates suppression live, never baked at capture.** On a snapshot-version or
+**The mod evaluates suppression live, never baked at capture.** On a new value or
 scene-generation bump it intersects the entries against `_assetByMesh` into a pointer set; the
 per-draw check at the `renderMeshInstance` chokepoint (0x5B9C30) is an O(1) lookup. Consequences:
 editor edits apply next frame, and UE5 connecting after FFX already loaded a scene needs no
