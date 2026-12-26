@@ -9,6 +9,9 @@ is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e.
   may come later as hub calls with our FFX code behind them, so that a modder needs no Fahrenheit mod.
 - **Everything is exposed**, also what the player can't see, such as an unscanned enemy's HP.
 - **One hub per area.** No object gathers or re-exports them.
+- **Details, not bare ids.** "Yuna cast command 57" arrives with the command's name, description, cost, power and element.
+- **Hubs for what's true now, tables for what's always true.** The hubs fill in details from FFX's fixed tables, and mods can
+  look things up in the same tables. There is no data hub.
 - **One public channel API under everything.** Our own data uses the calls mods use, with no special cases, so today's
   channels move onto it before any hub is built.
 - **The modder never deals with transport**: no memory, layouts, sizes or timing.
@@ -20,7 +23,10 @@ is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e.
 ```
 FFX memory ─► one reader per area ─► Ue5Channels ═══► channel hub ─► one hub per area ─► mods, C++ or Blueprint
               a mod's own reader  ─►  (mod DLL)      (FFXBridge) ─► that mod's own UE5 half
+                                                         └─ once ─► FFX's tables ─► the hubs, and mods
 ```
+
+Mods normally use the hubs. A mod's own reader is only for what no hub has.
 
 ## Hubs
 
@@ -43,7 +49,6 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Interaction | | | | in reach, talking to, chests, save spheres, shops, and their contents | in reach, started, ended, treasure received |
 | Sphere Grid | | | open or not | active nodes, who activated them | opened, closed, node activated |
 | Menu | | pause menu, save list, battle lists, popups, cursor | HUD showing | other submenus | opened, closed, cursor moved, HUD shown or hidden |
-| Data | | character and command names | item, monster and gear ability names, descriptions, command cost, power and element, item and gear ability effects, monster base stats | prices | none: ids in, FFX's fixed tables out |
 
 Out of scope: minigames while they run, arena unlocks, random numbers, enemy AI.
 
@@ -81,7 +86,8 @@ This state starts in UE5, so it doesn't use the channel API.
   tick, so a handler can ask any hub and sees the same update.
 - A hub reads its data when it's asked. It compares with the last update, to fire events, only while something is
   listening. When its channel hasn't changed since it last looked, it does neither and keeps what it has.
-- Ids are FFX's own. Positions are world transforms in centimetres.
+- Ids are FFX's own. A command, item, gear ability, monster or character comes with its id and its details filled in, in state
+  and events alike. Positions are world transforms in centimetres.
 - With no data it says so. It never shows zeros or old values.
 - `UCLASS(MinimalAPI)` with functions exported one by one and no bodies in headers. Whole-class exports make the packaged
   game refuse some code mods.
@@ -89,6 +95,48 @@ This state starts in UE5, so it doesn't use the channel API.
 - Loading a save fires `OnGameLoaded` alone, not a change for every value.
 - An actor handle links actors, combatants, the player, speakers and stand-ins. Battle numbers link combatants to party
   members: 0-6 the party, 7 Seymour, 8-17 aeons, 20-27 monsters.
+
+## FFX's tables
+
+FFX's static data, which the hubs use under the hood. The tables cross to UE5 once. After that FFX sends only ids, and the
+hubs fill in the rest, so updates stay small and mods still get everything about a thing. Mods can read the tables too.
+
+```
+FFX's static data ───── once ─────► FFX's tables ── Get FFX Command ──► mods
+                                         │ details of 57
+                                         ▼
+Yuna cast command 57 ─ on change ─►  Battle hub ─── Yuna cast Fire ───► mods
+```
+
+If the answer depends on what's happening in the game, it belongs in a hub. If it's the same on any save at any moment, it's
+a table. A room's exits never change, but which room you're in does, so Level has them.
+
+| Table | Harness | Mapped | Research |
+|---|---|---|---|
+| Commands | name | description, cost, power, element | |
+| Items | | name, description, effects | price |
+| Gear abilities | | name, description, effects | price |
+| Monsters | | name, base stats | |
+| Characters | name | | |
+
+### Lookups
+
+For what no hub is showing: a bestiary, or a mod that names an item itself.
+
+| Struct | One by id | All of them |
+|---|---|---|
+| `FFFXCommand` | `Get FFX Command` | `Get All FFX Commands` |
+| `FFFXItem` | `Get FFX Item` | `Get All FFX Items` |
+| `FFFXGearAbility` | `Get FFX Gear Ability` | `Get All FFX Gear Abilities` |
+| `FFFXMonster` | `Get FFX Monster` | `Get All FFX Monsters` |
+| `FFFXCharacter` | `Get FFX Character` | `Get All FFX Characters` |
+
+- The hubs use the same structs: the command in "Yuna cast Fire" is the `FFFXCommand` that `Get FFX Command` returns.
+- One by id returns false when FFX has no such id, or isn't running.
+- A new lookup needs a fixed FFX table behind it.
+- No search by name, as names change with the game's language.
+
+A monster's details are its base stats. What it has now, such as its HP, is Battle's.
 
 ## Channel API
 
@@ -154,7 +202,8 @@ sent on each update of battle bsil05_00, UE5 in the editor. One run without the 
 
 Simulated 2026-12-26 on stage 1's channels (3fa3517c) in the live game, UE5 in the editor, one room (bsil05) and one battle
 (bsil05_00) waiting at its command menu. About 80 KB, the size expected of the hubs, mostly read from FFX's memory. Not
-in it: the actor and camera hubs, about 0.02 ms at today's cost, the data hub, and the mods' own handlers for events.
+in it: the actor and camera hubs, about 0.02 ms at today's cost, filling in details from FFX's tables, and the mods' own
+handlers for events.
 
 | CPU per update, both sides | Field | Battle |
 |---|---|---|
@@ -215,11 +264,15 @@ frame time matches main in a battle and a busy room.
 
 It conflicts with any open branch that touches a channel, so start it when few are in flight.
 
-### 3. add session, level and data hubs
+### 3. add session and level hubs, and ffx's tables
 
 The pattern the other hubs follow. The level hub takes over the wind, and `UFFXWeatherHub` goes. It takes over the room's
 lights and shade too, which only `AFFXRoomLights` reads today, and answers how lit a point on the ground is. `AFFXRoomLights`
 and the wind component then read the hub.
+
+The tables and their lookups come with them, as the battle hub fills in details from the tables.
+Check first whether FFX has every monster's stats in memory, or loads them per battle. If per battle, `Get All FFX Monsters`
+needs them read from FFX's files.
 
 Done when all of them work from C++ and Blueprint in a packaged game, and one `OnGameLoaded` fires for FFX's own load screen
 as well as the harness's direct load.
