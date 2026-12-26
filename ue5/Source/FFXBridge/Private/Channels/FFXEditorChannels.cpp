@@ -35,7 +35,7 @@ UFFXChannelSubsystem* FFFXEditorChannels::FindPlaying()
     for (const FWorldContext& Context : GEngine->GetWorldContexts())
     {
         UFFXChannelSubsystem* Channels = Context.World() ? Context.World()->GetSubsystem<UFFXChannelSubsystem>() : nullptr;
-        if (Channels) return Channels;
+        if (Channels && Channels->HasBridge()) return Channels;
     }
     return nullptr;
 }
