@@ -4,6 +4,8 @@ Assets already there are updated in place, so what references them keeps working
 """
 import unreal
 
+import content_source
+
 FOLDER = "/Game/FFXBridge/Input"
 AXIS_1D = unreal.InputActionValueType.AXIS1D
 AXIS_2D = unreal.InputActionValueType.AXIS2D
@@ -82,5 +84,5 @@ key_mappings.set_editor_property("mappings", mappings)
 context.set_editor_property("default_key_mappings", key_mappings)
 
 for asset in [*actions, context]:
-    unreal.EditorAssetLibrary.save_loaded_asset(asset, only_if_is_dirty=False)
+    content_source.save(asset)
 unreal.log(f"create_photo_mode_input: built {FOLDER}")
