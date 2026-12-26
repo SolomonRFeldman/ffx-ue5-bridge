@@ -296,8 +296,8 @@ harness's own and never goes in the channel code.
 
 FrameGate, EarlyFrame, EffectFrames, FrameLayers, GameAudio and Input stay as they are: clocks, pictures and streams.
 
-Done when only the harness's channels and those left to stages 3, 4 and 8 have a layout of their own, pause and audio levels still reach FFX
-while it isn't updating, and frame time matches main in a battle and a busy room.
+Done when only the harness's channels and those left to stages 3, 4 and 8 have a layout of their own, pause and audio levels
+still reach FFX while it isn't updating, and frame time matches main in a battle and a busy room.
 
 It conflicts with any open branch that touches a channel, so start it when few are in flight.
 

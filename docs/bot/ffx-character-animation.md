@@ -281,7 +281,7 @@ s031's meshes 1 and 2 are placed by no part.
 FFX hides a whole part by a byte at +0x14 of each of its PMeshSegments (`FUN_0063bc80`, when `Ch_ModelSetAlpha`,
 `FUN_0082ae30`, sets its alpha to 0). Every actor of the model shares it. Read live in bsil05 (2026-12-18): Auron's part 2
 (c003, a spare sleeve and lining) and Rikku's part 1 (c007, a spare arm), while the parts' own alphas (+0x14 of the 0x38
-record at `actor+0x1BC`) stayed 1. The 'FXLK' looks carry the byte, and a realized model shows only the segments FFX has
+record at `actor+0x1BC`) stayed 1. The looks (`ffx.realized-looks`) carry the byte, and a realized model shows only the segments FFX has
 drawn and doesn't hide.
 
 **Attachment**: `actor+0x19C` (an actor) and `+0x1A0` (a bone) set the root to that bone's `+0x88`, scaled
@@ -323,14 +323,14 @@ e.g. `mtgz0200/24465`: the name is in the script chunk, and the thread's `pc` st
 `Btl_110` and `Btl_122`. The scripts are fixed data on disc, so a site is the same every time: 9,037 of them over the
 397 events, nearly all one per spoken line, with or without a voice, plus the battles'. The log prints each as it starts.
 
-**Mirror stores** (`MirrorStore.cs` / `FFXMirrorStore`, layout 3): each payload its own section
-`{store}_{session}_p{id}`, listed by key in a directory that is a generational section, replaced whole on
+**Stores** on the channel API (`StoreChannel`, kept by `MirrorStore.cs` / `FFXMirrorStore`, layout 3): each payload its
+own section `{store}_{session}_p{id}`, listed by key in a directory that is a generational section, replaced whole on
 each `Commit` and read without a seqlock. A withdrawn payload is freed once a directory no longer lists it.
 
-- `FFX_UE5_MotionBanks` (`MotionBankMirror.cs` / `FFXMotionBankMirror`): the banks in FFX's 100-slot MSEQ table, each
-  bank's motion ids and clip records ('FXMB') under its bank key while any slot holds it, synced every update and
+- `ffx.motion-banks` (`MotionBankMirror.cs` / `FFXMotionBankMirror`): the banks in FFX's 100-slot MSEQ table, each
+  bank's motion ids and clip records, as FFX holds them, under its bank key while any slot holds it, synced every update and
   before each clip start is published.
-- `FFX_UE5_Skeletons` (`ActorSkeletonMirror.cs` / `FFXActorSkeletonMirror`): a model's FXSK without vertex
+- `ffx.skeletons` (`ActorSkeletonMirror.cs` / `FFXActorSkeletonMirror`): a model's FXSK without vertex
   data, from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its
   asset (polled every 30 updates).
 
@@ -739,8 +739,8 @@ and goal bones against it. Retargeting never reads a source rig's copy.
 
 ### Dump
 
-The **Dump FFX** toolbar button asks the running game over `FFX_UE5_DevDump` (layout 1, `FFXSourceDumpClient` ↔
-`DevDumpChannel`):
+The **Dump FFX** toolbar button asks the running game with the message `ffx.dump` (`FFXSourceDumpClient` ↔
+`DevDumpModule`), whose state of the same name says how it gets on:
 
 - Every motion bank on disk into `motion/` with `motion_names.tsv`: each model's own banks, every room's event groups
   (`m<owner>_room<r>_emg<n>`) and the resident `regmot` (`m<owner>_regmot`).
