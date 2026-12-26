@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "FFXBridgeSettings.h"
+#include "GameLaunch/FFXCheckoutMods.h"
 #include "GameLaunch/FFXInstall.h"
 #include "GameLaunch/FFXInstallCheck.h"
 #include "GameLaunch/FFXInstallLocator.h"
@@ -82,6 +83,15 @@ void UFFXGameLaunchSubsystem::Launch()
         Message = FText::GetEmpty();
         return;
     }
+
+#if WITH_EDITOR
+    if (const FString Problem = FFXCheckoutMods::Install(Install); !Problem.IsEmpty())
+    {
+        Fail(FText::Format(LOCTEXT("CheckoutModsFailed", "This project's mods couldn't be installed in FFX: {0}"), FText::FromString(Problem)));
+        return;
+    }
+    StartedSeconds = FPlatformTime::Seconds();
+#endif
 
     if (TOptional<FText> Problem = FFXInstallCheck::FirstLaunchProblem(Install))
     {

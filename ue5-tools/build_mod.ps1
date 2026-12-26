@@ -1,8 +1,8 @@
 #Requires -Version 7.4
 # Bot: Builds a mod (a plugin in <project>/Mods/<Mod>) for a framework release: its C++, if it has any, linked against
 # the release's code-mod SDK, and its content cooked as DLC. The result is a Fahrenheit mod, a folder and its zip in the
-# mod's Saved/Fahrenheit: the plugin, a manifest made from its .uplugin, and whatever the mod's Fahrenheit folder holds (a
-# C# half, efl, a manifest of its own). -InstallTo names a Fahrenheit folder to install it into. -Generate first runs the
+# mod's Saved/Fahrenheit: the plugin and its Fahrenheit half (fahrenheit-half.ps1), its C# built if it has any.
+# -InstallTo names a Fahrenheit folder to install it into. -Generate first runs the
 # mod's Tools/generate_content.py, then its Tools/generate_render_data.py if it has one, then builds the Mesh Partition
 # sections of its World Partition room levels.
 param(
@@ -15,6 +15,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "ue5-project.ps1")
+. (Join-Path $PSScriptRoot "fahrenheit-half.ps1")
 if (-not $Project) { $Project = Get-Ue5Project }
 if (-not $Engine) { $Engine = Get-Ue5Engine }
 
@@ -199,26 +200,8 @@ Get-ChildItem -Recurse -File $pluginFiles | ForEach-Object {
 Invoke-UnrealPak (Join-Path $built "Content\Paks\$Mod.pak") "-Create=$fileList", "-compress"
 Remove-Item -Recurse -Force $unpacked
 
-$requiredMods = @($plugin.Plugins | Where-Object {
-    $_.Enabled -and -not $_.Optional -and $dependencies.Contains($_.Name) -and
-    (-not $_.TargetAllowList -or "Game" -in $_.TargetAllowList) -and "Game" -notin $_.TargetDenyList
-} | ForEach-Object Name)
-$manifestPath = Join-Path $built "$Mod.manifest.json"
-[ordered]@{
-    Id           = $Mod
-    Name         = $plugin.FriendlyName ? $plugin.FriendlyName : $Mod
-    Desc         = "$($plugin.Description)"
-    Authors      = "$($plugin.CreatedBy)"
-    Version      = "$($plugin.VersionName)"
-    Link         = "$($plugin.CreatedByURL)"
-    Dependencies = $requiredMods
-    Flags        = "NONE"
-} | ConvertTo-Json | Set-Content $manifestPath
-
-$fahrenheitHalf = Join-Path $modDir "Fahrenheit"
-if (Test-Path $fahrenheitHalf) { Copy-Item -Recurse -Force (Join-Path $fahrenheitHalf "*") $built }
-$manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
-if ($manifest.Id -cne $Mod) { throw "the Id in $fahrenheitHalf\$Mod.manifest.json is '$($manifest.Id)'; Fahrenheit needs it to be $Mod" }
+Write-FahrenheitHalf $modDir $built
+$manifest = Get-Content (Join-Path $built "$Mod.manifest.json") -Raw | ConvertFrom-Json
 
 $zip = Join-Path $output "$Mod-$($manifest.Version).zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($built, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)

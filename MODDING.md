@@ -32,6 +32,7 @@ A mod is an Unreal plugin. To make one:
 2. Add `MyMod` on a line of its own in `ue5/Mods/loadorder`. Make the file if it isn't there.
 3. Open the project and turn the mod on in Edit > Plugins.
 4. Make its content in the mod's own folder in the Content Browser.
+5. (Optional) Add the Fahrenheit side of your mod to `ue5/Mods/MyMod/Fahrenheit`.
 
 # Build Mod
 
