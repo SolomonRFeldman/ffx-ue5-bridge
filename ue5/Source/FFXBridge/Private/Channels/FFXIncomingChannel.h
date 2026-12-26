@@ -48,7 +48,6 @@ private:
     };
 
     FString Name;
-    uint32 Session = 0;
     FFXGenerationalSection Section;
     FFXMirrorStore Store;
     bool bOpen = false;
