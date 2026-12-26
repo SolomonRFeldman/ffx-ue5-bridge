@@ -59,7 +59,8 @@ public:
     // Bot: Any channel, either way, as text.
     FFXBRIDGE_API FString Describe(const FString& Name);
 
-    // Bot: The bridge's: a frame starts, FFX's update FrameId is in, and FFX is about to be released.
+    // Bot: The bridge's: it begins play, a frame starts, FFX's update FrameId is in, and FFX is about to be released.
+    void AttachBridge() { bHasBridge = true; }
     void BeginFrame();
     void ReceiveUpdate(uint32 FrameId);
     void SendPending();
