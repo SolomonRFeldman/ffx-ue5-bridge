@@ -32,6 +32,7 @@ class FFXBRIDGE_API UFFXActorHub : public UWorldSubsystem
 public:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void OnWorldEndPlay(UWorld& InWorld) override;
     virtual void Deinitialize() override;
 
     // Bot: Broadcast each frame before any actor ticks, with whether the hub has just read a new FFX update.
