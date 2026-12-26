@@ -44,6 +44,8 @@ const FSlateBrush* UFFXKeyGlyphs::Find(const FKey& Key)
 {
     if (!bLoaded) Load();
     if (!Key.IsGamepadKey()) return Keyboard.Find(Key);
+    if (Key == EKeys::Gamepad_LeftTriggerAxis) return Find(EKeys::Gamepad_LeftTrigger);
+    if (Key == EKeys::Gamepad_RightTriggerAxis) return Find(EKeys::Gamepad_RightTrigger);
 
     const FName Controller = FFXKeyNames::ControllerUsedLast();
     if (Controller == FFXControllerModels::DualSense || Controller == FFXControllerModels::DualShock4) return PlayStation.Find(Key);
@@ -126,7 +128,9 @@ void UFFXKeyGlyphs::LoadPads(const FFXDataArchive& Archive)
             {EKeys::Gamepad_DPad_Up, 12},
             {EKeys::Gamepad_DPad_Right, 13},
             {EKeys::Gamepad_DPad_Down, 14},
-            {EKeys::Gamepad_DPad_Left, 15}}, *Each);
+            {EKeys::Gamepad_DPad_Left, 15},
+            {EKeys::Gamepad_Left2D, 48},
+            {EKeys::Gamepad_Right2D, 49}}, *Each);
     }
 }
 
