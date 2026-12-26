@@ -1,5 +1,7 @@
 # Code mods
 
+> Bot: This page was written by AI.
+
 Loads mods' C++ into the shipped, monolithic game, built by the stock Launcher engine, without a modular build of the
 game or a custom engine. A release and a mod each take one command:
 
