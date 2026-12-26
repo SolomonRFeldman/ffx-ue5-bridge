@@ -160,7 +160,7 @@ Blueprint has as nodes too. The layout both sides share is `ChannelLayout.cs` an
 | | Mod | UE5 |
 |---|---|---|
 | State | `State<T>(name)`, then `Set`, `Clear` | `GetState(name, out)` |
-| State from UE5 | `StateFromUe5<T>(name)`, then `TryGet` | `SetState(name, value)`, `ClearState(name)` |
+| State from UE5 | `StateFromUe5<T>(name)`, then `TryGet`, or `Changed` as FFX's next step begins, also while paused | `SetState(name, value)`, `ClearState(name)` |
 | Store | `Store<T>(name)`, then `Set(key, value)`, `Remove(key)` | `GetStored(name, key, out)`, `GetStoredKeys`, `GetStoredVersion` |
 | Moments | `Moments<T>(name)`, then `Add` | `GetMoments(name, outArray)`, empty on a UE5 frame with no new update |
 | Messages | `Receive<T>(name, handler)` | `Send(name, message)` |
@@ -289,12 +289,14 @@ The others move with the subsystem that takes them over, so that they change onc
 | 4 | Spells, BattleEffects |
 | 8 | ActorAnimation, FieldEffects |
 
-The harness's channels move too, which needs a C# reader of the API for its daemon. Its readers in `ffx/src/GameHarness`
-become the subsystems' readers and run in every game, so harness and subsystems show the same values.
+The harness's channels stay as they are here. Each of its readers in `ffx/src/GameHarness` becomes a subsystem's reader, and
+runs in every game, in the stage that builds that subsystem, so harness and subsystems show the same values. The first one
+needs a C# reader of the API for the harness's daemon. What the harness writes, its commands and trace requests, is the
+harness's own and never goes in the channel code.
 
 FrameGate, EarlyFrame, EffectFrames, FrameLayers, GameAudio and Input stay as they are: clocks, pictures and streams.
 
-Done when only the channels left to stages 3, 4 and 8 have a layout of their own, pause and audio levels still reach FFX
+Done when only the harness's channels and those left to stages 3, 4 and 8 have a layout of their own, pause and audio levels still reach FFX
 while it isn't updating, and frame time matches main in a battle and a busy room.
 
 It conflicts with any open branch that touches a channel, so start it when few are in flight.
