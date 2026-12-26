@@ -52,9 +52,9 @@ void UFFXEffectStreamSubsystem::ShowFrame(uint32 FrameId, const FVector2f& Depth
     const TSharedPtr<FFXDisplayInverse, ESPMode::ThreadSafe> Inverse = Mirror ? Mirror->GetDisplayInverse() : nullptr;
     const FFXDisplayInverseInputs InverseInputs = Inverse ? Inverse->GetInputs() : FFXDisplayInverseInputs();
 
-    ENQUEUE_RENDER_COMMAND(FFXShowFrame)([Compositor = Compositor, FrameId, DepthMapping, InverseInputs, DeltaSeconds](FRHICommandListImmediate&)
+    ENQUEUE_RENDER_COMMAND(FFXShowFrame)([Compositor = Compositor, FrameId, DepthMapping, InverseInputs, bInterfaceShown = bInterfaceShown, DeltaSeconds](FRHICommandListImmediate&)
     {
-        Compositor->BeginFrame_RenderThread(FrameId, DepthMapping, InverseInputs, DeltaSeconds);
+        Compositor->BeginFrame_RenderThread(FrameId, DepthMapping, InverseInputs, bInterfaceShown, DeltaSeconds);
     });
 }
 

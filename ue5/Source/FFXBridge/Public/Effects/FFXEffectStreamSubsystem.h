@@ -30,6 +30,9 @@ public:
     // Bot: Once per UE5 frame, as soon as it picks the FFX frame it shows.
     void ShowFrame(uint32 FrameId, const FVector2f& DepthMapping, float DeltaSeconds);
 
+    // Bot: Whether FFX's own interface, such as its map, shows over the game.
+    void SetInterfaceShown(bool bShown) { bInterfaceShown = bShown; }
+
     // Bot: The FFX session last drawn; 0 before any.
     uint32 GetShownSession() const;
 
@@ -40,6 +43,8 @@ public:
     TSharedRef<const FFXShownScene> GetShownScene() const { return ShownScene; }
 
 private:
+    bool bInterfaceShown = true;
+
     UPROPERTY(Transient)
     TArray<TObjectPtr<UFFXMirrorTexture>> SceneTextures;
 

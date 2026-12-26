@@ -16,7 +16,7 @@ import levels
 import retargeters
 import skeletons
 
-SCRIPTS = ("create_menu_input", "generate_battle_look_function", "generate_realized_weapon_material",
+SCRIPTS = ("create_menu_input", "create_photo_mode_input", "generate_battle_look_function", "generate_realized_weapon_material",
            "generate_realized_model_materials", "generate_room_fog_material", "generate_room_shade_light_function",
            "generate_scene_opaque_material", "generate_scene_transparent_material")
 

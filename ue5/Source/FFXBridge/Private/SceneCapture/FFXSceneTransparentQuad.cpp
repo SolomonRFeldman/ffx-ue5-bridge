@@ -53,6 +53,8 @@ namespace
 UFFXSceneTransparentQuad::UFFXSceneTransparentQuad()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    // Bot: The photo mode moves the camera then.
+    PrimaryComponentTick.bTickEvenWhenPaused = true;
     PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
 
     static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(TransparentQuadMeshPath);
