@@ -21,13 +21,19 @@ internal sealed class MirrorStoreReader(string name)
     private readonly GenerationalSectionReader _directory = new(name);
     private readonly HashSet<string> _changed = [];
     private Dictionary<string, Payload> _payloads = [];
+    private bool _isListed;
 
     public IReadOnlyCollection<string> Keys => _payloads.Keys;
 
     // Bot: Re-reads the directory if it was replaced. A published one is never written again, so it reads without a seqlock.
     public void Refresh()
     {
-        if (_directory.Refresh(out bool replaced) && replaced) Relist(_directory.Current!);
+        if (!_directory.Refresh(out bool replaced)) return;
+        if (replaced) _isListed = false;
+        if (_isListed) return;
+
+        Relist(_directory.Current!);
+        _isListed = true;
     }
 
     // Bot: The keys whose payload came, was replaced or left since the last call.

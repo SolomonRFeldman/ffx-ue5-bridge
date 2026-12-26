@@ -17,7 +17,7 @@ public sealed class EventSender<T> : IOutgoingChannel where T : struct
         _receiver = receiver;
     }
 
-    /// <summary>Bot: Sends one as this update ends. False when UE5 isn't playing to receive it.</summary>
+    /// <summary>Bot: Sends one as this update ends. False while UE5 isn't playing or is still loading, as it would miss it.</summary>
     public bool Send(T value)
     {
         if (_section is null || !_receiver.IsInStep) return false;

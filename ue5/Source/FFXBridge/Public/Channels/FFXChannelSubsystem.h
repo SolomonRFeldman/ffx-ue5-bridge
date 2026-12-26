@@ -56,7 +56,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "FFX|Channels", meta = (DisplayName = "Clear State"))
     FFXBRIDGE_API void K2_ClearState(const FString& Name);
 
-    // Bot: False when FFX isn't running to receive it.
+    // Bot: False while FFX isn't running or is still starting, as it would miss it.
     UFUNCTION(BlueprintCallable, CustomThunk, Category = "FFX|Channels", meta = (DisplayName = "Send Event", CustomStructureParam = "Event"))
     FFXBRIDGE_API bool K2_SendEvent(const FString& Name, const int32& Event);
 

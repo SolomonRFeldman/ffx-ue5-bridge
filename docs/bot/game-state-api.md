@@ -156,7 +156,7 @@ name.
 | Kind | For | Open | Sender | Receiver |
 |---|---|---|---|---|
 | State | the latest value: the battle, the room, what UE5 asks FFX to hide | `SendState<T>(name)`, `ReceiveState<T>(name)` | `Set(value)`, `Clear()` | `TryGet(out)`, `Changed` |
-| Events | what happens, each one once and in order: every hit | `SendEvents<T>(name)`, `ReceiveEvents<T>(name)` | `Send(value)`, false while the other game isn't there | `Received` |
+| Events | what happens, each one once and in order: every hit | `SendEvents<T>(name)`, `ReceiveEvents<T>(name)` | `Send(value)`, false while the other game isn't there or is still loading | `Received` |
 | Store | large pieces by key that rarely change: skeletons, motion banks, realized models | `SendStore<T>(name)`, `ReceiveStore<T>(name)` | `Set(key, piece)`, `Remove(key)` | `TryGet(key, out)`, `Keys` (`GetKeys` in C++), `Changed` with the key |
 
 ```csharp
