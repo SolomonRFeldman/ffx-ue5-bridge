@@ -5,6 +5,7 @@ public sealed class EventSender<T> : IOutgoingChannel where T : struct
 {
     private readonly ChannelSectionWriter? _section;
     private readonly RemoteEndpoint _receiver;
+    private readonly ValueWriter _event = new();
     private readonly ValueWriter _pending = new();
     private readonly ValueWriter _batch = new();
     private int  _count;
@@ -23,7 +24,10 @@ public sealed class EventSender<T> : IOutgoingChannel where T : struct
 
         if (_pendingFor != _receiver.Session) Drop();
         _pendingFor = _receiver.Session;
-        ValueEncoder<T>.Write(_pending, value);
+        // Bot: Apart, so one that fails halfway leaves nothing among the others.
+        _event.Reset();
+        ValueEncoder<T>.Write(_event, value);
+        _pending.Bytes(_event.Written);
         _count++;
         return true;
     }
