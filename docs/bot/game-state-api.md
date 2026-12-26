@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stage 1 is built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1 and 2 are built.
 
 ## Settled with the user
 
