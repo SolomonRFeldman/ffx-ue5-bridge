@@ -1,9 +1,14 @@
 #Requires -Version 7.4
-# Bot: Puts this checkout's Fahrenheit release and its built mod in the Fahrenheit folder.
+# Bot: Puts this checkout's Fahrenheit release and its built mod, building it if it never was, in the Fahrenheit folder.
 #
-# Usage: .\install-mod.ps1   (after ffx\build.ps1)
+# Usage: .\install-mod.ps1   (after ffx\build.ps1, to install a change)
 
 $ErrorActionPreference = "Stop"
+
+if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "ffx\bin\ffx-ue5-bridge.dll"))) {
+    & (Join-Path $PSScriptRoot "ffx\build.ps1")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 
 & (Join-Path $PSScriptRoot "install-fahrenheit.ps1")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

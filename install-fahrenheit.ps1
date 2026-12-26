@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 # Bot: Makes the bin of the Fahrenheit folder (fahrenheit-folder.ps1) the release Directory.Build.props names, the one the mod
-# is built against, and puts the release's launcher beside it. Lists ffx-ue5-bridge in its load order. Does nothing
-# when all are already so, and fails on a bin that is none of the releases in its releases
+# is built against, and puts the release's launcher beside it. Lists ffx-ue5-bridge in its load order, and installs this
+# checkout's own mods with a Fahrenheit half (ue5-tools/install-dev-mods.ps1). Leaves a bin that is already so, and fails on a bin that is none of the releases in its releases
 # folder, as someone put it there themselves. Releases are downloaded from GitHub when missing; one put there by hand (a
 # self-built Fahrenheit's bin, say) is used as it is.
 #
@@ -116,6 +116,7 @@ try {
     }
     Install-Launcher "$release.launcher" $fahrenheit
     Add-ToLoadOrder "ffx-ue5-bridge" $fahrenheit
+    & (Join-Path $PSScriptRoot "ue5-tools\install-dev-mods.ps1") -Fahrenheit $fahrenheit
     exit 0
 }
 catch {

@@ -1,5 +1,5 @@
 #Requires -Version 7.4
-# Bot: Puts this checkout's built mod, building it if it never was, and its Fahrenheit release in the Fahrenheit folder and
+# Bot: Puts this checkout's mod and its Fahrenheit release in the Fahrenheit folder and
 # launches FFX through them, leaving UE5 to the editor.
 #
 # Usage: .\launch-ffx.ps1 [display]   ("display" shows FFX's own window, which stays hidden otherwise)
@@ -7,11 +7,6 @@
 param([ValidateSet("display")] [string] $Show)
 
 $ErrorActionPreference = "Stop"
-
-if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "ffx\bin\ffx-ue5-bridge.dll"))) {
-    & (Join-Path $PSScriptRoot "ffx\build.ps1")
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
 
 & (Join-Path $PSScriptRoot "install-mod.ps1")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

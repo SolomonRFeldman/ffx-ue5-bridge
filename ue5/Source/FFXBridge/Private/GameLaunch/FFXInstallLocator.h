@@ -15,8 +15,10 @@ public:
     // Bot: The data archive of the FFX it plays. Null, with the reason logged, when it can't be read.
     static TUniquePtr<FFXDataArchive> OpenDataArchive();
 
+    // Bot: The one install-fahrenheit.ps1 made in the main checkout, for a project in it or a worktree inside it; else empty.
+    static FString FahrenheitInCheckout();
+
 private:
     static FString LocateFahrenheit();
     static FString PathToGame(const FFXInstall& Install);
-    static FString FahrenheitInCheckout();
 };
