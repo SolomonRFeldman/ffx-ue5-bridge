@@ -20,11 +20,10 @@ namespace
     }
 }
 
-FFFXIncomingChannel::FFFXIncomingChannel(const FString& InName, uint32 InSession)
+FFFXIncomingChannel::FFFXIncomingChannel(const FString& InName, uint32 Session)
     : Name(InName)
-    , Session(InSession)
-    , Section(FFXChannelLayout::SectionName(InSession, InName), FFXChannelLayout::Version)
-    , Store(FFXChannelLayout::StoreName(InSession, InName))
+    , Section(FFXChannelLayout::SectionName(Session, InName), FFXChannelLayout::Version)
+    , Store(FFXChannelLayout::StoreName(Session, InName))
 {
 }
 
@@ -141,11 +140,7 @@ bool FFFXIncomingChannel::ReadStored(const FString& Key, const UScriptStruct& St
 
 int32 FFFXIncomingChannel::GetStoredVersion(const FString& Key) const
 {
-    const uint32 Version = Store.GetVersion(Key);
-    if (Version == 0) return 0;
-
-    // Bot: A restarted FFX numbers its pieces from the start again, so the number alone would hide the change.
-    return static_cast<int32>(FMath::Max(HashCombineFast(Session, Version), 1u));
+    return Store.GetVersion(Key);
 }
 
 TArray<FString> FFFXIncomingChannel::GetStoredKeys() const
