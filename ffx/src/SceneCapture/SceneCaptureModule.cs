@@ -13,7 +13,7 @@ namespace FfxUe5;
 public sealed unsafe class SceneCaptureModule : FhModule
 {
     private readonly SceneDrawCapture _capture;
-    private readonly SuppressionChannel _suppression = new();
+    private readonly ReceivedState<Suppression> _suppression = Ue5Channels.StateFromUe5<Suppression>("ffx.suppression");
 
     public SceneCaptureModule()
     {
@@ -23,7 +23,7 @@ public sealed unsafe class SceneCaptureModule : FhModule
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
         _capture.Install(this);
-        _suppression.Open(_logger);
+        _suppression.Changed += ApplySuppression;
 
         RenderingEvents.DrawIndexed.Subscribe(on_draw_indexed);
         RenderingEvents.VertexShaderCreated.Subscribe(on_vertex_shader_created);
@@ -77,10 +77,11 @@ public sealed unsafe class SceneCaptureModule : FhModule
         _capture.FinalizeAtPresent();
     }
 
-    private void on_post_update(UpdateLoopEventArgs e)
-    {
-        if (_suppression.TryReadSnapshot(out SuppressionSnapshot snapshot)) _capture.ApplySuppression(snapshot);
+    private void on_post_update(UpdateLoopEventArgs e) => _capture.OnGameUpdate();
 
-        _capture.OnGameUpdate();
+    // Bot: Once UE5 stops playing, what it last left out stays so, ready for its next session.
+    private void ApplySuppression()
+    {
+        if (_suppression.TryGet(out Suppression suppression)) _capture.ApplySuppression(suppression);
     }
 }

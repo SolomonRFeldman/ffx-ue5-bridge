@@ -6,15 +6,15 @@
 #include "Mods/FFXModLoadOrder.h"
 #include "MotionReplacement/FFXMotionReplacements.h"
 #include "Replacement/FFXEffectiveReplacements.h"
-#include "Replacement/FFXSuppressionChannel.h"
 #include "StandIns/FFXStandInDiscovery.h"
 #include "StandIns/FFXStandInPreloader.h"
 #include "FFXReplacementSubsystem.generated.h"
 
 struct FAssetData;
+struct FFFXSuppression;
 
 // Bot: Merges the stand-ins and motion sets of the project and listed mods, and the shapes their room levels' replacements claim, and
-// keeps the mod's suppression snapshot in sync: published on startup, when stand-ins, motion sets or room levels appear, go or are
+// says what of FFX's own they leave out: published on startup, when stand-ins, motion sets or room levels appear, go or are
 // saved, and when a stand-in starts or stops claiming. One instance spans editor and PIE sessions.
 UCLASS()
 class FFXBRIDGE_API UFFXReplacementSubsystem : public UEngineSubsystem
@@ -54,6 +54,10 @@ public:
     // Bot: The models realized for the room that show now, so FFX's own stop drawing in UE5. No change of what plays.
     void SetShownRealizedModels(const TSet<FString>& Models);
 
+    // Bot: What of FFX's own UE5 leaves out now, and word that it changed. UFFXSuppressionSubsystem tells FFX.
+    FFFXSuppression GetSuppression() const;
+    FSimpleMulticastDelegate OnSuppressionChanged;
+
     const FFXMotionReplacements& GetMotionReplacements() const { return MotionReplacements; }
 
     // Bot: Reports once, as an error, a loaded stand-in class whose defaults no longer claim what its saved summary
@@ -82,13 +86,11 @@ private:
     void ForgetClaiming();
     void PublishClaimingNextFrame();
 
-    // Bot: Merges the stand-ins claiming now and hands the result to the mod.
+    // Bot: Merges the stand-ins claiming now.
     void PublishClaiming();
-    void PublishSuppression();
     bool IsStandIn(const UClass* Class) const;
     bool IsClaiming(const FSoftObjectPath& StandIn, const FFXStandInSummary& Summary) const;
 
-    FFXSuppressionChannel Channel;
     FFXStandInPreloader StandInPreloader;
     FFXMotionReplacements MotionReplacements;
     uint32 Revision = 0;
