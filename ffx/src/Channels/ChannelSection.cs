@@ -1,0 +1,73 @@
+using System;
+using System.IO;
+using System.Threading;
+
+using Fahrenheit;
+
+using static FfxUe5.ChannelLayout;
+
+namespace FfxUe5;
+
+// Bot: One channel's shared memory as FFX sends it. A value is written in place while it fits; one that doesn't gets a new
+// section with room for twice its size.
+internal sealed class ChannelSection
+{
+    private readonly FhLogger _logger;
+    private readonly Action _announce;
+    private readonly GenerationalSection _section;
+    private readonly ChannelKind _kind;
+    private readonly byte[] _shape;
+    private int  _capacity = -1;
+    private uint _sequence;
+
+    public ChannelSection(FhLogger logger, uint session, string name, ChannelKind kind, ValueShape shape, Action announce)
+    {
+        var writer = new ValueWriter();
+        shape.Write(writer);
+        _shape   = writer.Written.ToArray();
+        _kind    = kind;
+        _logger   = logger;
+        _announce = announce;
+        _section  = new GenerationalSection(SectionName(session, name), ChannelLayout.Version);
+    }
+
+    // Bot: Before each send. Makes the channel's memory and tells UE5 of it, the first time there is room.
+    public void EnsurePublished()
+    {
+        if (_capacity >= 0) return;
+
+        if (!_section.IsOpen) _section.Open(_logger);
+        if (!_section.IsOpen) throw new IOException("no room for its shared memory");
+        Clear();
+        _announce();
+    }
+
+    public void Clear() => Write([], 0, NoValue, 0);
+
+    public void Write(ValueWriter value, uint stamp) => Write(value.Buffer, value.Length, (uint)value.Length, stamp);
+
+    private void Write(byte[] value, int count, uint length, uint stamp)
+    {
+        bool grows = count > _capacity;
+        if (grows)
+        {
+            _section.Replace(OffShape + _shape.Length + count * 2);
+            _capacity = count * 2;
+        }
+
+        _section.WriteUInt32(OffSequence, ++_sequence);
+        Thread.MemoryBarrier();
+        if (grows)
+        {
+            _section.WriteUInt32(OffKind, (uint)_kind);
+            _section.WriteUInt32(OffShapeLength, (uint)_shape.Length);
+            _section.WriteBytes(OffShape, _shape, _shape.Length);
+        }
+        _section.WriteUInt32(OffLength, length);
+        _section.WriteUInt32(OffStamp, stamp);
+        if (count > 0) _section.WriteBytes(OffShape + _shape.Length, value, count);
+        Thread.MemoryBarrier();
+        _section.WriteUInt32(OffSequence, ++_sequence);
+        if (grows) _section.Publish();
+    }
+}

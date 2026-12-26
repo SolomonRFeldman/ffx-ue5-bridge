@@ -6,6 +6,7 @@
 #include "CharacterAnimation/Pose/FFXActorPoseSource.h"
 #include "CharacterAnimation/Pose/FFXWornClaws.h"
 #include "CharacterAnimation/Skeleton/FFXModelBasis.h"
+#include "Channels/FFXChannelSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "FFXBridgeComponent.h"
@@ -69,7 +70,7 @@ bool UFFXActorHub::ReadFrame()
     FollowChannels();
 
     const uint32 FrameId = BridgeComponent->GetFrameId();
-    if (!PlacementChannel.ReadFrame(FrameId, FramePlacements))
+    if (!ReadPlacements())
     {
         Fail(HubMissingFrameReason);
         return false;
@@ -78,23 +79,36 @@ bool UFFXActorHub::ReadFrame()
     FrameTick = AnimationChannel.ReadTick();
     AnimationChannel.ReadSlots(FrameClips);
 
-    for (int32 Slot = FramePlacements.Num(); Slot < Slots.Num(); ++Slot) EndOccupancy(Slot);
-    Slots.SetNum(FramePlacements.Num());
+    for (int32 Slot = FramePlacements.Actors.Num(); Slot < Slots.Num(); ++Slot) EndOccupancy(Slot);
+    Slots.SetNum(FramePlacements.Actors.Num());
 
-    for (int32 Slot = 0; Slot < FramePlacements.Num(); ++Slot)
+    for (int32 Slot = 0; Slot < FramePlacements.Actors.Num(); ++Slot)
     {
-        const FFFXActorPlacement& Placement = FramePlacements[Slot];
+        const FFFXActorPlacement& Placement = FramePlacements.Actors[Slot];
         UpdateOccupant(Slot, Placement.bEnabled ? Placement.ModelId : INDEX_NONE, Placement);
     }
     PublishShownRealizedModels();
     return true;
 }
 
+bool UFFXActorHub::ReadPlacements()
+{
+    if (!GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->GetState(TEXT("ffx.actors"), FramePlacements)) return false;
+
+    for (int32 Slot = 0; Slot < FramePlacements.Actors.Num(); ++Slot)
+    {
+        FFFXActorPlacement& Placement = FramePlacements.Actors[Slot];
+        const bool bKnownPoint = Placement.AttachedToSlot == INDEX_NONE || ensureMsgf(Placement.AttachedToPoint < FFXModelPoints::Count,
+            TEXT("[actor-hub] FFX attaches slot %d to model point %u, past the %d points UE5 knows; it stays where FFX puts it"),
+            Slot, Placement.AttachedToPoint, FFXModelPoints::Count);
+        if (!bKnownPoint) Placement.AttachedToSlot = INDEX_NONE;
+    }
+    return true;
+}
+
 void UFFXActorHub::FollowChannels()
 {
-    const bool bPlacementRestarted = PlacementChannel.Refresh() == FFXGenerationalSection::EChange::NewSession;
-    const bool bAnimationRestarted = AnimationChannel.Refresh() == FFXGenerationalSection::EChange::NewSession;
-    if (!bPlacementRestarted && !bAnimationRestarted) return;
+    if (AnimationChannel.Refresh() != FFXGenerationalSection::EChange::NewSession) return;
 
     for (int32 Slot = 0; Slot < Slots.Num(); ++Slot) EndOccupancy(Slot);
     Slots.Reset();
@@ -294,7 +308,7 @@ bool UFFXActorHub::TryGetPlacement(const FFFXActorHandle& FfxActor, FFFXActorPla
 {
     if (!IsActorValid(FfxActor)) return false;
 
-    const FFFXActorPlacement& Raw = FramePlacements[FfxActor.Slot];
+    const FFFXActorPlacement& Raw = FramePlacements.Actors[FfxActor.Slot];
     Placement.Transform       = ToUnreal(Raw.RenderMatrix);
     Placement.bDrawn          = Raw.bDrawn;
     Placement.Cloth           = Raw.Cloth;
@@ -312,10 +326,10 @@ TArray<FFFXActorHandle> UFFXActorHub::GetAttachedActors(const FFFXActorHandle& H
     TArray<FFFXActorHandle> Attached;
     if (!IsActorValid(Holder)) return Attached;
 
-    for (int32 Slot = 0; Slot < FramePlacements.Num(); ++Slot)
+    for (int32 Slot = 0; Slot < FramePlacements.Actors.Num(); ++Slot)
     {
         const FFFXActorHandle Occupant = OccupantHandle(Slot);
-        if (Occupant.IsSet() && FramePlacements[Slot].AttachedToSlot == Holder.Slot) Attached.Add(Occupant);
+        if (Occupant.IsSet() && FramePlacements.Actors[Slot].AttachedToSlot == Holder.Slot) Attached.Add(Occupant);
     }
     return Attached;
 }
@@ -423,7 +437,7 @@ bool UFFXActorHub::EnsureChannels()
     if (bChannelsFailed) return false;
 
     Motion = MakeShared<FFFXActorMotionCache>();
-    bChannelsOpen = PlacementChannel.Open() && AnimationChannel.Open() && Motion->Open();
+    bChannelsOpen = AnimationChannel.Open() && Motion->Open();
     if (!bChannelsOpen)
     {
         bChannelsFailed = true;

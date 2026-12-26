@@ -51,7 +51,7 @@ internal sealed unsafe class EarlyCamera
     private float[]? _lastDrawn;
     private float[]? _lastDrawnWithGameCamera;
 
-    // Bot: Game thread, at PostUpdate. The block is null until FFX has drawn a frame.
+    // Bot: Game thread, as an update ends. The block is null until FFX has drawn a frame.
     public EarlyCameraSample Read()
     {
         Matrix4x4 view = *FhUtil.ptr_at<Matrix4x4>(OffsetCameraView);

@@ -8,29 +8,37 @@ using Fahrenheit.FFX;
 
 namespace FfxUe5;
 
-// Bot: A character model's look as FFX last wrote it into the model's material constants, mirrored by the plugin's
-// FFXActorPlacementChannel.cpp. Colour is MaterialColour: the colour and alpha ChrLit multiplies the model by. HsvScale
+// Bot: A colour as FFX's shaders hold it, by the names Unreal's FLinearColor has.
+internal struct LinearColour(float r, float g, float b, float a)
+{
+    public static readonly LinearColour White = new(1, 1, 1, 1);
+
+    public float R = r;
+    public float G = g;
+    public float B = b;
+    public float A = a;
+}
+
+// Bot: A character model's look as FFX last wrote it into the model's material constants, which UE5 reads as
+// FFFXActorLook. Colour is MaterialColour: the colour and alpha ChrLit multiplies the model by. HsvScale
 // is hsv_scale (petrify). The vertex colour sweep (Threaten) tints each vertex by its render-space height y:
 // lerp(Origin, Modify, saturate((y - HeightNow) / HeightGradient)), multiplied in like MaterialColour.
-[StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct ActorModelLook
 {
-    public const int Size = 72;
-
     // Bot: hsv_scale.w < 0 turns the shader's HSV step off.
     public static readonly ActorModelLook Neutral = new()
     {
-        Colour                     = Vector4.One,
+        Colour                     = LinearColour.White,
         HsvScale                   = new Vector4(0, 0, 0, -1),
-        VertexColourOrigin         = Vector4.One,
-        VertexColourModify         = Vector4.One,
+        VertexColourOrigin         = LinearColour.White,
+        VertexColourModify         = LinearColour.White,
         VertexColourHeightGradient = 1,
     };
 
-    public Vector4 Colour;
+    public LinearColour Colour;
     public Vector4 HsvScale;
-    public Vector4 VertexColourOrigin;
-    public Vector4 VertexColourModify;
+    public LinearColour VertexColourOrigin;
+    public LinearColour VertexColourModify;
     public float   VertexColourHeightNow;
     public float   VertexColourHeightGradient;
 }
@@ -53,7 +61,7 @@ internal sealed unsafe class ActorModelLooks
 
     // Bot: Each pointer may be null, leaving that constant as it was.
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void d_SetVertexColour(nint model, Vector4* origin, Vector4* modify, float* heightNow, float* heightGradient);
+    private delegate void d_SetVertexColour(nint model, LinearColour* origin, LinearColour* modify, float* heightNow, float* heightGradient);
 
     private readonly FhLogger _logger;
     private readonly CachedCall<d_SetPartColour>   _setPartColour   = CachedCall<d_SetPartColour>.InFfx(0x23BB30);
@@ -96,17 +104,17 @@ internal sealed unsafe class ActorModelLooks
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
     private void h_set_part_colour(nint model, nint actor, float red, float green, float blue, float alpha)
     {
-        lock (_gate) LookOf(model).Colour = ActorArray.Holds(actor) ? ShadeOf((Actor*)actor, alpha) : new Vector4(red, green, blue, alpha);
+        lock (_gate) LookOf(model).Colour = ActorArray.Holds(actor) ? ShadeOf((Actor*)actor, alpha) : new LinearColour(red, green, blue, alpha);
         _setPartColour.Next(model, actor, red, green, blue, alpha);
     }
 
-    private static Vector4 ShadeOf(Actor* actor, float alpha) =>
+    private static LinearColour ShadeOf(Actor* actor, float alpha) =>
         new(actor->chr_shade_r_vec.current, actor->chr_shade_g_vec.current, actor->chr_shade_b_vec.current, alpha);
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
     private void h_set_model_alpha(nint model, int unused, float alpha)
     {
-        lock (_gate) LookOf(model).Colour = new Vector4(1, 1, 1, alpha);
+        lock (_gate) LookOf(model).Colour = new LinearColour(1, 1, 1, alpha);
         _setModelAlpha.Next(model, unused, alpha);
     }
 
@@ -118,7 +126,7 @@ internal sealed unsafe class ActorModelLooks
     }
 
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
-    private void h_set_vertex_colour(nint model, Vector4* origin, Vector4* modify, float* heightNow, float* heightGradient)
+    private void h_set_vertex_colour(nint model, LinearColour* origin, LinearColour* modify, float* heightNow, float* heightGradient)
     {
         lock (_gate)
         {

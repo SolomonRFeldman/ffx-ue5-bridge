@@ -49,11 +49,19 @@ internal sealed class GenerationalSection
     // Bot: A zeroed section of size bytes that later writes fill, unseen by the plugin until Publish.
     public void Replace(int size)
     {
-        _view?.Dispose();
-        _next?.Dispose();
+        // Bot: The current section stays writable when there is no room for the next.
+        MemoryMappedFile next = MemoryMappedFile.CreateNew($"{_name}_{Session}_{_generation + 1}", size);
+        MemoryMappedViewAccessor view;
+        try { view = next.CreateViewAccessor(0, size, MemoryMappedFileAccess.ReadWrite); }
+        catch
+        {
+            next.Dispose();
+            throw;
+        }
 
-        _next = MemoryMappedFile.CreateNew($"{_name}_{Session}_{_generation + 1}", size);
-        _view = _next.CreateViewAccessor(0, size, MemoryMappedFileAccess.ReadWrite);
+        _view?.Dispose();
+        _view = view;
+        _next = next;
     }
 
     public void Publish()

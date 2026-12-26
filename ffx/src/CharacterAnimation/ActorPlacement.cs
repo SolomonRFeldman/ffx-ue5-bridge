@@ -5,37 +5,34 @@ using Fahrenheit.FFX;
 
 namespace FfxUe5;
 
-[System.Flags]
-internal enum ActorPlacementFlags : byte
-{
-    None     = 0,
-    Enabled  = 1 << 0,
-    Drawn    = 1 << 1,
-    Attached = 1 << 2,
-    // Bot: FFX ran the actor's cloth (ActorClothRuns).
-    ClothRuns = 1 << 3,
-    // Bot: FFX runs cloth by its battle rules (FUN_00780c90: a battle runs or is queued).
-    ClothInBattle = 1 << 4,
-    // Bot: The actor's cloth rests on the ground at its feet, as FUN_00824800 sets for a few motions and rooms.
-    ClothOnFloor = 1 << 5,
-}
+// Bot: The channel ffx.actors, which the plugin reads as FFXActorPlacement.h's structs: every slot of FFX's actor array.
+internal readonly record struct ActorPlacements(ActorPlacement[] Actors);
 
-// Bot: One actor's placement as FFX hands it to Phyre, mirrored by the plugin's FFXActorPlacementChannel.h. An attached
-// actor (a weapon in a hand) also names the slot and model point it rides, and what FFX resolved that point to: a joint
-// of the holder's model and an offset in that joint's space, in model units. Look is the model's battle look.
-[StructLayout(LayoutKind.Sequential, Pack = 1)]
-internal struct ActorPlacement
-{
-    public const int Size = 84 + ActorModelLook.Size;
+// Bot: One actor's placement as FFX hands it to Phyre. An attached actor (a weapon in a hand) also names the slot and model
+// point it rides, and what FFX resolved that point to: a joint of the holder's model and an offset in that joint's space,
+// in model units. Look is the model's battle look.
+internal readonly record struct ActorPlacement(
+    ushort         ModelId,
+    bool           Enabled,
+    bool           Drawn,
+    ActorCloth     Cloth,
+    RowMatrix      RenderMatrix,
+    int            AttachedToSlot, // Bot: -1 when attached to none
+    byte           AttachedToPoint,
+    int            AttachedToJoint,
+    Vector3        AttachedOffset,
+    ActorModelLook Look);
 
-    public ushort              ModelId;
-    public ActorPlacementFlags Flags;
-    public byte                AttachedToPoint;
-    public ushort              AttachedToSlot;
-    public Matrix4x4           RenderMatrix;
-    public short               AttachedToJoint;
-    public Vector3             AttachedOffset;
-    public ActorModelLook      Look;
+// Bot: Runs: FFX ran the actor's cloth (ActorClothRuns). InBattle: by its battle rules (FUN_00780c90: a battle runs or is
+// queued). OnFloor: the cloth rests on the ground at the actor's feet, as FUN_00824800 sets for a few motions and rooms.
+internal readonly record struct ActorCloth(bool Runs, bool InBattle, bool OnFloor);
+
+// Bot: A row-vector matrix by the names Unreal's FMatrix gives its rows.
+internal readonly record struct RowMatrix(Vector4 XPlane, Vector4 YPlane, Vector4 ZPlane, Vector4 WPlane)
+{
+    public static RowMatrix From(in Matrix4x4 matrix) => new(
+        new Vector4(matrix.M11, matrix.M12, matrix.M13, matrix.M14), new Vector4(matrix.M21, matrix.M22, matrix.M23, matrix.M24),
+        new Vector4(matrix.M31, matrix.M32, matrix.M33, matrix.M34), new Vector4(matrix.M41, matrix.M42, matrix.M43, matrix.M44));
 }
 
 // Bot: Reads placements as FFX's character pass (FUN_0082fe00) builds them: the matrix at +0x1D0 scaled
@@ -79,21 +76,17 @@ internal static unsafe class ActorPlacementReader
 
         bool attached = ActorAttachments.TryGet(actor, out byte* owner, out int point);
 
-        return new ActorPlacement
-        {
-            ModelId         = typed->chr_id,
-            Flags           = (enabled ? ActorPlacementFlags.Enabled : 0) | (drawn ? ActorPlacementFlags.Drawn : 0)
-                            | (attached ? ActorPlacementFlags.Attached : 0)
-                            | (cloth.Ran((nint)actor) ? ActorPlacementFlags.ClothRuns : 0)
-                            | (_inBattle.Function() != 0 ? ActorPlacementFlags.ClothInBattle : 0)
-                            | ((actor[ClothFlagsOffset] & ClothRestsOnFloor) != 0 ? ActorPlacementFlags.ClothOnFloor : 0),
-            AttachedToPoint = attached ? (byte)point : (byte)0,
-            AttachedToSlot  = attached ? (ushort)ActorArray.SlotOf((nint)owner) : (ushort)0,
-            RenderMatrix    = ReadRenderMatrix(actor),
-            AttachedToJoint = attached ? (short)*(int*)(actor + AttachJointOffset) : (short)-1,
-            AttachedOffset  = attached ? *(Vector3*)(actor + AttachOffsetOffset) : Vector3.Zero,
-            Look            = model != 0 ? looks.For(model) : ActorModelLook.Neutral,
-        };
+        return new ActorPlacement(
+            ModelId:         typed->chr_id,
+            Enabled:         enabled,
+            Drawn:           drawn,
+            Cloth:           new ActorCloth(cloth.Ran((nint)actor), _inBattle.Function() != 0, (actor[ClothFlagsOffset] & ClothRestsOnFloor) != 0),
+            RenderMatrix:    RowMatrix.From(ReadRenderMatrix(actor)),
+            AttachedToSlot:  attached ? ActorArray.SlotOf((nint)owner) : -1,
+            AttachedToPoint: attached ? (byte)point : (byte)0,
+            AttachedToJoint: attached ? *(int*)(actor + AttachJointOffset) : -1,
+            AttachedOffset:  attached ? *(Vector3*)(actor + AttachOffsetOffset) : Vector3.Zero,
+            Look:            model != 0 ? looks.For(model) : ActorModelLook.Neutral);
     }
 
     public static Matrix4x4 ReadRenderMatrix(byte* actor)

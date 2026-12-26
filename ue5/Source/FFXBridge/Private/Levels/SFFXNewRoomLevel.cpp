@@ -21,7 +21,7 @@ namespace
     FString RoomLabel(const FString& LevelName)
     {
         FString AreaCode, Folder;
-        FFXSceneIdentityReader::ParseAreaAndFolder(LevelName, AreaCode, Folder);
+        FFFXSceneIdentity::ParseAreaAndFolder(LevelName, AreaCode, Folder);
         const FString Area = FFXRoomLevelNaming::AreaName(AreaCode);
         const FString Label = Area == AreaCode ? Folder : FString::Printf(TEXT("%s  %s"), *Area, *Folder);
         return LevelName.StartsWith(TEXT("btlmap/")) ? Label + TEXT("  (battle)") : Label;

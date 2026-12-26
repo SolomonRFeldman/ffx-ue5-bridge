@@ -5,7 +5,7 @@
 #include "ActorReplacement/FFXCharacterSource.h"
 #include "CharacterAnimation/SkeletonProfiles/FFXReferenceStance.h"
 #include "CharacterAnimation/Transport/FFXActorAnimationChannel.h"
-#include "CharacterAnimation/Transport/FFXActorPlacementChannel.h"
+#include "ActorReplacement/FFXActorPlacement.h"
 #include "FFXBridgeLink.h"
 #include "Replacement/FFXEffectiveReplacements.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -132,6 +132,7 @@ private:
     void FollowChannels();
     // Bot: False, logged once, until the actor channels are open.
     bool HasMotion(uint16 ModelId);
+    bool ReadPlacements();
     void UpdateOccupant(int32 Slot, int32 ModelId, const FFFXActorPlacement& Placement);
     void EndOccupancy(int32 Slot);
     // Bot: Rebuilds StandInsByModel when the stand-ins have changed, reporting bad model paths once.
@@ -152,7 +153,6 @@ private:
     bool ResolveModel(const FString& Model, uint16& OutModelId);
     void Fail(const FString& Reason);
 
-    FFXActorPlacementChannel PlacementChannel;
     FFXActorAnimationChannel AnimationChannel;
     TSharedPtr<FFFXActorMotionCache> Motion;
     bool bChannelsOpen = false;
@@ -169,7 +169,7 @@ private:
     // Bot: One per slot of FFX's actor array, which FFX reallocates on each event jump.
     TArray<FSlotOccupant> Slots;
     // Bot: FFX's actors as of the last update the bridge selected.
-    TArray<FFFXActorPlacement> FramePlacements;
+    FFFXActorPlacements FramePlacements;
     TArray<FFFXActorClipRecord> FrameClips;
     uint32 PlacementFrameId = 0;
     int64 FrameTick = 0;

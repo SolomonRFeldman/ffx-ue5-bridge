@@ -1,5 +1,6 @@
 #include "Levels/FFXLevelDirectorSubsystem.h"
 
+#include "Channels/FFXChannelSubsystem.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
@@ -25,11 +26,11 @@ void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
 
-    FFXSceneIdentity Identity;
-    if (!IdentityReader.Poll(Identity) || Identity.LevelName.IsEmpty())
+    FFFXSceneIdentity Identity;
+    const bool bHasScene = ReadScene(Identity) && !Identity.LevelName.IsEmpty();
+    bScriptTakeover = bHasScene && Identity.bScriptTakeover;
+    if (!bHasScene)
         return;
-
-    bScriptTakeover = Identity.bScriptTakeover;
 
     if (Identity.LevelName == ActiveLevelName)
         return;
@@ -38,17 +39,23 @@ void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
     Key.LevelName = Identity.LevelName;
     Key.DisplayName = Identity.DisplayName;
     FString AreaCode;
-    if (!FFXSceneIdentityReader::ParseAreaAndFolder(Key.LevelName, AreaCode, Key.Folder))
+    if (!FFFXSceneIdentity::ParseAreaAndFolder(Key.LevelName, AreaCode, Key.Folder))
         return;
 
     if (ApplyKey(Key, ResolveLevels(Key)))
         ActiveLevelName = Key.LevelName;
 }
 
-FString UFFXLevelDirectorSubsystem::GetRoomName()
+FString UFFXLevelDirectorSubsystem::GetRoomName() const
 {
-    FFXSceneIdentity Identity;
-    return IdentityReader.Poll(Identity) ? Identity.LevelName : FString();
+    FFFXSceneIdentity Identity;
+    return ReadScene(Identity) ? Identity.LevelName : FString();
+}
+
+bool UFFXLevelDirectorSubsystem::ReadScene(FFFXSceneIdentity& Scene) const
+{
+    UFFXChannelSubsystem* Channels = GetWorld()->GetSubsystem<UFFXChannelSubsystem>();
+    return Channels && Channels->GetState(TEXT("ffx.scene"), Scene);
 }
 
 TArray<FFXRoomLevelAsset> UFFXLevelDirectorSubsystem::ResolveLevels(const FSceneKey& Key)

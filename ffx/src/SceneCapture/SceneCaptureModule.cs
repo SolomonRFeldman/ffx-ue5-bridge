@@ -33,7 +33,9 @@ public sealed unsafe class SceneCaptureModule : FhModule
         RenderingEvents.PresentBound.Subscribe(on_present_bound);
         RenderingEvents.PresentCalled.Subscribe(on_present_called);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
-        OpeningSequenceModule.FrameStarted += _capture.PublishEarlyFrame;
+        GameUpdate.Ended += _capture.PublishActors;
+        GameUpdate.Sent += _capture.PublishEarlyFrame;
+        GameUpdate.Skipped += _capture.PublishSkippedFrame;
         return true;
     }
 
@@ -80,6 +82,5 @@ public sealed unsafe class SceneCaptureModule : FhModule
         if (_suppression.TryReadSnapshot(out SuppressionSnapshot snapshot)) _capture.ApplySuppression(snapshot);
 
         _capture.OnGameUpdate();
-        _capture.PublishEarlyFrame();
     }
 }

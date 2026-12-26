@@ -69,9 +69,11 @@ bool FFXFrameClock::IsFfxAlive() const
 
 bool FFXFrameClock::TakeTickDue()
 {
+    FollowFfxRestart();
+
     // Bot: While FFX is stalled mid-step or gone the clock stops, and nothing is released while FFX still has a tick
-    // it hasn't started, so FFX is never handed more than one: below its own rate it slows with UE5, as it slows by
-    // itself when it can't hold its rate.
+    // it hasn't started, or one UE5 hasn't taken, so UE5 sees every update: below its own rate FFX slows with UE5, as it
+    // slows by itself when it can't hold its rate.
     const uint32 Cadence = Channel.ReadUInt32(FFXFrameGateLayout::OffCadence);
     if (Cadence == 0 || !IsFfxAlive())
     {
@@ -79,6 +81,7 @@ bool FFXFrameClock::TakeTickDue()
         return false;
     }
     if (Channel.ReadUInt32(FFXFrameGateLayout::OffConsumed) != Channel.ReadUInt32(FFXFrameGateLayout::OffReleased)) return false;
+    if (HasUnselectedRelease()) return false;
 
     const double Period = Cadence * SecondsPerCadenceUnit;
     const double Now    = FPlatformTime::Seconds();
@@ -88,6 +91,16 @@ bool FFXFrameClock::TakeTickDue()
     NextTickSeconds += Period;
     if (Now >= NextTickSeconds) NextTickSeconds = Now + Period;
     return true;
+}
+
+void FFXFrameClock::FollowFfxRestart()
+{
+    const uint32 Session = Channel.ReadUInt32(FFXFrameGateLayout::OffFfxSession);
+    if (Session == FfxSession) return;
+
+    // Bot: A tick the last FFX started and never finished.
+    FfxSession = Session;
+    SelectedStep = Channel.ReadUInt32(FFXFrameGateLayout::OffConsumed);
 }
 
 void FFXFrameClock::Release()
@@ -154,7 +167,7 @@ bool FFXFrameClock::AwaitReleasedFrame(FFXEarlyFrameChannel& Frames, FFFXEarlyFr
         {
             SelectedStep = Out.Step;
             LastAwaitSeconds = FPlatformTime::Seconds() - Start;
-            return true;
+            return !Out.bSkipped;
         }
         FPlatformProcess::YieldThread();
     } while (FPlatformTime::Seconds() < Deadline);
