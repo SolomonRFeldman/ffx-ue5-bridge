@@ -8,7 +8,6 @@
 #include "ImportRebinder.h"
 #include "Interfaces/IPluginManager.h"
 #include "Misc/App.h"
-#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 
@@ -19,14 +18,6 @@ namespace
         FString Full = FPaths::ConvertRelativePathToFull(Path);
         FPaths::NormalizeFilename(Full);
         return Full;
-    }
-
-    // Bot: As package.ps1 and build_mod.ps1 write it. Empty when there is none.
-    FString ReadRelease(const FString& Directory)
-    {
-        FString Release;
-        FFileHelper::LoadFileToString(Release, *(Directory / TEXT("Release.txt")));
-        return Release.TrimStartAndEnd();
     }
 
     // Bot: The file name UBT gives a module of a modular game in this configuration.
@@ -60,7 +51,7 @@ void FCodeModLoader::LoadMods()
     FGameSymbolTable::FNameSet Wanted;
     for (FModModule& Module : Modules)
     {
-        if (!IsForThisRelease(Module) || !ReadGameImports(Module))
+        if (!ReadGameImports(Module))
         {
             RefusedPlugins.Add(Module.PluginName);
             continue;
@@ -152,17 +143,6 @@ TArray<FCodeModLoader::FModModule> FCodeModLoader::FindModModules() const
         }
     }
     return Modules;
-}
-
-bool FCodeModLoader::IsForThisRelease(const FModModule& Module) const
-{
-    const FString Game = ReadRelease(CodeModsDirectory);
-    const FString Mod = ReadRelease(FPaths::GetPath(Module.DllPath));
-    if (!Game.IsEmpty() && Mod == Game) return true;
-
-    Log.Error(FString::Printf(TEXT("%s: its C++ was built for release %s and this game is %s; it needs a build for this one."), *Module.PluginName,
-        Mod.IsEmpty() ? TEXT("(unknown)") : *Mod, Game.IsEmpty() ? TEXT("(unknown)") : *Game));
-    return false;
 }
 
 bool FCodeModLoader::ReadGameImports(FModModule& Module) const

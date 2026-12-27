@@ -213,7 +213,7 @@ of this frame's update), `Set Stored`, `Remove Stored`, `Get Stored`, `Get Store
 - **What is wrong** is in the logs: the Fahrenheit folder's `logs/<timestamp>/FfxUe5.Channels.log`, and UE5's
   `Saved/Logs/Channels.log`, which the released game writes too. A receiver nothing sends to is named after about ten seconds.
 - **Threads:** the game thread only. A send from another, such as FFX's draw thread, is ignored, with an error.
-- **Releases:** the game refuses a mod's C++ built for another release, as a changed class would send its calls astray.
+- **Releases:** the game leaves out a mod whose C++ was built for another release, as a changed class would send its calls astray.
 - `Ue5Channels` and the senders and receivers it opens are the only public part of the DLL. The rest stays internal.
 - Fahrenheit loads one shared copy of each mod's DLL, so a mod can call ours directly. `EXCEPTIONS.md` lets it use any
   licence.
