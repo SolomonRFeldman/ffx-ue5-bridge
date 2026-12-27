@@ -11,16 +11,16 @@ namespace FfxUe5;
 ///     Bot: Large pieces by key that rarely change, such as skeletons. They take none of FFX's address space once set. Game
 ///     thread only.
 /// </summary>
-public sealed class StoreChannel<T> : IOutgoingChannel where T : struct
+public sealed class StoreSender<T> : IOutgoingChannel where T : struct
 {
     private readonly FhLogger _logger;
-    private readonly MirrorStore? _store;
-    private readonly ChannelSection? _description; // Bot: its shared memory lasts only while it is held
+    private readonly MirrorStoreWriter? _store;
+    private readonly ChannelSectionWriter? _description; // Bot: its shared memory lasts only while it is held
     private readonly ValueWriter _piece = new();
     private readonly Dictionary<string, byte[]> _hashes = [];
     private readonly Dictionary<string, byte[]> _unsent = [];
 
-    internal StoreChannel(FhLogger logger, ChannelSection? description, MirrorStore? store)
+    internal StoreSender(FhLogger logger, ChannelSectionWriter? description, MirrorStoreWriter? store)
     {
         _logger      = logger;
         _description = description;
@@ -30,7 +30,7 @@ public sealed class StoreChannel<T> : IOutgoingChannel where T : struct
     /// <summary>Bot: Keeps a piece under a key, in place of the one there. An equal one changes nothing.</summary>
     public void Set(string key, T piece)
     {
-        if (_store is null) return;
+        if (_store is null || !_description!.IsOnGameThread()) return;
 
         _piece.Reset();
         ValueEncoder<T>.Write(_piece, piece);
@@ -44,13 +44,13 @@ public sealed class StoreChannel<T> : IOutgoingChannel where T : struct
     /// <summary>Bot: Lets go of the piece under a key.</summary>
     public void Remove(string key)
     {
-        if (!_hashes.Remove(key)) return;
+        if (_store is null || !_description!.IsOnGameThread() || !_hashes.Remove(key)) return;
 
         _unsent.Remove(key);
-        _store!.Withdraw(key);
+        _store.Withdraw(key);
     }
 
-    void IOutgoingChannel.Flush(uint frameId)
+    void IOutgoingChannel.Flush(uint send)
     {
         if (_store is null) return;
 
@@ -61,7 +61,7 @@ public sealed class StoreChannel<T> : IOutgoingChannel where T : struct
         if (problem is not null) throw new IOException("a piece couldn't be published", problem);
     }
 
-    private void Open(MirrorStore store)
+    private void Open(MirrorStoreWriter store)
     {
         if (store.IsOpen) return;
 
@@ -70,7 +70,7 @@ public sealed class StoreChannel<T> : IOutgoingChannel where T : struct
     }
 
     // Bot: One that can't be published waits for the next update and holds up no other.
-    private Exception? PublishUnsent(MirrorStore store)
+    private Exception? PublishUnsent(MirrorStoreWriter store)
     {
         Exception? problem = null;
         foreach ((string key, byte[] piece) in _unsent)

@@ -165,6 +165,9 @@ if ($hasGameCode) {
     New-Item -ItemType Directory -Force $stagedBinaries | Out-Null
     foreach ($dll in $builtDlls) { Copy-Item (Join-Path $modBinaries $dll) $stagedBinaries }
 
+    # Bot: The game refuses C++ built for another release.
+    Set-Content (Join-Path $stagedBinaries "Release.txt") $Release -NoNewline
+
     # Bot: Only the staged copies are edited, so the linker's own outputs stay as UBT left them.
     & (Get-Ue5Python $Engine) (Join-Path $PSScriptRoot "code-mods\hide_game_imports.py") `
         --game-dlls (Join-Path $sdkDir "GameDlls.txt") @($builtDlls | ForEach-Object { Join-Path $stagedBinaries $_ })

@@ -17,7 +17,7 @@ public:
     bool Decode(FFFXValueReader& Reader, void* Out) const;
 
 private:
-    enum class EStep : uint8 { Copy, Convert, Bool, Text, List, SkipBytes, SkipValue };
+    enum class EStep : uint8 { Copy, Convert, Enum, Bool, Text, List, SkipBytes, SkipValue };
 
     struct FStep
     {
@@ -30,6 +30,7 @@ private:
         const FArrayProperty* Array = nullptr;
         TSharedPtr<const FFFXValueDecoder> Element;
         TSharedPtr<const FFFXValueShape> Skipped;
+        FString Path = FString();
     };
 
     bool AddStruct(const FFFXValueShape& Sent, const UScriptStruct& Wanted, int32 Offset, const FString& Path, FString& OutError);

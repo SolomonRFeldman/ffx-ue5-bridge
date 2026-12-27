@@ -4,8 +4,9 @@ namespace FfxUe5;
 
 // Bot: Game thread. One update of FFX as UE5 sees it, under one frame number: Ended once every mod's PostUpdate handler
 // has run, then the channels cross, then Sent, which tells UE5 it is done. FFX updates after its frame step returns, so
-// a step that never gets to it, as while paused, is ended as the next begins. One without an update only raises Skipped:
-// UE5 releases no other step until it hears of this one, and keeps the last update's frame.
+// a step that never gets to it, as while paused, is ended as the next begins. The channels cross in one without an update
+// too, so a mod can answer UE5 while paused. It raises Skipped in place of Sent: UE5 releases no other step until it hears
+// of this one, and keeps the last update's frame.
 internal static class GameUpdate
 {
     private static bool _stepEnded = true;
@@ -34,14 +35,10 @@ internal static class GameUpdate
     {
         _stepEnded = true;
         uint frameId = FrameSequence.Current;
-        if (!_updated)
-        {
-            Skipped?.Invoke(frameId);
-            return;
-        }
+        bool updated = _updated;
         _updated = false;
-        Ended?.Invoke();
-        Ue5Channels.SendToUe5(frameId);
-        Sent?.Invoke(frameId);
+        if (updated) Ended?.Invoke();
+        Ue5Channels.SendToUe5();
+        (updated ? Sent : Skipped)?.Invoke(frameId);
     }
 }

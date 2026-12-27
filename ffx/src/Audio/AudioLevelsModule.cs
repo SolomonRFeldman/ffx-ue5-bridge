@@ -19,7 +19,7 @@ public sealed unsafe class AudioLevelsModule : FhModule
     private static FhCallHandle<d_ApplySoundConfig> ApplySoundConfig
         => new(new FhCallLocation("FFX.exe", OffsetApplySoundConfig));
 
-    private readonly ReceivedState<AudioLevels> _levels = Ue5Channels.StateFromUe5<AudioLevels>("ffx.audio-levels");
+    private readonly StateReceiver<AudioLevels> _levels = Ue5Channels.ReceiveState<AudioLevels>("ffx.audio-levels");
     private readonly FfxSoundCommands _commands = new();
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)

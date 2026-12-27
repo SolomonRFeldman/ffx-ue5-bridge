@@ -1,7 +1,6 @@
 #include "Input/FFXRumble.h"
 
 #include "Channels/FFXChannelSubsystem.h"
-#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 
@@ -12,15 +11,19 @@ namespace
     constexpr float UntilStopped = -1.0f;
 }
 
+void FFXRumble::Open(UFFXChannelSubsystem& Channels)
+{
+    Receiver = Channels.ReceiveState<FFFXRumbleState>(TEXT("ffx.rumble"));
+}
+
 void FFXRumble::Play(APlayerController& Player)
 {
     const double Now = FPlatformTime::Seconds();
     FFFXRumbleState Sent;
-    Player.GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->GetState(TEXT("ffx.rumble"), Sent);
-    if (Sent.Count != LastCount)
+    if (Receiver.TryGet(Sent))
     {
+        if (LastCount && *LastCount != Sent.Count) CountMovedSeconds = Now;
         LastCount = Sent.Count;
-        CountMovedSeconds = Now;
     }
 
     const bool bFresh = Now - CountMovedSeconds < StaleSeconds;

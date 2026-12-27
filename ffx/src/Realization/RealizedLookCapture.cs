@@ -18,7 +18,7 @@ internal sealed unsafe class RealizedLookCapture
 
     private sealed record Look(SegmentPaint Paint, TexturePatch[] Patches);
 
-    private readonly StoreChannel<RealizedLooks> _store = Ue5Channels.Store<RealizedLooks>("ffx.realized-looks");
+    private readonly StoreSender<RealizedLooks> _store = Ue5Channels.SendStore<RealizedLooks>("ffx.realized-looks");
 
     private readonly RealizedGeometryMirror     _geometry;
     private readonly PipelineStateShadow        _pipeline;

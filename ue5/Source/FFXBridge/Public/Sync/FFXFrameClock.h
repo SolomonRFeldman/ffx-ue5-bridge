@@ -28,10 +28,10 @@ public:
     // Bot: Tells FFX which of its frames UE5 may still read mirror pixels of; FFX reuses every other frame's textures.
     void HoldMirrorFrames(TConstArrayView<uint32> Frames);
 
-    // Bot: True with Out filled once the newest released update's early record arrives: FFX then waits at the gate, so
-    // its channels hold that update for the rest of UE5's frame. When the wait runs out, or FFX
-    // skipped its update, nothing is selected, and after a wait that ran out later
-    // frames check for it until the next release. A frame with nothing to select waits as long as the last one that had
+    // Bot: True with Out filled once the newest released step's early record arrives: FFX then waits at the gate, so its
+    // channels hold what it sent for the rest of UE5's frame. A step it skipped its update in has no frame to show. When
+    // the wait runs out nothing is selected, and later frames check for it until the next release. A frame with nothing to
+    // select waits as long as the last one that had
     // something: frames that wait start their render later than ones that don't, so they would alternate long and short
     // and some would miss the refresh. Nothing waits while FFX isn't running.
     bool AwaitReleasedFrame(FFXEarlyFrameChannel& Frames, FFFXEarlyFrame& Out);

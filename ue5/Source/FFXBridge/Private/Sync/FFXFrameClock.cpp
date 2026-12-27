@@ -167,7 +167,7 @@ bool FFXFrameClock::AwaitReleasedFrame(FFXEarlyFrameChannel& Frames, FFFXEarlyFr
         {
             SelectedStep = Out.Step;
             LastAwaitSeconds = FPlatformTime::Seconds() - Start;
-            return !Out.bSkipped;
+            return true;
         }
         FPlatformProcess::YieldThread();
     } while (FPlatformTime::Seconds() < Deadline);

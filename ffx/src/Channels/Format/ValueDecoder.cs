@@ -28,7 +28,12 @@ internal static class ValueDecoder
     {
         if (ValueTypes.TryGetSimpleKind(wanted, out ValueKind kind))
         {
-            if (!ValueTypes.Fits(sent.Kind, kind)) throw Mismatch(sent, wanted, path);
+            if (!ValueTypes.Fits(sent.Kind, kind))
+            {
+                if (!wanted.IsEnum || !ValueTypes.IsInteger(sent.Kind)) throw Mismatch(sent, wanted, path);
+                Type[] sizes = [ValueTypes.SimpleType(sent.Kind), ValueTypes.SimpleType(kind)];
+                return Expression.Convert(Expression.Call(reader, nameof(ValueReader.EnumNumber), sizes, Expression.Constant(path)), wanted);
+            }
             if (kind == ValueKind.Text) return Expression.Call(reader, nameof(ValueReader.Text), null);
             if (kind == ValueKind.Bool) return Expression.Call(reader, nameof(ValueReader.Flag), null);
             return Expression.Convert(Expression.Call(reader, nameof(ValueReader.Number), [ValueTypes.SimpleType(sent.Kind)]), wanted);

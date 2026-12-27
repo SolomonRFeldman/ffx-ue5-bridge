@@ -15,8 +15,8 @@ public sealed class KeyBindingsModule : FhModule
 {
     private const string Channel = "ffx.key-bindings";
 
-    private readonly StateChannel<KeyBindingRows> _rows = Ue5Channels.State<KeyBindingRows>(Channel);
-    private readonly ReceivedState<KeyBindings>   _set  = Ue5Channels.StateFromUe5<KeyBindings>(Channel);
+    private readonly StateSender<KeyBindingRows> _rows = Ue5Channels.SendState<KeyBindingRows>(Channel);
+    private readonly StateReceiver<KeyBindings>   _set  = Ue5Channels.ReceiveState<KeyBindings>(Channel);
     private readonly FfxKeyBindings               _bindings = new();
 
     private bool _loaded;

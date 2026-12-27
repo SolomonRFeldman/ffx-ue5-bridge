@@ -81,6 +81,22 @@ bool FFFXChannelFormatTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("a field that isn't sent"), FFFXValueDecoder::Make(*Sent.Shape, *FFFXFormatTestNotSent::StaticStruct(), Error).IsValid());
     TestTrue(TEXT("the error names the missing field"), Error.Contains(TEXT("Penalties")));
 
+    const FSent SentEnum = Send(FFFXFormatTestSentEnum{ 1, { 0, 1 } });
+    const TSharedPtr<const FFFXValueDecoder> Enum = FFFXValueDecoder::Make(*SentEnum.Shape, *FFFXFormatTestEnum::StaticStruct(), Error);
+    if (!TestTrue(TEXT("a wider number fills an enum"), Enum.IsValid())) return false;
+    FFFXFormatTestEnum Side;
+    FFFXValueReader EnumReader(SentEnum.Bytes);
+    TestTrue(TEXT("the enum is whole"), Enum->Decode(EnumReader, &Side));
+    TestTrue(TEXT("Side"), Side.Side == EFFXFormatTestSide::Away);
+    TestTrue(TEXT("Kicks"), Side.Kicks.Num() == 2 && Side.Kicks[1] == EFFXFormatTestSide::Away);
+    for (const int32 TooFar : { -1, 256 })
+    {
+        const FSent Far = Send(FFFXFormatTestSentEnum{ TooFar, {} });
+        FFFXValueReader FarReader(Far.Bytes);
+        TestFalse(TEXT("a number past the enum's size is refused"), Enum->Decode(FarReader, &Side));
+        TestTrue(TEXT("the error names the enum"), FarReader.GetProblem().Contains(TEXT("Side")));
+    }
+
     for (int32 Length = 0; Length < Sent.Bytes.Num(); ++Length)
     {
         FFFXFormatTestMatch Partial;

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-class FCodeModLog;
+class FFFXLogFile;
 class FGameSymbolTable;
 
 /** Bot: While a load runs, points each mod DLL's imports from the game at the game's own functions, inside Windows'
@@ -11,7 +11,7 @@ class FGameSymbolTable;
 class FImportRebinder
 {
 public:
-    FImportRebinder(const FGameSymbolTable& InSymbols, const TSet<FString>& InModDllPaths, const FCodeModLog& InLog);
+    FImportRebinder(const FGameSymbolTable& InSymbols, const TSet<FString>& InModDllPaths, const FFFXLogFile& InLog);
 
     template<typename FLoad>
     void During(FLoad&& Load)
@@ -35,7 +35,7 @@ private:
 
     const FGameSymbolTable& Symbols;
     const TSet<FString>& ModDllPaths;
-    const FCodeModLog& Log;
+    const FFFXLogFile& Log;
     void* Cookie = nullptr;
     int32 Rebound = 0;
     TSet<FString> FullyBoundDlls;

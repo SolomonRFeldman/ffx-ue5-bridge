@@ -17,6 +17,13 @@ bool UFFXLevelDirectorSubsystem::ShouldCreateSubsystem(UObject* Outer) const
     return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
 }
 
+void UFFXLevelDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
+    Scene = Channels.ReceiveState<FFFXSceneIdentity>(TEXT("ffx.scene"));
+}
+
 TStatId UFFXLevelDirectorSubsystem::GetStatId() const
 {
     RETURN_QUICK_DECLARE_CYCLE_STAT(UFFXLevelDirectorSubsystem, STATGROUP_Tickables);
@@ -27,7 +34,7 @@ void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
     Super::Tick(DeltaTime);
 
     FFFXSceneIdentity Identity;
-    const bool bHasScene = ReadScene(Identity) && !Identity.LevelName.IsEmpty();
+    const bool bHasScene = Scene.TryGet(Identity) && !Identity.LevelName.IsEmpty();
     bScriptTakeover = bHasScene && Identity.bScriptTakeover;
     if (!bHasScene)
         return;
@@ -49,13 +56,7 @@ void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
 FString UFFXLevelDirectorSubsystem::GetRoomName() const
 {
     FFFXSceneIdentity Identity;
-    return ReadScene(Identity) ? Identity.LevelName : FString();
-}
-
-bool UFFXLevelDirectorSubsystem::ReadScene(FFFXSceneIdentity& Scene) const
-{
-    UFFXChannelSubsystem* Channels = GetWorld()->GetSubsystem<UFFXChannelSubsystem>();
-    return Channels && Channels->GetState(TEXT("ffx.scene"), Scene);
+    return Scene.TryGet(Identity) ? Identity.LevelName : FString();
 }
 
 TArray<FFXRoomLevelAsset> UFFXLevelDirectorSubsystem::ResolveLevels(const FSceneKey& Key)

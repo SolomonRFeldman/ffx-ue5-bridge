@@ -1,5 +1,5 @@
 #include "CodeModLoader.h"
-#include "CodeModLog.h"
+#include "Logs/FFXLogFile.h"
 #include "HAL/PlatformProcess.h"
 #include "InstalledModPlugins.h"
 #include "Misc/DelayedAutoRegister.h"
@@ -11,9 +11,9 @@
 
 namespace
 {
-    const FCodeModLog& ModLog()
+    const FFFXLogFile& ModLog()
     {
-        static const FCodeModLog Log;
+        static const FFFXLogFile Log(TEXT("CodeMods.log"));
         return Log;
     }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXSuppressionSubsystem.generated.h"
@@ -50,4 +51,6 @@ public:
 
 private:
     void Send();
+
+    TFFXStateSender<FFFXSuppression> Sender;
 };

@@ -1,6 +1,6 @@
 #include "ImportRebinder.h"
 
-#include "CodeModLog.h"
+#include "Logs/FFXLogFile.h"
 #include "GameSymbolTable.h"
 #include "ImageImports.h"
 #include "Misc/Paths.h"
@@ -32,7 +32,7 @@ namespace
     }
 }
 
-FImportRebinder::FImportRebinder(const FGameSymbolTable& InSymbols, const TSet<FString>& InModDllPaths, const FCodeModLog& InLog)
+FImportRebinder::FImportRebinder(const FGameSymbolTable& InSymbols, const TSet<FString>& InModDllPaths, const FFFXLogFile& InLog)
     : Symbols(InSymbols)
     , ModDllPaths(InModDllPaths)
     , Log(InLog)

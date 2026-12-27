@@ -7,6 +7,13 @@
 #include "Settings/FFXGameUserSettings.h"
 #include "Settings/FFXSettingsSubsystem.h"
 
+void UFFXAudioLevelsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
+    Sender = Channels.SendState<FFFXAudioLevels>(TEXT("ffx.audio-levels"));
+}
+
 void UFFXAudioLevelsSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
     Super::OnWorldBeginPlay(InWorld);
@@ -37,7 +44,7 @@ void UFFXAudioLevelsSubsystem::Apply()
     Levels.Music = UserSettings->GetVolume(EFFXVolume::Music);
     Levels.Voice = UserSettings->GetVolume(EFFXVolume::Voice);
     Levels.Sfx = UserSettings->GetVolume(EFFXVolume::Sfx);
-    GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->SetState(TEXT("ffx.audio-levels"), Levels);
+    Sender.Set(Levels);
 }
 
 bool UFFXAudioLevelsSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const

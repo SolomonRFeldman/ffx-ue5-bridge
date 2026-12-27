@@ -20,7 +20,7 @@ internal sealed record PendingReadback(ushort ModelId, int ActorSlot, IReadOnlyL
 internal sealed class RealizedGeometryMirror
 {
     private readonly FhLogger                   _logger;
-    private readonly StoreChannel<ModelFile>    _store = Ue5Channels.Store<ModelFile>("ffx.realized-geometry");
+    private readonly StoreSender<ModelFile>    _store = Ue5Channels.SendStore<ModelFile>("ffx.realized-geometry");
     private readonly CharacterSkeletonExtractor _extractor;
     private readonly GpuBufferReadback          _readback = new();
 

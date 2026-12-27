@@ -9,6 +9,14 @@ public:
     explicit FFFXValueReader(TConstArrayView<uint8> InBytes) : At(InBytes.GetData()), End(InBytes.GetData() + InBytes.Num()) {}
 
     bool IsWhole() const { return bWhole; }
+    FString GetProblem() const { return Problem.IsEmpty() ? FString(TEXT("a value is shorter than its fields")) : Problem; }
+
+    // Bot: For bytes that are all there, but hold what can't be read.
+    void Refuse(const FString& InProblem)
+    {
+        bWhole = false;
+        Problem = InProblem;
+    }
 
     // Bot: Null when fewer than Size bytes are left.
     const uint8* Take(int64 Size)
@@ -52,6 +60,7 @@ private:
     const uint8* At;
     const uint8* End;
     bool bWhole = true;
+    FString Problem;
 };
 
 // Bot: Packs values for the mod's ValueReader.cs.
