@@ -7,6 +7,8 @@ using Fahrenheit;
 using Fahrenheit.FFX;
 using Fahrenheit.FFX.Battle;
 
+using FfxCall = Fahrenheit.FFX.FhCall;
+
 namespace FfxUe5;
 
 // Bot: Keeps each hit FFX applies for the followed battle effects and the spell cast it belongs to. FUN_0078f060(attacker, command serial, target,
@@ -15,7 +17,6 @@ namespace FfxUe5;
 // 0x2C from +0x18.
 internal sealed unsafe class EffectHitAttribution
 {
-    private const nint ApplyHitRva     = 0x38F060;
     private const uint HitApplied      = 2;
     private const int  ChrHitRecords   = 0x774;
     private const int  HitRecordStride = 0x2D8;
@@ -32,10 +33,7 @@ internal sealed unsafe class EffectHitAttribution
     private const int  HitMp           = 0x24;
     private const int  HitCtb          = 0x28;
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate uint d_ApplyHit(uint attacker, uint command, uint target, nint result, uint flags);
-
-    private readonly CachedCall<d_ApplyHit> _applyHit = CachedCall<d_ApplyHit>.InFfx(ApplyHitRva);
+    private readonly CachedCall<FfxCall.d_AfterDamageProcess> _applyHit = new(() => FfxCall.AfterDamageProcess);
 
     private readonly BattleEffectRoots _roots;
     private readonly SpellCastHits _spellHits;
@@ -53,7 +51,7 @@ internal sealed unsafe class EffectHitAttribution
     // running. Otherwise, as for a normal attack, whose hit FUN_007b7680 applies right after starting the hit
     // effect: every followed effect started this update whose owner is that attacker and whose targets include that
     // character. An older effect may keep its owner slot (a status aura) and would collect later attacks' hits.
-    private void CollectHitOwners(uint attacker, uint target, List<BattleEffectRoot> owners)
+    private void CollectHitOwners(int attacker, int target, List<BattleEffectRoot> owners)
     {
         owners.Clear();
         if (_roots.TryGetRunning(out _, out BattleEffectRoot? running))
@@ -71,14 +69,14 @@ internal sealed unsafe class EffectHitAttribution
 
     // Bot: The hit it will apply is read before the call: once a record's last hit is applied, FFX may clear the record.
     [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
-    private uint h_apply_hit(uint attacker, uint command, uint target, nint result, uint flags)
+    private uint h_apply_hit(int attacker, uint command, int target, uint* result, uint flags)
     {
         Chr* characters = Globals.Battle.player_characters;
-        if (characters == null || target >= BattleParticipantReader.ChrCount)
+        if (characters == null || (uint)target >= BattleParticipantReader.ChrCount)
             return _applyHit.Next(attacker, command, target, result, flags);
 
         CollectHitOwners(attacker, target, _hitOwners);
-        List<BattleEffectHit>? castHits = attacker < BattleParticipantReader.ChrCount ? _spellHits.OfCasting((byte)attacker) : null;
+        List<BattleEffectHit>? castHits = (uint)attacker < BattleParticipantReader.ChrCount ? _spellHits.OfCasting((byte)attacker) : null;
         if (_hitOwners.Count == 0 && castHits == null) return _applyHit.Next(attacker, command, target, result, flags);
 
         byte* records = (byte*)(characters + target) + ChrHitRecords;

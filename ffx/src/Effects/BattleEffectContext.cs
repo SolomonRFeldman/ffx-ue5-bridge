@@ -166,14 +166,13 @@ internal static unsafe class BattleCharacterHomeReader
 
 internal static unsafe class BattleCharacterDeathReader
 {
-    private const int ChrDead       = 0xDCC;
     private const int ChrKilledBy   = 0xDEE;
     private const int ChrOverkilled = 0xF5F;
 
     public static BattleCharacterDeath Read(Chr* character)
     {
         byte* bytes = (byte*)character;
-        return bytes[ChrDead] == 0
+        return character->stat_death == 0
             ? BattleCharacterDeath.Alive
             : new BattleCharacterDeath(bytes[ChrKilledBy], bytes[ChrOverkilled] != 0);
     }

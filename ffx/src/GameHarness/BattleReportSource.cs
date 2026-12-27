@@ -21,9 +21,6 @@ internal static unsafe class BattleReportSource
     private const int TurnEntrySize  = 4;
     private const int TurnEntries    = 32;
 
-    // Bot: The targeting window's selection mask (FUN_0089a860 copies DAT_0133d178 there).
-    private const int OffsetTargetMask = 0xD8;
-
     private static readonly string[] PermanentStatuses = FlagNames<StatusPermanentFlags>();
     private static readonly string[] TimedStatuses     = FlagNames<StatusTemporalFlags>();
     private static readonly string[] ExtraStatuses     = FlagNames<StatusExtraFlags>();
@@ -43,7 +40,7 @@ internal static unsafe class BattleReportSource
             waiting == null ? GameHarnessLayout.NoChr : waiting->cur_chr_id,
             TurnOrder(),
             combatants,
-            targeting == null ? null : *(uint*)((byte*)targeting + OffsetTargetMask),
+            targeting == null ? null : targeting->sel_chrs | (uint)targeting->sel_mons << 16,
             targeting == null ? null : TargetPickSource.Read());
         return new BattleReading(report, Places(characters, combatants));
     }
