@@ -41,7 +41,7 @@ Addresses are VAs in FFX.exe (image base 0x400000); Fahrenheit's `Globals` take 
 ## Target picking
 - `FUN_0089a860` pushes it in place of a command list: window +0x02 = 1, +0x42 the cursor, +0xD8 from
   `DAT_0133d178`, the selection mask in the targeting block at 0x0133D0D0 (`FUN_0089abd0` clears and seeds it).
-- +0xD8 is one u32 with a bit per chr (bit 0x14 the first monster), not Fahrenheit's `sel_chrs` / `sel_mons` halves,
+- +0xD8 is one u32 with a bit per chr (bit 0x14 the first monster), whose low and high halves Fahrenheit names `sel_chrs` / `sel_mons`,
   and follows the cursor as it moves (2026-11-24).
 - The window stays at state 4 after the pick is confirmed, until the action plays out; `DAT_023cc08c`, a bit per
   character given a turn, clears on the confirm (`FUN_008975a0`) (2026-11-25).
