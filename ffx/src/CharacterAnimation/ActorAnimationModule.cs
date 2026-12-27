@@ -25,9 +25,7 @@ public sealed class ActorAnimationModule : FhModule
         _skeletons = new ActorSkeletonMirror(_logger);
 
         _channel.Open(_logger);
-        _banks.Open();
-        _skeletons.Open();
-        if (!_channel.IsOpen || !_banks.IsOpen || !_skeletons.IsOpen) return false;
+        if (!_channel.IsOpen) return false;
 
         FhApi.Events.Common.GameLoop.PreUpdate.subscribe(on_pre_update);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections.Immutable;
 
 using Windows.Win32.Graphics.Direct3D11;
 
@@ -6,42 +7,33 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: The realized store's keys: "4007" is model 0x4007's 'FXSK' with geometry, "4007.tex" its 'FXLK' looks.
+// Bot: The channel ffx.realized-models, which the plugin's UFFXRealizationSubsystem sets: the models UE5 realizes.
+internal readonly record struct RealizationRequests(ushort[] ModelIds);
+
+// Bot: Keys of the stores ffx.realized-geometry and ffx.realized-looks: 4007 is model 0x4007.
 internal static class RealizedStoreKeys
 {
-    public const string LooksSuffix = ".tex";
-
-    public static string Geometry(ushort modelId) => $"{modelId:X4}";
-    public static string Looks(ushort modelId)    => Geometry(modelId) + LooksSuffix;
+    public static string Of(ushort modelId) => $"{modelId:X4}";
 }
 
-// Bot: Mirrors each model UE5 asks to realize into the realized store, read by the plugin's FFXRealizedModelMirror.h:
-// its geometry once, and its looks whenever FFX draws it differently.
+// Bot: Mirrors each model UE5 asks to realize for the plugin's FFXRealizedModelMirror.h: its geometry once, and its looks
+// whenever FFX draws it differently.
 internal sealed unsafe class RealizedModelMirror
 {
-    public const string StoreName = "FFX_UE5_RealizedModels";
-
-    private readonly FhLogger                  _logger;
-    private readonly MirrorStore               _store = new(StoreName);
-    private readonly RealizationRequestChannel _requests = new();
-    private readonly RealizedGeometryMirror    _geometry;
-    private readonly RealizedLookCapture       _looks;
+    private readonly ReceivedState<RealizationRequests> _requests = Ue5Channels.StateFromUe5<RealizationRequests>("ffx.realized-models");
+    private readonly RealizedGeometryMirror _geometry;
+    private readonly RealizedLookCapture    _looks;
 
     private readonly List<ushort> _changed = new();
+    private ImmutableHashSet<ushort> _requested = [];
 
     public RealizedModelMirror(FhLogger logger, PipelineStateShadow pipeline, BoundPixelConstants constants,
                                SceneMaterialParameters materialParameters, ChrTextureAnimationCapture textureAnimation,
                                SceneMaterialProbe materialProbe, SceneTextureShare textureShare)
     {
-        _logger   = logger;
-        _geometry = new RealizedGeometryMirror(logger, _store);
+        _geometry = new RealizedGeometryMirror(logger);
         _looks    = new RealizedLookCapture(_geometry, pipeline, constants, materialParameters, textureAnimation, materialProbe, textureShare);
-    }
-
-    public void Open()
-    {
-        _store.Open(_logger);
-        _requests.Open(_logger);
+        _requests.Changed += () => _requested = _requests.TryGet(out RealizationRequests requests) ? [.. requests.ModelIds] : [];
     }
 
     public void OnPlatformBound(nint device) => _geometry.OnPlatformBound(device);
@@ -49,20 +41,11 @@ internal sealed unsafe class RealizedModelMirror
     // Bot: Game thread.
     public void Sync()
     {
-        if (!_store.IsOpen) return;
-
-        _requests.Refresh();
-
         _changed.Clear();
-        _geometry.Sync(_requests.Requested, _changed);
-        foreach (ushort modelId in _changed)
-        {
-            _looks.Forget(modelId);
-            if (!_geometry.IsPublished(modelId)) _store.Withdraw(RealizedStoreKeys.Looks(modelId));
-        }
+        _geometry.Sync(_requested, _changed);
+        foreach (ushort modelId in _changed) _looks.Forget(modelId);
 
-        _looks.Publish(_store);
-        _store.Commit();
+        _looks.Publish();
     }
 
     // Bot: Draw thread, before FFX's draw.

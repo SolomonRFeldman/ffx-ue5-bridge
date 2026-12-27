@@ -3,7 +3,6 @@
 #include "CoreMinimal.h"
 #include "Realization/Cloth/FFXClothModel.h"
 #include "Realization/FFXPartSurface.h"
-#include "Realization/FFXRealizationRequestChannel.h"
 #include "Realization/FFXRealizedLooks.h"
 #include "Realization/FFXRealizedModelMirror.h"
 #include "Realization/FFXTextureAlphaReader.h"
@@ -12,6 +11,7 @@
 #include "glTFRuntimeParser.h"
 #include "FFXRealizationSubsystem.generated.h"
 
+class UFFXChannelSubsystem;
 class UFFXRealizedMeshFactory;
 struct FFFXCharacterSource;
 struct FReferenceSkeleton;
@@ -35,6 +35,15 @@ struct FFFXRealizedMesh
     TArray<FFFXPartSurface> Surfaces;
     TArray<FFFXRealizedPoint> Points;
     TSharedPtr<const FFFXClothModel> Cloth;
+};
+
+// Bot: The channel ffx.realized-models: the models UE5 asks FFX for, by the names of the mod's RealizedModelMirror.cs.
+USTRUCT()
+struct FFFXRealizationRequests
+{
+    GENERATED_BODY()
+
+    UPROPERTY() TArray<uint16> ModelIds;
 };
 
 struct FFFXRealizedModelLooks
@@ -114,12 +123,11 @@ private:
     FRealizedModel* FindBuilding(uint16 ModelId, uint32 Ticket);
     void ReadLooks(uint16 ModelId, FRealizedModel& Realized);
     void PublishRequests();
+    UFFXChannelSubsystem& Channels() const;
     void Fail(const FString& Reason);
 
     FFXRealizedModelMirror Mirror;
-    FFXRealizationRequestChannel Requests;
     FFXTextureAlphaReader TextureAlphas;
-    bool bMirrorOpen = false;
 
     TMap<uint16, FRealizedModel> Models;
     TObjectPtr<UFFXRealizedMeshFactory> Factory;

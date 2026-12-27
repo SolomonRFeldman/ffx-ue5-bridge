@@ -167,7 +167,7 @@ TArray<TObjectPtr<UMaterialInterface>> UFFXRealizedMeshComponent::PickedMaterial
 UMaterialInterface* UFFXRealizedMeshComponent::MaterialOf(int32 Section, const FFFXRealizedSegmentLook& Look) const
 {
     if (SectionPicks[Section]) return SectionPicks[Section];
-    if (!Look.bBlends) return SolidMaterial;
+    if (!Look.Paint.bBlends) return SolidMaterial;
 
     const TOptional<bool> bSheer = Realization->IsSheer(FfxActor.ModelId, Sections[Section]);
     if (!bSheer) return nullptr;
@@ -259,16 +259,16 @@ void UFFXRealizedMeshComponent::ApplyLooks(const FFFXRealizedModelLooks& Looks)
 
 bool UFFXRealizedMeshComponent::ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look)
 {
-    SectionMaterial.SetScalarParameterValue(AlphaThresholdParameter, Look.AlphaThreshold);
-    SectionMaterial.SetVectorParameterValue(MaterialColourParameter, Look.MaterialColour);
-    SectionMaterial.SetScalarParameterValue(BlendsParameter, Look.bBlends ? 1.0f : 0.0f);
+    SectionMaterial.SetScalarParameterValue(AlphaThresholdParameter, Look.Paint.AlphaThreshold);
+    SectionMaterial.SetVectorParameterValue(MaterialColourParameter, Look.Paint.MaterialColour);
+    SectionMaterial.SetScalarParameterValue(BlendsParameter, Look.Paint.bBlends ? 1.0f : 0.0f);
 
     bool bComplete = true;
-    UFFXMirrorTexture* BaseTexture = OpenTexture(Look.TextureId);
+    UFFXMirrorTexture* BaseTexture = OpenTexture(Look.Paint.TextureId);
     if (BaseTexture) SectionMaterial.SetTextureParameterValue(FfxTextureParameter, BaseTexture);
-    bComplete &= BaseTexture != nullptr || Look.TextureId == INDEX_NONE;
+    bComplete &= BaseTexture != nullptr || Look.Paint.TextureId == INDEX_NONE;
 
-    for (int32 Patch = 0; Patch < FFFXRealizedSegmentLook::PatchCount; ++Patch)
+    for (int32 Patch = 0; Patch < Look.Patches.Num(); ++Patch)
     {
         const FFFXTexturePatch& Stamp = Look.Patches[Patch];
         UFFXMirrorTexture* Texture = OpenTexture(Stamp.TextureId);
