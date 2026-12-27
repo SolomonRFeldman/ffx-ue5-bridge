@@ -23,9 +23,11 @@ class FFXBRIDGE_API UFFXBridgeComponent : public UActorComponent
 public:
     UFFXBridgeComponent();
 
+    // Bot: Connects to FFX here, as nothing begins play until FFX is in a room (AFFXBridgeGameMode).
+    virtual void InitializeComponent() override;
+    virtual void UninitializeComponent() override;
     virtual void BeginPlay() override;
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX Bridge")
     bool bDriveCamera = true;

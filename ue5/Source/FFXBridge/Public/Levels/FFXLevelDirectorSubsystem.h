@@ -21,6 +21,7 @@ public:
     virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Tick(float DeltaTime) override;
+    virtual bool IsTickable() const override { return Super::IsTickable() && GetWorld()->HasBegunPlay(); }
     virtual TStatId GetStatId() const override;
 
     // FFX's own name for the room it is in now, e.g. "map/bsil/bsil05" or, in battle, "btlmap/bsil/bsil05_a"; empty while
