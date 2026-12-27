@@ -42,6 +42,8 @@ PR. The code behind them, and each language's way of listening, may differ. Blue
   (`ffx/src/GameLaunch`), which connects to the FFX already running. Closing either closes the other
 - UE5 starts FFX when none runs: the editor as it opens, after putting its checkout's mod in place with `install-mod.ps1`, or
   the packaged game run directly (`GameLaunch` in FFXBridge)
+- In UE5 nothing begins play until FFX is in a room (`AFFXBridgeGameMode`), so code that runs from `BeginPlay` on never checks
+  whether FFX is there. Constructors, a subsystem's `Initialize` and `OnWorldBeginPlay` run before that
 - The mod starts nothing when `FFX_UE5_NO_GAME_LAUNCH` (set by UE5 and `launch-ffx.ps1`) or the harness's
   `FFX_UE5_GAMEHARNESS` is set, or when its folder holds no packaged game, as on a source build
 - Only `install-fahrenheit.ps1` and `ue5-tools/install-dev-mods.ps1` write Fahrenheit's load order, for a checkout's own

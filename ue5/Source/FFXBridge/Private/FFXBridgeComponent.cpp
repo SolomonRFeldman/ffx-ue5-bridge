@@ -17,17 +17,22 @@ UFFXBridgeComponent::UFFXBridgeComponent()
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.bStartWithTickEnabled = true;
     PrimaryComponentTick.bTickEvenWhenPaused = true;
+    bWantsInitializeComponent = true;
 }
 
-void UFFXBridgeComponent::BeginPlay()
+void UFFXBridgeComponent::InitializeComponent()
 {
-    Super::BeginPlay();
+    Super::InitializeComponent();
 
     InputForwarder.Open();
     FrameClock.Open();
     Rumble.Open(*GetWorld()->GetSubsystem<UFFXChannelSubsystem>());
     WorldTickStartHandle = FWorldDelegates::OnWorldTickStart.AddUObject(this, &UFFXBridgeComponent::OnWorldTickStart);
+}
 
+void UFFXBridgeComponent::BeginPlay()
+{
+    Super::BeginPlay();
     EnsureCamera();
     ActivateCamera();
 }
@@ -37,8 +42,6 @@ void UFFXBridgeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
     if (bDriveCamera) EnsureCamera();
-
-    FitFfxScreenToViewport();
 }
 
 namespace
@@ -79,17 +82,19 @@ void UFFXBridgeComponent::ShowFrame(float DeltaSeconds)
     Effects->ShowFrame(SelectedFrameId, GetFrameCamera().GetDepthMapping(), DeltaSeconds);
 }
 
-void UFFXBridgeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void UFFXBridgeComponent::UninitializeComponent()
 {
     FWorldDelegates::OnWorldTickStart.Remove(WorldTickStartHandle);
     FrameClock.Close();
     InputForwarder.Close();
-    Super::EndPlay(EndPlayReason);
+    Super::UninitializeComponent();
 }
 
 void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, float DeltaSeconds)
 {
     if (World != GetWorld()) return;
+
+    FitFfxScreenToViewport();
 
     APlayerController* PlayerController = GetPlayerController();
     UFFXPauseSubsystem* Pause = World->GetSubsystem<UFFXPauseSubsystem>();
