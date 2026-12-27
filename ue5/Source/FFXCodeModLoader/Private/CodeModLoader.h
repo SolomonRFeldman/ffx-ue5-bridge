@@ -25,9 +25,6 @@ private:
     };
 
     TArray<FModModule> FindModModules() const;
-    // Bot: False, with an error in the log, for a mod built for another release: its calls bind by name alone, and one
-    // through a changed class would reach the wrong function.
-    bool IsForThisRelease(const FModModule& Module) const;
     bool ReadGameImports(FModModule& Module) const;
     void RegisterWithModuleManager(const FModModule& Module) const;
 

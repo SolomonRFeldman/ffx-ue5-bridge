@@ -7,10 +7,23 @@
 #include "IPlatformFilePak.h"
 #include "Interfaces/IPluginManager.h"
 #include "Misc/App.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
-FInstalledModPlugins::FInstalledModPlugins(FFXModLoadOrder InLoadOrder, const FFFXLogFile& InLog)
+namespace
+{
+    // Bot: As package.ps1 and build_mod.ps1 write it. Empty when there is none.
+    FString ReadRelease(const FString& Directory)
+    {
+        FString Release;
+        FFileHelper::LoadFileToString(Release, *(Directory / TEXT("Release.txt")));
+        return Release.TrimStartAndEnd();
+    }
+}
+
+FInstalledModPlugins::FInstalledModPlugins(FFXModLoadOrder InLoadOrder, const FString& CodeModsDirectory, const FFFXLogFile& InLog)
     : LoadOrder(MoveTemp(InLoadOrder))
+    , GameRelease(ReadRelease(CodeModsDirectory))
     , Log(InLog)
 {
 }
@@ -69,9 +82,22 @@ TArray<FInstalledModPlugins::FModPlugin> FInstalledModPlugins::FindListed() cons
             Log.Error(FString::Printf(TEXT("%s: %s"), *Name, *Reason.ToString()));
             continue;
         }
-        Mods.Add(MoveTemp(Mod));
+        if (IsForThisRelease(Mod)) Mods.Add(MoveTemp(Mod));
     }
     return Mods;
+}
+
+bool FInstalledModPlugins::IsForThisRelease(const FModPlugin& Mod) const
+{
+    const bool bHasCode = Mod.Descriptor.Modules.ContainsByPredicate([](const FModuleDescriptor& Module) { return Module.IsLoadedInCurrentConfiguration(); });
+    if (!bHasCode) return true;
+
+    const FString ModRelease = ReadRelease(Mod.Directory / TEXT("Binaries/Win64"));
+    if (!GameRelease.IsEmpty() && ModRelease == GameRelease) return true;
+
+    Log.Error(FString::Printf(TEXT("%s: not loading it, as its C++ was built for release %s and this game is %s; it needs a build for this one."), *Mod.Name,
+        ModRelease.IsEmpty() ? TEXT("(unknown)") : *ModRelease, GameRelease.IsEmpty() ? TEXT("(unknown)") : *GameRelease));
+    return false;
 }
 
 // Bot: Again after each round, as a mod left out can be what another builds on.

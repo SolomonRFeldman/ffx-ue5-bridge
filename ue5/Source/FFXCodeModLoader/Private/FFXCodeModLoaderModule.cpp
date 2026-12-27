@@ -17,10 +17,15 @@ namespace
         return Log;
     }
 
+    FString CodeModsDirectory()
+    {
+        return FPaths::Combine(FPlatformProcess::BaseDir(), FString(FPlatformProcess::ExecutableName()) + TEXT(".CodeMods"));
+    }
+
     // Bot: The last phase before the plugin manager settles which plugins are on; no module has loaded yet.
     const FDelayedAutoRegisterHelper AddInstalledMods(EDelayedRegisterRunPhase::IniSystemReady, []
     {
-        FInstalledModPlugins(FFXModLoadOrder::Read(), ModLog()).AddToPluginManager();
+        FInstalledModPlugins(FFXModLoadOrder::Read(), CodeModsDirectory(), ModLog()).AddToPluginManager();
     });
 }
 
@@ -33,8 +38,7 @@ public:
     virtual void StartupModule() override
     {
 #if IS_MONOLITHIC && PLATFORM_WINDOWS && !WITH_EDITOR
-        const FString CodeModsDirectory = FPaths::Combine(FPlatformProcess::BaseDir(), FString(FPlatformProcess::ExecutableName()) + TEXT(".CodeMods"));
-        FCodeModLoader(CodeModsDirectory, ModLog()).LoadMods();
+        FCodeModLoader(CodeModsDirectory(), ModLog()).LoadMods();
 #endif
     }
 };
