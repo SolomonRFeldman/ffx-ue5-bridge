@@ -137,7 +137,10 @@ Fahrenheit is a reverse-engineering project and mod framework for the Final Fant
 It provides mappings to FFX functions. These mappings mostly live in its
 src/core and for FFX specific functions, in src/core/ffx.
 
-Try to find the functions we need in the Fahrenheit API first, if we can't find them, then resort to Ghidra.
+Use Fahrenheit's public functions, `Globals`, structs and events wherever they fit. Before adding an address, offset or
+delegate of our own, search its `src/core` for the address and the struct, as its name for a thing often differs from ours.
+Only what isn't public there, or is wrong there, goes in the mod: resort to Ghidra for it. Its generated `FUN_` entries
+(`call_*.g.cs`) have no signatures, so they don't count.
 Mappings worked out in Ghidra go in the mod; offering them to Fahrenheit upstream is the user's call.
 
 ## Ghidra MCP

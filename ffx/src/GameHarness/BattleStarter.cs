@@ -1,4 +1,5 @@
 using Fahrenheit;
+using Fahrenheit.FFX;
 
 namespace FfxUe5;
 
@@ -6,13 +7,12 @@ namespace FfxUe5;
 // transition). The id is field << 16 | encounter, as Fahrenheit's BtlId names them; the field then fades into it.
 internal static unsafe class BattleStarter
 {
-    // Bot: DAT_0112a8e2, MsBattleLabelExe sets it to Queued once it resolved the id to a formation.
-    private const nint BattleRequestRva = 0xD2A8E2;
+    // Bot: What MsBattleLabelExe sets Btl.battle_trigger to once it resolved the id to a formation.
     private const byte Queued = 2;
 
     public static bool TryStart(uint encounter, byte transition, FhLogger log)
     {
-        byte* request = FhUtil.ptr_at<byte>(BattleRequestRva);
+        byte* request = &Globals.Battle.btl->battle_trigger;
         if (Fahrenheit.FhCall.MsBattleCheck.fnptr!() != 0 || *request == Queued)
         {
             log.Warning($"[game-harness] battle {encounter:X8} refused: a battle is already running or queued");

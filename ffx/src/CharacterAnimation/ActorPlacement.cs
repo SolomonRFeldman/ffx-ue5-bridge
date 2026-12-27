@@ -1,7 +1,8 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
 
 using Fahrenheit.FFX;
+
+using SharedCall = Fahrenheit.FhCall;
 
 namespace FfxUe5;
 
@@ -54,10 +55,7 @@ internal static unsafe class ActorPlacementReader
     private const byte  ClothRestsOnFloor = 0x08;
     private const float ModelScale       = 1000.0f;
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int d_InBattle();
-
-    private static readonly CachedCall<d_InBattle> _inBattle = CachedCall<d_InBattle>.InFfx(0x380C90);
+    private static readonly CachedCall<SharedCall.d_MsBattleCheck> _inBattle = new(() => SharedCall.MsBattleCheck);
 
     public static nint GraphicInstance(int slot) => *(nint*)((byte*)ActorArray.Address(slot) + GraphicInstanceOffset);
 

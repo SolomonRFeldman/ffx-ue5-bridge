@@ -5,6 +5,10 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 using Fahrenheit;
+using Fahrenheit.FFX;
+
+using FfxCall    = Fahrenheit.FFX.FhCall;
+using SharedCall = Fahrenheit.FhCall;
 
 namespace FfxUe5;
 
@@ -28,23 +32,16 @@ internal sealed unsafe class EffectOwnership
 {
     private const nint FpCurrentEntryRva = 0x83A504; // g_fpCurIndex, -1 outside pppFpLoop
     private const nint InMagicCallRva    = 0xD3335C; // 1 while the loaded magic DLL runs
-    private const nint LoadedMagicIdRva  = 0x864CA0;
     private const nint VfxTablePtrRva    = 0x8CCA6C; // ClassVFXRenderDataTable*
 
     // Bot: A VFX key owns sub-objects keyed lo + k * 10000.
     private const uint SubObjectKeyStep = 10000;
     private const uint MaxSubObjects    = 32;
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void d_VfxCreate(uint keyLow, uint keyHigh, uint flags);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void d_VfxUpdate(uint keyLow, uint keyHigh);
-    [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
-    private delegate nint d_VfxLookup(nint table, uint keyLow, uint keyHigh);
-
-    private readonly CachedCall<d_VfxCreate> _create = CachedCall<d_VfxCreate>.InFfx(0x244DE0);
-    private readonly CachedCall<d_VfxUpdate> _update = CachedCall<d_VfxUpdate>.InFfx(0x2458A0);
-    private readonly CachedCall<d_VfxLookup> _lookup = CachedCall<d_VfxLookup>.InFfx(0x29F620);
+    private readonly CachedCall<FfxCall.d_graphicVFXCreate> _create = new(() => FfxCall.graphicVFXCreate);
+    private readonly CachedCall<FfxCall.d_graphicVFXUpdate> _update = new(() => FfxCall.graphicVFXUpdate);
+    private readonly CachedCall<SharedCall.d_ClassVFXRenderDataTable_GetDynamicGeometryByInstance> _lookup
+        = new(() => SharedCall.ClassVFXRenderDataTable_GetDynamicGeometryByInstance);
 
     private readonly FhLogger _logger;
     private readonly BattleEffectTracker _battleEffects;
@@ -59,7 +56,7 @@ internal sealed unsafe class EffectOwnership
         _battleEffects = battleEffects;
     }
 
-    public static int LoadedMagicId => FhUtil.get_at<int>(LoadedMagicIdRva);
+    public static int LoadedMagicId => *Globals.Magic.current_id;
 
     // Bot: Objects created once and never updated (bsil05's waterfall sheets) are only seen at creation,
     // so creation is always tracked; per-frame updates only while some effect is suppressed.
@@ -98,14 +95,14 @@ internal sealed unsafe class EffectOwnership
 
     private void Record(uint keyLow, uint keyHigh)
     {
-        nint table = FhUtil.get_at<nint>(VfxTablePtrRva);
-        if (table == 0) return;
+        var table = (ClassVFXRenderDataTable*)FhUtil.get_at<nint>(VfxTablePtrRva);
+        if (table == null) return;
 
         EffectOwner? owner = CurrentOwner();
 
         for (uint k = 0; k < MaxSubObjects; k++)
         {
-            nint geometry = _lookup.Function(table, keyLow + k * SubObjectKeyStep, keyHigh);
+            nint geometry = (nint)_lookup.Function(table, keyLow + k * SubObjectKeyStep, keyHigh);
             if (geometry == 0)
             {
                 if (k > 0) break;

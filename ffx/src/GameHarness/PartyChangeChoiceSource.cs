@@ -10,8 +10,7 @@ internal static unsafe class PartyChangeChoiceSource
     // Bot: DAT_0134080c, the list's length, which FUN_008a2160 wraps the cursor on.
     private const nint OffsetReserveCount = 0xF4080C;
 
-    private const int OffsetCursor      = 0x42;
-    private const int OffsetSecondsOpen = 0xE0;
+    private const int OffsetCursor = 0x42;
 
     // Bot: FUN_008a87a0 ignores the pad until the window has been open this long.
     private const float TakesInputAfter = 0.3f;
@@ -21,13 +20,12 @@ internal static unsafe class PartyChangeChoiceSource
         BtlWindow* window = BattleCommandWindow.ChangingParty();
         if (window == null) return null;
 
-        byte* raw = (byte*)window;
-        if (*(float*)(raw + OffsetSecondsOpen) < TakesInputAfter) return null;
+        if (window->seconds_spent_in_menu < TakesInputAfter) return null;
 
         var names = new string[FhUtil.get_at<int>(OffsetReserveCount)];
         for (int i = 0; i < names.Length; i++)
             names[i] = FfxMenuText.Label((byte*)&Globals.Battle.player_characters[window->command_list[i]].ram.name);
 
-        return new MenuChoice((byte)MenuWindow.BattlePartyChange, (byte)*(short*)(raw + OffsetCursor), names);
+        return new MenuChoice((byte)MenuWindow.BattlePartyChange, (byte)*(short*)((byte*)window + OffsetCursor), names);
     }
 }
