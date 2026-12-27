@@ -76,5 +76,6 @@ Invoke-WithSdkDrive $sdkDir {
             --configuration $Configuration --sdk-dir $sdkDrive
     }
 }
+Set-Content (Join-Path $codeModsDir "Release.txt") $Version -NoNewline
 Set-Content (Join-Path $sdkDir "Configuration") $Configuration
 Write-Host "Packaged $Version to $packaged\Windows; release metadata and code-mod SDK in $projectDir\Releases\$Version"

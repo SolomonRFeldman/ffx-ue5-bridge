@@ -1,6 +1,7 @@
 #include "Channels/FFXChannelEndpoints.h"
 
 #include "Channels/FFXChannelLayout.h"
+#include "Channels/FFXChannelLog.h"
 
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <windows.h>
@@ -38,20 +39,32 @@ uint32 FFFXRemoteEndpoint::ReadSession()
         CloseProcess();
         if (Section.ReadUInt32(FFXChannelLayout::OffEndpointVersion) != FFXChannelLayout::Version)
         {
-            UE_LOG(LogTemp, Error, TEXT("[channels] FFX's mod has channel layout %u and UE5 %u; build both from one checkout"),
-                Section.ReadUInt32(FFXChannelLayout::OffEndpointVersion), FFXChannelLayout::Version);
+            FFXChannelLog::Get().Error(FString::Printf(TEXT("FFX's mod has channel layout %u and UE5 %u; build both from one checkout"),
+                Section.ReadUInt32(FFXChannelLayout::OffEndpointVersion), FFXChannelLayout::Version));
             EndedSession = Written;
             return 0;
         }
         Process = OpenProcess(SYNCHRONIZE, false, Section.ReadUInt32(FFXChannelLayout::OffEndpointProcess));
+        if (!Process)
+        {
+            if (GetLastError() == ERROR_ACCESS_DENIED)
+                FFXChannelLog::Get().Error(TEXT("Windows won't let UE5 follow FFX, as when only FFX runs as administrator; run both the same way"));
+            EndedSession = Written;
+            return 0;
+        }
     }
-    const bool bRunning = Process && WaitForSingleObject(Process, 0) == WAIT_TIMEOUT;
+    const bool bRunning = WaitForSingleObject(Process, 0) == WAIT_TIMEOUT;
     return bRunning ? Written : 0;
 }
 
 uint32 FFFXRemoteEndpoint::GetRevision() const
 {
     return Section.ReadUInt32(FFXChannelLayout::OffEndpointRevision);
+}
+
+uint32 FFFXRemoteEndpoint::GetLastSend() const
+{
+    return Section.ReadUInt32(FFXChannelLayout::OffEndpointSend);
 }
 
 FFFXOwnEndpoint::FFFXOwnEndpoint()
@@ -62,6 +75,7 @@ FFFXOwnEndpoint::FFFXOwnEndpoint()
     Section.WriteUInt32(FFXChannelLayout::OffEndpointVersion, FFXChannelLayout::Version);
     Section.WriteUInt32(FFXChannelLayout::OffEndpointProcess, FPlatformProcess::GetCurrentProcessId());
     Section.WriteUInt32(FFXChannelLayout::OffEndpointRevision, 0);
+    Section.WriteUInt32(FFXChannelLayout::OffEndpointSend, 0);
     FPlatformMisc::MemoryBarrier();
     Section.WriteUInt32(FFXChannelLayout::OffEndpointSession, Session);
 }
@@ -76,4 +90,10 @@ void FFFXOwnEndpoint::AnnounceChannel()
 {
     FPlatformMisc::MemoryBarrier();
     Section.WriteUInt32(FFXChannelLayout::OffEndpointRevision, ++Revision);
+}
+
+uint32 FFFXOwnEndpoint::BeginSend()
+{
+    Section.WriteUInt32(FFXChannelLayout::OffEndpointSend, ++Send);
+    return Send;
 }

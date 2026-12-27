@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -12,6 +13,14 @@ internal sealed class ValueReader(ReadOnlyMemory<byte> bytes)
     private int _at;
 
     public T Number<T>() where T : unmanaged => Unsafe.ReadUnaligned<T>(in Take(Unsafe.SizeOf<T>())[0]);
+
+    // Bot: An enum's number, whose type may be narrower here than where it's sent.
+    public TWanted EnumNumber<TSent, TWanted>(string path) where TSent : unmanaged, INumberBase<TSent> where TWanted : unmanaged, INumberBase<TWanted>
+    {
+        TSent sent = Number<TSent>();
+        try { return TWanted.CreateChecked(sent); }
+        catch (OverflowException) { throw new InvalidDataException($"{path} is an enum too small here for {sent}"); }
+    }
 
     public bool Flag() => Number<byte>() != 0;
 

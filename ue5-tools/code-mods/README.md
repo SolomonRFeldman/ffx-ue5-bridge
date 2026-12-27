@@ -32,8 +32,10 @@ still record where every function landed, though.
 3. **Game start-up.** Before the engine settles which plugins are on, the project's `FFXCodeModLoader` module gives it
    the plugin of each mod Fahrenheit's `mods/loadorder` lists, from the mod's own folder. An unlisted mod's is never
    seen. A mod that needs a plugin that is neither in the game nor another loaded mod's is left out, since the game
-   wouldn't start with it. Then, in its loading phase (`PostConfigInit`), the module checks the imports of each loaded
-   mod against the table, refusing any mod that calls something missing, then loads the rest through Windows' own
+   wouldn't start with it. Then, in its loading phase (`PostConfigInit`), the module refuses any loaded mod
+   whose C++ was built for another release (`Release.txt` beside the game's table and the mod's DLLs), as a class may
+   have changed under a call that still binds. It checks the others' imports against the table, refusing any mod that
+   calls something missing, then loads the rest through Windows' own
    loader, which binds their other imports. A DLL load notification points the hidden ones at the game's real
    functions, by name alone, before any mod code runs, and the loader registers each mod module with the module
    manager as if it were linked in, so the plugin manager starts it at the mod's own loading phase.

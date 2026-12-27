@@ -1,6 +1,6 @@
 #include "InstalledModPlugins.h"
 
-#include "CodeModLog.h"
+#include "Logs/FFXLogFile.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "HAL/PlatformMisc.h"
@@ -9,7 +9,7 @@
 #include "Misc/App.h"
 #include "Misc/Paths.h"
 
-FInstalledModPlugins::FInstalledModPlugins(FFXModLoadOrder InLoadOrder, const FCodeModLog& InLog)
+FInstalledModPlugins::FInstalledModPlugins(FFXModLoadOrder InLoadOrder, const FFFXLogFile& InLog)
     : LoadOrder(MoveTemp(InLoadOrder))
     , Log(InLog)
 {

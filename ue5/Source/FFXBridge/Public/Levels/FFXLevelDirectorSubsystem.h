@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
@@ -18,6 +19,7 @@ class FFXBRIDGE_API UFFXLevelDirectorSubsystem : public UTickableWorldSubsystem
 
 public:
     virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override;
 
@@ -60,13 +62,13 @@ private:
         void SettleLoadedLevels();
     };
 
+    TFFXStateReceiver<FFFXSceneIdentity> Scene;
     FString ActiveLevelName;
     bool bScriptTakeover = false;
 
     FResidentRoom ResidentField;
     FResidentRoom ResidentBattle;
 
-    bool ReadScene(FFFXSceneIdentity& Scene) const;
     bool ApplyKey(const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels);
     bool StreamRoom(FResidentRoom& Room, const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels);
     static TArray<FFXRoomLevelAsset> ResolveLevels(const FSceneKey& Key);

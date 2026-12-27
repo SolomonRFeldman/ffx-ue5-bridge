@@ -46,6 +46,28 @@ struct FFFXFormatTestWrongType
     UPROPERTY() FString HomeScore;
 };
 
+UENUM()
+enum class EFFXFormatTestSide : uint8 { Home, Away };
+
+// Bot: As a C# enum is sent, which takes an int unless it says otherwise.
+USTRUCT()
+struct FFFXFormatTestSentEnum
+{
+    GENERATED_BODY()
+
+    UPROPERTY() int32 Side = 0;
+    UPROPERTY() TArray<int32> Kicks;
+};
+
+USTRUCT()
+struct FFFXFormatTestEnum
+{
+    GENERATED_BODY()
+
+    UPROPERTY() EFFXFormatTestSide Side = EFFXFormatTestSide::Home;
+    UPROPERTY() TArray<EFFXFormatTestSide> Kicks;
+};
+
 USTRUCT()
 struct FFFXFormatTestNotSent
 {

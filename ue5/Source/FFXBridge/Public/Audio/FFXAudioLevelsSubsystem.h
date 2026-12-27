@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXAudioLevelsSubsystem.generated.h"
@@ -23,6 +24,7 @@ class FFXBRIDGE_API UFFXAudioLevelsSubsystem : public UWorldSubsystem
     GENERATED_BODY()
 
 public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
 protected:
@@ -33,4 +35,6 @@ private:
     void HandleSettingChanged(FName Key);
 
     void Apply();
+
+    TFFXStateSender<FFFXAudioLevels> Sender;
 };

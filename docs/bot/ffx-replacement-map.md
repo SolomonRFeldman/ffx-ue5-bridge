@@ -164,8 +164,8 @@ draw list keyed by texture path, not clickable proxies.
 ## Known holes and pending verifications
 
 - Mod-side matching (`MeshGeometryIdentity.MatchesSuppression`) scans every entry with string
-  allocations, per newly identified mesh and per known mesh on each snapshot. Fine at tens of entries;
-  at hundreds it would hitch scene loads. The fix is a segment-keyed dictionary built per snapshot.
+  allocations, per newly identified mesh and per known mesh on each new value of `ffx.suppression`. Fine at tens of entries;
+  at hundreds it would hitch scene loads. The fix is a segment-keyed dictionary built per value.
   Not done until a pack that size exists or a load hitch is measured.
 - CPU-written `PDynamicMesh` foliage has no identity (its buffers are never named by any PMesh
   walk) — it cannot be replaced until an identity for it exists.

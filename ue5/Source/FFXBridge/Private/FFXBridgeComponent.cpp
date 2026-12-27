@@ -25,6 +25,7 @@ void UFFXBridgeComponent::BeginPlay()
 
     InputForwarder.Open();
     FrameClock.Open();
+    Rumble.Open(*GetWorld()->GetSubsystem<UFFXChannelSubsystem>());
     WorldTickStartHandle = FWorldDelegates::OnWorldTickStart.AddUObject(this, &UFFXBridgeComponent::OnWorldTickStart);
 
     EnsureCamera();
@@ -118,7 +119,7 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     Channels.BeginFrame();
     if (FrameClock.TakeTickDue())
     {
-        Channels.SendPending();
+        Channels.SendToFfx();
         FrameClock.Release();
     }
 
@@ -126,8 +127,8 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     FFFXEarlyFrame Frame;
     if (FrameClock.AwaitReleasedFrame(EarlyFrames, Frame))
     {
-        Channels.ReceiveUpdate(Frame.FrameId);
-        SelectReleasedFrame(Frame);
+        Channels.ReceiveFromFfx();
+        if (!Frame.bSkipped) SelectReleasedFrame(Frame);
     }
 
     ShowFrame(DeltaSeconds);

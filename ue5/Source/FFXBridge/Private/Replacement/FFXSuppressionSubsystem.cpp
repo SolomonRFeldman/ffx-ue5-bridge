@@ -1,7 +1,6 @@
 #include "Replacement/FFXSuppressionSubsystem.h"
 
 #include "Channels/FFXChannelSubsystem.h"
-#include "Engine/World.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
 bool UFFXSuppressionSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -12,7 +11,7 @@ bool UFFXSuppressionSubsystem::DoesSupportWorldType(const EWorldType::Type World
 void UFFXSuppressionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    Collection.InitializeDependency<UFFXChannelSubsystem>();
+    Sender = Collection.InitializeDependency<UFFXChannelSubsystem>()->SendState<FFFXSuppression>(TEXT("ffx.suppression"));
 
     UFFXReplacementSubsystem::Get().OnSuppressionChanged.AddUObject(this, &UFFXSuppressionSubsystem::Send);
     Send();
@@ -26,5 +25,5 @@ void UFFXSuppressionSubsystem::Deinitialize()
 
 void UFFXSuppressionSubsystem::Send()
 {
-    GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->SetState(TEXT("ffx.suppression"), UFFXReplacementSubsystem::Get().GetSuppression());
+    Sender.Set(UFFXReplacementSubsystem::Get().GetSuppression());
 }

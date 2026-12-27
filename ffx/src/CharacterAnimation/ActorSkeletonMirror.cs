@@ -12,7 +12,7 @@ internal sealed class ActorSkeletonMirror
     private const int ResidencyCheckInterval = 30;
 
     private readonly FhLogger                   _logger;
-    private readonly StoreChannel<ModelFile>    _store = Ue5Channels.Store<ModelFile>("ffx.skeletons");
+    private readonly StoreSender<ModelFile>    _store = Ue5Channels.SendStore<ModelFile>("ffx.skeletons");
     private readonly CharacterSkeletonExtractor _extractor;
 
     private readonly HashSet<ushort>            _mirrored = new();

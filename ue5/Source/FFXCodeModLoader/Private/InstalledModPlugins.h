@@ -4,7 +4,7 @@
 #include "Mods/FFXModLoadOrder.h"
 #include "PluginDescriptor.h"
 
-class FCodeModLog;
+class FFFXLogFile;
 
 /** Bot: Gives the plugin manager the Unreal plugin of each Fahrenheit mod the player listed, <Mod>/<Mod>.uplugin, before it
  *  settles which plugins are on. A listed mod without one is Fahrenheit's alone. One whose required plugins are missing is
@@ -12,7 +12,7 @@ class FCodeModLog;
 class FInstalledModPlugins
 {
 public:
-    FInstalledModPlugins(FFXModLoadOrder InLoadOrder, const FCodeModLog& InLog);
+    FInstalledModPlugins(FFXModLoadOrder InLoadOrder, const FFFXLogFile& InLog);
 
     void AddToPluginManager() const;
 
@@ -30,5 +30,5 @@ private:
     static TOptional<FString> MissingPlugin(const FModPlugin& Mod, const TArray<FModPlugin>& Mods);
 
     FFXModLoadOrder LoadOrder;
-    const FCodeModLog& Log;
+    const FFFXLogFile& Log;
 };

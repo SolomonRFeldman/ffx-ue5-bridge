@@ -42,10 +42,13 @@ bool UFFXActorHub::DoesSupportWorldType(const EWorldType::Type WorldType) const
 void UFFXActorHub::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
+    Placements = Channels.ReceiveState<FFFXActorPlacements>(TEXT("ffx.actors"));
+    Motion = MakeShared<FFFXActorMotionCache>(Channels);
     PreActorTickHandle = FWorldDelegates::OnWorldPreActorTick.AddUObject(this, &UFFXActorHub::OnWorldPreActorTick);
 }
 
-// Bot: Not in Deinitialize: this changes what FFX is told to leave out, and the channels may be gone by then.
+// Bot: For the next game played, as FFX keeps what it was last told. Not in Deinitialize, when the listeners' channels may be gone.
 void UFFXActorHub::OnWorldEndPlay(UWorld& InWorld)
 {
     UFFXReplacementSubsystem::Get().SetShownRealizedModels({});
@@ -99,7 +102,7 @@ bool UFFXActorHub::ReadFrame()
 
 bool UFFXActorHub::ReadPlacements()
 {
-    if (!GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->GetState(TEXT("ffx.actors"), FramePlacements)) return false;
+    if (!Placements.TryGet(FramePlacements)) return false;
 
     for (int32 Slot = 0; Slot < FramePlacements.Actors.Num(); ++Slot)
     {
@@ -442,7 +445,6 @@ bool UFFXActorHub::EnsureChannels()
     if (bChannelsOpen) return true;
     if (bChannelsFailed) return false;
 
-    Motion = MakeShared<FFFXActorMotionCache>(*GetWorld()->GetSubsystem<UFFXChannelSubsystem>());
     bChannelsOpen = AnimationChannel.Open();
     if (!bChannelsOpen)
     {

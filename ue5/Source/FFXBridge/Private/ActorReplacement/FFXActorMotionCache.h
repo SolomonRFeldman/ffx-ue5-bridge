@@ -19,10 +19,10 @@ struct FFFXReferenceStance;
 class FFFXActorMotionCache : public FGCObject
 {
 public:
-    explicit FFFXActorMotionCache(UFFXChannelSubsystem& InChannels);
+    explicit FFFXActorMotionCache(UFFXChannelSubsystem& Channels);
 
     // Bot: Starts reading the banks FFX loaded, then loading the animations replacing their motions. Drops both for the
-    // banks it unloaded, and the motion of models it released.
+    // banks it unloaded or replaced, and likewise the motion of models.
     void Sync();
 
     TSharedPtr<FFFXMotionClipLibrary> GetMotionLibrary(uint16 ModelId);
@@ -34,8 +34,6 @@ public:
 private:
     void Fail(const FString& Reason);
 
-    // Bot: The play world's, whose hub owns this cache.
-    UFFXChannelSubsystem&              Channels;
     TSharedRef<FFXActorSkeletonMirror> Skeletons;
     TSharedRef<FFXMotionBankMirror>    Banks;
     FFXMotionAnimationPreloader        ReplacingAnimations;

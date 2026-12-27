@@ -51,6 +51,10 @@ namespace FFXValueKinds
     // Bot: Whether every value of a kind fits another. A double may round to a float, as Unreal's positions are doubles.
     bool Fits(EFFXValueKind Sent, EFFXValueKind Wanted);
 
+    bool IsInteger(EFFXValueKind Kind);
+
+    bool IsEnum(const FProperty& Property);
+
     // Bot: Unset for a property that isn't a number, a bool, an enum or text.
     TOptional<EFFXValueKind> SimpleKindOf(const FProperty& Property);
 

@@ -42,6 +42,20 @@ namespace
         }
     }
 
+    // Bot: An enum's number, whose type may be narrower here than where it's sent.
+    void ConvertEnum(FFFXValueReader& Reader, EFFXValueKind Sent, EFFXValueKind Wanted, const FString& Path, void* Out)
+    {
+        uint64 Read = 0;
+        Convert(Reader, Sent, Sent == EFFXValueKind::UInt64 ? EFFXValueKind::UInt64 : EFFXValueKind::Int64, &Read);
+        Store(Read, Wanted, Out);
+
+        uint64 Kept = 0;
+        FFFXValueReader Stored(MakeArrayView(static_cast<const uint8*>(Out), FFXValueKinds::SizeOf(Wanted)));
+        Convert(Stored, Wanted, EFFXValueKind::Int64, &Kept);
+        const bool bSignKept = (Sent == EFFXValueKind::UInt64) == (Wanted == EFFXValueKind::UInt64) || static_cast<int64>(Read) >= 0;
+        if (Kept != Read || !bSignKept) Reader.Refuse(FString::Printf(TEXT("%s is an enum too small here for %lld"), *Path, static_cast<int64>(Read)));
+    }
+
     void Skip(FFFXValueReader& Reader, const FFFXValueShape& Shape)
     {
         if (const int32 Fixed = Shape.FixedSize())
@@ -114,6 +128,11 @@ bool FFFXValueDecoder::AddValue(const FFFXValueShape& Sent, const FProperty& Wan
             else                                   Steps.Add({ .Kind = EStep::Convert, .Offset = Offset, .Sent = Sent.Kind, .Wanted = *Kind });
             return true;
         }
+        if (FFXValueKinds::IsEnum(Wanted) && FFXValueKinds::IsInteger(Sent.Kind))
+        {
+            Steps.Add({ .Kind = EStep::Enum, .Offset = Offset, .Sent = Sent.Kind, .Wanted = *Kind, .Path = Path });
+            return true;
+        }
         const FStructProperty* Struct = CastField<FStructProperty>(&Wanted);
         if (Struct && Sent.Kind == EFFXValueKind::Struct) return AddStruct(Sent, *Struct->Struct, Offset, Path, OutError);
 
@@ -156,6 +175,9 @@ bool FFFXValueDecoder::Decode(FFFXValueReader& Reader, void* Out) const
             break;
         case EStep::Convert:
             Convert(Reader, Step.Sent, Step.Wanted, At);
+            break;
+        case EStep::Enum:
+            ConvertEnum(Reader, Step.Sent, Step.Wanted, Step.Path, At);
             break;
         case EStep::Bool:
             Step.Bool->SetPropertyValue(At, Reader.Number<uint8>() != 0);

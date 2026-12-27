@@ -164,6 +164,17 @@ bool FFXValueKinds::Fits(EFFXValueKind Sent, EFFXValueKind Wanted)
     return From.Bits <= To.Bits && (To.bSigned || !From.bSigned);
 }
 
+bool FFXValueKinds::IsInteger(EFFXValueKind Kind)
+{
+    return Kind >= EFFXValueKind::Int8 && Kind <= EFFXValueKind::UInt64;
+}
+
+bool FFXValueKinds::IsEnum(const FProperty& Property)
+{
+    const FByteProperty* Byte = CastField<FByteProperty>(&Property);
+    return Property.IsA<FEnumProperty>() || (Byte && Byte->Enum);
+}
+
 TOptional<EFFXValueKind> FFXValueKinds::SimpleKindOf(const FProperty& Property)
 {
     if (const FEnumProperty* Enum = CastField<FEnumProperty>(&Property)) return SimpleKindOf(*Enum->GetUnderlyingProperty());

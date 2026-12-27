@@ -1,5 +1,6 @@
 #include "FFXBridgeModule.h"
 
+#include "Channels/FFXChannelLog.h"
 
 #if WITH_EDITOR
 #include "CharacterSource/FFXSourceCatalogTab.h"
@@ -22,6 +23,8 @@
 void FFXBridgeModule::StartupModule()
 {
     UE_LOG(LogTemp, Log, TEXT("FFXBridge: Module loaded"));
+    // Bot: Opened here, so that a run with no errors leaves none of the last one's.
+    FFXChannelLog::Get();
 
 #if WITH_EDITOR
     LevelExtractClient = MakeUnique<FFXLevelExtractClient>();

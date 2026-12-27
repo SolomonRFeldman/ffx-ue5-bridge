@@ -1,67 +1,136 @@
 #pragma once
 
-#include "Channels/FFXMirrorStore.h"
-#include "Channels/FFXChannelLayout.h"
-#include "FFXGenerationalSection.h"
+#include "Channels/FFXChannelHandles.h"
+#include "Channels/FFXChannelSectionReader.h"
+#include "Internationalization/LocKeyFuncs.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/StructOnScope.h"
 
+class FFFXMirrorStoreReader;
 class FFFXValueDecoder;
-class FFFXValueReader;
-class UScriptStruct;
-struct FFFXValueShape;
 
-// Bot: One channel FFX sends, as UE5 last copied it. The copy is what UE5 reads, so FFX can run on.
+// Bot: One channel FFX sends, followed from one run of FFX to the next. Game thread only.
 class FFFXIncomingChannel
 {
 public:
-    FFFXIncomingChannel(const FString& InName, uint32 Session);
+    FFFXIncomingChannel(const FString& InName, EFFXChannelKind InKind, const UScriptStruct& InStruct);
+    virtual ~FFFXIncomingChannel();
 
-    // Bot: Copies what FFX has sent since. False while FFX hasn't opened the channel.
-    bool Refresh();
+    bool IsStoreNamed(const FString& InName) const { return Kind == EFFXChannelKind::Store && Name.Equals(InName, ESearchCase::CaseSensitive); }
+    bool Receives(const FString& InName, EFFXChannelKind InKind, const UScriptStruct& InStruct) const;
 
-    // Bot: Whether its memory was found, though FFX may have been replacing it.
-    bool IsOpen() const { return bOpen; }
+    void Follow(uint32 InSender);
 
-    bool ReadState(const UScriptStruct& Struct, void* Out);
+    // Bot: Takes what was sent since, for Raise to hand on. Revision counts the channels its sender has opened. LastSend is unset between FFX's
+    // updates, when no event is new.
+    void Refresh(uint32 Revision, TOptional<uint32> LastSend);
 
-    // Bot: What happened in the update numbered FrameId, in order, into the room Resize makes for that many.
-    int32 ReadMoments(uint32 FrameId, const UScriptStruct& Struct, TFunctionRef<void*(int32)> Resize);
+    // Bot: Tells the handlers what changed since the last call.
+    virtual void Raise() = 0;
 
-    bool ReadStored(const FString& Key, const UScriptStruct& Struct, void* Out);
-    int32 GetStoredVersion(const FString& Key) const;
-    TArray<FString> GetStoredKeys() const;
+    // Bot: A new frame starts, and what came in the last one is over.
+    virtual void EndFrame() {}
 
-    FString Describe();
+    const FString Name;
+
+protected:
+    // Bot: False, with OutError, when what was sent can't be read.
+    virtual bool Receive(FFFXChannelSectionReader& Section, TOptional<uint32> LastSend, FString& OutError) = 0;
+    virtual void Forget() = 0;
+
+    void Report(const FString& Problem) const;
+
+    const EFFXChannelKind Kind;
+    const TStrongObjectPtr<const UScriptStruct> Struct;
+    TSharedPtr<const FFFXValueDecoder> Decoder;
+
+    // Bot: The session of the game that sends it, 0 while none does.
+    uint32 Sender = 0;
 
 private:
-    void ReadShape();
-    void CopyValue();
+    // Bot: False, with OutError, when what it holds doesn't fill the struct.
+    bool Match(const FFFXChannelSectionReader& From, FString& OutError);
+    void Refuse(const FString& Reason);
+    void ReportMissing();
 
-    // Bot: Null, with one error in the log, when the channel is another kind or its shape doesn't fill the struct.
-    const FFFXValueDecoder* DecoderFor(EFFXChannelKind Wanted, const UScriptStruct& Struct);
-    bool Decode(const FFFXValueDecoder& Decoder, FFFXValueReader& Reader, void* Out);
-    void FailOnce(const FString& Reason);
+    TUniquePtr<FFFXChannelSectionReader> Section;
+    uint32 LookedAtRevision = 0;
+    int32 UpdatesMissed = 0;
+    bool bRefused = false;
+};
 
-    struct FDecoder
-    {
-        TWeakObjectPtr<const UScriptStruct> Struct;
-        TSharedPtr<const FFFXValueDecoder> Decoder;
-    };
+class FFFXIncomingState : public FFFXIncomingChannel, public IFFXStateReceiver
+{
+public:
+    FFFXIncomingState(const FString& InName, const UScriptStruct& InStruct);
 
-    FString Name;
-    FFXGenerationalSection Section;
-    FFXMirrorStore Store;
-    bool bOpen = false;
-    bool bStoreOpen = false;
+    virtual bool TryGet(void* Out) const override;
+    virtual FDelegateHandle Subscribe(const UObject* Owner, TFunction<void()> Handler) override;
+    virtual void Unsubscribe(FDelegateHandle Handle) override { Handlers.Remove(Handle); }
+    virtual void Raise() override;
 
-    EFFXChannelKind Kind = EFFXChannelKind::State;
-    TSharedPtr<const FFFXValueShape> Shape;
-    int32 OffValue = 0;
+protected:
+    virtual bool Receive(FFFXChannelSectionReader& From, TOptional<uint32> LastSend, FString& OutError) override;
+    virtual void Forget() override;
 
-    uint32 Sequence = 0;
-    uint32 Stamp = 0;
-    bool bHasValue = false;
-    TArray<uint8> Value;
+private:
+    FFFXSentValue Sent;
+    FStructOnScope Latest;
+    bool bHasLatest = false;
+    bool bChanged = false;
+    FSimpleMulticastDelegate Handlers;
+};
 
-    TArray<FDecoder> Decoders;
-    TSet<FString> Failures;
+class FFFXIncomingEvents : public FFFXIncomingChannel, public IFFXEventReceiver
+{
+public:
+    FFFXIncomingEvents(const FString& InName, const UScriptStruct& InStruct, uint32 InOwnSession);
+
+    virtual ~FFFXIncomingEvents() override;
+
+    virtual FDelegateHandle Subscribe(const UObject* Owner, TFunction<void(const void*)> Handler) override { return Handlers.AddWeakLambda(Owner, MoveTemp(Handler)); }
+    virtual void Unsubscribe(FDelegateHandle Handle) override { Handlers.Remove(Handle); }
+    virtual void Raise() override;
+
+    // Bot: Those of this frame, for Blueprint: their memory, one struct after another.
+    TConstArrayView<uint8> GetCurrent() const { return MakeArrayView(Events.GetData(), Events.Num()); }
+    int32 GetCurrentCount() const { return Count; }
+    virtual void EndFrame() override { Resize(0); }
+
+protected:
+    virtual bool Receive(FFFXChannelSectionReader& From, TOptional<uint32> LastSend, FString& OutError) override;
+    virtual void Forget() override { Resize(0); }
+
+private:
+    void Resize(int32 NewCount);
+
+    const uint32 OwnSession;
+    FFFXSentValue Sent;
+    TArray<uint8, TAlignedHeapAllocator<16>> Events;
+    int32 Count = 0;
+    bool bRaised = true;
+    TMulticastDelegate<void(const void* /*Event*/)> Handlers;
+};
+
+class FFFXIncomingStore : public FFFXIncomingChannel, public IFFXStoreReceiver
+{
+public:
+    FFFXIncomingStore(const FString& InName, const UScriptStruct& InStruct);
+    virtual ~FFFXIncomingStore() override;
+
+    virtual TArray<FString> GetKeys() const override;
+    virtual bool TryGet(const FString& Key, void* Out) const override;
+    virtual FDelegateHandle Subscribe(const UObject* Owner, TFunction<void(const FString&)> Handler) override;
+    virtual void Unsubscribe(FDelegateHandle Handle) override { Handlers.Remove(Handle); }
+    virtual void Raise() override;
+
+protected:
+    virtual bool Receive(FFFXChannelSectionReader& From, TOptional<uint32> LastSend, FString& OutError) override;
+    virtual void Forget() override;
+
+private:
+    TUniquePtr<FFFXMirrorStoreReader> Store;
+    TSet<FString, FLocKeySetFuncs> ChangedKeys;
+    mutable TSet<FString, FLocKeySetFuncs> Unreadable;
+    TMulticastDelegate<void(const FString& /*Key*/)> Handlers;
 };

@@ -32,6 +32,11 @@ which needs the user's explicit yes.
   `stop_ffx` first
 - There is one Fahrenheit folder, so FFX runs the mod of whichever checkout launched it last
 
+# The channel API
+`ffx/src/Channels` (`Ue5Channels`) and `Channels` in `ue5/Source/FFXBridge` (`UFFXChannelSubsystem`) are the two halves of one
+API, which mods use too. Its calls and what they do are the same in both games, both ways, so change both halves in the same
+PR. The code behind them, and each language's way of listening, may differ. Blueprint's nodes are UE5's alone.
+
 # Which starts which
 - A player enables the mod in Fahrenheit's launcher and plays from there: the mod starts the packaged game in its folder
   (`ffx/src/GameLaunch`), which connects to the FFX already running. Closing either closes the other

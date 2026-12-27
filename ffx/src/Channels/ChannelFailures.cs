@@ -9,12 +9,12 @@ namespace FfxUe5;
 // FFX and end the process, and FFX's 32-bit address space can run out.
 internal sealed class ChannelFailures(FhLogger logger, string action)
 {
-    private readonly HashSet<string> _failing = [];
+    private readonly HashSet<object> _failing = [];
 
-    public void Report(string name, Exception problem)
+    public void Report(object channel, string name, Exception problem)
     {
-        if (_failing.Add(name)) logger.Error($"[channels] couldn't {action} '{name}', trying again each update: {problem}");
+        if (_failing.Add(channel)) logger.Error($"[channels] couldn't {action} '{name}', trying again each update: {problem}");
     }
 
-    public void Forget(string name) => _failing.Remove(name);
+    public void Forget(object channel) => _failing.Remove(channel);
 }

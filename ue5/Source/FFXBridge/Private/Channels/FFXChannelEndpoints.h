@@ -18,6 +18,12 @@ public:
     // Bot: Goes up with each channel FFX opens.
     uint32 GetRevision() const;
 
+    // Bot: The number of its last send.
+    uint32 GetLastSend() const;
+
+    // Bot: Before its first send, as while it loads, it misses what is sent.
+    bool IsInStep() const { return Session != 0 && GetLastSend() != 0; }
+
 private:
     uint32 ReadSession();
     void CloseProcess();
@@ -38,8 +44,12 @@ public:
     uint32 GetSession() const { return Session; }
     void AnnounceChannel();
 
+    // Bot: The number of the send that begins.
+    uint32 BeginSend();
+
 private:
     FFXSharedMemoryChannel Section;
     uint32 Session;
     uint32 Revision = 0;
+    uint32 Send = 0;
 };

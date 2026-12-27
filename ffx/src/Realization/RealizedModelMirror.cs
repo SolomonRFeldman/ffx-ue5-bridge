@@ -16,11 +16,11 @@ internal static class RealizedStoreKeys
     public static string Of(ushort modelId) => $"{modelId:X4}";
 }
 
-// Bot: Mirrors each model UE5 asks to realize for the plugin's FFXRealizedModelMirror.h: its geometry once, and its looks
+// Bot: Mirrors each model UE5 asks to realize for the plugin's FFXRealizationSubsystem.h: its geometry once, and its looks
 // whenever FFX draws it differently.
 internal sealed unsafe class RealizedModelMirror
 {
-    private readonly ReceivedState<RealizationRequests> _requests = Ue5Channels.StateFromUe5<RealizationRequests>("ffx.realized-models");
+    private readonly StateReceiver<RealizationRequests> _requests = Ue5Channels.ReceiveState<RealizationRequests>("ffx.realized-models");
     private readonly RealizedGeometryMirror _geometry;
     private readonly RealizedLookCapture    _looks;
 

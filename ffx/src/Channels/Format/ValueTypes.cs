@@ -67,6 +67,8 @@ internal static class ValueTypes
         return sentBits <= wantedBits && (wantedSigned || !sentSigned);
     }
 
+    public static bool IsInteger(ValueKind kind) => kind is >= ValueKind.Int8 and <= ValueKind.UInt64;
+
     // Bot: The bits of magnitude a kind holds every integer of, and whether it has negative ones.
     private static (int Bits, bool Signed) ExactIntegers(ValueKind kind) => kind switch
     {

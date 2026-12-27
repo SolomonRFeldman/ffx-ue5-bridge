@@ -9,7 +9,7 @@ using static FfxUe5.ChannelLayout;
 namespace FfxUe5;
 
 // Bot: UE5's side of the channels: one session for each game played in it, over once its process is gone.
-internal sealed class Ue5Endpoint
+internal sealed class RemoteEndpoint
 {
     private readonly FhLogger _logger;
     private readonly SharedMemoryChannel _section = new();
@@ -22,7 +22,13 @@ internal sealed class Ue5Endpoint
     // Bot: Goes up with each channel UE5 opens.
     public uint Revision => _section.ReadUInt32(OffEndpointRevision);
 
-    public Ue5Endpoint(FhLogger logger)
+    // Bot: The number of its last send as FFX's step began.
+    public uint LastSend { get; private set; }
+
+    // Bot: Before its first send, as while it loads, it misses what is sent, and what the step FFX is in by then sends too.
+    public bool IsInStep => Session != 0 && LastSend != 0;
+
+    public RemoteEndpoint(FhLogger logger)
     {
         _logger = logger;
         _section.Open(Ue5EndpointName, EndpointSize, MemoryMappedFileAccess.ReadWrite, logger);
@@ -31,6 +37,7 @@ internal sealed class Ue5Endpoint
     public void Follow()
     {
         uint now = ReadSession();
+        LastSend = now == 0 ? 0 : _section.ReadUInt32(OffEndpointSend);
         if (now == Session) return;
 
         if (now == 0) _endedSession = Session;
