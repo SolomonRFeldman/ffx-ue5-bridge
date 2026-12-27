@@ -33,7 +33,7 @@ void UFFXSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     AddSource(MakeShared<FFXUpscalerSettings>(*UserSettings));
     AddSource(MakeShared<FFXAudioSettings>(*UserSettings));
     AddSource(MakeShared<FFXKeyBindingSettings>(*GetGameInstance()));
-    AddSource(MakeShared<FFXGameBindingSettings>(*UserSettings));
+    AddSource(MakeShared<FFXGameBindingSettings>(*UserSettings, *GetGameInstance()));
 
     // Bot: A standalone game applies these as its engine starts; the editor doesn't for a play session.
     if (GIsEditor) UserSettings->ApplyNonResolutionSettings();

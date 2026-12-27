@@ -36,11 +36,7 @@ bool FFFXIncomingChannel::Refresh()
     if (!Shape) return false;
 
     if (Kind != EFFXChannelKind::Store) CopyValue();
-    else if (bStoreOpen)
-    {
-        Store.Refresh();
-        Store.TakeLeft(); // Bot: gathers every replaced key until taken, and nothing here needs them
-    }
+    else if (bStoreOpen) Store.Refresh();
     else bStoreOpen = Store.Open();
     return true;
 }

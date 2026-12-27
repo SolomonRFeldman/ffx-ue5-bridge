@@ -62,11 +62,11 @@ internal sealed class EffectReplacement
         _drawScope.Install(owner);
     }
 
-    public void ApplySuppression(SuppressionSnapshot snapshot)
+    public void ApplySuppression(Suppression suppression)
     {
-        _fieldEffects.SetEntries(snapshot.FieldEffectEntriesByLevel);
-        _spells.Set(snapshot.SpellMagicIds);
-        _battleEffects.Set(snapshot.BattleEffectKeys);
+        _fieldEffects.Set(suppression.FieldEffects);
+        _spells.Set(suppression.Spells);
+        _battleEffects.Set(suppression.BattleEffects);
     }
 
     // Bot: Game thread.

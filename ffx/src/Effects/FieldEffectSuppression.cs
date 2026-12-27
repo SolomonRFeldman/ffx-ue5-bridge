@@ -22,13 +22,13 @@ internal sealed class FieldEffectSuppression
     // Bot: Render thread.
     public bool IsSuppressed(int entry) => Volatile.Read(ref _suppressedEntries).Contains(entry);
 
-    public void SetEntries(IReadOnlyDictionary<string, List<int>> entriesByLevel)
+    public void Set(IReadOnlyList<SuppressedFieldEffects> rooms)
     {
         var merged = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
-        foreach ((string level, List<int> entries) in entriesByLevel)
+        foreach ((string level, ushort[] entries) in rooms)
         {
             if (!merged.TryGetValue(level, out HashSet<int>? levelEntries)) merged[level] = levelEntries = new HashSet<int>();
-            levelEntries.UnionWith(entries);
+            foreach (ushort entry in entries) levelEntries.Add(entry);
         }
         _entriesByLevel = merged.ToFrozenDictionary(pair => pair.Key, pair => pair.Value.ToFrozenSet(), StringComparer.OrdinalIgnoreCase);
         Resolve();

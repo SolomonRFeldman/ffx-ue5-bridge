@@ -45,10 +45,16 @@ void UFFXActorHub::Initialize(FSubsystemCollectionBase& Collection)
     PreActorTickHandle = FWorldDelegates::OnWorldPreActorTick.AddUObject(this, &UFFXActorHub::OnWorldPreActorTick);
 }
 
+// Bot: Not in Deinitialize: this changes what FFX is told to leave out, and the channels may be gone by then.
+void UFFXActorHub::OnWorldEndPlay(UWorld& InWorld)
+{
+    UFFXReplacementSubsystem::Get().SetShownRealizedModels({});
+    Super::OnWorldEndPlay(InWorld);
+}
+
 void UFFXActorHub::Deinitialize()
 {
     FWorldDelegates::OnWorldPreActorTick.Remove(PreActorTickHandle);
-    UFFXReplacementSubsystem::Get().SetShownRealizedModels({});
     Super::Deinitialize();
 }
 
@@ -436,8 +442,8 @@ bool UFFXActorHub::EnsureChannels()
     if (bChannelsOpen) return true;
     if (bChannelsFailed) return false;
 
-    Motion = MakeShared<FFFXActorMotionCache>();
-    bChannelsOpen = AnimationChannel.Open() && Motion->Open();
+    Motion = MakeShared<FFFXActorMotionCache>(*GetWorld()->GetSubsystem<UFFXChannelSubsystem>());
+    bChannelsOpen = AnimationChannel.Open();
     if (!bChannelsOpen)
     {
         bChannelsFailed = true;

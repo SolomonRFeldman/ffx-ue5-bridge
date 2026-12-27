@@ -8,6 +8,7 @@
 class FFFXMotionClipLibrary;
 class FFXActorSkeletonMirror;
 class FFXMotionBankMirror;
+class UFFXChannelSubsystem;
 class UFFXSkeletonProfile;
 class USkeletalMesh;
 struct FFFXCharacterSource;
@@ -18,7 +19,7 @@ struct FFFXReferenceStance;
 class FFFXActorMotionCache : public FGCObject
 {
 public:
-    bool Open();
+    explicit FFFXActorMotionCache(UFFXChannelSubsystem& InChannels);
 
     // Bot: Starts reading the banks FFX loaded, then loading the animations replacing their motions. Drops both for the
     // banks it unloaded, and the motion of models it released.
@@ -33,8 +34,10 @@ public:
 private:
     void Fail(const FString& Reason);
 
-    TSharedPtr<FFXActorSkeletonMirror> Skeletons;
-    TSharedPtr<FFXMotionBankMirror>    Banks;
+    // Bot: The play world's, whose hub owns this cache.
+    UFFXChannelSubsystem&              Channels;
+    TSharedRef<FFXActorSkeletonMirror> Skeletons;
+    TSharedRef<FFXMotionBankMirror>    Banks;
     FFXMotionAnimationPreloader        ReplacingAnimations;
 
     TMap<uint16, TSharedPtr<FFFXMotionClipLibrary>> MotionLibraries;

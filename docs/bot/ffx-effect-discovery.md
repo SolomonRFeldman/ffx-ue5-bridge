@@ -87,8 +87,8 @@ families, because suppression already does.
 
 - **Preview hiding is never saved.** The subsystem publishes the map's rules plus a transient preview
   set into the suppression channel. The preview set is not written to the ReplacementMap.
-- Known edge: any other process loading FFXBridge overwrites the suppression channel from its saved map
-  (suppression-channel multiwriter). The preview then flickers off, and only with two editors open.
+- Known edge: FFX follows the UE5 that began playing last, so another one that starts playing takes over what is hidden.
+  The preview then goes, and only with two editors playing.
   Accepted.
 
 ### 3. Labels in the viewport

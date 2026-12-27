@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CharacterAnimation/Transport/FFXMirrorStore.h"
+#include "Channels/FFXMirrorStore.h"
 #include "Channels/FFXChannelLayout.h"
 #include "FFXGenerationalSection.h"
 

@@ -7,6 +7,7 @@
 #include "GameDelegates.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
 #include "MotionReplacement/FFXMotionSet.h"
+#include "Replacement/FFXSuppressionSubsystem.h"
 
 UFFXReplacementSubsystem& UFFXReplacementSubsystem::Get()
 {
@@ -64,7 +65,7 @@ void UFFXReplacementSubsystem::PublishClaiming()
     for (const FSoftObjectPath& Class : Effective.BattleEffectRules.SpawnedClasses()) StandInClasses.AddUnique(Class);
     StandInPreloader.Preload(StandInClasses);
 
-    PublishSuppression();
+    OnSuppressionChanged.Broadcast();
     ++Revision;
 
 #if WITH_EDITOR
@@ -72,16 +73,21 @@ void UFFXReplacementSubsystem::PublishClaiming()
 #endif
 }
 
-void UFFXReplacementSubsystem::PublishSuppression()
+FFFXSuppression UFFXReplacementSubsystem::GetSuppression() const
 {
-    TMap<FString, TArray<uint16>> FieldEffectEntriesByLevel;
+    FFFXSuppression Suppression;
+    for (const TPair<FString, FString>& Claimed : Effective.Suppression) Suppression.Shapes.Add({ Claimed.Key, Claimed.Value });
+    for (const FString& Model : ShownRealizedModels) Suppression.Shapes.Add({ Model, FString() });
+
     for (const FFFXFieldEffectEntry& Entry : Effective.FieldEffectRules.HiddenKeys())
     {
-        FieldEffectEntriesByLevel.FindOrAdd(Entry.LevelName).Add(static_cast<uint16>(Entry.Entry));
+        FFFXSuppressedFieldEffects* Room = Suppression.FieldEffects.FindByPredicate([&Entry](const FFFXSuppressedFieldEffects& Each) { return Each.Level == Entry.LevelName; });
+        if (!Room) Room = &Suppression.FieldEffects.Add_GetRef({ Entry.LevelName });
+        Room->Entries.Add(static_cast<uint16>(Entry.Entry));
     }
-    TArray<TPair<FString, FString>> Shapes = Effective.Suppression;
-    for (const FString& Model : ShownRealizedModels) Shapes.AddUnique(TPair<FString, FString>(Model, FString()));
-    Channel.Publish(Shapes, FieldEffectEntriesByLevel, Effective.SpellRules.HiddenKeys(), Effective.BattleEffectRules.HiddenKeys());
+    Suppression.Spells = Effective.SpellRules.HiddenKeys();
+    Suppression.BattleEffects = Effective.BattleEffectRules.HiddenKeys();
+    return Suppression;
 }
 
 void UFFXReplacementSubsystem::SetShownRealizedModels(const TSet<FString>& Models)
@@ -89,7 +95,7 @@ void UFFXReplacementSubsystem::SetShownRealizedModels(const TSet<FString>& Model
     if (Models.Num() == ShownRealizedModels.Num() && ShownRealizedModels.Includes(Models)) return;
 
     ShownRealizedModels = Models;
-    PublishSuppression();
+    OnSuppressionChanged.Broadcast();
 }
 
 void UFFXReplacementSubsystem::SetStandInClaiming(TSubclassOf<AActor> StandIn, bool bClaiming)

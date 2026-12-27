@@ -8,6 +8,7 @@
 #include "Engine/LocalPlayer.h"
 #include "ICommonInputModule.h"
 #include "InputAction.h"
+#include "Input/FFXKeyBindingsSubsystem.h"
 #include "InputMappingContext.h"
 #include "Menu/FFXMenuInputSettings.h"
 #include "Settings/FFXGameBindingSettings.h"
@@ -67,6 +68,9 @@ void UFFXMenuKeys::Activate()
 
     if (!Context) Context = NewObject<UInputMappingContext>(this);
     Settings->OnSettingChanged.AddUniqueDynamic(this, &UFFXMenuKeys::HandleSettingChanged);
+    UFFXKeyBindingsSubsystem& Bindings = *GetLocalPlayer()->GetWorld()->GetSubsystem<UFFXKeyBindingsSubsystem>();
+    Bindings.OnRowsArrived.RemoveAll(this);
+    Bindings.OnRowsArrived.AddUObject(this, &UFFXMenuKeys::MapKeys);
     MapKeys();
     if (!Input->HasMappingContext(Context)) Input->AddMappingContext(Context, 0);
 }
