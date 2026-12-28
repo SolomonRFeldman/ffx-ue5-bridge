@@ -2,7 +2,10 @@
 
 #include "Channels/FFXChannelSubsystem.h"
 #include "GameState/FFXFilledIn.h"
+#include "GameState/FFXGear.h"
+#include "GameState/FFXGearList.h"
 #include "GameState/FFXInventoryRecords.h"
+#include "GameState/FFXPartyMember.h"
 #include "GameState/FFXSameGame.h"
 #include "GameState/FFXStateView.h"
 #include "GameState/FFXTableReader.h"
@@ -16,7 +19,6 @@ public:
     FFFXInventoryState(UFFXChannelSubsystem& Channels, const UFFXSessionSubsystem& InSession, const UFFXTableReader& InTables) : Session(InSession), Tables(InTables)
     {
         Carried.Open(TEXT("inventory"), Channels.ReceiveState<FFFXInventoryRecord>(TEXT("ffx.inventory")), [](const FFFXInventoryRecord& Sent) { return Sent; });
-        Gear.Open(TEXT("gear"), Channels.ReceiveState<FFFXGearRecord>(TEXT("ffx.inventory.gear")), [](const FFFXGearRecord& Sent) { return Sent; });
     }
 
     const TArray<FFFXHeldItem>& GetItems() const
@@ -34,61 +36,32 @@ public:
         return KeyItems.Get(Carried.GetRevision() + Tables.KeyItems.GetRevision(), [this] { return Tables.KeyItems.Describe(Carried.Get().KeyItems); });
     }
 
-    const TArray<FFFXGear>& GetPieces() const
-    {
-        return Pieces.Get(Gear.GetRevision() + Tables.GearAbilities.GetRevision() + Tables.Characters.GetRevision(), [this]
-        {
-            TArray<FFFXGear> Described;
-            for (const FFFXGearPieceRecord& Piece : Gear.Get().Pieces) Described.Add(Describe(Piece));
-            return Described;
-        });
-    }
-
-    FFFXGear Describe(const FFFXGearPieceRecord& Piece) const
-    {
-        FFFXGear Described;
-        Described.Slot = Piece.Slot;
-        Described.Name = Piece.Name;
-        Described.bArmor = Piece.bArmor;
-        Described.Owner = Tables.Characters.Describe(Piece.Owner);
-        Described.bEquipped = Piece.IsWorn();
-        Described.Power = Piece.Power;
-        Described.CriticalBonus = Piece.CriticalBonus;
-        Described.Abilities = Tables.GearAbilities.Describe(Piece.Abilities);
-        Described.AbilitySlots = Piece.AbilitySlots;
-        Described.bCelestial = Piece.bCelestial;
-        Described.bBrotherhood = Piece.bBrotherhood;
-        Described.bHidden = Piece.bHidden;
-        return Described;
-    }
-
     // Bot: The subsystems the collection keeps for as long as this one.
     const UFFXSessionSubsystem& Session;
     const UFFXTableReader& Tables;
 
     TFFXStateView<FFFXInventoryRecord, FFFXInventoryRecord> Carried;
-    TFFXStateView<FFFXGearRecord, FFFXGearRecord> Gear;
 
     // Bot: What the events have told of.
     FFFXSameGame SameGame;
     FFFXInventoryRecord ToldCarried;
-    FFFXGearRecord ToldGear;
+    FFFXGearRecord ToldPieces;
     uint32 ToldCarriedRevision = 0;
     uint32 ToldGearRevision = 0;
 
 private:
     TFFXFilledIn<TArray<FFFXHeldItem>> Items;
     TFFXFilledIn<TArray<FFFXKeyItem>> KeyItems;
-    TFFXFilledIn<TArray<FFFXGear>> Pieces;
 };
 
 void UFFXInventorySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    State = MakePimpl<FFFXInventoryState>(
-        *Collection.InitializeDependency<UFFXChannelSubsystem>(),
-        *Collection.InitializeDependency<UFFXSessionSubsystem>(),
-        *Collection.InitializeDependency<UFFXTableReader>());
+    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
+    const UFFXSessionSubsystem& Session = *Collection.InitializeDependency<UFFXSessionSubsystem>();
+    State = MakePimpl<FFFXInventoryState>(Channels, Session, *Collection.InitializeDependency<UFFXTableReader>());
+    Gear = NewObject<UFFXGearList>(this);
+    Gear->Open(Channels, Session);
 }
 
 int32 UFFXInventorySubsystem::GetGil() const { return State->Carried.Get().Gil; }
@@ -96,16 +69,7 @@ const TArray<FFFXHeldItem>& UFFXInventorySubsystem::GetItems() const { return St
 int32 UFFXInventorySubsystem::GetItemCount(int32 ItemId) const { return State->Carried.Get().CountOf(ItemId); }
 const TArray<FFFXKeyItem>& UFFXInventorySubsystem::GetKeyItems() const { return State->GetKeyItems(); }
 bool UFFXInventorySubsystem::HasKeyItem(int32 KeyItemId) const { return State->Carried.Get().KeyItems.Contains(KeyItemId); }
-const TArray<FFFXGear>& UFFXInventorySubsystem::GetGear() const { return State->GetPieces(); }
-bool UFFXInventorySubsystem::GetEquippedWeapon(int32 CharacterId, FFFXGear& Weapon) const { return TryGetEquipped(CharacterId, false, Weapon); }
-bool UFFXInventorySubsystem::GetEquippedArmor(int32 CharacterId, FFFXGear& Armor) const { return TryGetEquipped(CharacterId, true, Armor); }
-
-bool UFFXInventorySubsystem::TryGetEquipped(int32 CharacterId, bool bArmor, FFFXGear& Gear) const
-{
-    const FFFXGearPieceRecord* Worn = State->Gear.Get().WornBy(CharacterId, bArmor);
-    if (Worn) Gear = State->Describe(*Worn);
-    return Worn != nullptr;
-}
+TArray<UFFXGear*> UFFXInventorySubsystem::GetGear() const { return ObjectPtrDecay(Gear->Get()); }
 
 void UFFXInventorySubsystem::RaiseEvents()
 {
@@ -120,13 +84,16 @@ void UFFXInventorySubsystem::RaiseEvents()
         State->ToldCarriedRevision = State->Carried.GetRevision();
         if (bSameGame) RaiseCarried(Before, Now);
     }
-    if (State->ToldGearRevision != State->Gear.GetRevision())
+    const TArray<TObjectPtr<UFFXGear>>& Pieces = Gear->Get();
+    if (State->ToldGearRevision != Gear->GetRevision() || ToldGear != Pieces)
     {
-        const FFFXGearRecord Before = State->ToldGear;
-        const FFFXGearRecord Now = State->Gear.Get();
-        State->ToldGear = Now;
-        State->ToldGearRevision = State->Gear.GetRevision();
-        if (bSameGame) RaiseGear(Before, Now);
+        const FFFXGearRecord Before = State->ToldPieces;
+        const FFFXGearRecord Now = Gear->GetRecord();
+        const TArray<UFFXGear*> Had = ObjectPtrDecay(ToldGear);
+        State->ToldPieces = Now;
+        State->ToldGearRevision = Gear->GetRevision();
+        ToldGear = Pieces;
+        if (bSameGame) RaiseGear(Had, Before, Now);
     }
 }
 
@@ -154,36 +121,34 @@ void UFFXInventorySubsystem::RaiseCarried(const FFFXInventoryRecord& Before, con
     }
 }
 
-void UFFXInventorySubsystem::RaiseGear(const FFFXGearRecord& Before, const FFFXGearRecord& Now)
+void UFFXInventorySubsystem::RaiseGear(const TArray<UFFXGear*>& Had, const FFFXGearRecord& Before, const FFFXGearRecord& Now)
 {
-    for (const FFFXGearPieceRecord& Piece : Before.Pieces)
+    const TArray<UFFXGear*> Has = ObjectPtrDecay(ToldGear);
+    for (UFFXGear* Piece : Had)
     {
-        const FFFXGearPieceRecord* Kept = Now.InSlot(Piece.Slot);
-        if (!Kept || !Kept->IsSamePiece(Piece)) OnGearLost.Broadcast(State->Describe(Piece));
+        if (!Piece->IsPresent()) OnGearLost.Broadcast(Piece);
     }
-    for (const FFFXGearPieceRecord& Piece : Now.Pieces)
+    for (int32 Index = 0; Index < Has.Num(); ++Index)
     {
-        const FFFXGearPieceRecord* Had = Before.InSlot(Piece.Slot);
-        if (!Had || !Had->IsSamePiece(Piece)) OnGearGained.Broadcast(State->Describe(Piece));
-        else if (Had->Abilities != Piece.Abilities) OnGearCustomized.Broadcast(State->Describe(Piece));
+        const int32 Old = Had.Find(Has[Index]);
+        if (Old == INDEX_NONE) OnGearGained.Broadcast(Has[Index]);
+        else if (Before.Pieces[Old].Abilities != Now.Pieces[Index].Abilities) OnGearCustomized.Broadcast(Has[Index]);
     }
-    RaiseWorn(Before, Now);
+    RaiseWorn(Has, Had, Before, Now);
 }
 
-void UFFXInventorySubsystem::RaiseWorn(const FFFXGearRecord& Before, const FFFXGearRecord& Now)
+void UFFXInventorySubsystem::RaiseWorn(const TArray<UFFXGear*>& Has, const TArray<UFFXGear*>& Had, const FFFXGearRecord& Before, const FFFXGearRecord& Now)
 {
-    for (const FFFXGearPieceRecord& Piece : Now.Pieces)
+    for (int32 Index = 0; Index < Has.Num(); ++Index)
     {
-        if (!Piece.IsWorn()) continue;
-        const FFFXGearPieceRecord* Wore = Before.WornBy(Piece.WornBy, Piece.bArmor);
-        if (!Wore || Wore->Slot != Piece.Slot || !Wore->IsSamePiece(Piece)) OnEquipped.Broadcast(State->Describe(Piece));
+        const int32 Old = Had.Find(Has[Index]);
+        const bool bWore = Old != INDEX_NONE && Before.Pieces[Old].IsWorn();
+        if (Now.Pieces[Index].IsWorn() && !bWore) OnEquipped.Broadcast(Has[Index]);
     }
-    for (const FFFXGearPieceRecord& Piece : Before.Pieces)
+    for (int32 Index = 0; Index < Had.Num(); ++Index)
     {
-        if (!Piece.IsWorn() || Now.WornBy(Piece.WornBy, Piece.bArmor)) continue;
-        FFFXGearPieceRecord TakenOff = Piece;
-        TakenOff.WornBy = INDEX_NONE;
-        OnUnequipped.Broadcast(State->Describe(TakenOff));
+        const FFFXGearPieceRecord& Piece = Before.Pieces[Index];
+        if (Piece.IsWorn() && !Now.WornBy(Piece.WornBy, Piece.bArmor)) OnUnequipped.Broadcast(Had[Index]);
     }
 }
 
@@ -192,12 +157,13 @@ FString UFFXInventorySubsystem::Describe() const
     TArray<FString> Lines = { FString::Printf(TEXT("%d gil"), GetGil()) };
     Lines.Add(TEXT("items: ") + FString::JoinBy(GetItems(), TEXT(", "), [](const FFFXHeldItem& Held) { return FString::Printf(TEXT("%s x%d"), *Held.Item.Name, Held.Count); }));
     Lines.Add(TEXT("key items: ") + FString::JoinBy(GetKeyItems(), TEXT(", "), [](const FFFXKeyItem& KeyItem) { return KeyItem.Name; }));
-    for (const FFFXGear& Gear : GetGear())
+    for (const UFFXGear* Piece : GetGear())
     {
-        const FString Abilities = FString::JoinBy(Gear.Abilities, TEXT(", "), [](const FFFXGearAbility& Ability) { return Ability.Name; });
-        Lines.Add(FString::Printf(TEXT("%d %s, %s's %s%s%s, power %d, critical +%d%%, %d slots: %s"), Gear.Slot, *Gear.Name, *Gear.Owner.Name,
-            Gear.bArmor ? TEXT("armour") : TEXT("weapon"), Gear.bEquipped ? TEXT(", worn") : TEXT(""), Gear.bHidden ? TEXT(", hidden") : TEXT(""),
-            Gear.Power, Gear.CriticalBonus, Gear.AbilitySlots, *Abilities));
+        const FString Abilities = FString::JoinBy(Piece->GetAbilities(), TEXT(", "), [](const FFFXGearAbility& Ability) { return Ability.Name; });
+        const UFFXPartyMember* Owner = Piece->GetOwner();
+        Lines.Add(FString::Printf(TEXT("%d %s, %s's %s%s%s, power %d, critical +%d%%, %d slots: %s"), Piece->GetSlot(), *Piece->GetName(), Owner ? *Owner->GetName() : TEXT("no one"),
+            Piece->IsArmor() ? TEXT("armour") : TEXT("weapon"), Piece->IsEquipped() ? TEXT(", worn") : TEXT(""), Piece->IsHidden() ? TEXT(", hidden") : TEXT(""),
+            Piece->GetPower(), Piece->GetCriticalBonus(), Piece->GetAbilitySlots(), *Abilities));
     }
     return FString::Join(Lines, TEXT("\n"));
 }

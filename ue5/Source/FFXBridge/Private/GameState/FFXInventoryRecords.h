@@ -58,6 +58,5 @@ struct FFFXGearRecord
 
     UPROPERTY() TArray<FFFXGearPieceRecord> Pieces;
 
-    const FFFXGearPieceRecord* InSlot(int32 Slot) const;
     const FFFXGearPieceRecord* WornBy(int32 Character, bool bArmor) const;
 };

@@ -16,11 +16,6 @@ bool FFFXGearPieceRecord::IsSamePiece(const FFFXGearPieceRecord& Other) const
         && AbilitySlots == Other.AbilitySlots && bCelestial == Other.bCelestial;
 }
 
-const FFFXGearPieceRecord* FFFXGearRecord::InSlot(int32 Slot) const
-{
-    return Pieces.FindByPredicate([Slot](const FFFXGearPieceRecord& Piece) { return Piece.Slot == Slot; });
-}
-
 const FFFXGearPieceRecord* FFFXGearRecord::WornBy(int32 Character, bool bArmor) const
 {
     return Pieces.FindByPredicate([Character, bArmor](const FFFXGearPieceRecord& Piece) { return Piece.IsWorn() && Piece.WornBy == Character && Piece.bArmor == bArmor; });

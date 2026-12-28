@@ -7,6 +7,8 @@
 #include "FFXInventorySubsystem.generated.h"
 
 class FFFXInventoryState;
+class UFFXGear;
+class UFFXGearList;
 struct FFFXGearRecord;
 struct FFFXInventoryRecord;
 
@@ -42,15 +44,7 @@ public:
 
     // Every weapon and piece of armour the party has, worn or not.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API const TArray<FFFXGear>& GetGear() const;
-
-    // The weapon a character wears, by FFX's own number for them. False when they have none.
-    UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API bool GetEquippedWeapon(int32 CharacterId, FFFXGear& Weapon) const;
-
-    // The armour a character wears, by FFX's own number for them. False when they have none.
-    UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API bool GetEquippedArmor(int32 CharacterId, FFFXGear& Armor) const;
+    FFXBRIDGE_API TArray<UFFXGear*> GetGear() const;
 
     // The party has more or fewer of an item: found, bought, stolen, used or sold.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
@@ -69,7 +63,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearGained;
 
-    // Gives it as it was.
+    // They sold it, or the story took it. It answers with what it last was, but has no owner any more.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearLost;
 
@@ -86,10 +80,16 @@ public:
     FFFXGearEvent OnUnequipped;
 
 private:
-    bool TryGetEquipped(int32 CharacterId, bool bArmor, FFFXGear& Gear) const;
     void RaiseCarried(const FFFXInventoryRecord& Before, const FFFXInventoryRecord& Now);
-    void RaiseGear(const FFFXGearRecord& Before, const FFFXGearRecord& Now);
-    void RaiseWorn(const FFFXGearRecord& Before, const FFFXGearRecord& Now);
+    void RaiseGear(const TArray<UFFXGear*>& Had, const FFFXGearRecord& Before, const FFFXGearRecord& Now);
+    void RaiseWorn(const TArray<UFFXGear*>& Has, const TArray<UFFXGear*>& Had, const FFFXGearRecord& Before, const FFFXGearRecord& Now);
+
+    UPROPERTY(Transient)
+    TObjectPtr<UFFXGearList> Gear;
+
+    // Bot: The pieces the events have told of, one for each of the told record's.
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UFFXGear>> ToldGear;
 
     TPimplPtr<FFFXInventoryState> State;
 };

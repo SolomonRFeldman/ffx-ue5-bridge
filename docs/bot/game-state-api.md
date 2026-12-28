@@ -497,13 +497,17 @@ Built 2026-12-28, in `ffx/src/GameState/Party` and `Inventory` and FFXBridge's `
 data. Done when both subsystems are right after a battle, a shop, a chest and a loaded save.
 
 Settled with the user:
-- **A character is asked about by a function for each thing**, such as `GetHp(Character)`, not handed over as one struct: the API
-  is asked for what someone can do or how they are, not for their data.
+- **A member is asked by a function for each thing**, `Member->GetHp()`, not handed over as one struct: the API is asked for what
+  someone can do or how they are, not for their data.
 - **In a battle Party gives what is true there now**, not what the save still holds. The user is fine with this but has no
   strong wish for it.
 
 Chosen while building, not by the user, so open to change:
 - HP and MP have an event of their own, `OnHealthChanged`, so that a handler of `OnStatsChanged` doesn't run on every hit.
+- There is a `UFFXPartyMember` for each of FFX's 18, in the party or not, and it stays the same through loaded saves. So it has
+  `IsInParty()` and no `IsPresent()`. `GetMember` is null for any other number, such as a monster's.
+- A piece of gear is a new `UFFXGear` for each save loaded, also when the same save is loaded again. Once gone, it keeps what it
+  was but for its owner, so a handler of `OnGearLost` can't tell whose it was.
 - Key items are a table with lookups like the others. FFX numbers them from 0xA000, the Al Bhed primers among them.
 
 Whether the save's HP follows a fight: **only its end.**
@@ -531,7 +535,8 @@ Whether the save's HP follows a fight: **only its end.**
 - FFX keeps the overdrives learned in one map for everyone; the command's own data says whose each is.
 - FFX looks for items in the first 112 places of the save's 256 only.
 - A piece of gear keeps its slot in FFX's list for as long as the party has it: a new one takes the first free slot
-  (`FUN_007ab910`) and nothing sorts them. So gained, lost, customized and worn are told by comparing slots.
+  (`FUN_007ab910`) and nothing sorts them. So gained, lost, customized and worn are told by comparing slots, and `UFFXGearList` keeps a
+  slot's object only while it holds the same piece.
 - On the results screen FFX counts gil up by one an update, so `OnGilChanged` fires for each step. AP counts up too, so
   `OnLevelGained` fires as each level is reached.
 
