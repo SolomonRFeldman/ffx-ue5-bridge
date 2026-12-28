@@ -140,8 +140,10 @@ if ($dependencies.Count) {
     }
 }
 
+# Bot: Versioned content keeps the names of its properties. Without them the game crashes on a mod that uses a class changed
+# since the release it was built for.
 & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -platform=Win64 -clientconfig=Development `
-    -cook -stage -pak "-DLCName=$descriptor" "-BasedOnReleaseVersion=$Release" -DLCIncludeEngineContent `
+    -cook -stage -pak "-DLCName=$descriptor" "-BasedOnReleaseVersion=$Release" -DLCIncludeEngineContent -VersionCookedContent `
     "-additionalcookeroptions=$($cookerOptions -join ' ')" -nocompileeditor -skipbuild -nop4 -utf8output -unattended *> $log
 if ($LASTEXITCODE -ne 0) { throw "mod cook failed ($LASTEXITCODE); see $log" }
 
