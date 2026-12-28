@@ -27,13 +27,14 @@ struct FFFXBattleRecord
     UPROPERTY() TArray<int32> FrontLine;
 };
 
-// Bot: ActorSlot is where its model is in FFX's actor array, INDEX_NONE without one.
+// Bot: Someone who can take part in the battle. bInFight is false for the reserves and for aeons not summoned. ActorSlot is where its model is in FFX's actor array, INDEX_NONE without one.
 USTRUCT()
 struct FFFXCombatantRecord
 {
     GENERATED_BODY()
 
     UPROPERTY() int32 Chr = INDEX_NONE;
+    UPROPERTY() bool bInFight = false;
     UPROPERTY() FString Name;
     UPROPERTY() int32 ModelId = 0;
     UPROPERTY() int32 ActorSlot = INDEX_NONE;

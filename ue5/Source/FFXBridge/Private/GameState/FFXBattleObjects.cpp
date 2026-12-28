@@ -43,6 +43,12 @@ void UFFXBattleObjects::Refresh()
 
 UFFXCombatant* UFFXBattleObjects::Find(int32 Number) const { return Known.FindRef(Number); }
 
+UFFXCombatant* UFFXBattleObjects::FindFighting(int32 Number) const
+{
+    UFFXCombatant* Combatant = Find(Number);
+    return Combatant && Combatant->bPresent ? Combatant : nullptr;
+}
+
 TArray<TObjectPtr<UFFXCombatant>> UFFXBattleObjects::FindAll(const TArray<int32>& Numbers) const
 {
     TArray<TObjectPtr<UFFXCombatant>> Found;
@@ -55,8 +61,8 @@ TArray<TObjectPtr<UFFXCombatant>> UFFXBattleObjects::FindAll(const TArray<int32>
 
 void UFFXBattleObjects::ReadCombatants()
 {
-    for (UFFXCombatant* Combatant : Fighting) Combatant->bPresent = false;
     Fighting.Reset();
+    for (const TPair<int32, TObjectPtr<UFFXCombatant>>& Each : Known) Each.Value->bPresent = false;
 
     const bool bStarting = Views->Battle.Get().Phase == EFFXBattlePhase::Starting;
     if (bStarting && !bWasStarting) Known.Reset();
@@ -71,10 +77,10 @@ void UFFXBattleObjects::ReadCombatants()
             Combatant->Record = MakePimpl<FFFXCombatantRecord>();
         }
         *Combatant->Record = Record;
-        Combatant->bPresent = true;
-        Fighting.Add(Combatant);
+        Combatant->bPresent = Record.bInFight;
+        if (Record.bInFight) Fighting.Add(Combatant);
     }
-    for (UFFXCombatant* Combatant : Fighting) Combatant->DefeatedBy = Find(Combatant->Record->KilledBy);
+    for (const TPair<int32, TObjectPtr<UFFXCombatant>>& Each : Known) Each.Value->DefeatedBy = Find(Each.Value->Record->KilledBy);
 }
 
 void UFFXBattleObjects::ReadSpells()

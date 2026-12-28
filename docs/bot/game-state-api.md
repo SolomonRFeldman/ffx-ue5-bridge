@@ -499,7 +499,7 @@ How it was built. These were the builder's choices, not ones the user has settle
 | Channel | Is |
 |---|---|
 | `ffx.battle` | phase, result, encounter, ambush, underwater, whose turn it is, the turn order, the front line |
-| `ffx.battle.combatants` | everyone fighting: HP, MP, overdrive, stats, elements, statuses and turns left |
+| `ffx.battle.combatants` | everyone who can take part, and whether they are in the fight: HP, MP, overdrive, stats, elements, statuses and turns left |
 | `ffx.battle.choice` | who is choosing, their commands, whom they aim at |
 | `ffx.battle.rewards` | what the last battle gave, sent as the results screen opens |
 | `ffx.battle.turns`, `.actions`, `.hits` | events: a turn given, a command begun, a hit applied |
@@ -510,6 +510,8 @@ How it was built. These were the builder's choices, not ones the user has settle
 - Poison and regen never pass the hook of a command's hits, so the function that takes HP is hooked too. They name no attacker.
 - The HP the harness used to show, Fahrenheit's `current_hp`, is FFX's forecast, which drops as a command is worked out, up to two
   seconds before it lands. `ram.hp` is the real one.
+- An action can name an aeon an update before she is in the fight, so the reserves and aeons are sent too. While members swap or an aeon
+  comes in, FFX leaves the turn with who left; `GetTurnOf` is nobody then.
 - FFX fills everyone in as the battle sets off, so changes are told of only once `OnStarted` has fired.
 - `battle_state` and the rest of what FFX keeps are in `ffx-battle-state.md`.
 

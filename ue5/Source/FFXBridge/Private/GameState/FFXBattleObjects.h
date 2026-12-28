@@ -29,8 +29,10 @@ public:
     const TArray<TObjectPtr<UFFXSpellCast>>& GetSpells() const { return Spells; }
     const TArray<TObjectPtr<UFFXBattleEffect>>& GetEffects() const { return Effects; }
 
-    // Bot: Anyone who fought in this battle, also one who has left it. Null for a number nobody had.
+    // Bot: Anyone who can take part in this battle, or could, in the fight or not. Null for a number nobody has.
     UFFXCombatant* Find(int32 Number) const;
+    // Bot: Null also for one who isn't in the fight.
+    UFFXCombatant* FindFighting(int32 Number) const;
     TArray<TObjectPtr<UFFXCombatant>> FindAll(const TArray<int32>& Numbers) const;
 
 private:

@@ -5,7 +5,8 @@ using Fahrenheit.FFX.Battle;
 
 namespace FfxUe5;
 
-// Bot: Reads everyone in the fight or dead in it from FFX's battle characters.
+// Bot: Reads everyone who can take part in the battle from FFX's battle characters: also the reserves and the aeons, as FFX can name one
+// in an action before they step in.
 internal static unsafe class CombatantSource
 {
     private const int FirstMonsterChr = 0x14;
@@ -14,13 +15,13 @@ internal static unsafe class CombatantSource
 
     public static List<CombatantRecord> Read()
     {
-        List<CombatantRecord> fighting = [];
+        List<CombatantRecord> combatants = [];
         Chr* characters = Globals.Battle.player_characters;
-        if (!FfxBattle.IsOn || characters == null) return fighting;
+        if (!FfxBattle.IsOn || characters == null) return combatants;
 
         for (int chr = 0; chr < BattleParticipantReader.ChrCount; chr++)
-            if (IsInFight(characters + chr, chr)) fighting.Add(Read(characters + chr, chr));
-        return fighting;
+            if (characters[chr].in_battle != 0 || characters[chr].in_hp_list) combatants.Add(Read(characters + chr, chr));
+        return combatants;
     }
 
     // Bot: A dead monster leaves in_battle but stays in the HP list, where unused monster slots aren't; the whole
@@ -33,6 +34,7 @@ internal static unsafe class CombatantSource
         BattleCharacterDeath death = BattleCharacterDeathReader.Read(character);
         return new CombatantRecord(
             chr,
+            IsInFight(character, chr),
             FfxMenuText.Label((byte*)&character->ram.name),
             (ushort)character->model_id,
             character->actor == null ? -1 : ActorArray.SlotOf((nint)character->actor),

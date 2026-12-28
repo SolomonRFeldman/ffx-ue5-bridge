@@ -17,7 +17,8 @@ class UFFXCombatant : public UObject
     GENERATED_BODY()
 
 public:
-    // They are in the fight. A defeated enemy stays in it until the battle ends, and a member who is swapped out leaves it.
+    // They are in the fight. A defeated enemy stays in it until the battle ends, and a member who is swapped out leaves it. An aeon
+    // can act just before she is in it, as she is summoned.
     UFUNCTION(BlueprintPure, Category = "FFX|Battle")
     FFXBRIDGE_API bool IsPresent() const;
 

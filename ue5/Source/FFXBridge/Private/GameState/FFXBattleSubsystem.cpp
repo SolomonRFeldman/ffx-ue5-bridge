@@ -70,8 +70,7 @@ bool UFFXBattleSubsystem::IsUnderwater() const { return Views->Battle.Get().bUnd
 const TArray<FFFXCommand>& UFFXBattleSubsystem::GetCommands() const { return Views->Choice.Get().Commands; }
 const FFFXBattleRewards& UFFXBattleSubsystem::GetRewards() const { return Views->Rewards.Get(); }
 TArray<UFFXCombatant*> UFFXBattleSubsystem::GetCombatants() const { return ObjectPtrDecay(Latest().GetCombatants()); }
-UFFXCombatant* UFFXBattleSubsystem::GetTurnOf() const { return Latest().Find(Views->Battle.Get().TurnOf); }
-TArray<UFFXCombatant*> UFFXBattleSubsystem::GetTurnOrder() const { return ObjectPtrDecay(Latest().FindAll(Views->Battle.Get().TurnOrder)); }
+UFFXCombatant* UFFXBattleSubsystem::GetCombatant(int32 Number) const { return Latest().FindFighting(Number); }
 UFFXCombatant* UFFXBattleSubsystem::GetChooser() const { return Latest().Find(Views->Choice.Get().Chooser); }
 TArray<UFFXCombatant*> UFFXBattleSubsystem::GetTargets() const { return ObjectPtrDecay(Latest().FindAll(Views->Choice.Get().Targets)); }
 TArray<UFFXSpellCast*> UFFXBattleSubsystem::GetSpells() const { return ObjectPtrDecay(Latest().GetSpells()); }
@@ -87,10 +86,17 @@ const UFFXBattleObjects& UFFXBattleSubsystem::Latest() const
 
 const UFFXActorSubsystem& UFFXBattleSubsystem::Actors() const { return *GetWorld()->GetSubsystem<UFFXActorSubsystem>(); }
 
-UFFXCombatant* UFFXBattleSubsystem::GetCombatant(int32 Number) const
+// Bot: While FFX swaps a member or brings in an aeon, the turn is still the one's who left.
+UFFXCombatant* UFFXBattleSubsystem::GetTurnOf() const { return GetCombatant(Views->Battle.Get().TurnOf); }
+
+TArray<UFFXCombatant*> UFFXBattleSubsystem::GetTurnOrder() const
 {
-    UFFXCombatant* Combatant = Latest().Find(Number);
-    return Combatant && Combatant->IsPresent() ? Combatant : nullptr;
+    TArray<UFFXCombatant*> Order;
+    for (const int32 Number : Views->Battle.Get().TurnOrder)
+    {
+        if (UFFXCombatant* Combatant = GetCombatant(Number)) Order.Add(Combatant);
+    }
+    return Order;
 }
 
 UFFXCombatant* UFFXBattleSubsystem::GetCombatantOf(const AActor* StandIn) const

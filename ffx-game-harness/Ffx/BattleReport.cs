@@ -35,7 +35,7 @@ internal sealed class BattleReportReader
         return new BattleReport(
             choice.Chooser == BattleRecord.NoChr ? GameHarnessLayout.NoChr : (byte)choice.Chooser,
             [.. battle.TurnOrder.Select(chr => (byte)chr)],
-            [.. combatants.Combatants.Select(CombatantOf)],
+            [.. combatants.Combatants.Where(combatant => combatant.InFight).Select(CombatantOf)],
             pick is null ? null : choice.Targets.Aggregate(0u, (mask, chr) => mask | 1u << chr),
             pick);
     }

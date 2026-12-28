@@ -11,7 +11,7 @@ internal readonly record struct GroundPlace(byte Chr, float X, float Z, float Fa
 // Bot: Reads where each combatant stands, for the harness's viewer.
 internal static unsafe class BattlePlaceSource
 {
-    public static GroundPlace[] Read() => [.. CombatantSource.Read().Select(combatant => PlaceOf((byte)combatant.Chr))];
+    public static GroundPlace[] Read() => [.. CombatantSource.Read().Where(combatant => combatant.InFight).Select(combatant => PlaceOf((byte)combatant.Chr))];
 
     private static GroundPlace PlaceOf(byte chr)
     {

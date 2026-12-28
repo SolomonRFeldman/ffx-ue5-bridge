@@ -26,11 +26,12 @@ internal readonly record struct BattleRecord(
     public const int NoChr = -1;
 }
 
-// Bot: The channel ffx.battle.combatants.
+// Bot: The channel ffx.battle.combatants: everyone who can take part. InFight is false for the reserves and for aeons not summoned.
 internal readonly record struct CombatantsRecord(List<CombatantRecord> Combatants);
 
 internal readonly record struct CombatantRecord(
     int    Chr,
+    bool   InFight,
     string Name,
     int    ModelId,
     int    ActorSlot, // Bot: -1 without a model
