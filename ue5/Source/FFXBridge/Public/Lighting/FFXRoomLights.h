@@ -2,11 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Lighting/FFXRoomLightsChannel.h"
-#include "Lighting/FFXRoomShadeChannel.h"
+#include "GameState/FFXLevelTypes.h"
 #include "FFXRoomLights.generated.h"
 
 class UDirectionalLightComponent;
+class UFFXLevelSubsystem;
 class UFFXRoomReplacementComponent;
 class UMaterialInstanceDynamic;
 class UPostProcessComponent;
@@ -38,11 +38,13 @@ public:
     float Brightness = 1.0f;
 
 private:
-    void ApplyRig(const FFFXRoomLighting& Lighting);
+    // Bot: Whether that changed the shade.
+    bool FollowGround(const UFFXLevelSubsystem& Level);
+    void ApplyRig(const FFFXLevelLighting& Lighting);
     void ApplyBrightness();
-    void ApplyFog(const FFFXRoomFog& Fog);
-    void ApplyShade();
-    void ApplyPointLights(const TArray<FFFXRoomLight>& RoomLights, float ShadeLight);
+    void ApplyFog(const FFFXLevelFog& Fog);
+    void ApplyShade(const FFFXLevelGround& Ground);
+    void ApplyPointLights(const TArray<FFFXLevelLight>& RoomLights, float ShadeLight);
     UPointLightComponent* PointLightAt(int32 Index);
 
     UPROPERTY(VisibleAnywhere, Category = "FFX")
@@ -72,11 +74,11 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UPointLightComponent>> PointLights;
 
-    FFXRoomLightsChannel Channel;
-    FFXRoomShadeChannel ShadeChannel;
-    TArray<FFFXShadedTriangle> ShadeTriangles;
+    uint32 LightingRevision = 0;
+    uint32 GroundRevision = 0;
+    FFFXLevelGround ShownGround;
     float MeanShadeLight = 1.0f;
-    FFFXRoomLighting Read;
-    FFFXRoomLighting Shaded;
+    FFFXLevelLighting Lit;
+    FFFXLevelLighting Shaded;
     FLinearColor KeyColours[3] = {};
 };

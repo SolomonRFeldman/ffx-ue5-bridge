@@ -11,19 +11,19 @@ AFFXBridgeGameMode::AFFXBridgeGameMode()
 
 void AFFXBridgeGameMode::StartPlay()
 {
-    Scene = GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->ReceiveState<FFFXSceneIdentity>(TEXT("ffx.scene"));
-    Scene.Changed(this, [this] { FollowFfx(); });
+    FfxSession = GetWorld()->GetSubsystem<UFFXChannelSubsystem>()->ReceiveState<FFFXSessionRecord>(TEXT("ffx.session"));
+    FfxSession.Changed(this, [this] { FollowFfx(); });
 }
 
 void AFFXBridgeGameMode::FollowFfx()
 {
-    FFFXSceneIdentity Room;
-    const bool bFfxRuns = Scene.TryGet(Room);
+    FFFXSessionRecord Session;
+    const bool bFfxIsReady = FfxSession.TryGet(Session);
     if (GetWorld()->HasBegunPlay())
     {
-        if (!bFfxRuns) GetWorld()->ServerTravel(TEXT("?Restart"));
+        if (!bFfxIsReady) GetWorld()->ServerTravel(TEXT("?Restart"));
     }
-    else if (!Room.LevelName.IsEmpty())
+    else if (bFfxIsReady)
     {
         Super::StartPlay();
     }

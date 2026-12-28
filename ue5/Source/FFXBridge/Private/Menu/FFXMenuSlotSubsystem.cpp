@@ -3,15 +3,15 @@
 #include "CommonGameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameState/FFXSessionSubsystem.h"
 #include "Menu/FFXMenu.h"
 #include "Menu/FFXMenuClaims.h"
-#include "Pause/FFXPauseSubsystem.h"
 
 void UFFXMenuSlotSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-    Collection.InitializeDependency<UFFXPauseSubsystem>()->OnPausedChanged.AddDynamic(this, &UFFXMenuSlotSubsystem::OnPausedChanged);
+    Collection.InitializeDependency<UFFXSessionSubsystem>()->OnPauseRequested.AddUObject(this, &UFFXMenuSlotSubsystem::OnPauseRequested);
 }
 
 bool UFFXMenuSlotSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -19,7 +19,7 @@ bool UFFXMenuSlotSubsystem::DoesSupportWorldType(const EWorldType::Type WorldTyp
     return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 
-void UFFXMenuSlotSubsystem::OnPausedChanged(bool bPaused)
+void UFFXMenuSlotSubsystem::OnPauseRequested(bool bPaused)
 {
     if (bPaused) Open();
     else Close();
@@ -39,7 +39,7 @@ void UFFXMenuSlotSubsystem::Open()
             ? TEXT("there is no player controller.")
             : TEXT("CommonUI can't route its input. The project's DefaultEngine.ini needs GameViewportClientClassName=/Script/CommonUI.CommonGameViewportClient under [/Script/Engine.Engine]."));
         // Bot: Only the menu resumes, so a pause it can't show would never end.
-        GetWorld()->GetSubsystem<UFFXPauseSubsystem>()->SetPaused(false);
+        GetWorld()->GetSubsystem<UFFXSessionSubsystem>()->SetPaused(false);
         return;
     }
 
@@ -47,7 +47,7 @@ void UFFXMenuSlotSubsystem::Open()
     if (!Menu)
     {
         UE_LOG(LogTemp, Error, TEXT("FFXBridge: the menu couldn't be created, so the game resumes."));
-        GetWorld()->GetSubsystem<UFFXPauseSubsystem>()->SetPaused(false);
+        GetWorld()->GetSubsystem<UFFXSessionSubsystem>()->SetPaused(false);
         return;
     }
     Menu->AddToViewport(100);

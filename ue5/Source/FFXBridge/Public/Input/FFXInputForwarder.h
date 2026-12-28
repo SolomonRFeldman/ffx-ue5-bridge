@@ -14,10 +14,9 @@ public:
     bool Open();
     void Close();
 
-    // Bot: Reads PC's current input and writes it to FFX, leaving out WithheldKeys, or no input while
-    // the game is paused. No-op if PC is null or the writer
-    // isn't connected.
-    void Update(APlayerController* PC, TConstArrayView<FKey> WithheldKeys);
+    // Bot: Reads PC's current input and writes it to FFX, leaving out WithheldKeys, or no input when
+    // bTakesInput is false. No-op if PC is null or the writer isn't connected.
+    void Update(APlayerController* PC, TConstArrayView<FKey> WithheldKeys, bool bTakesInput);
 
     bool IsConnected() const { return bIsConnected; }
 

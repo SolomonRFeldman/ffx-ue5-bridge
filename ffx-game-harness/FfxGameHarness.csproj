@@ -14,6 +14,11 @@
         <Compile Include="..\ffx\src\GameHarness\GameHarnessLayout.cs" Link="Ffx\GameHarnessLayout.cs" />
         <Compile Include="..\ffx\src\GameHarness\SnapshotPayload.cs" Link="Ffx\SnapshotPayload.cs" />
         <Compile Include="..\ffx\src\Sync\FrameGateLayout.cs" Link="Ffx\FrameGateLayout.cs" />
+        <Compile Include="..\ffx\src\GameState\Level\LevelRecord.cs" Link="Ffx\LevelRecord.cs" />
+        <Compile Include="..\ffx\src\GameState\Room\RoomRecord.cs" Link="Ffx\RoomRecord.cs" />
+        <Compile Include="..\ffx\src\Channels\ChannelLayout.cs;..\ffx\src\Channels\ChannelSectionReader.cs;..\ffx\src\Channels\GenerationalSectionReader.cs"
+                 Link="Ffx\Channels\%(Filename)%(Extension)" />
+        <Compile Include="..\ffx\src\Channels\Format\Value*.cs" Link="Ffx\Channels\%(Filename)%(Extension)" />
     </ItemGroup>
 
     <!-- Bot: Fahrenheit's encounter and battle debug names, so tools take them by name. They need fh.dll alone, not the

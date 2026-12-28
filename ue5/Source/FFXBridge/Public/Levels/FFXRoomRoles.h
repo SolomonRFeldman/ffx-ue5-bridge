@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
+#include "Levels/FFXRoomReplacementComponent.h"
 
 class ULevel;
 
@@ -17,6 +18,9 @@ public:
 
     // Bot: As Resolve, without logging who gives what to whom, for the editor's room preview, which settles on every edit.
     static TArray<TSet<FName>> Leaving(const TArray<FFXRoomLevelAsset>& Levels);
+
+    // Bot: The parts of the room that Levels, one room's, replace.
+    static TSet<EFFXRoomPart> KeptParts(const TArray<FFXRoomLevelAsset>& Levels);
 
     // Bot: Every room's (level, shape) pairs its kept claims hide: what UE5 stops drawing. A kept
     // backdrop is one pair with no shape name; kept character shadows are one named ChrY0Shadow.

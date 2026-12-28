@@ -4,7 +4,7 @@
 #include "Channels/FFXChannelSubsystem.h"
 #include "Display/FFXScreenAspect.h"
 #include "Effects/FFXEffectStreamSubsystem.h"
-#include "Pause/FFXPauseSubsystem.h"
+#include "GameState/FFXSessionSubsystem.h"
 #include "SceneCapture/FFXCameraPose.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -90,6 +90,15 @@ void UFFXBridgeComponent::UninitializeComponent()
     Super::UninitializeComponent();
 }
 
+namespace
+{
+    void RaiseGameStateEvents(const UWorld& World)
+    {
+        if (!World.HasBegunPlay()) return;
+        for (UFFXGameStateSubsystem* Subsystem : World.GetSubsystemArrayCopy<UFFXGameStateSubsystem>()) Subsystem->RaiseEvents();
+    }
+}
+
 void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, float DeltaSeconds)
 {
     if (World != GetWorld()) return;
@@ -97,17 +106,19 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     FitFfxScreenToViewport();
 
     APlayerController* PlayerController = GetPlayerController();
-    UFFXPauseSubsystem* Pause = World->GetSubsystem<UFFXPauseSubsystem>();
+    UFFXSessionSubsystem& Session = *World->GetSubsystem<UFFXSessionSubsystem>();
     TArray<FKey> PauseKeys;
-    if (PlayerController && Pause)
+    if (PlayerController && World->HasBegunPlay())
     {
-        PauseKey.Follow(*PlayerController, *Pause);
-        PauseKeys = FFXPauseKey::OwnedKeys(*PlayerController, *Pause);
+        PauseKey.Follow(*PlayerController, Session);
+        PauseKeys = FFXPauseKey::OwnedKeys(*PlayerController, Session);
     }
 
     if (bForwardInput && InputForwarder.IsConnected())
     {
-        InputForwarder.Update(PlayerController, PauseKeys);
+        // Bot: While UE5 pauses, the photo mode's keys reach UE5's player too.
+        const bool bFfxTakesInput = PlayerController && (!PlayerController->IsPaused() || Session.IsPausedByFfxAlone());
+        InputForwarder.Update(PlayerController, PauseKeys, bFfxTakesInput);
     }
     if (PlayerController) Rumble.Play(*PlayerController);
 
@@ -121,7 +132,7 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     }
     FrameClock.HoldMirrorFrames(HeldFrames);
     UFFXChannelSubsystem& Channels = *World->GetSubsystem<UFFXChannelSubsystem>();
-    Channels.BeginFrame();
+    if (Channels.BeginFrame()) RaiseGameStateEvents(*World);
     if (FrameClock.TakeTickDue())
     {
         Channels.SendToFfx();
@@ -134,6 +145,8 @@ void UFFXBridgeComponent::OnWorldTickStart(UWorld* World, ELevelTick TickType, f
     {
         Channels.ReceiveFromFfx();
         if (!Frame.bSkipped) SelectReleasedFrame(Frame);
+        Session.ShowUpdate(SelectedFrameId);
+        RaiseGameStateEvents(*World);
     }
 
     ShowFrame(DeltaSeconds);

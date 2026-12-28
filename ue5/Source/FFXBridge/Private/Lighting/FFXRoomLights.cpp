@@ -5,6 +5,8 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameState/FFXLevelSubsystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Levels/FFXRoomReplacementComponent.h"
 #include "Lighting/FFXDisplayLight.h"
@@ -17,6 +19,9 @@ namespace
     // Bot: FFX doubles a point light's colour when it lights a character (DAT_00c496f0), up to 2 (DAT_00c49700).
     constexpr float FfxColourScale = 2.0f;
     constexpr float FfxBrightestLight = 2.0f;
+
+    // Bot: The fog material works in FFX's units.
+    constexpr float FfxUnitsPerCentimetre = -1.0f / FFXWorldTransform::PositionScale;
 
     const TCHAR* FogMaterialPath = TEXT("/Game/Materials/PP_FFXRoomFog.PP_FFXRoomFog");
     const TCHAR* ShadeFunctionPath = TEXT("/Game/Materials/LF_FFXRoomShade.LF_FFXRoomShade");
@@ -40,13 +45,24 @@ namespace
         return FLinearColor(FMath::Max(Multiplier.R - 1.0f, 0.0f), FMath::Max(Multiplier.G - 1.0f, 0.0f), FMath::Max(Multiplier.B - 1.0f, 0.0f));
     }
 
-    bool ShadesAlike(const FFFXRoomLighting& A, const FFFXRoomLighting& B)
+    bool ShadesAlike(const FFFXLevelLighting& A, const FFFXLevelLighting& B)
     {
-        for (int32 Index = 0; Index < UE_ARRAY_COUNT(A.Rig); ++Index)
+        return A.Rig == B.Rig && A.Ambient == B.Ambient;
+    }
+
+    // Bot: Whether they differ at most in where the player may walk, which scripts change.
+    bool ShadesAlike(const FFFXLevelGround& A, const FFFXLevelGround& B)
+    {
+        if (A.bShaded != B.bShaded || A.Triangles.Num() != B.Triangles.Num()) return false;
+
+        for (int32 Index = 0; Index < A.Triangles.Num(); ++Index)
         {
-            if (A.Rig[Index].Colour != B.Rig[Index].Colour || A.Rig[Index].RenderDirection != B.Rig[Index].RenderDirection) return false;
+            const FFFXGroundTriangle& Left = A.Triangles[Index];
+            const FFFXGroundTriangle& Right = B.Triangles[Index];
+            if (Left.A != Right.A || Left.B != Right.B || Left.C != Right.C) return false;
+            if (Left.LightA != Right.LightA || Left.LightB != Right.LightB || Left.LightC != Right.LightC) return false;
         }
-        return A.Ambient == B.Ambient;
+        return true;
     }
 
     FLinearColor HueOf(const FLinearColor& Colour)
@@ -59,6 +75,7 @@ namespace
 AFFXRoomLights::AFFXRoomLights()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bTickEvenWhenPaused = true;
     PrimaryActorTick.TickGroup = TG_PrePhysics;
 
     RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -130,7 +147,7 @@ void AFFXRoomLights::OnConstruction(const FTransform& Transform)
     // white, so a surface shows its own colour.
     if (!ShadingSky)
     {
-        FFFXRoomLighting EvenWhite;
+        FFFXLevelLighting EvenWhite;
         EvenWhite.Ambient = FLinearColor::White;
         ApplyRig(EvenWhite);
     }
@@ -141,16 +158,30 @@ void AFFXRoomLights::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
-    const bool bShadeChanged = ShadeChannel.TryReadChanged(ShadeTriangles);
-    if (bShadeChanged) ApplyShade();
+    const UFFXLevelSubsystem& Level = *GetWorld()->GetSubsystem<UFFXLevelSubsystem>();
 
-    const bool bLightingChanged = Channel.TryReadChanged(Read);
+    const bool bShadeChanged = FollowGround(Level);
+    const bool bLightingChanged = LightingRevision != Level.GetLightingRevision();
     if (bLightingChanged)
     {
-        if (!ShadingSky || !ShadesAlike(Read, Shaded)) ApplyRig(Read);
-        ApplyFog(Read.Fog);
+        LightingRevision = Level.GetLightingRevision();
+        Lit = Level.GetLighting();
+        if (!ShadingSky || !ShadesAlike(Lit, Shaded)) ApplyRig(Lit);
+        ApplyFog(Lit.Fog);
     }
     if (bShadeChanged || bLightingChanged) ApplyBrightness();
+}
+
+bool AFFXRoomLights::FollowGround(const UFFXLevelSubsystem& Level)
+{
+    if (GroundRevision == Level.GetGroundRevision()) return false;
+
+    GroundRevision = Level.GetGroundRevision();
+    const FFFXLevelGround& Ground = Level.GetGround();
+    const bool bShadeChanged = !ShadesAlike(Ground, ShownGround);
+    if (bShadeChanged) ApplyShade(Ground);
+    ShownGround = Ground;
+    return bShadeChanged;
 }
 
 void AFFXRoomLights::ApplyBrightness()
@@ -160,16 +191,16 @@ void AFFXRoomLights::ApplyBrightness()
     {
         KeyLights[Index]->SetIntensity(BrightestOf(KeyColours[Index]) * Brightness * UE_PI);
     }
-    ApplyPointLights(Read.PointLights, MeanShadeLight);
+    ApplyPointLights(Lit.PointLights, MeanShadeLight);
 }
 
-void AFFXRoomLights::ApplyShade()
+void AFFXRoomLights::ApplyShade(const FFFXLevelGround& Ground)
 {
     UMaterialInterface* KeyFunction = nullptr;
     MeanShadeLight = 1.0f;
-    if (ShadeFunction && ShadeTriangles.Num() > 0)
+    if (ShadeFunction && Ground.bShaded)
     {
-        const FFFXRoomShadeMap Map = FFXRoomShadeMap::Create(ShadeTriangles);
+        const FFFXRoomShadeMap Map = FFXRoomShadeMap::Create(Ground.Triangles);
         ShadeTexture = Map.Texture;
         ShadeFunction->SetTextureParameterValue(TEXT("Shade"), ShadeTexture);
         ShadeFunction->SetVectorParameterValue(TEXT("ShadeOrigin"), FLinearColor(Map.Origin.X, Map.Origin.Y, 0.0f));
@@ -183,7 +214,7 @@ void AFFXRoomLights::ApplyShade()
     }
 }
 
-void AFFXRoomLights::ApplyRig(const FFFXRoomLighting& Lighting)
+void AFFXRoomLights::ApplyRig(const FFFXLevelLighting& Lighting)
 {
     const FFFXRoomShading RoomShading = FFXRoomShadingSky::Create(Lighting);
     ShadingSky = RoomShading.Sky;
@@ -228,32 +259,29 @@ void AFFXRoomLights::ApplyRig(const FFFXRoomLighting& Lighting)
     Shaded = Lighting;
 }
 
-void AFFXRoomLights::ApplyFog(const FFFXRoomFog& RoomFog)
+void AFFXRoomLights::ApplyFog(const FFFXLevelFog& RoomFog)
 {
     if (!Fog) return;
 
     Fog->SetVectorParameterValue(TEXT("FogColour"), RoomFog.Colour);
-    Fog->SetScalarParameterValue(TEXT("FogNear"), RoomFog.Near);
-    Fog->SetScalarParameterValue(TEXT("FogFar"), RoomFog.Far);
+    Fog->SetScalarParameterValue(TEXT("FogNear"), RoomFog.Near * FfxUnitsPerCentimetre);
+    Fog->SetScalarParameterValue(TEXT("FogFar"), RoomFog.Far * FfxUnitsPerCentimetre);
     Fog->SetScalarParameterValue(TEXT("FogCurve"), RoomFog.Curve);
     Fog->SetScalarParameterValue(TEXT("FogLimit"), RoomFog.Limit);
 }
 
-void AFFXRoomLights::ApplyPointLights(const TArray<FFFXRoomLight>& RoomLights, float ShadeLight)
+void AFFXRoomLights::ApplyPointLights(const TArray<FFFXLevelLight>& RoomLights, float ShadeLight)
 {
-    const FMatrix FieldToWorld = FFXWorldTransform::FieldPointMatrix();
-    const float WorldPerField = FMath::Abs(FFXWorldTransform::PositionScale);
-
     for (int32 Index = 0; Index < RoomLights.Num(); ++Index)
     {
-        const FFFXRoomLight& RoomLight = RoomLights[Index];
+        const FFFXLevelLight& RoomLight = RoomLights[Index];
         UPointLightComponent* Light = PointLightAt(Index);
 
-        Light->SetWorldLocation(FieldToWorld.TransformPosition(RoomLight.FieldPosition));
+        Light->SetWorldLocation(RoomLight.Location);
         const FLinearColor Excess = PointLightExcess(RoomLight.Colour);
         Light->SetLightColor(HueOf(Excess));
         Light->SetIntensity(BrightestOf(Excess) * ShadeLight * Brightness * UE_PI);
-        Light->SetAttenuationRadius(RoomLight.Radius * WorldPerField);
+        Light->SetAttenuationRadius(RoomLight.Radius);
 
         // Bot: UE5 weights (1 - (d/R)^2) ^ exponent, FFX 1 - (d/R) ^ falloff: equal at FFX's usual falloff 2, nearest
         // otherwise.

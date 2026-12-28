@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Lighting/FFXRoomShadeChannel.h"
+#include "GameState/FFXLevelTypes.h"
 
 class UTexture2D;
 
@@ -19,5 +19,5 @@ struct FFFXRoomShadeMap
 namespace FFXRoomShadeMap
 {
     // Bot: Where walkmesh floors overlap, the highest one's shade wins: it's the one a light from above reaches.
-    FFFXRoomShadeMap Create(const TArray<FFFXShadedTriangle>& Triangles);
+    FFFXRoomShadeMap Create(const TArray<FFFXGroundTriangle>& Triangles);
 }

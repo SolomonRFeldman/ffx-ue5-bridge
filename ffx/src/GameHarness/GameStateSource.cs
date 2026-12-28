@@ -14,12 +14,12 @@ internal static unsafe class GameStateSource
         Fahrenheit.FFX.SaveData* save = Globals.save_data;
 
         return new GameHarnessSnapshot(
-            SceneIdentitySource.ReadLevelName(),
+            LevelNames.ReadLoaded(),
             save->current_room_id,
             save->now_eventjump_map_no,
             save->story_progress,
             *Globals.event_id,
-            Fahrenheit.FhCall.MsBattleCheck.fnptr!() != 0,
+            FfxBattle.IsOn,
             pad.TicksLeft,
             pad.ScriptedPolls,
             choice,

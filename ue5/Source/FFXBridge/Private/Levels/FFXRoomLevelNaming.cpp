@@ -3,7 +3,7 @@
 #if WITH_EDITOR
 
 #include "Levels/FFXRoomLevelDiscovery.h"
-#include "Levels/FFXSceneIdentity.h"
+#include "Levels/FFXMapName.h"
 
 FString FFXRoomLevelNaming::AreaName(const FString& AreaCode)
 {
@@ -38,7 +38,7 @@ FString FFXRoomLevelNaming::AreaName(const FString& AreaCode)
 FString FFXRoomLevelNaming::PackageName(const FString& MountRoot, const FString& FFXLevelName)
 {
     FString AreaCode, Folder;
-    if (!FFFXSceneIdentity::ParseAreaAndFolder(FFXLevelName, AreaCode, Folder))
+    if (!FFXMapName::ParseAreaAndFolder(FFXLevelName, AreaCode, Folder))
         return FString();
 
     const FString Area = AreaName(AreaCode);

@@ -3,7 +3,7 @@
 #include "Channels/FFXChannelHandles.h"
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "Levels/FFXSceneIdentity.h"
+#include "GameState/FFXSessionSubsystem.h"
 #include "FFXBridgeGameMode.generated.h"
 
 // Holds every actor's BeginPlay until FFX is in a room, so whatever begins play can count on FFX. Should FFX go away, the
@@ -21,5 +21,5 @@ public:
 private:
     void FollowFfx();
 
-    TFFXStateReceiver<FFFXSceneIdentity> Scene;
+    TFFXStateReceiver<FFFXSessionRecord> FfxSession;
 };

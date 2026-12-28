@@ -2,10 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Misc/EnumRange.h"
 #include "FFXRoomReplacementComponent.generated.h"
 
 // The parts of an FFX room that aren't shapes.
-UENUM()
+UENUM(BlueprintType)
 enum class EFFXRoomPart : uint8
 {
     // FFX's lighting, baked into the room; UE5's sun, sky, clouds, fog, weather and wind stand in for it.
@@ -22,6 +23,8 @@ enum class EFFXRoomPart : uint8
     // The actors no stand-in claims, realized. FFX Realized Actors claims it.
     RealizedActors UMETA(Hidden)
 };
+
+ENUM_RANGE_BY_FIRST_AND_LAST(EFFXRoomPart, EFFXRoomPart::Lighting, EFFXRoomPart::RealizedActors);
 
 // Says which of FFX's things in its room its actor stands in for: shapes, parts of the room such as its lighting, and
 // other mods' actors. For each of them, the highest mod in the load order to claim it keeps it. An actor stays only if

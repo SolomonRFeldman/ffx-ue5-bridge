@@ -6,7 +6,7 @@
 
 class UFFXMenu;
 
-// Bot: The one menu shown while the game is paused: the menu a mod claims the slot with, or the framework's plain menu.
+// Bot: The one menu shown while UE5 pauses the game: the menu a mod claims the slot with, or the framework's plain menu.
 UCLASS()
 class FFXBRIDGE_API UFFXMenuSlotSubsystem : public UWorldSubsystem
 {
@@ -19,8 +19,7 @@ protected:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
-    UFUNCTION()
-    void OnPausedChanged(bool bPaused);
+    void OnPauseRequested(bool bPaused);
 
     void Open();
     void Close();

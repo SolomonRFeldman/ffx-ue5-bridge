@@ -2,10 +2,10 @@
 
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "GameState/FFXSessionSubsystem.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXMenuInputSettings.h"
 #include "Menu/FFXMenuKeys.h"
-#include "Pause/FFXPauseSubsystem.h"
 
 UFFXHudLayout::UFFXHudLayout(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -40,5 +40,5 @@ TOptional<FUIInputConfig> UFFXHudLayout::GetDesiredInputConfig() const
 
 void UFFXHudLayout::HandlePauseAction()
 {
-    if (UFFXPauseSubsystem* Pause = GetWorld()->GetSubsystem<UFFXPauseSubsystem>()) Pause->SetPaused(true);
+    if (UFFXSessionSubsystem* Session = GetWorld()->GetSubsystem<UFFXSessionSubsystem>()) Session->SetPaused(true);
 }

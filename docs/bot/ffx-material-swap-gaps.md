@@ -243,7 +243,7 @@ starts as Claims At Start on its FFX Stand-In says. Two places to call it from:
 - **A second stand-in that Adds to the same models.** It spawns beside the creature whether or not the first one claims
   it, so nothing runs while no such creature is there, and it can ask anything: which room, who lights it.
 
-Checked 2026-12-17 with the streamed creature on only in bsil05_a (`GetRoomName`): FFX's own Dingo in bsil07_00, before
+Checked 2026-12-17 with the streamed creature on only in bsil05_a (by the arena's name): FFX's own Dingo in bsil07_00, before
 and after, and the streamed one in bsil05_00, also on the editor's first, slow load of the room. One stand-in claiming 39
 monsters streamed the Dingo and the Condor of bsil05_01 side by side. A flan turned on where no `AFFXRoomLights` is left,
 so where a mod lights the room, fell back to ExampleRoomMod's in bsil07_00. That check has to wait for the room's levels

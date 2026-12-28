@@ -4,13 +4,24 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
-#include "Levels/FFXSceneIdentity.h"
 #include "FFXLevelDirectorSubsystem.generated.h"
 
+class UFFXLevelSubsystem;
+class UFFXRoomSubsystem;
 class ULevelStreamingDynamic;
 
-// Directs mapping of FFX levels to UE5 levels. Every room streams the base level, then every level found for it by its
-// FFX level name suffix, the project's and listed mods'; as each loads, before its actors begin play, the actors standing
+// Bot: The channel ffx.player, from the mod's PlayerModule.cs.
+USTRUCT()
+struct FFFXPlayerRecord
+{
+    GENERATED_BODY()
+
+    UPROPERTY() bool bHeldByScript = false;
+};
+
+// Shows the UE5 levels that replace the level FFX shows, and keeps loaded, hidden, those of the level its room is played on, which
+// a battle goes back to, and of the one it is about to load. Each FFX level streams the base level, then every level found for it
+// by its FFX level name suffix, the project's and listed mods'; as each loads, before its actors begin play, the actors standing
 // in for replacements a higher mod kept leave (FFXRoomRoles). The base ranks below the project's levels and every mod's.
 UCLASS()
 class FFXBRIDGE_API UFFXLevelDirectorSubsystem : public UTickableWorldSubsystem
@@ -22,27 +33,14 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Tick(float DeltaTime) override;
     virtual bool IsTickable() const override { return Super::IsTickable() && GetWorld()->HasBegunPlay(); }
+    // Bot: FFX can finish a step, and so enter a room, just after UE5 pauses.
+    virtual bool IsTickableWhenPaused() const override { return true; }
     virtual TStatId GetStatId() const override;
 
-    // FFX's own name for the room it is in now, e.g. "map/bsil/bsil05" or, in battle, "btlmap/bsil/bsil05_a"; empty while
-    // no FFX runs. Known before the room's UE5 levels load.
-    UFUNCTION(BlueprintPure, Category = "FFX|Levels")
-    FString GetRoomName() const;
-
     // Bot: Whether a field script holds the player: a scene, a talk or a chest. Never in battle.
-    bool IsScriptTakeover() const { return bScriptTakeover; }
+    bool IsScriptTakeover() const;
 
 private:
-    struct FSceneKey
-    {
-        FString LevelName;
-        FString DisplayName;
-        FString Folder;
-
-        bool IsBattle() const { return LevelName.StartsWith(TEXT("btlmap/")); }
-        FString ToString() const;
-    };
-
     struct FStreamedLevel
     {
         TWeakObjectPtr<ULevelStreamingDynamic> Streaming;
@@ -51,28 +49,28 @@ private:
         bool bSettled = false;
     };
 
-    // Bot: The levels streamed in for one FFX room.
-    struct FResidentRoom
+    // Bot: The UE5 levels streamed in for one of FFX's.
+    struct FResidentLevel
     {
-        FString LevelName;
+        FString Name;
         TArray<FStreamedLevel> Levels;
 
-        bool IsEmpty() const { return Levels.IsEmpty(); }
         void SetVisible(bool bVisible) const;
         void Unload();
         void SettleLoadedLevels();
     };
 
-    TFFXStateReceiver<FFFXSceneIdentity> Scene;
-    FString ActiveLevelName;
-    bool bScriptTakeover = false;
+    UPROPERTY(Transient)
+    TObjectPtr<UFFXLevelSubsystem> FfxLevel;
+    UPROPERTY(Transient)
+    TObjectPtr<UFFXRoomSubsystem> Room;
+    TFFXStateReceiver<FFFXPlayerRecord> Player;
 
-    FResidentRoom ResidentField;
-    FResidentRoom ResidentBattle;
+    TArray<FString> WantedNames;
+    TArray<FResidentLevel> Residents;
 
-    bool ApplyKey(const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels);
-    bool StreamRoom(FResidentRoom& Room, const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels);
-    static TArray<FFXRoomLevelAsset> ResolveLevels(const FSceneKey& Key);
+    void Stream(const FString& Name);
+    static TArray<FFXRoomLevelAsset> ResolveLevels(const FString& Name);
     ULevelStreamingDynamic* StreamLevel(const FString& PackageName);
     UFUNCTION()
     void SettleLoadedLevels();

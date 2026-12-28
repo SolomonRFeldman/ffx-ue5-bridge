@@ -2,12 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-using FfxUe5;
-
 namespace FfxGameHarness;
 
-// Bot: One walkmesh triangle: vertex indices, the neighbour across edges v0-v1, v1-v2, v2-v0 (-1 a wall), its group.
-public readonly record struct WalkTriangle(int A, int B, int C, int N0, int N1, int N2, int Group, int BattleZone)
+// Bot: One walkmesh triangle: vertex indices, the neighbour across edges v0-v1, v1-v2, v2-v0 (-1 a wall), and whether the player may walk on it.
+public readonly record struct WalkTriangle(int A, int B, int C, int N0, int N1, int N2, bool Walkable)
 {
     public int Vertex(int corner) => corner switch { 0 => A, 1 => B, _ => C };
 
@@ -15,7 +13,7 @@ public readonly record struct WalkTriangle(int A, int B, int C, int N0, int N1, 
 }
 
 // Bot: A room's walkmesh in FFX's field units, as the player may walk it. Positions on it are (x, z) ground points.
-public sealed class Walkmesh(Vector3[] vertices, WalkTriangle[] triangles, uint[] groupRemap)
+public sealed class Walkmesh(Vector3[] vertices, WalkTriangle[] triangles)
 {
     public WalkTriangle[] Triangles => triangles;
 
@@ -29,24 +27,7 @@ public sealed class Walkmesh(Vector3[] vertices, WalkTriangle[] triangles, uint[
         return (Ground(t.A) + Ground(t.B) + Ground(t.C)) / 3;
     }
 
-    // Bot: Per FUN_0083e4e0 with the player as the actor: group 2 blocks everyone, 3 only NPCs, 15 only the player,
-    // 14 actors with flag 0x198 bit 2 (treated as blocking, the harness can't see the flag), 0x31-0x3F follow the
-    // script remap. Every other group walks.
-    public bool IsWalkable(int triangle) => !BlockedGroups.Contains(GroupInForce(triangle));
-
-    private static readonly int[] BlockedGroups = [2, 14, 15];
-
-    private int GroupInForce(int triangle)
-    {
-        var passed = new HashSet<int>();
-        int group = triangles[triangle].Group;
-        while (group is >= WalkmeshLayout.FirstRemappedGroup and < 0x40)
-        {
-            if (!passed.Add(group)) throw new HarnessException($"walkmesh group remap loops at triangle {triangle}");
-            group = (int)groupRemap[group - WalkmeshLayout.FirstRemappedGroup];
-        }
-        return group;
-    }
+    public bool IsWalkable(int triangle) => triangles[triangle].Walkable;
 
     public bool Contains(int triangle, Vector2 point)
     {

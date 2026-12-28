@@ -1,9 +1,9 @@
 #include "Menu/FFXMenu.h"
 
 #include "Engine/World.h"
+#include "GameState/FFXSessionSubsystem.h"
 #include "Input/CommonUIInputTypes.h"
 #include "Menu/FFXMenuInputSettings.h"
-#include "Pause/FFXPauseSubsystem.h"
 
 UFFXMenu::UFFXMenu(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -35,5 +35,5 @@ bool UFFXMenu::NativeOnHandleBackAction()
 
 void UFFXMenu::Resume()
 {
-    if (UFFXPauseSubsystem* Pause = GetWorld()->GetSubsystem<UFFXPauseSubsystem>()) Pause->SetPaused(false);
+    if (UFFXSessionSubsystem* Session = GetWorld()->GetSubsystem<UFFXSessionSubsystem>()) Session->SetPaused(false);
 }

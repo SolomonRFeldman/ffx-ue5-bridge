@@ -4,7 +4,7 @@
 
 #include "Levels/FFXRoomLevelDiscovery.h"
 #include "Levels/FFXRoomLevelNaming.h"
-#include "Levels/FFXSceneIdentity.h"
+#include "Levels/FFXMapName.h"
 #include "Misc/PackageName.h"
 #include "Mods/FFXModLoadOrder.h"
 #include "Mods/SFFXAuthoringRootPicker.h"
@@ -21,7 +21,7 @@ namespace
     FString RoomLabel(const FString& LevelName)
     {
         FString AreaCode, Folder;
-        FFFXSceneIdentity::ParseAreaAndFolder(LevelName, AreaCode, Folder);
+        FFXMapName::ParseAreaAndFolder(LevelName, AreaCode, Folder);
         const FString Area = FFXRoomLevelNaming::AreaName(AreaCode);
         const FString Label = Area == AreaCode ? Folder : FString::Printf(TEXT("%s  %s"), *Area, *Folder);
         return LevelName.StartsWith(TEXT("btlmap/")) ? Label + TEXT("  (battle)") : Label;

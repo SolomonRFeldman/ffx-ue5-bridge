@@ -88,11 +88,7 @@ gives the scene it installed, read from the level object at `*(*(u32*)0x8CB9D8 +
 - It persists between installs and is written on the game-loop thread, so a `PostUpdate` poll can
   never observe it half-swapped. No hook is needed to consume it.
 
-The channel carries the level name, the display name and whether a field script holds the player. Other gameplay state was on it
-briefly with no consumer and was removed; it is free to lead or lag the key whenever something
-needs it, and the values are `SaveData.current_room_id` (u16, +0x0 of save data at `0xD2CA90`),
-`current_spawnpoint` (+0xC), and `Btl.battle_state` (+0x10 of `0xD2A8D0`). Battle vs field needs
-none of them - the level name's `btlmap/` prefix carries its own kind.
+The channel `ffx.level` carries it.
 
 The human-readable name comes from `AtelGetSaveDicName(save_dic_index, 0)` (RVA `0x46C3C0`, cdecl,
 returns a game-encoded null-terminated string for `FhEncoding.decode`), indexed by
@@ -109,7 +105,7 @@ Superseded by the above, recorded so they are not re-derived:
 - The scene-install record at `0x1534ED4`/`ED8`/`EDC`/`EE0` (archive id + file index; **`0x13` is
   field**, contrary to an earlier reading) is *not* usable as current-scene state: the async loader
   zeroes all four to `-1` on battle entry and never restores them.
-- The battle encounter word at `0xD2C254` (`& 0x3ff` arena id, `& 0x400` fight-on-field-map) is read
+- The battle encounter word at `0xD2C254` (`& 0x3ff` level number, `& 0x400` set when it is from the battles' list, not the rooms') is read
   live by the battle state machine but goes stale after a battle ends.
 
 ## Levels and battle transitions
@@ -127,12 +123,16 @@ Capture's generation reset already rides this (battles were captured through it 
 
 Therefore the streaming rule is **match the cover window, never block**:
 
-- Entering a room streams its level plus its *possible arena levels* — the small set of
-  battlefield ids in that room's encounter table, usually one — loaded but hidden.
-- Battle entry and exit are visibility flips. The authored field level stays resident through
+- A room's level streams in hidden from when FFX sets off for the room (`OnEntering`), and shows on
+  arrival. When the room's event file doesn't name its level, it streams on arrival instead. Levels loaded
+  ahead other than the one FFX arrives on are dropped.
+- An arena's level streams in hidden from when its battle is queued, inside the transition, and is dropped when the battle
+  ends: every battle is fresh, while the field is resumed. Planned: streaming the room's *possible arena levels*, the few in
+  its encounter table and usually one, hidden as the room is entered.
+- Every exit is a visibility flip. The authored field level stays resident through
   battle (UE5 does not mimic FFX's unload); only the captured mirror layer churns, during FFX's
   own fade, exactly like any room entry.
-- Script-forced arenas not in the table async-load inside the transition window — the same window
+- The transition window an arena loads in is the same one
   FFX uses natively, so UE5 is never slower than the game. Suppression cannot race level loads:
   the set is global and independent of them.
 
