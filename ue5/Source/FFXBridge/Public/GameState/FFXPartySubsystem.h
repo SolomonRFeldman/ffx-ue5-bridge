@@ -8,6 +8,7 @@
 
 class FFFXPartyState;
 struct FFFXAbilitiesRecord;
+struct FFFXLearnedRecord;
 struct FFFXMemberRecord;
 struct FFFXPartyRecord;
 
@@ -148,6 +149,7 @@ public:
 
 private:
     const FFFXMemberRecord& Of(int32 CharacterId) const;
+    const FFFXLearnedRecord& LearnedBy(int32 CharacterId) const;
     void RaiseMembership(const FFFXPartyRecord& Before, const FFFXPartyRecord& Now);
     void RaiseCondition(const FFFXMemberRecord& Before, const FFFXMemberRecord& Now);
     void RaiseLearned(const FFFXAbilitiesRecord& Before, const FFFXAbilitiesRecord& Now, const FFFXPartyRecord& PartyBefore);

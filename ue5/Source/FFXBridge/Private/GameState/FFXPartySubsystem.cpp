@@ -24,6 +24,17 @@ namespace
         }
         return Ids;
     }
+
+    template <typename TRecord>
+    const TRecord& Find(const TArray<TRecord>& Characters, int32 CharacterId)
+    {
+        if (ensureMsgf(Characters.IsValidIndex(CharacterId), TEXT("FFXBridge: asked the party about character %d. FFX numbers its own 0 to 17."), CharacterId))
+        {
+            return Characters[CharacterId];
+        }
+        static const TRecord Nobody;
+        return Nobody;
+    }
 }
 
 class FFFXPartyState
@@ -59,16 +70,8 @@ void UFFXPartySubsystem::Initialize(FSubsystemCollectionBase& Collection)
         *Collection.InitializeDependency<UFFXTableReader>());
 }
 
-const FFFXMemberRecord& UFFXPartySubsystem::Of(int32 CharacterId) const
-{
-    const TArray<FFFXMemberRecord>& Characters = State->Party.Get().Characters;
-    if (ensureMsgf(Characters.IsValidIndex(CharacterId), TEXT("FFXBridge: asked the party about character %d. FFX numbers its own 0 to 17."), CharacterId))
-    {
-        return Characters[CharacterId];
-    }
-    static const FFFXMemberRecord Nobody;
-    return Nobody;
-}
+const FFFXMemberRecord& UFFXPartySubsystem::Of(int32 CharacterId) const { return Find(State->Party.Get().Characters, CharacterId); }
+const FFFXLearnedRecord& UFFXPartySubsystem::LearnedBy(int32 CharacterId) const { return Find(State->Abilities.Get().Characters, CharacterId); }
 
 TArray<FFFXCharacter> UFFXPartySubsystem::GetMembers() const { return State->Tables.Characters.Describe(InParty(State->Party.Get(), false)); }
 TArray<FFFXCharacter> UFFXPartySubsystem::GetAeons() const { return State->Tables.Characters.Describe(InParty(State->Party.Get(), true)); }
@@ -104,17 +107,17 @@ int32 UFFXPartySubsystem::GetKills(int32 CharacterId) const { return Of(Characte
 
 TArray<EFFXOverdriveMode> UFFXPartySubsystem::GetLearnedOverdriveModes(int32 CharacterId) const
 {
-    return State->Abilities.Get().Characters[Of(CharacterId).Id].OverdriveModes;
+    return LearnedBy(CharacterId).OverdriveModes;
 }
 
 TArray<FFFXCommand> UFFXPartySubsystem::GetAbilities(int32 CharacterId) const
 {
-    return State->Tables.Commands.Describe(State->Abilities.Get().Characters[Of(CharacterId).Id].Commands);
+    return State->Tables.Commands.Describe(LearnedBy(CharacterId).Commands);
 }
 
 bool UFFXPartySubsystem::HasAbility(int32 CharacterId, int32 CommandId) const
 {
-    return State->Abilities.Get().Characters[Of(CharacterId).Id].Commands.Contains(CommandId);
+    return LearnedBy(CharacterId).Commands.Contains(CommandId);
 }
 
 void UFFXPartySubsystem::RaiseEvents()

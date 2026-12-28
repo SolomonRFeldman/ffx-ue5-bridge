@@ -62,7 +62,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXKeyItemEvent OnKeyItemLost;
 
-    /** Fires for each step as FFX counts a battle's gil up on its results screen. */
+    // Fires for each step as FFX counts a battle's gil up on its results screen.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGilEvent OnGilChanged;
 
