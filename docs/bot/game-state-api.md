@@ -359,7 +359,7 @@ Settled with the user:
 - **As FFX sets off**: Room's `OnLeaving` and `OnEntering`, `OnGameLoading`, `OnNewGameStarting`. All but `OnLeaving` give the
   next room's id and, where its event file names one, its level. Room still answers for the old one. The level director loads
   ahead on them, as a mod can.
-- **Pausing is Session's**: `IsPaused`, `OnPausedChanged` and `SetPaused`, the one call that changes FFX so far, which the
+- **Pausing is Session's**: `IsPaused`, `OnPausedChanged` and `SetPaused`, which the
   pause key and the menu use. There is no pause subsystem.
   It is one pause, whoever began it: FFX's own Pause key (`FfxPauseScreen`) pauses UE5 too, and `SetPaused(false)` ends
   either. The menu opens only for `SetPaused(true)`. FFX's main menu isn't a pause.
