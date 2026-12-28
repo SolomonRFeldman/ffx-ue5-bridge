@@ -9,7 +9,7 @@
 
 namespace
 {
-    constexpr TPair<EFFXConfigSetting, bool FFFXConfigRecord::*> Settings[] =
+    constexpr TPair<EFFXConfigSetting, bool FFFXConfigRecord::*> ConfigSettings[] =
     {
         { EFFXConfigSetting::OriginalSoundtrack, &FFFXConfigRecord::bOriginalSoundtrack },
         { EFFXConfigSetting::Subtitles,          &FFFXConfigRecord::bSubtitles },
@@ -67,7 +67,7 @@ void UFFXConfigSubsystem::RaiseEvents()
     // Bot: A game that starts is the session's to tell of, alone. FFX clears the save before one is in play.
     if (ToldGamesStarted != GamesStartedBefore || Session->IsGameStarting() || !Session->IsInPlay()) return;
 
-    for (const auto& [Setting, bIsOn] : Settings)
+    for (const auto& [Setting, bIsOn] : ConfigSettings)
     {
         if (Now.*bIsOn != Before.*bIsOn) OnSettingChanged.Broadcast(Setting);
     }
