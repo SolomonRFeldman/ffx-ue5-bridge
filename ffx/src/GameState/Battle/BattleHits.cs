@@ -50,7 +50,7 @@ internal static unsafe class BattleHits
     private delegate void d_ComputeHit(int attacker, byte* attackerChr, int target, byte* targetChr, byte* command, int commandId, byte* hit,
                                        int* a, int* b, int* c, int* d);
 
-    private readonly record struct Origin(int CommandId, ElementFlags Elements);
+    private readonly record struct Origin(int Attacker, int CommandId, ElementFlags Elements);
 
     private static readonly CachedCall<d_ComputeHit> ComputeHit = CachedCall<d_ComputeHit>.InFfx(ComputeHitRva);
     private static readonly CachedCall<FfxCall.d_AfterDamageProcess> ApplyHit = new(() => FfxCall.AfterDamageProcess);
@@ -59,6 +59,8 @@ internal static unsafe class BattleHits
     private static readonly Dictionary<nint, Origin> OriginOfHit = [];
     private static bool _applying;
 
+    // Bot: The attacker and target of a command's hits FFX is about to apply. It may start effects of their own as it does.
+    public static event Action<int, int>? Applying;
     public static event Action<HitRecord>? Applied;
 
     public static bool Install(FhModule owner)
@@ -70,7 +72,7 @@ internal static unsafe class BattleHits
     {
         var elements = (ElementFlags)command[CommandElement];
         if ((*(uint*)(command + CommandFlags) & TakesWeapon) != 0) elements |= ((Chr*)attackerChr)->ram.elem_wpn;
-        OriginOfHit[(nint)hit] = new Origin(commandId, elements);
+        OriginOfHit[(nint)hit] = new Origin(attacker, commandId, elements);
         ComputeHit.Next(attacker, attackerChr, target, targetChr, command, commandId, hit, a, b, c, d);
     }
 
@@ -82,6 +84,7 @@ internal static unsafe class BattleHits
         List<(nint Hit, HitRecord Record)> pending = characters != null && (uint)target < BattleParticipantReader.ChrCount
             ? Pending(characters, attacker, (byte)command, target) : [];
 
+        if (pending.Count > 0) Applying?.Invoke(attacker, target);
         _applying = true;
         uint applied = ApplyHit.Next(attacker, command, target, result, flags);
         _applying = false;
@@ -112,9 +115,10 @@ internal static unsafe class BattleHits
 
     private static HitRecord Read(Chr* characters, int attacker, int target, byte* hit)
     {
-        // Bot: What a drain gives its caster has a record FUN_0078e630 didn't fill, so it has no elements.
-        if (!OriginOfHit.TryGetValue((nint)hit, out Origin origin))
-            origin = new Origin((uint)attacker < BattleParticipantReader.ChrCount ? *(ushort*)((byte*)(characters + attacker) + ChrCommand) : -1, ElementFlags.NONE);
+        // Bot: What a drain gives its caster has a record FUN_0078e630 didn't fill, so it has no elements. A hit that never landed
+        // may have left its own there.
+        if (!OriginOfHit.TryGetValue((nint)hit, out Origin origin) || origin.Attacker != attacker)
+            origin = new Origin(attacker, (uint)attacker < BattleParticipantReader.ChrCount ? *(ushort*)((byte*)(characters + attacker) + ChrCommand) : -1, ElementFlags.NONE);
 
         var damages = (DamageMask)(*(ushort*)(hit + HitDamageMask));
         return new HitRecord(

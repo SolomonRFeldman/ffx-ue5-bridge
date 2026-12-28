@@ -25,10 +25,11 @@ enum class EFFXBattlePhase : uint8
 UENUM(BlueprintType)
 enum class EFFXBattleResult : uint8
 {
-    // FFX's script ended it, or it isn't over.
+    // It isn't decided yet.
     None,
     Lost,
     Won,
+    // Also when a script ends the battle, which FFX treats as an escape.
     PartyEscaped,
     EnemiesEscaped
 };

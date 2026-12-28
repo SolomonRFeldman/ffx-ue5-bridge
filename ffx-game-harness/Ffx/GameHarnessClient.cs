@@ -86,11 +86,14 @@ internal sealed class GameHarnessClient : IDisposable
             SnapshotText? text = ReadText(before, textSession, textGeneration);
             if (text == null) continue;
 
+            BattleReport? battle = inBattle ? _battle.Read(text.Pick) : null;
+            if (_view.ReadUInt32(OffSnapshotVersion) != before) continue;
+
             return snapshot with
             {
                 Level      = text.Level,
                 MenuChoice = choiceWindow == NoChoice ? null : new MenuChoice(choiceWindow, MenuNames.Of(choiceWindow), choiceCursor, text.Options),
-                Battle     = inBattle ? BattleViews.From(_battle.Read(text.Pick)) : null,
+                Battle     = battle is null ? null : BattleViews.From(battle),
                 Results    = text.Results,
                 Frames     = text.Frames,
             };
