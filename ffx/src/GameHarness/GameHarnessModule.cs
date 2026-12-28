@@ -42,7 +42,8 @@ public sealed class GameHarnessModule : FhModule
         _menuChoices.Install(this, _logger);
 
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
-        GameUpdate.Sent += _ => Publish();
+        GameUpdate.Ended += BeginPublish;
+        GameUpdate.Sent  += _ => Publish();
         RenderingEvents.PresentCalled.Subscribe(on_present_called);
         return true;
     }
@@ -66,7 +67,12 @@ public sealed class GameHarnessModule : FhModule
         _unpublished = true;
     }
 
-    // Bot: After the update's channels, which hold the battle the harness shows with it.
+    // Bot: The snapshot spans the update's channels crossing, as they hold the battle the harness shows with it.
+    private void BeginPublish()
+    {
+        if (_unpublished) _channel.BeginPublish();
+    }
+
     private void Publish()
     {
         if (!_unpublished) return;

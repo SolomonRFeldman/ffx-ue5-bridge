@@ -6,6 +6,8 @@ using FfxUe5;
 
 namespace FfxGameHarness;
 
+internal sealed class FfxGoneException(string message) : HarnessException(message);
+
 // Bot: Reads a state FFX sends UE5 over the mod's channels, as what the harness makes of it. Safe to share between threads.
 internal sealed class ChannelStateReader<TSent, T>(string channel, string description, Func<TSent, T> view) where TSent : struct where T : class
 {
@@ -37,10 +39,10 @@ internal sealed class ChannelStateReader<TSent, T>(string channel, string descri
     private static uint RunningSession()
     {
         using MemoryMappedViewAccessor endpoint = FfxUe5.GenerationalSectionReader.OpenExisting(ChannelLayout.FfxEndpointName, ChannelLayout.EndpointSize)
-            ?? throw new HarnessException("FFX isn't running, or its mod predates the channels");
+            ?? throw new FfxGoneException("FFX isn't running, or its mod predates the channels");
 
         uint session = endpoint.ReadUInt32(ChannelLayout.OffEndpointSession);
-        if (session == 0 || !IsRunning((int)endpoint.ReadUInt32(ChannelLayout.OffEndpointProcess))) throw new HarnessException("FFX has exited");
+        if (session == 0 || !IsRunning((int)endpoint.ReadUInt32(ChannelLayout.OffEndpointProcess))) throw new FfxGoneException("FFX has exited");
 
         uint version = endpoint.ReadUInt32(ChannelLayout.OffEndpointVersion);
         if (version == ChannelLayout.Version) return session;

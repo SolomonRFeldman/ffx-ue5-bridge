@@ -37,13 +37,18 @@ internal sealed class GameHarnessChannel
         _channel.WriteUInt32(OffSession, (uint)Random.Shared.Next(1, int.MaxValue));
     }
 
+    // Bot: An odd version has the harness wait for Publish.
+    public void BeginPublish()
+    {
+        if (_channel.IsOpen) _channel.WriteUInt32(OffSnapshotVersion, _snapshotVersion |= 1);
+    }
+
     public void Publish(GameHarnessSnapshot snapshot)
     {
         if (!_channel.IsOpen) return;
 
         _text.Publish(new SnapshotPayload(snapshot.LevelName, snapshot.Choice?.Options ?? [], snapshot.Pick, snapshot.Results, snapshot.Frames));
 
-        _channel.WriteUInt32(OffSnapshotVersion, ++_snapshotVersion);
         _channel.WriteUInt16(OffRoomId,           snapshot.RoomId);
         _channel.WriteUInt16(OffMapNo,            snapshot.MapNo);
         _channel.WriteUInt16(OffStoryProgress,    snapshot.StoryProgress);

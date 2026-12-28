@@ -32,6 +32,7 @@ internal sealed class GameHarnessClient : IDisposable
     private readonly SemaphoreSlim            _send = new(1, 1);
     private readonly SnapshotTextReader       _text = new();
     private readonly BattleReportReader       _battle = new();
+    private BattleReport?                     _lastBattle;
 
     public GameHarnessClient(FrameGateClient frameGate)
     {
@@ -86,7 +87,7 @@ internal sealed class GameHarnessClient : IDisposable
             SnapshotText? text = ReadText(before, textSession, textGeneration);
             if (text == null) continue;
 
-            BattleReport? battle = inBattle ? _battle.Read(text.Pick) : null;
+            BattleReport? battle = inBattle ? ReadBattle(text.Pick) : null;
             if (_view.ReadUInt32(OffSnapshotVersion) != before) continue;
 
             return snapshot with
@@ -98,6 +99,13 @@ internal sealed class GameHarnessClient : IDisposable
                 Frames     = text.Frames,
             };
         }
+    }
+
+    // Bot: A closed FFX's snapshot stays as it last was, its battle too.
+    private BattleReport? ReadBattle(TargetPick? pick)
+    {
+        try { return _lastBattle = _battle.Read(pick); }
+        catch (FfxGoneException) { return _lastBattle; }
     }
 
     private SnapshotText? ReadText(uint snapshotVersion, uint session, uint generation)

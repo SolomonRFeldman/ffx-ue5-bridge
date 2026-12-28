@@ -9,6 +9,7 @@ internal sealed class EffectHitAttribution
     private readonly BattleEffectRoots _roots;
     private readonly SpellCastHits _spellHits;
     private readonly List<BattleEffectRoot> _hitOwners = [];
+    private List<HitRecord>? _castHits;
 
     public EffectHitAttribution(BattleEffectRoots roots, SpellCastHits spellHits)
     {
@@ -28,7 +29,7 @@ internal sealed class EffectHitAttribution
         if (hit.Cause != HitCause.Command) return;
 
         foreach (BattleEffectRoot effect in _hitOwners) effect.Hits.Add(hit);
-        if ((uint)hit.Attacker < BattleParticipantReader.ChrCount) _spellHits.OfCasting((byte)hit.Attacker)?.Add(hit);
+        _castHits?.Add(hit);
     }
 
     // Bot: From inside an effect (ET op 0x22, skills and spells), a hit is the running one's. Otherwise, as for a normal attack,
@@ -37,6 +38,7 @@ internal sealed class EffectHitAttribution
     // would collect later attacks' hits.
     private void FindOwners(int attacker, int target)
     {
+        _castHits = (uint)attacker < BattleParticipantReader.ChrCount ? _spellHits.OfCasting((byte)attacker) : null;
         _hitOwners.Clear();
         if (_roots.TryGetRunning(out BattleEffectRoot? running))
         {
