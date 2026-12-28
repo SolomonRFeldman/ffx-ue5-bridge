@@ -15,6 +15,9 @@ internal readonly unsafe struct LoadedMonster(int index, MonStats* data, byte* t
     public int       Index { get; } = index;
     public MonStats* Data  { get; } = data;
 
+    // Bot: As FFX numbers a monster's model, and Fahrenheit's MonsterId.
+    public int Id => 0x1000 | Index;
+
     public string Name => FfxMenuText.Label(text + Data->name.text_offset);
 
     public string Lines(ushort offset) => FfxMenuText.Lines(text + offset);
@@ -23,9 +26,6 @@ internal readonly unsafe struct LoadedMonster(int index, MonStats* data, byte* t
 // Bot: Reads the stats of every monster (kernel monster1-3), which FUN_007844c0 loads as FFX starts, in the game's language.
 internal static unsafe class MonsterTable
 {
-    // Bot: As FFX numbers a monster's model, and Fahrenheit's MonsterId.
-    private const int IdKind = 0x1000;
-
     public static readonly nint[] PointerRvas = [0xD2CA6C, 0xD2CA70, 0xD2CA74];
 
     public static List<LoadedMonster> All()
@@ -58,7 +58,7 @@ internal static unsafe class MonsterTable
     {
         MonStats* stats = monster.Data;
         return new MonsterRow(
-            IdKind | monster.Index,
+            monster.Id,
             monster.Name,
             monster.Lines(stats->sensor_text.standard.text_offset),
             monster.Lines(stats->scan_text.standard.text_offset),

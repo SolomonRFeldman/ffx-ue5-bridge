@@ -1,7 +1,7 @@
 namespace FfxUe5;
 
 // Bot: The channel ffx.story: what the save says of the story. The bitfields are FFX's own; UE5's enums name their bits in
-// order. CelestialWeapons and Affection go by character id, Captures by monster id without its 0x1000.
+// order. CelestialWeapons and Affection go by character id. Captures has every monster that can be caught.
 internal readonly record struct StoryRecord(
     int    Progress,
     uint   Primers,
@@ -10,7 +10,9 @@ internal readonly record struct StoryRecord(
     uint   AirshipPlaces,
     CelestialWeapon[] CelestialWeapons,
     int[]  Affection,
-    byte[] Captures);
+    CaptureRecord[] Captures);
+
+internal readonly record struct CaptureRecord(int MonsterId, int Count);
 
 internal enum CelestialWeapon : byte { NotFound, Found, HalfPowered, FullyPowered }
 

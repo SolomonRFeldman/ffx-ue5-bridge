@@ -452,6 +452,8 @@ Chosen while building, not settled with the user:
 
 - `celestials_obtained` has its bits in an order of its own: Tidus, Yuna, Wakka, Auron, Kimahri, Lulu, Rikku. The two fields for
   half and full power go by character id. Read from the scripts that set them (`luca0400`, `kino0000`, `kami0000`, `mcfr0100`).
+- `monsters_captured` goes by a number the arena gives each monster (`MonStats.monster_arena_idx`, 0xFF for one that can't be
+  caught), not by monster id. FFX counts up to 10 (`MsMonsterCapture`).
 - `unlocked_airship_destinations` holds only the places the airship's list gains or loses. `hiku2100` adds the others always.
 
 ### 8. add actor, player and camera subsystems

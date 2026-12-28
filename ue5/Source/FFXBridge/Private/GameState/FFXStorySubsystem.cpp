@@ -29,20 +29,17 @@ namespace
 {
     constexpr int32 PrimerCount = 26;
 
-    // Bot: FFX's ids for monsters, as FFFXMonster has them, start here.
-    constexpr int32 FirstMonsterId = 0x1000;
-
     template <typename TBit>
     bool HasBit(uint32 Field, TBit Bit)
     {
         return (Field >> static_cast<uint32>(Bit) & 1u) != 0;
     }
 
-    // Bot: The entry of an id FFX keeps one for; any other id is an error.
+    // Bot: The entry of a character FFX keeps one for; any other id is an error.
     template <typename T>
-    T EntryOf(const TArray<T>& Entries, int32 Index, const TCHAR* What, int32 Id)
+    T EntryOf(const TArray<T>& Entries, int32 CharacterId, const TCHAR* What)
     {
-        return ensureMsgf(Entries.IsValidIndex(Index), TEXT("FFXBridge: FFX keeps no %s for id %d."), What, Id) ? Entries[Index] : T();
+        return ensureMsgf(Entries.IsValidIndex(CharacterId), TEXT("FFXBridge: FFX keeps no %s for character %d."), What, CharacterId) ? Entries[CharacterId] : T();
     }
 
     template <typename TEnum>
@@ -88,25 +85,27 @@ bool UFFXStorySubsystem::HasPrimer(int32 Volume) const
 
 EFFXCelestialWeapon UFFXStorySubsystem::GetCelestialWeapon(int32 CharacterId) const
 {
-    return EntryOf(Views->Story.Get().CelestialWeapons, CharacterId, TEXT("celestial weapon"), CharacterId);
+    return EntryOf(Views->Story.Get().CelestialWeapons, CharacterId, TEXT("celestial weapon"));
 }
 
 int32 UFFXStorySubsystem::GetAffection(int32 CharacterId) const
 {
-    return EntryOf(Views->Story.Get().Affection, CharacterId, TEXT("affection"), CharacterId);
+    return EntryOf(Views->Story.Get().Affection, CharacterId, TEXT("affection"));
 }
 
 int32 UFFXStorySubsystem::GetCaptureCount(int32 MonsterId) const
 {
-    return EntryOf(Views->Story.Get().Captures, MonsterId - FirstMonsterId, TEXT("captures"), MonsterId);
+    const FFFXCaptureRecord* Capture = Views->Story.Get().Captures.FindByPredicate([MonsterId](const FFFXCaptureRecord& Each) { return Each.MonsterId == MonsterId; });
+    return Capture ? Capture->Count : 0;
 }
 
 TArray<FFFXCapture> UFFXStorySubsystem::GetCaptures() const
 {
     TArray<FFFXCapture> Caught;
-    for (const FFFXMonster& Monster : Tables->Monsters.GetAll())
+    for (const FFFXCaptureRecord& Capture : Views->Story.Get().Captures)
     {
-        if (const int32 Count = GetCaptureCount(Monster.Id)) Caught.Add({ Monster, Count });
+        const FFFXMonster* Monster = Capture.Count > 0 ? Tables->Monsters.Find(Capture.MonsterId) : nullptr;
+        if (Monster) Caught.Add({ *Monster, Capture.Count });
     }
     return Caught;
 }

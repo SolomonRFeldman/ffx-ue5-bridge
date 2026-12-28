@@ -12,7 +12,6 @@ internal sealed unsafe class StorySource
 {
     private const int PartyMembers    = 7;
     private const int CharactersLiked = 8;
-    private const int Monsters        = 512;
 
     // Bot: celestials_obtained's bits: Wakka's comes before Auron's and Kimahri's (scripts luca0400, kino0000, kami0000).
     // The two powered fields go by character id (mcfr0100).
@@ -20,7 +19,7 @@ internal sealed unsafe class StorySource
 
     private readonly CelestialWeapon[] _celestials = new CelestialWeapon[PartyMembers];
     private readonly int[]  _affection = new int[CharactersLiked];
-    private readonly byte[] _captures  = new byte[Monsters];
+    private readonly CaptureCounts _captures = new();
     private readonly byte[] _save      = new byte[sizeof(SaveData)];
 
     public StoryRecord ReadStory()
@@ -29,7 +28,6 @@ internal sealed unsafe class StorySource
 
         ReadCelestials(save);
         for (int id = 0; id < CharactersLiked; id++) _affection[id] = (int)save->affection[id];
-        new ReadOnlySpan<byte>(&save->monsters_captured, Monsters).CopyTo(_captures);
 
         return new StoryRecord(
             save->story_progress,
@@ -39,7 +37,7 @@ internal sealed unsafe class StorySource
             save->unlocked_airship_destinations,
             _celestials,
             _affection,
-            _captures);
+            _captures.Read(save));
     }
 
     public SaveRecord ReadSave()

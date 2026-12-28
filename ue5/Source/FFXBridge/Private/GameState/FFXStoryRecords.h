@@ -7,6 +7,15 @@
 // Bot: The channels ffx.story and ffx.story.save, from the mod's StoryRecord.cs.
 
 USTRUCT()
+struct FFFXCaptureRecord
+{
+    GENERATED_BODY()
+
+    UPROPERTY() int32 MonsterId = 0;
+    UPROPERTY() int32 Count = 0;
+};
+
+USTRUCT()
 struct FFFXStoryRecord
 {
     GENERATED_BODY()
@@ -18,7 +27,7 @@ struct FFFXStoryRecord
     UPROPERTY() uint32 AirshipPlaces = 0;
     UPROPERTY() TArray<EFFXCelestialWeapon> CelestialWeapons;
     UPROPERTY() TArray<int32> Affection;
-    UPROPERTY() TArray<uint8> Captures;
+    UPROPERTY() TArray<FFFXCaptureRecord> Captures;
 };
 
 USTRUCT()
