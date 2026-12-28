@@ -94,7 +94,7 @@ struct FFFXCombatant
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bOverkilled = false;
 
-    // Who defeated them, or -1.
+    // Who defeated them, or -1. Someone who falls to poison defeated themselves.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 DefeatedBy = INDEX_NONE;
 
@@ -214,7 +214,7 @@ struct FFFXHit
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bDamagesCtb = false;
 
-    // Negative heals.
+    // Negative heals. The whole amount, also what is more than the HP they had left or had room for.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 HpDamage = 0;
 

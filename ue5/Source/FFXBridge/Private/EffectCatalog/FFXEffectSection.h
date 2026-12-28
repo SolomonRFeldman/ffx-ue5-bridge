@@ -44,7 +44,7 @@ struct FFFXEffectLiveChange
     bool bNewlyPlayed = false;
 };
 
-// Bot: A world subsystem of the editor's play session, where the effect hubs read FFX; null outside play.
+// Bot: A world subsystem of the editor's play session, where the effects FFX plays are known; null outside play.
 template <typename T>
 const T* FindPlaySubsystem()
 {

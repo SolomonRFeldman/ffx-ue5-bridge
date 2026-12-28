@@ -39,9 +39,9 @@ internal static unsafe class CombatantSource
             character->stat_death != 0,
             death.Overkilled,
             death.KilledBy ?? BattleRecord.NoChr,
-            ram.current_hp,
+            ram.hp,
             ram.max_hp,
-            ram.current_mp,
+            ram.mp,
             ram.max_mp,
             ram.limit_charge,
             ram.limit_charge_max,
@@ -61,6 +61,9 @@ internal static unsafe class CombatantSource
             Statuses(character));
     }
 
+    // Bot: 254 from a spell such as Haste, 255 from gear: FFX never counts either down.
+    private const byte LastsTheBattle = 254;
+
     private static List<StatusRecord> Statuses(Chr* character)
     {
         ref ChrRam ram = ref character->ram;
@@ -69,7 +72,7 @@ internal static unsafe class CombatantSource
         List<StatusRecord> statuses = [];
         foreach (FfxStatus status in FfxTerms.Flagged<FfxStatus>((uint)ram.status_suffer)) statuses.Add(new StatusRecord(status, 0));
         for (int timed = 0; timed < TimedStatuses; timed++)
-            if (turnsLeft[timed] != 0) statuses.Add(new StatusRecord((FfxStatus)(FirstTimed + timed), turnsLeft[timed]));
+            if (turnsLeft[timed] != 0) statuses.Add(new StatusRecord((FfxStatus)(FirstTimed + timed), turnsLeft[timed] >= LastsTheBattle ? 0 : turnsLeft[timed]));
         foreach (FfxStatus status in FfxTerms.Flagged<FfxStatus>((uint)ram.status_suffer_extra, (int)FfxStatus.Scan))
             statuses.Add(new StatusRecord(status, status == FfxStatus.Doom ? ram.doom_counter : 0));
         return statuses;

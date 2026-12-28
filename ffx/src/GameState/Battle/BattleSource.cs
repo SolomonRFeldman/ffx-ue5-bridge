@@ -50,8 +50,8 @@ internal static unsafe class BattleSource
             (BattleAmbush)battle->ambush_state,
             ((byte*)battle)[OffsetUnderwater] != 0,
             Marshal.PtrToStringAnsi((nint)(&battle->field_name)) ?? "",
-            TurnOf(battle),
-            TurnOrder(battle),
+            phase == BattlePhase.Fighting ? TurnOf(battle) : BattleRecord.NoChr,
+            phase == BattlePhase.Fighting ? TurnOrder(battle) : [],
             FrontLine(battle));
     }
 

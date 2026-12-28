@@ -17,7 +17,7 @@ internal sealed unsafe class BattleTurns
 
     private const int ChrCommand    = 0xF5C;
     private const int CueCommand    = 0x10;
-    private const int CommandTargets = 0x14;
+    private const int CommandTargets = 0x10;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int d_CountDoom(int chr, nint character, nint cue, int serial);

@@ -23,9 +23,10 @@ internal static unsafe class RewardSource
         return new RewardsRecord((int)rewards->gil, Ap(rewards), Items(rewards), rewards->key_item_count == 0 ? 0 : rewards->key_item, Gear(rewards));
     }
 
+    // Bot: Each kill adds to get_ap_temp, which the screen counts down. get_ap is only a copy of it from earlier in the fight.
     private static List<ApReward> Ap(BtlRewardData* rewards)
     {
-        ReadOnlySpan<uint> each = rewards->get_ap;
+        ReadOnlySpan<uint> each = rewards->get_ap_temp;
         List<ApReward> ap = [];
         for (int chr = 0; chr < each.Length; chr++)
             if (each[chr] != 0) ap.Add(new ApReward(chr, (int)each[chr]));

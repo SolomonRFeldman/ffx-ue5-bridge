@@ -130,7 +130,8 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Battle")
     FFFXBattleResultEvent OnEnded;
 
-    // The screen with what the battle gave opened.
+    // The screen with what the battle gave opened. It opens after an escape too, with nothing won, and not after
+    // every battle a script starts.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Battle")
     FFFXBattleRewardsEvent OnRewards;
 
@@ -146,7 +147,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Battle")
     FFFXMemberSwapEvent OnMemberSwapped;
 
-    // Any hit on anyone, misses included. For one character's alone, use Listen For Hits.
+    // Anything a command, poison or regen does to anyone: also a miss, and what does no damage, such as Haste or Defend. For one character's alone, use Listen For Hits.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Battle")
     FFFXHitEvent OnAnyHit;
 

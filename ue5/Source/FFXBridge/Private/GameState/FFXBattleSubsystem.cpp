@@ -190,7 +190,8 @@ void UFFXBattleSubsystem::RaiseHappenings(const FFFXBattleHappenings& Happened)
 
 void UFFXBattleSubsystem::RaiseChanges(const FTold& Before, const FTold& Now)
 {
-    if (!IsBattle(Now.Phase)) return;
+    // Bot: FFX fills everyone in as the battle sets off, which is no change to tell of.
+    if (!IsBattle(Now.Phase) || Before.Phase == EFFXBattlePhase::None || Before.Phase == EFFXBattlePhase::Starting) return;
 
     for (const FFFXCombatant& Combatant : Now.Combatants)
     {

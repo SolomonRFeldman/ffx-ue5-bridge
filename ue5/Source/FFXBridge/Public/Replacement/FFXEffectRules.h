@@ -17,7 +17,7 @@ struct FFFXEffectRule : FFFXEffectStandInSource
 
 // Bot: One effect family's rules by the FFX effect identity they key on, each once per key in stand-in order. Every
 // rule at a key spawns its own stand-in there, side by side, as every actor replacement of a model does. The mod's
-// suppression, the effect hubs and the FFX Effects tab all read it.
+// suppression, the effects' spawners and the FFX Effects tab all read it.
 template <typename KeyType>
 class TFFXEffectRules
 {
