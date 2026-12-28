@@ -52,12 +52,13 @@ internal sealed unsafe class InteractionSource
             var thing = new Interactable(worker);
             bool active = id == _conversation.With;
 
-            // Bot: A script can switch its own thing off, or empty its entry point, while the player is still at it.
+            // Bot: A script can switch its own thing off, or point it at another entry point, while the player is still at it.
             if (!thing.IsOn && !active) continue;
 
             TalkScript? current = ScriptOf(worker, TalkScript.EntryFor(worker, TalkScript.TalkKind));
             if (current is not null) _usable.Add(id);
-            if ((current ?? (active ? ScriptOf(worker, _conversation.Entry) : Emptied(controller, worker))) is not TalkScript script) continue;
+            TalkScript? told = active ? ScriptOf(worker, _conversation.Entry) : current ?? Emptied(controller, worker);
+            if (told is not TalkScript script) continue;
 
             InteractableRecord described = Describe(controller, id, thing, script, active);
             IsAtChest |= active && described.Kind == FfxInteractableKind.Chest;

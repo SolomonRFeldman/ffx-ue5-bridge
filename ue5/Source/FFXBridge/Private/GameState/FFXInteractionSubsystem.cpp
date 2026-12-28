@@ -135,11 +135,11 @@ void UFFXInteractionSubsystem::RaiseCurrent()
 {
     const TOptional<FFFXInteractable> Before = State->ToldCurrent;
     const FFFXInteractionRecord& Record = State->Now.Get();
-    if (Record.Active == (Before ? Before->Id : INDEX_NONE) && Record.Started == State->ToldStarted) return;
-
     const FFFXInteractable* Current = State->Find(Record.Active);
     const TOptional<FFFXInteractable> Now = Current ? TOptional<FFFXInteractable>(*Current) : NullOpt;
     State->ToldCurrent = Now;
+    if (Record.Active == (Before ? Before->Id : INDEX_NONE) && Record.Started == State->ToldStarted) return;
+
     State->ToldStarted = Record.Started;
     if (Before) OnEnded.Broadcast(*Before);
     if (Now) OnStarted.Broadcast(*Now);
