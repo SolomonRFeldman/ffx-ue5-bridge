@@ -28,6 +28,9 @@ internal static unsafe class BattleCommandWindow
         BtlWindowType.SUMMON, BtlWindowType.ITEM, BtlWindowType.LEFT, BtlWindowType.RIGHT, BtlWindowType.SPECIAL, BtlWindowType.USE,
     ];
 
+    // Bot: Also while one opens over another or slides in.
+    public static bool IsAnyOpen => Top() != null;
+
     public static BtlWindow* HoldingInput()
     {
         BtlWindow* window = TopHoldingInput();
@@ -49,15 +52,18 @@ internal static unsafe class BattleCommandWindow
 
     private static BtlWindow* TopHoldingInput()
     {
+        BtlWindow* window = Top();
+        return window != null && window->state == WindowHoldsInput ? window : null;
+    }
+
+    private static BtlWindow* Top()
+    {
         if (Fahrenheit.FhCall.MsBattleCheck.fnptr!() == 0) return null;
 
         if (FhUtil.get_at<uint>(OffsetTurnsOpen) == 0) return null;
 
         sbyte top = FhUtil.get_at<sbyte>(OffsetTopWindow);
-        if (top < 0) return null;
-
-        BtlWindow* window = Globals.Battle.windows + top;
-        return window->state == WindowHoldsInput ? window : null;
+        return top < 0 ? null : Globals.Battle.windows + top;
     }
 
     private static bool PicksTargets(BtlWindow* window) => ((byte*)window)[OffsetPicksTargets] != 0;

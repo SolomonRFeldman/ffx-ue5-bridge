@@ -12,7 +12,7 @@ namespace FfxUe5;
 // Its rows are public through FhApi.Saves; its cursor and window are protected fields of FhSaveUiBase, read here by
 // reflection since Fahrenheit exposes no accessor for them. The screen moves its cursor on the render thread and this
 // reads it on the game thread, so a read can pair a new window with the old cursor for one tick.
-internal sealed class FhSaveScreenChoiceSource
+internal sealed class FhSaveScreenList
 {
     // Bot: FhSaveUiBase.UiMode and UiFocus values.
     private const int ModeSaveList  = 0;
@@ -40,13 +40,15 @@ internal sealed class FhSaveScreenChoiceSource
     private FieldInfo?    _popupMessage;
     private PropertyInfo? _acceptsInput;
 
+    public bool IsOpen => _ui != null && FhApi.Saves.impl_get_system_mode(out FhSaveSystemMode? mode) && mode is not FhSaveSystemMode.NULL;
+
     public void Install(FhLogger logger)
     {
         _ui = FhApi.Mods.get_modules().Select(m => m.Module).OfType<FhSaveUi>()
                    .SingleOrDefault(ui => ui.GetType().FullName == FfxSaveUiType);
         if (_ui == null)
         {
-            logger.Error($"[game-harness] {FfxSaveUiType} isn't loaded: menu_choice won't cover Fahrenheit's save screen");
+            logger.Error($"[menu] {FfxSaveUiType} isn't loaded: the menu subsystem won't cover Fahrenheit's save screen");
             return;
         }
 
@@ -65,18 +67,14 @@ internal sealed class FhSaveScreenChoiceSource
         if (_mode == null || _focus == null || _saves == null || _sets == null || _setNames == null || _acceptsInput == null
             || _popupShown == null || _popupType == null || _popupChoice == null || _popupMessage == null)
         {
-            logger.Error($"[game-harness] {type.FullName} lacks FhSaveUiBase's fields: menu_choice won't cover Fahrenheit's save screen");
+            logger.Error($"[menu] {type.FullName} lacks FhSaveUiBase's fields: the menu subsystem won't cover Fahrenheit's save screen");
             _ui = null;
         }
     }
 
-    public MenuChoice? Read()
+    public MenuList? Read()
     {
-        if (_ui == null
-            || !FhApi.Saves.impl_get_system_mode(out FhSaveSystemMode? systemMode)
-            || systemMode is FhSaveSystemMode.NULL
-            || !(bool)_acceptsInput!.GetValue(_ui)!)
-            return null;
+        if (!IsOpen || !(bool)_acceptsInput!.GetValue(_ui)!) return null;
 
         if ((bool)_popupShown!.GetValue(_ui)!) return ReadPopup();
 
@@ -89,32 +87,32 @@ internal sealed class FhSaveScreenChoiceSource
     }
 
     // Bot: A confirmation draws Yes left of No. A message has nothing to pick, so it is its own only option, which confirm closes.
-    private MenuChoice ReadPopup()
+    private MenuList ReadPopup()
     {
         if (Convert.ToInt32(_popupType!.GetValue(_ui)) < PopupConfirmLoad)
-            return new MenuChoice((byte)MenuWindow.SaveConfirm, 0, [(string)_popupMessage!.GetValue(_ui)!]);
+            return new MenuList(MenuListKind.SaveConfirm, 0, [(string)_popupMessage!.GetValue(_ui)!]);
 
         bool onYes = Convert.ToInt32(_popupChoice!.GetValue(_ui)) == PopupYes;
-        return new MenuChoice((byte)MenuWindow.SaveConfirm, (byte)(onYes ? 0 : 1),
+        return new MenuList(MenuListKind.SaveConfirm, onYes ? 0 : 1,
                               [FhApi.Localization.localize("Fahrenheit.yes"), FhApi.Localization.localize("Fahrenheit.no")]);
     }
 
     // Bot: The Change Set button sits above the rows and Up from the first row reaches it, so it leads the options.
-    private MenuChoice ReadSaveList()
+    private MenuList ReadSaveList()
     {
         string[] options = [Localized("set_list.change_set"), .. SaveRows()];
         bool onChangeSet = Convert.ToInt32(_focus!.GetValue(_ui)) == FocusActiveSet;
         int  cursor      = onChangeSet ? 0 : 1 + ((SteppedScrollable)_saves!.GetValue(_ui)!).hovered;
 
-        return new MenuChoice((byte)MenuWindow.SaveList, (byte)cursor, options);
+        return new MenuList(MenuListKind.SaveList, cursor, options);
     }
 
-    private MenuChoice ReadSetList()
+    private MenuList ReadSetList()
     {
         var setNames = (List<string>)_setNames!.GetValue(_ui)!;
         int cursor   = ((SteppedScrollable)_sets!.GetValue(_ui)!).hovered;
 
-        return new MenuChoice((byte)MenuWindow.SaveList, (byte)cursor, setNames.ToArray());
+        return new MenuList(MenuListKind.SaveList, cursor, setNames.ToArray());
     }
 
     private static string[] SaveRows()

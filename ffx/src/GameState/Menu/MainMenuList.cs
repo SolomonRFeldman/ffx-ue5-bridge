@@ -6,7 +6,7 @@ using Fahrenheit.FFX;
 namespace FfxUe5;
 
 // Bot: Reads the pause menu's command list (Items, Sphere Grid, ...) while it holds the cursor.
-internal static unsafe class PauseMenuChoiceSource
+internal static unsafe class MainMenuList
 {
     // Bot: PTR_FUN_00c5b2b0, the menu FUN_008aa780 registers as 1; FUN_008e0350, its fn_ctrl, reads input for the list in state 5.
     private const nint OffsetMenu         = 0x85B2B0;
@@ -25,7 +25,7 @@ internal static unsafe class PauseMenuChoiceSource
 
     private static FhCallHandle<d_CommandName> CommandName => new(new FhCallLocation("FFX.exe", CommandNameRva));
 
-    public static MenuChoice? Read()
+    public static MenuList? Read()
     {
         TkMenu* menu = FhUtil.ptr_at<TkMenu>(OffsetMenu);
         if (menu->__0x18 == 0 || menu->state != ListHoldsInput) return null;
@@ -36,6 +36,6 @@ internal static unsafe class PauseMenuChoiceSource
             int command = FhUtil.get_at<int>(OffsetCommands + i * CommandStride);
             labels[i] = FfxMenuText.Label(CommandName.fnptr!(command));
         }
-        return new MenuChoice((byte)MenuWindow.PauseCommands, (byte)FhUtil.get_at<int>(OffsetCursor), labels);
+        return new MenuList(MenuListKind.MainCommands, FhUtil.get_at<int>(OffsetCursor), labels);
     }
 }

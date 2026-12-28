@@ -10,7 +10,7 @@ namespace FfxUe5;
 
 // Bot: Reads the save and load screen, an Iggy Flash UI. FFX sends the rows to Flash once when the list opens, from
 // buffers each row overwrites, so they're captured at those calls; its screen state and cursors stay in globals.
-internal sealed unsafe class SaveScreenChoiceSource
+internal sealed unsafe class SaveScreenList
 {
     // Bot: DAT_00ce72e8, the state FUN_006f0950 dispatches on.
     private const nint OffsetState     = 0x8E72E8;
@@ -51,15 +51,18 @@ internal sealed unsafe class SaveScreenChoiceSource
     private readonly Lock         _rowsLock = new();
     private readonly List<string> _rows     = [];
 
+    // Bot: 0 while no save or load screen is up.
+    public bool IsOpen => FhUtil.get_at<int>(OffsetState) != 0;
+
     public void Install(FhModule owner, FhLogger logger)
     {
         if (!FillRows.hook(owner, h_fill_rows)
             || !AddSaveRow.hook(owner, h_add_save_row)
             || !AddNewRow.hook(owner, h_add_new_row))
-            logger.Error("[game-harness] save screen hooks failed: menu_choice won't cover the save list");
+            logger.Error("[menu] save screen hooks failed: the menu subsystem won't cover the save list");
     }
 
-    public MenuChoice? Read()
+    public MenuList? Read()
     {
         int state = FhUtil.get_at<int>(OffsetState);
 
@@ -67,13 +70,13 @@ internal sealed unsafe class SaveScreenChoiceSource
         {
             string[] rows = ReadRows();
             int cursor = FhUtil.get_at<int>(OffsetListTop) + FhUtil.get_at<int>(OffsetListRow);
-            return rows.Length == 0 ? null : new MenuChoice((byte)MenuWindow.SaveList, (byte)cursor, rows);
+            return rows.Length == 0 ? null : new MenuList(MenuListKind.SaveList, cursor, rows);
         }
 
         if (Array.IndexOf(ConfirmStates, state) >= 0)
         {
-            byte cursor = FhUtil.get_at<int>(OffsetConfirmChoice) == 1 ? (byte)0 : (byte)1;
-            return new MenuChoice((byte)MenuWindow.SaveConfirm, cursor,
+            int cursor = FhUtil.get_at<int>(OffsetConfirmChoice) == 1 ? 0 : 1;
+            return new MenuList(MenuListKind.SaveConfirm, cursor,
                                   [ReadUtf8(FhUtil.ptr_at<byte>(OffsetFirstButton)), ReadUtf8(FhUtil.ptr_at<byte>(OffsetSecondButton))]);
         }
 

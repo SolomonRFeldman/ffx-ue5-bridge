@@ -4,7 +4,7 @@ using Fahrenheit.FFX.Battle;
 namespace FfxUe5;
 
 // Bot: Reads the battle command list holding the cursor.
-internal static unsafe class BattleCommandChoiceSource
+internal static unsafe class BattleCommandList
 {
     // Bot: All shorts in FFX's reads (FUN_008a22f0), where Fahrenheit's fields are wider or narrower or missing.
     private const int OffsetColumns = 0x38;
@@ -14,7 +14,7 @@ internal static unsafe class BattleCommandChoiceSource
     // Bot: Ids below this name a character through the same lookup, not a command: FUN_0079a4b0's case 0.
     private const ushort FirstCommandId = 0x1000;
 
-    public static MenuChoice? Read()
+    public static MenuList? Read()
     {
         BtlWindow* window = BattleCommandWindow.HoldingInput();
         if (window == null) return null;
@@ -24,8 +24,8 @@ internal static unsafe class BattleCommandChoiceSource
         for (int i = 0; i < labels.Length; i++)
             labels[i] = CommandLabel(window->command_list[i]);
 
-        MenuWindow kind = *(short*)(raw + OffsetColumns) > 1 ? MenuWindow.BattleGrid : MenuWindow.BattleCommands;
-        return new MenuChoice((byte)kind, (byte)*(short*)(raw + OffsetCursor), labels);
+        MenuListKind kind = *(short*)(raw + OffsetColumns) > 1 ? MenuListKind.BattleGrid : MenuListKind.BattleCommands;
+        return new MenuList(kind, *(short*)(raw + OffsetCursor), labels);
     }
 
     private static string CommandLabel(ushort command)
