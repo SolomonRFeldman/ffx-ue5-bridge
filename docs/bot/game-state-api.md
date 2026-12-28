@@ -12,6 +12,9 @@ is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e.
   subsystem gives an actor's position, and would set it too. Underneath, reading and writing can be classes of their own.
 - **Everything is exposed**, also what the player can't see, such as an unscanned enemy's HP.
 - **One subsystem per area.** No object gathers or re-exports them.
+- **A thing answers for itself.** Where an area has many of something, its subsystem returns the things, and each one answers
+  what it is asked: `Member->GetStrength()`, never `Party->GetStrength(Id)`. A list of what is there, such as the actors, isn't
+  arbitrary nesting. Grouping some of a thing's attributes under a name FFX doesn't have for them is.
 - **Details, not bare ids.** "Yuna cast command 57" arrives with the command's name, description, cost, power and element.
 - **Subsystems for what's true now, tables for what's always true.** The subsystems fill in details from FFX's fixed tables,
   and mods can look things up in the same tables. There is no data subsystem.
@@ -91,8 +94,9 @@ This state starts in UE5, so it doesn't use the channel API.
 
 - Its class is `UFFX<Area>Subsystem`, such as `UFFXBattleSubsystem`: Unreal's own word for one shared object.
 - It answers questions and sends events, with one function for each thing, named after it: `IsPaused`, `GetExits`. A write is a
-  function beside its read. The subsystem is the thing itself, so `Room->GetId()`: no function gives its whole state, and each
-  fact has one home. An event about a room says which by its number and level, as nothing but Room is the room. All subsystems
+  function beside its read. Where there is one of a thing, the subsystem is that thing, so `Room->GetId()`, with no
+  `Room->GetState().Id`. Where there are many, it finds them and they answer: see "Things there are many of". Each fact has
+  one home. An event about a room says which by its number and level, as nothing but Room is the room. All subsystems
   update first, then events fire, before actors tick, so a handler can ask any subsystem and sees the same update.
 - A subsystem works its data out when it's asked, and keeps it until its channel changes. To fire events it compares small
   state with the last update's each time. Large state, such as lighting, it only checks for a change, and works it out for
@@ -110,8 +114,50 @@ This state starts in UE5, so it doesn't use the channel API.
 - Loading a save fires `OnGameLoading` and then `OnGameLoaded` alone, not a change for every value. A new game does the same
   with `OnNewGameStarting` and `OnNewGameStarted`.
 - An event ending in -ing fires as FFX sets off to do it, one in the past tense once it is done.
-- An actor handle links actors, combatants, the player, speakers and stand-ins. Battle numbers link combatants to party
+- `UFFXActor` links actors, combatants, the player, speakers and stand-ins. Battle numbers link combatants to party
   members: 0-6 the party, 7 Seymour, 8-17 aeons, 20-27 monsters.
+
+### Things there are many of
+
+A subsystem's `GetX` and `GetXs` return objects, and everything about an X is a function of X. No function of a subsystem takes
+an id, number or handle to answer about the thing it names. Finding one is what the subsystem is for: `GetMember(CharacterId)`,
+`GetActorOf(StandIn)`. A question about the area itself stays there, also when it names a row of FFX's
+tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
+
+| Class | Found through | Answers, among the rest |
+|---|---|---|
+| `UFFXPartyMember` | Party, aeons too | HP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's) |
+| `UFFXGear` | Inventory | name, abilities, slots, power, its owner as a party member, whether it is equipped |
+| `UFFXActor` | Actor | place, model, animation, look, holder and what it holds, stand-ins, its party member |
+| `UFFXCombatant` | Battle | HP, statuses, stats; its actor, its party member |
+| `UFFXSpellCast`, `UFFXBattleEffect` | Battle | details, whose it is, stand-ins |
+| `UFFXFieldEffect` | Level | details, whether it is replaced, stand-ins |
+| `UFFXInteractable` | Interaction | what it is, place, in reach or not |
+| `UFFXSphereNode` | Sphere Grid | what it holds, place, who activated it, the nodes it links to |
+
+- They are `UObject`s, as Blueprint can't call functions on a struct. They are read only, and only their subsystem makes them.
+- **One object for one thing**, for as long as it exists: asking twice gives the same object, so `==` works and a mod can keep it.
+  It answers with what is true now, not when it was got. C++ keeps one, or a struct that names one, in a `UPROPERTY`, or Unreal
+  may free it.
+- **An object never becomes another thing.** When FFX gives an actor's slot to another model, that is a new `UFFXActor`. One that
+  can go away has `IsPresent()`. Once gone, what it was stays as last known, such as an actor's model, place and character. What
+  it is doing or linked to ends: it isn't visible, talking or replaced, its speed is 0, and it has no stand-ins or holder.
+- **A room's effect lasts as long as its level**, also while FFX has it stopped, as it can run again.
+- **Things link to things**: `Combatant->GetActor()`, `Battle->GetTurnOrder()` as combatants, `Player->GetActor()`. A link that may
+  lead nowhere returns null, such as a monster's party member.
+- **A fact only some of them have** returns a bool beside its value, such as a member's celestial weapon: Seymour and the aeons
+  have none, which isn't the same as one not found yet. It is no error to ask.
+- **Events hand over the same objects**, so a hit names its combatants, not their numbers. `FFFXEffectContext`, which
+  effect stand-ins read, does too: Battle's stage changes its characters, and the actor stage its field effect,
+  which answers with the actor it is bound to, as that one may be no combatant.
+- **A combatant's body is its actor's**: place, model points, size and height are asked of `Combatant->GetActor()`. Battle has
+  only what a fight adds, such as its home position.
+- **The object is as thin as the subsystem.** What it answers may come from another area, whose code still works it out.
+- **A struct is for what doesn't change**: a row of FFX's tables, such as `FFFXCommand`, or a moment, such as a hit. An item
+  and how many are held is one too: how many now is Inventory's to answer, `GetItemCount(ItemId)`.
+- FFX's ids stay readable, `Member->GetId()`, for mods that save them or use FFX's tables. `FFFXActorHandle` is no longer public.
+- Each class comes with its own subsystem's stage. A link between two stages is added by whichever lands second, so none
+  makes a placeholder for a class that isn't on main yet.
 
 ## FFX's tables
 
