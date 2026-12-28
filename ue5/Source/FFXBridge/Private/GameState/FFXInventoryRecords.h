@@ -46,8 +46,8 @@ struct FFFXGearPieceRecord
 
     bool IsWorn() const { return WornBy != INDEX_NONE; }
 
-    // Bot: The same piece, though its name and abilities may have changed: customizing changes nothing else. The story makes the
-    // Brotherhood stronger where it lies (FUN_007ad640).
+    // Bot: The same piece, though its name and abilities may have changed: customizing changes nothing else. The
+    // story also makes the Brotherhood stronger where it lies (FUN_007ad640). Nobody has two of it, or two celestial weapons.
     bool IsSamePiece(const FFFXGearPieceRecord& Other) const;
 };
 

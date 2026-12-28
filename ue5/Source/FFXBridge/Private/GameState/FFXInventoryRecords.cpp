@@ -10,8 +10,9 @@ int32 FFFXInventoryRecord::CountOf(int32 ItemId) const
 
 bool FFFXGearPieceRecord::IsSamePiece(const FFFXGearPieceRecord& Other) const
 {
-    if (bBrotherhood && Other.bBrotherhood) return true;
-    return bArmor == Other.bArmor && Owner == Other.Owner && Power == Other.Power && CriticalBonus == Other.CriticalBonus
+    if (Owner != Other.Owner || bArmor != Other.bArmor) return false;
+    if ((bBrotherhood && Other.bBrotherhood) || (bCelestial && Other.bCelestial)) return true;
+    return Power == Other.Power && CriticalBonus == Other.CriticalBonus
         && AbilitySlots == Other.AbilitySlots && bCelestial == Other.bCelestial;
 }
 
@@ -22,5 +23,5 @@ const FFFXGearPieceRecord* FFFXGearRecord::InSlot(int32 Slot) const
 
 const FFFXGearPieceRecord* FFFXGearRecord::WornBy(int32 Character, bool bArmor) const
 {
-    return Pieces.FindByPredicate([Character, bArmor](const FFFXGearPieceRecord& Piece) { return Piece.WornBy == Character && Piece.bArmor == bArmor; });
+    return Pieces.FindByPredicate([Character, bArmor](const FFFXGearPieceRecord& Piece) { return Piece.IsWorn() && Piece.WornBy == Character && Piece.bArmor == bArmor; });
 }
