@@ -1,11 +1,11 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2 and 3 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3 and 11 are built.
 
 ## Settled with the user
 
-- **Read only**, but for pausing, and Config once it is built. No other call of a subsystem changes FFX, and none stores a mod's own data. Common writes,
+- **Read only**, but for pausing and Config. No other call of a subsystem changes FFX, and none stores a mod's own data. Common writes,
   such as giving an item, may come later as subsystem calls with our FFX code behind them, so that a modder needs no
   Fahrenheit mod.
 - **One place to read and write a thing.** When writes come, they go on the subsystem that answers for it: the actor
@@ -56,7 +56,7 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Interaction | | | | in reach, talking to, chests, save spheres, shops, and their contents | in reach, started, ended, treasure received |
 | Sphere Grid | | | open or not, which of the three grids (`SaveData.config_grid_type`) | active nodes, who activated them | opened, closed, node activated |
 | Menu | | pause menu, save list, battle lists, popups, cursor | HUD showing | other submenus | opened, closed, cursor moved, HUD shown or hidden |
-| Config | | | the game's language, FFX's settings | which settings its Config menu has, what writing each one takes | setting changed |
+| Config | the language of FFX's text, its Config menu's eight settings | | | | setting changed |
 
 Out of scope: minigames while they run, arena unlocks, random numbers, enemy AI.
 
@@ -405,7 +405,7 @@ Settled with the user:
 - **As FFX sets off**: Room's `OnLeaving` and `OnEntering`, `OnGameLoading`, `OnNewGameStarting`. All but `OnLeaving` give the
   next room's id and, where its event file names one, its level. Room still answers for the old one. The level director loads
   ahead on them, as a mod can.
-- **Pausing is Session's**: `IsPaused`, `OnPausedChanged` and `SetPaused`, the one call that changes FFX so far, which the
+- **Pausing is Session's**: `IsPaused`, `OnPausedChanged` and `SetPaused`, which the
   pause key and the menu use. There is no pause subsystem.
   It is one pause, whoever began it: FFX's own Pause key (`FfxPauseScreen`) pauses UE5 too, and `SetPaused(false)` ends
   either. The menu opens only for `SetPaused(true)`. FFX's main menu isn't a pause.
@@ -503,14 +503,27 @@ if FFX's start of each track is found. Note here whatever isn't found, with what
 
 ### 11. add a config subsystem
 
+Built 2026-12-28, in `ffx/src/GameState/Config` and `UFFXConfigSubsystem`.
+
 For a settings menu, whether it replaces FFX's or adds rows to our Esc menu. Each setting has its read and its write side by
-side, such as `AreSubtitlesOn` and `SetSubtitlesOn`, and one event tells of a change made in either game. The language is read
-only, as it is set when the game starts.
+side, such as `AreSubtitlesOn` and `SetSubtitlesOn`, and one event, `OnSettingChanged`, tells of a change made in either game.
+The language is read only, as it is set when the game starts.
 
-Find out first:
-- **Which settings FFX's Config menu has.** Take the list from the menu. Fahrenheit's names for the save's bits
-  (`SaveData.config`, `soundtrack_type`) include some that may not be in it, such as stereo.
-- **What a write takes.** The save's bit may be enough for some; others may need FFX's own function called.
+- **FFX makes the change**, in its next step, also while paused. Until then the read gives the old value, and the event says
+  when it is in. So `ffx.config` is the one answer, and `ffx.config.change` carries what UE5 asks for.
+- **FFX's Config menu has eight settings**, always the same: `FUN_008cb350` points it at one of four lists of rows (from
+  0xC5A554) and shows the first eight, the same in each. Each row has a function that reads it and one that writes it.
+- FFX has rows it never lists: stereo, voice, language and the hard disk (bits 0, 8, 16 and 13 of `SaveData.config`). The
+  subsystem leaves them out.
+- FFX keeps the settings in the save, so loading another one changes them. `OnGameLoaded` tells of that alone.
 
-FFX keeps its settings in the save, so loading another one changes them. Done when each setting changed in one game shows in
-the other and does what it says.
+| Setting | In the save | A write also calls |
+|---|---|---|
+| Original soundtrack | `soundtrack_type` | `FUN_008cc170`, which tells the sound thread |
+| Subtitles | bit 9 | |
+| Speaker names | bit 5 | |
+| Cursor memory | bit 1 | |
+| Help | bit 10 | |
+| Short summons | bit 11, set for the full-length ones, the reverse of Fahrenheit's `config_short_aeons` | |
+| Map | bit 6 | |
+| Vibration | bit 4 | `FUN_00872480`, which tells the pad |
