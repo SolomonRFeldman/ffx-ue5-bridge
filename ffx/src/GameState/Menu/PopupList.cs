@@ -5,7 +5,7 @@ namespace FfxUe5;
 
 // Bot: Reads the shared popups of FFX's Tk menu windows: two-option confirm boxes and sideways lists. The window
 // waiting on input is the one whose state function sits in its input state.
-internal static unsafe class TkWindowChoiceSource
+internal static unsafe class PopupList
 {
     // Bot: DAT_01840900, the pool FUN_008aa1a0 allocates from.
     private const nint OffsetPool  = 0x1440900;
@@ -30,7 +30,7 @@ internal static unsafe class TkWindowChoiceSource
     private static readonly nint AltConfirmState = (nint)FhUtil.ptr_at<byte>(AltConfirmStateRva);
     private static readonly nint ListState       = (nint)FhUtil.ptr_at<byte>(ListStateRva);
 
-    public static MenuChoice? Read()
+    public static MenuList? Read()
     {
         TkWindow* pool = FhUtil.ptr_at<TkWindow>(OffsetPool);
         for (int i = 0; i < WindowCount; i++)
@@ -40,19 +40,19 @@ internal static unsafe class TkWindowChoiceSource
 
             nint state = (nint)window->fn_state;
             if ((state == ConfirmState || state == AltConfirmState) && window->current_state == ConfirmInputState)
-                return Choice(MenuWindow.TkConfirm, window, ConfirmOptionCount, ConfirmOptionsAt, sizeof(byte*));
+                return Choice(MenuListKind.Confirm, window, ConfirmOptionCount, ConfirmOptionsAt, sizeof(byte*));
 
             if (state == ListState && window->current_state == ListInputState && window->scroll_delta == ListSlidIn)
-                return Choice(MenuWindow.TkList, window, window->num_items, ListItemsAt, ListItemStride);
+                return Choice(MenuListKind.Popup, window, window->num_items, ListItemsAt, ListItemStride);
         }
         return null;
     }
 
-    private static MenuChoice Choice(MenuWindow kind, TkWindow* window, int count, int itemsAt, int stride)
+    private static MenuList Choice(MenuListKind kind, TkWindow* window, int count, int itemsAt, int stride)
     {
         var labels = new string[count];
         for (int i = 0; i < count; i++)
             labels[i] = FfxMenuText.Label(*(byte**)((byte*)window + itemsAt + i * stride));
-        return new MenuChoice((byte)kind, (byte)window->selected_index, labels);
+        return new MenuList(kind, window->selected_index, labels);
     }
 }

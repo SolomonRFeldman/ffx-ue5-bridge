@@ -125,6 +125,7 @@ internal enum GameHarnessBooster : uint
 // Bot: OffChoiceWindow's values past FFX's eight message windows, for the menus it keeps elsewhere.
 internal enum MenuWindow : byte
 {
+    Title          = 2, // Bot: the message window FFX offers New Game and Load Game in
     SaveList       = 8,
     SaveConfirm    = 9,
     TkConfirm      = 10,

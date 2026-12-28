@@ -16,7 +16,6 @@ public sealed class GameHarnessModule : FhModule
     private readonly GameHarnessChannel _channel = new();
     private readonly PadScript         _pad     = new();
     private readonly PlayerSteering    _steering;
-    private readonly MenuChoiceSource  _menuChoices = new();
     private readonly FrameMeter        _presents    = new();
     private RoomStateWriter?           _roomState;
 
@@ -38,7 +37,6 @@ public sealed class GameHarnessModule : FhModule
         _channel.Open(_logger);
         _logger.Info($"[game-harness] channel {GameHarnessLayout.MmfName} open: {_channel.IsOpen}");
         FfxInput.Attach(_pad, PadPriority);
-        _menuChoices.Install(this, _logger);
 
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
         RenderingEvents.PresentCalled.Subscribe(on_present_called);
@@ -61,7 +59,7 @@ public sealed class GameHarnessModule : FhModule
         if (_channel.TakeRequest() is GameHarnessRequest request)
             _channel.Respond(Execute(request));
 
-        _channel.Publish(GameStateSource.Read(_pad, _steering.State, _menuChoices.Read(), _presents.Current()));
+        _channel.Publish(GameStateSource.Read(_pad, _steering.State, MenuChoiceSource.Read(), _presents.Current()));
     }
 
     private GameHarnessResponse Execute(GameHarnessRequest request)

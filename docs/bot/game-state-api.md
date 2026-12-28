@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2 and 3 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3 and 9 are built.
 
 ## Settled with the user
 
@@ -48,11 +48,11 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
 | Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
-| Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
-| Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
+| Dialogue | each window's line, choices and cursor, voice playing | | | who is speaking | line shown or closed, choice offered or made, voice started |
+| Cutscene | movie playing, movie frame | | | whether a scene plays, or a short talk | movie started, ended; scene started, ended |
 | Interaction | | | | in reach, talking to, chests, save spheres, shops, and their contents | in reach, started, ended, treasure received |
 | Sphere Grid | | | open or not, which of the three grids (`SaveData.config_grid_type`) | active nodes, who activated them | opened, closed, node activated |
-| Menu | | pause menu, save list, battle lists, popups, cursor | HUD showing | other submenus | opened, closed, cursor moved, HUD shown or hidden |
+| Menu | title, main, save and battle menus, their lists and popups, cursor, HUD showing | | | other submenus, which other menu | opened, closed, cursor moved, HUD shown or hidden |
 | Config | | | the game's language, FFX's settings | which settings its Config menu has, what writing each one takes | setting changed |
 
 Out of scope: minigames while they run, arena unlocks, random numbers, enemy AI.
@@ -447,13 +447,47 @@ battle and a busy room.
 
 ### 9. add dialogue, cutscene and menu subsystems
 
-Only what is mapped. Done when each line, choice, scene and menu fires once, through a story scene and the pause menu.
+Built 2026-12-28, in `GameState/Dialogue`, `Cutscene` and `Menu` of `ffx/src`, and FFXBridge's `GameState` folders. Only what was
+mapped, so no scene events yet: they are stage 10's.
+
+Done when each line, choice, movie and menu fires once, through a story scene and the main menu.
+
+Chosen while building, not settled with the user:
+- **A line is a page.** A message of several pages is a line for each, with the text on screen, so `OnLineShown` fires as the
+  player turns the page.
+- **Cutscene has movies alone.** FFX's one flag for a scene is that a script holds the player, which is as true for a talk or a
+  chest, and Player has it. The event number the harness reads is the room's id.
+- **A menu is open until FFX closes it**, whichever of its screens shows. The list with the cursor is asked for separately, and
+  is of kind None in a screen nothing reads yet, such as Items in the main menu.
+- **The title menu is Menu's**, though FFX makes it a message window. **The results screen is Battle's**, so Menu has neither it nor a
+  kind for it.
+- **Loading a save silences none of these events**, as a line, movie or menu isn't something a save changes.
+- **The harness's `menu_choice` keeps its place in the snapshot**, read by the subsystems' readers, so that a harness of one build
+  still reads a mod of another.
+
+| Channel | Is |
+|---|---|
+| `ffx.dialogue` | the lines shown, the choice being made and the last one made, each numbered, so the same words again are another line |
+| `ffx.dialogue.voice` | the voice recording playing, or the last one: FFX's id and name for it |
+| `ffx.cutscene` | the movie playing, or the last one: its id, file name and frame |
+| `ffx.menu` | the menus open, the list waiting on the player, whether FFX's interface shows |
+
+- FFX has eight message windows, for the field and battle alike. `FUN_008b6660` gives the text an op in a message stands for,
+  such as a character's name.
+- FFX plays one voice at a time, spoken lines in battle included, from its own sound thread, and forgets its id on starting it. So
+  the id is noted as the recording loads.
+- F5 hides everything FFX draws in 2D, which is what `IsHudShown` tells of.
+- For who is speaking: the speaker's name is the first line of the page's text, where FFX shows one. `FUN_008de5d0`, which lays
+  out such a window, measures that line apart. A voice's name ends in its speaker's letters, such as `270510wk` for Wakka.
+- Tested live 2026-12-28: a story scene with its lines and voices, the opening movie, the title and save menus, the main menu with
+  Items open, a battle, a save sphere's choice. `Other` has not been seen live.
 
 ### 10. add interaction and sphere grid subsystems, and what else ffx still hides
 
 Reverse engineering first. Both subsystems wait on it, as the table shows. The rest goes into the subsystems that exist by
-then: base prices, who is speaking, scene or short talk, shot cuts, other submenus. Music and sound effects get a subsystem
-if FFX's start of each track is found. Note here whatever isn't found, with what was tried.
+then: base prices, who is speaking, scenes and short talks and their events, shot cuts, other submenus and which menu
+Menu's `Other` is. Music and sound effects get a subsystem if FFX's start of each track is found. Note here whatever isn't
+found, with what was tried.
 
 ### 11. add a config subsystem
 
