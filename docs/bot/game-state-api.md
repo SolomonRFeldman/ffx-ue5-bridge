@@ -1,12 +1,13 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1 and 2 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2 and 3 are built.
 
 ## Settled with the user
 
-- **Read only.** No subsystem has a call that changes FFX, or stores a mod's own data. Common writes, such as giving an item,
-  may come later as subsystem calls with our FFX code behind them, so that a modder needs no Fahrenheit mod.
+- **Read only**, but for pausing, and Config once it is built. No other call of a subsystem changes FFX, and none stores a mod's own data. Common writes,
+  such as giving an item, may come later as subsystem calls with our FFX code behind them, so that a modder needs no
+  Fahrenheit mod.
 - **One place to read and write a thing.** When writes come, they go on the subsystem that answers for it: the actor
   subsystem gives an actor's position, and would set it too. Underneath, reading and writing can be classes of their own.
 - **Everything is exposed**, also what the player can't see, such as an unscanned enemy's HP.
@@ -37,9 +38,10 @@ address or field is known, not read. *Research*: needs Ghidra.
 
 | Subsystem | Today | Harness | Mapped | Research | Events |
 |---|---|---|---|---|---|
-| Session | FFX running, game started, paused, update number | encounter booster | which save, play time, language, options | | game loaded, new game, saved, FFX started or stopped, paused |
+| Session | game started, paused, update number, which save, play time | | | | game loaded, new game, saved, paused |
 | Actor | position, model, visible, animation and frame, attached to, tint, talking, its stand-ins, motion replaced | | speed, look target, which character | | appeared, left, animation started, talking started or stopped, stand-in appeared or left |
-| Level | room name, place name, which room parts are replaced, its effects and their stand-ins, lights, fog, shade on the ground, wind | room number, exits, walkable ground | entrance used, previous room, underwater | | room left, room entered, lighting changed, wind changed, effect stand-in appeared or left |
+| Room | room number, place name, its level's name, exits, entrance used, previous room, underwater | | | | room left, room entered |
+| Level | level name, which parts are replaced, its effects and their stand-ins, lights, fog, walkable ground and its shade, wind | | | | level loading, level loaded, lighting changed, wind changed, effect stand-in appeared or left |
 | Camera | position, field of view, fade, battle swirl | | | script driving it, shot cuts | shot cut, script took or gave it back, fade started or ended |
 | Player | script holds the player | which actor is the player, ground under them | which character that is | | control gained or lost, character changed |
 | Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards, stand-in appeared or left |
@@ -49,16 +51,18 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
 | Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
 | Interaction | | | | in reach, talking to, chests, save spheres, shops, and their contents | in reach, started, ended, treasure received |
-| Sphere Grid | | | open or not | active nodes, who activated them | opened, closed, node activated |
+| Sphere Grid | | | open or not, which of the three grids (`SaveData.config_grid_type`) | active nodes, who activated them | opened, closed, node activated |
 | Menu | | pause menu, save list, battle lists, popups, cursor | HUD showing | other submenus | opened, closed, cursor moved, HUD shown or hidden |
+| Config | | | the game's language, FFX's settings | which settings its Config menu has, what writing each one takes | setting changed |
 
 Out of scope: minigames while they run, arena unlocks, random numbers, enemy AI.
 
-A value lives in one subsystem, the one for the thing it is about. Level has what means nothing without the room: FFX names
-an effect by its room and number. An actor is the same in any room and in battle, so actors have their own subsystem.
+A value lives in one subsystem, the one for the thing it is about. Room has where the player is, and
+Level what the place FFX shows is made of, its effects too. An actor is the same in any room and in battle, so actors have
+their own subsystem.
 - **Script holds the player** is one flag in FFX, set for scenes, talks and chests alike. Player has it, and it doesn't mean
   "cutscene".
-- **Wind** is one global value in FFX, but each room's script sets it, so Level has it.
+- **Wind** is one global value in FFX, but each room's script sets it, so Level has it, with the light and fog.
 - **Talking** is one flag per actor, for the moving mouth. Actor has it. It doesn't tell whose line is showing.
 - **The player** is to actors what a PlayerController is to its Pawn. Player says which actor is the player's now, and Actor
   has its place, model and the rest.
@@ -86,19 +90,26 @@ This state starts in UE5, so it doesn't use the channel API.
 ### Rules every subsystem follows
 
 - Its class is `UFFX<Area>Subsystem`, such as `UFFXBattleSubsystem`: Unreal's own word for one shared object.
-- It answers questions, sends events, and has one state struct. All subsystems update first, then events fire, before actors
-  tick, so a handler can ask any subsystem and sees the same update.
-- A subsystem reads its data when it's asked. It compares with the last update, to fire events, only while something is
-  listening. When its channel hasn't changed since it last looked, it does neither and keeps what it has.
+- It answers questions and sends events, with one function for each thing, named after it: `IsPaused`, `GetExits`. A write is a
+  function beside its read. The subsystem is the thing itself, so `Room->GetId()`: no function gives its whole state, and each
+  fact has one home. An event about a room says which by its number and level, as nothing but Room is the room. All subsystems
+  update first, then events fire, before actors tick, so a handler can ask any subsystem and sees the same update.
+- A subsystem works its data out when it's asked, and keeps it until its channel changes. To fire events it compares small
+  state with the last update's each time. Large state, such as lighting, it only checks for a change, and works it out for
+  the event when something listens.
 - Ids are FFX's own. A command, item, gear ability, monster or character comes with its id and its details filled in, in
   state and events alike. Positions are world transforms in centimetres.
-- With no data it says so. It never shows zeros or old values.
+- FFX is always there. The game mode holds play until FFX is in a room, so from `BeginPlay` on every question has an answer
+  and returns it directly. Only a real question returns a bool, such as whether there is ground at a point or a command of
+  that id. Asking before play began is an error.
 - It is one place to ask, and thin. Battle, the biggest, has classes of its own behind it for hits, turns, rewards and so on.
   What a mod does with the state, such as making a character wet, is never its job.
 - `UCLASS(MinimalAPI)` with functions exported one by one and no bodies in headers. Whole-class exports make the packaged
   game refuse some code mods.
 - `ffx.ShowGameState <subsystem>` prints it on screen, as `ffx.ShowMotions` does for motions.
-- Loading a save fires `OnGameLoaded` alone, not a change for every value.
+- Loading a save fires `OnGameLoading` and then `OnGameLoaded` alone, not a change for every value. A new game does the same
+  with `OnNewGameStarting` and `OnNewGameStarted`.
+- An event ending in -ing fires as FFX sets off to do it, one in the past tense once it is done.
 - An actor handle links actors, combatants, the player, speakers and stand-ins. Battle numbers link combatants to party
   members: 0-6 the party, 7 Seymour, 8-17 aeons, 20-27 monsters.
 
@@ -116,15 +127,15 @@ Yuna cast command 57 ─ on change ─►  Battle subsystem ─ Yuna cast Fire �
 ```
 
 If the answer depends on what's happening in the game, it belongs in a subsystem. If it's the same on any save at any moment,
-it's a table. A room's exits never change, but which room you're in does, so Level has them.
+it's a table. A room's exits never change, but which room you're in does, so Room has them.
 
-| Table | Harness | Mapped | Research |
-|---|---|---|---|
-| Commands | name | description, cost, power, element | |
-| Items | | name, description, effects | price |
-| Gear abilities | | name, description, effects | price |
-| Monsters | | name, base stats | |
-| Characters | name | | |
+| Table | Today | Research |
+|---|---|---|
+| Commands | name, description, cost, power, element | |
+| Items | name, description, effects | price |
+| Gear abilities | name, description, effects | price |
+| Monsters | name, base stats | |
+| Characters | name | |
 
 ### Lookups
 
@@ -139,7 +150,7 @@ For what no subsystem is showing: a bestiary, or a mod that names an item itself
 | `FFFXCharacter` | `Get FFX Character` | `Get All FFX Characters` |
 
 - The subsystems use the same structs: the command in "Yuna cast Fire" is the `FFFXCommand` that `Get FFX Command` returns.
-- One by id returns false when FFX has no such id, or isn't running.
+- One by id returns false when FFX has no such id.
 - A new lookup needs a fixed FFX table behind it.
 - No search by name, as names change with the game's language.
 
@@ -265,7 +276,7 @@ own handlers for events.
 
 The whole API, proven on two channels, so that its calls can be judged and changed while little depends on them.
 
-Built 2026-12-24. `ffx.scene` and `ffx.actors` are on it.
+Built 2026-12-24. The scene (now `ffx.level`) and `ffx.actors` are on it.
 
 1. Build the format and time it with the battle above, before anything else. The aim is well under 0.5 ms per update, both
    sides together.
@@ -320,6 +331,8 @@ It conflicts with any open branch that touches a channel, so start it when few a
 
 ### 3. add session and level subsystems, and ffx's tables
 
+Built 2026-12-27, in `ffx/src/GameState` and FFXBridge's `GameState` folders. Below the plan is what was settled and found.
+
 The pattern the other subsystems follow. The level subsystem takes over the wind, and `UFFXWeatherHub` goes. It takes over
 the room's lights and shade too, which only `AFFXRoomLights` reads today, and answers how lit a point on the ground is.
 `AFFXRoomLights` and the wind component then read the subsystem. The Wind, RoomLights and RoomShade channels move onto the
@@ -331,6 +344,51 @@ needs them read from FFX's files.
 
 Done when all of them work from C++ and Blueprint in a packaged game, and one `OnGameLoaded` fires for FFX's own load screen
 as well as the harness's direct load.
+
+Settled with the user:
+- **Room and Level are two subsystems.** `UFFXRoomSubsystem` is where the player is in the world: FFX's number, place name,
+  entrance, exits, underwater. `UFFXLevelSubsystem` is the place FFX shows: its name, ground, lighting, wind and what UE5
+  replaces of it. "Level" because a modder replaces FFX's `bsil05` or `bsil05_a` with a UE5 level named after it.
+- **A battle doesn't leave the room**, so no room event tells of one. It often brings its own level, and then Level answers for
+  that one and `OnLoading` and `OnLoaded` fire. 37 rooms have battles on the room's own level, and `slik02` has one on `slik11`,
+  so a level's name doesn't say whether there is a battle.
+- **What each mode has of its own isn't Level's.** FFX keeps a room's underwater flag in the save and a battle's in its
+  encounter file, so Battle is to have its own `IsUnderwater`.
+- **The level director shows Level's level and keeps the room's loaded**, as a battle ends back in it, and the next one's.
+- **`OnGameLoaded` comes once, when the save's room is in**, with no other event for the load but `OnGameLoading`.
+- **As FFX sets off**: Room's `OnLeaving` and `OnEntering`, `OnGameLoading`, `OnNewGameStarting`. All but `OnLeaving` give the
+  next room's id and, where its event file names one, its level. Room still answers for the old one. The level director loads
+  ahead on them, as a mod can.
+- **Pausing is Session's**: `IsPaused`, `OnPausedChanged` and `SetPaused`, the one call that changes FFX so far, which the
+  pause key and the menu use. There is no pause subsystem.
+  It is one pause, whoever began it: FFX's own Pause key (`FfxPauseScreen`) pauses UE5 too, and `SetPaused(false)` ends
+  either. The menu opens only for `SetPaused(true)`. FFX's main menu isn't a pause.
+- **A character's name** is what the player set, else FFX's in the game's language, and is sent again when it changes. The
+  id is what stays the same.
+
+| Channel | Is |
+|---|---|
+| `ffx.session` | what `UFFXSessionSubsystem` serves; its counts of loads, new games and saves become the events |
+| `ffx.room` | the room and its level, the place's name, the room before and the entrance used, underwater |
+| `ffx.room.exits` | in FFX's units; `UFFXRoomSubsystem` turns them into the world's when asked |
+| `ffx.room.next` | the room FFX is on its way to, which becomes the events ending in -ing |
+| `ffx.level` | the level FFX has loaded and the one it is about to load, for the next room or a battle |
+| `ffx.level.ground`, `.lighting`, `.wind` | in FFX's units; `UFFXLevelSubsystem` turns them into the world's when asked |
+| `ffx.player` | whether a script holds the player, for the player subsystem of stage 8 to take over |
+| `ffx.tables.commands`, `.items`, `.gear-abilities`, `.monsters`, `.characters` | FFX's tables |
+
+- A table is a state holding all its rows, not a store: a store keeps a section of shared memory for each key, and there
+  are hundreds of rows.
+- Every monster's stats are in memory from the title screen on.
+- A new game raises no signal in FFX: it is a game coming into play with no save loading.
+- FFX has two lists of levels, rooms' and battles' own. A battle's level number (`Btl.battlefield_id`) is known as the battle is
+  queued, about 0.4 s before the level is in; its flag 0x400 says it is from the battles' list. A room's (`now_eventjump_map_no`)
+  is in its event file, and in the save from when the room is set up, also when a scene goes straight into a battle elsewhere.
+- FFX's number for a room and its save already name the next room while the last one is still shown, so `RoomArrival`
+  says when the room is in.
+- The harness reads the exits and the ground from these channels.
+- Underwater is FFX's own mark on a room that is water all through, such as `cdsp08`. It is false in a room with air above
+  its water, also while the player swims.
 
 Fahrenheit maps `Command`, `AutoAbility`, `KeyItem`, `Shop`, `Treasure` and `MonStats`, and has `MsGetComData`,
 `MsGetRomAbility` and `TkMsGetRomItem`.
@@ -357,8 +415,9 @@ Done when the subsystem matches the harness in the same update through a whole b
 one update and from poison, regen and counters. Hits come from a hook, as comparing HP would merge two in one update. Today's
 hook keeps only the effects and spells it follows, so it has to widen.
 
-`battle_state` is 0 with no battle, 1 fighting, then 2 and 25-31 while ending, then 0 (`ffx-battle-state.md`). The results
-screen comes after that, so results is a state of its own. The value during the opening swirl is not known.
+`battle_state` is 0 with no battle, 4 to 9 and then 0x22 from when one is queued until its level is in (`LevelSource`), 1 fighting,
+then 2 and 25-31 while ending, then 0 (`ffx-battle-state.md`). The results screen comes after that, so results is a state of its
+own.
 
 ### 5. open the channel API to mods
 
@@ -395,3 +454,17 @@ Only what is mapped. Done when each line, choice, scene and menu fires once, thr
 Reverse engineering first. Both subsystems wait on it, as the table shows. The rest goes into the subsystems that exist by
 then: base prices, who is speaking, scene or short talk, shot cuts, other submenus. Music and sound effects get a subsystem
 if FFX's start of each track is found. Note here whatever isn't found, with what was tried.
+
+### 11. add a config subsystem
+
+For a settings menu, whether it replaces FFX's or adds rows to our Esc menu. Each setting has its read and its write side by
+side, such as `AreSubtitlesOn` and `SetSubtitlesOn`, and one event tells of a change made in either game. The language is read
+only, as it is set when the game starts.
+
+Find out first:
+- **Which settings FFX's Config menu has.** Take the list from the menu. Fahrenheit's names for the save's bits
+  (`SaveData.config`, `soundtrack_type`) include some that may not be in it, such as stereo.
+- **What a write takes.** The save's bit may be enough for some; others may need FFX's own function called.
+
+FFX keeps its settings in the save, so loading another one changes them. Done when each setting changed in one game shows in
+the other and does what it says.

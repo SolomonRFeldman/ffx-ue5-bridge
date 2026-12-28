@@ -15,8 +15,6 @@ public sealed class GameHarnessModule : FhModule
 {
     private readonly GameHarnessChannel _channel = new();
     private readonly PadScript         _pad     = new();
-    private readonly WalkmeshChannel   _walkmesh = new();
-    private readonly ExitsChannel      _exits    = new();
     private readonly PlayerSteering    _steering;
     private readonly MenuChoiceSource  _menuChoices = new();
     private readonly FrameMeter        _presents    = new();
@@ -39,8 +37,6 @@ public sealed class GameHarnessModule : FhModule
         _roomState = new RoomStateWriter(mod_context.Paths.ModDir.FullName);
         _channel.Open(_logger);
         _logger.Info($"[game-harness] channel {GameHarnessLayout.MmfName} open: {_channel.IsOpen}");
-        _walkmesh.Open(_logger);
-        _exits.Open(_logger);
         FfxInput.Attach(_pad, PadPriority);
         _menuChoices.Install(this, _logger);
 
@@ -65,8 +61,6 @@ public sealed class GameHarnessModule : FhModule
         if (_channel.TakeRequest() is GameHarnessRequest request)
             _channel.Respond(Execute(request));
 
-        _walkmesh.Publish();
-        _exits.Publish();
         _channel.Publish(GameStateSource.Read(_pad, _steering.State, _menuChoices.Read(), _presents.Current()));
     }
 

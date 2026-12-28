@@ -6,7 +6,7 @@
 
 class UWindDirectionalSourceComponent;
 
-// Makes its actor's Wind Directional Source blow as FFX's wind does, from the weather hub. Wind belongs to a room's
+// Makes its actor's Wind Directional Source blow as FFX's wind does, from the level subsystem. Wind belongs to a room's
 // lighting, so a level that lights its room keeps FFX's wind by placing an FFX Wind Source, or adding this to its own.
 UCLASS(ClassGroup = (FFX), DisplayName = "FFX Wind", meta = (BlueprintSpawnableComponent),
        hidecategories = (Activation, AssetUserData, Collision, ComponentReplication, Cooking, Navigation, Replication, Tags))

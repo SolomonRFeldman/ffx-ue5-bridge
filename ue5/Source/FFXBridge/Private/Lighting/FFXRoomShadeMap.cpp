@@ -2,7 +2,6 @@
 
 #include "Engine/Texture2D.h"
 #include "Lighting/FFXDisplayLight.h"
-#include "SceneCapture/FFXWorldTransform.h"
 
 namespace
 {
@@ -24,32 +23,9 @@ namespace
         FVector2D CentreOf(int32 X, int32 Y) const { return Origin + FVector2D(X + 0.5, Y + 0.5) * TexelSize; }
     };
 
-    struct FWorldTriangle
+    void Rasterize(const FFFXGroundTriangle& Triangle, FShadeRaster& Raster)
     {
-        FVector Corners[3];
-        float Lit[3];
-    };
-
-    TArray<FWorldTriangle> ToWorld(const TArray<FFFXShadedTriangle>& Triangles)
-    {
-        const FMatrix FieldToWorld = FFXWorldTransform::FieldPointMatrix();
-        TArray<FWorldTriangle> World;
-        World.Reserve(Triangles.Num());
-        for (const FFFXShadedTriangle& Triangle : Triangles)
-        {
-            FWorldTriangle& Out = World.AddDefaulted_GetRef();
-            for (int32 Corner = 0; Corner < 3; ++Corner)
-            {
-                Out.Corners[Corner] = FieldToWorld.TransformPosition(Triangle.FieldCorners[Corner]);
-                Out.Lit[Corner] = Triangle.Lit[Corner];
-            }
-        }
-        return World;
-    }
-
-    void Rasterize(const FWorldTriangle& Triangle, FShadeRaster& Raster)
-    {
-        const FVector2D A(Triangle.Corners[0]), B(Triangle.Corners[1]), C(Triangle.Corners[2]);
+        const FVector2D A(Triangle.A), B(Triangle.B), C(Triangle.C);
         const double Area = FVector2D::CrossProduct(B - A, C - A);
         if (FMath::Abs(Area) < UE_KINDA_SMALL_NUMBER) return;
 
@@ -69,13 +45,13 @@ namespace
                 const double WeightC = 1.0 - WeightA - WeightB;
                 if (WeightA < 0.0 || WeightB < 0.0 || WeightC < 0.0) continue;
 
-                const double Elevation = WeightA * Triangle.Corners[0].Z + WeightB * Triangle.Corners[1].Z + WeightC * Triangle.Corners[2].Z;
+                const double Elevation = WeightA * Triangle.A.Z + WeightB * Triangle.B.Z + WeightC * Triangle.C.Z;
                 const int32 Index = Raster.IndexOf(X, Y);
                 if (Raster.Painted[Index] && Raster.Elevation[Index] >= Elevation) continue;
 
                 Raster.Painted[Index] = true;
                 Raster.Elevation[Index] = Elevation;
-                Raster.Lit[Index] = static_cast<float>(WeightA * Triangle.Lit[0] + WeightB * Triangle.Lit[1] + WeightC * Triangle.Lit[2]);
+                Raster.Lit[Index] = static_cast<float>(WeightA * Triangle.LightA + WeightB * Triangle.LightB + WeightC * Triangle.LightC);
             }
         }
     }
@@ -128,13 +104,12 @@ namespace
     }
 }
 
-FFFXRoomShadeMap FFXRoomShadeMap::Create(const TArray<FFFXShadedTriangle>& Triangles)
+FFFXRoomShadeMap FFXRoomShadeMap::Create(const TArray<FFFXGroundTriangle>& Triangles)
 {
-    const TArray<FWorldTriangle> World = ToWorld(Triangles);
     FBox2D Bounds(ForceInit);
-    for (const FWorldTriangle& Triangle : World)
+    for (const FFFXGroundTriangle& Triangle : Triangles)
     {
-        for (const FVector& Corner : Triangle.Corners) Bounds += FVector2D(Corner);
+        for (const FVector& Corner : { Triangle.A, Triangle.B, Triangle.C }) Bounds += FVector2D(Corner);
     }
 
     FShadeRaster Raster;
@@ -145,7 +120,7 @@ FFFXRoomShadeMap FFXRoomShadeMap::Create(const TArray<FFFXShadedTriangle>& Trian
     Raster.Lit.Init(1.0f, Raster.Width * Raster.Height);
     Raster.Elevation.Init(0.0, Raster.Width * Raster.Height);
     Raster.Painted.Init(false, Raster.Width * Raster.Height);
-    for (const FWorldTriangle& Triangle : World) Rasterize(Triangle, Raster);
+    for (const FFFXGroundTriangle& Triangle : Triangles) Rasterize(Triangle, Raster);
 
     double PaintedLight = 0.0;
     int32 PaintedTexels = 0;

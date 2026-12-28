@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-struct FFFXRoomLighting;
+struct FFFXLevelLighting;
 class UTextureCube;
 
 // Bot: One of FFX's rig lights as a real UE5 directional light: TowardLight in UE5 world space, Colour in UE5's linear
@@ -25,5 +25,5 @@ struct FFFXRoomShading
 
 namespace FFXRoomShadingSky
 {
-    FFFXRoomShading Create(const FFFXRoomLighting& Lighting);
+    FFFXRoomShading Create(const FFFXLevelLighting& Lighting);
 }

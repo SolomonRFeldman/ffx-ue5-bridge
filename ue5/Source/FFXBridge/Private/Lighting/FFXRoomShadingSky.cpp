@@ -1,10 +1,9 @@
 #include "Lighting/FFXRoomShadingSky.h"
 
 #include "Engine/TextureCube.h"
+#include "GameState/FFXLevelTypes.h"
 #include "Lighting/FFXDisplayLight.h"
-#include "Lighting/FFXRoomLightsChannel.h"
 #include "Math/SHMath.h"
-#include "SceneCapture/FFXWorldTransform.h"
 
 namespace
 {
@@ -134,13 +133,12 @@ namespace
     }
 }
 
-FFFXRoomShading FFXRoomShadingSky::Create(const FFFXRoomLighting& Lighting)
+FFFXRoomShading FFXRoomShadingSky::Create(const FFFXLevelLighting& Lighting)
 {
-    const FMatrix RenderToWorld = FFXWorldTransform::PointMatrix();
     TArray<FTowardLight> Lights;
     for (const FFFXRigLight& RigLight : Lighting.Rig)
     {
-        Lights.Add({ -RenderToWorld.TransformVector(RigLight.RenderDirection).GetSafeNormal(), RigLight.Colour });
+        Lights.Add({ -RigLight.Direction, RigLight.Colour });
     }
 
     const TArray<FTexel> Texels = CubeTexels();

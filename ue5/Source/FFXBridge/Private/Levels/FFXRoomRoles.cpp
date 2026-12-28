@@ -38,6 +38,7 @@ namespace
     {
         TArray<TSet<FName>> Leaving;
         TArray<TPair<FString, FString>> Hidden;
+        TSet<EFFXRoomPart> Parts;
         // Bot: Set where the room's actors are realized: the models left to FFX.
         TOptional<TSet<FString>> LeftToFFX;
         TArray<FString> Notes;
@@ -163,6 +164,8 @@ namespace
             }
             if (!Claimant.Claims || Claimant.Claims->bKeepFFXDrawing) return;
 
+            AddKeptParts(Claimant, Lost);
+
             if (KeepsPart(Claimant, Lost, EFFXRoomPart::RealizedActors))
             {
                 if (!Settlement.LeftToFFX) Settlement.LeftToFFX.Emplace();
@@ -182,6 +185,14 @@ namespace
 
             if (KeepsPart(Claimant, Lost, EFFXRoomPart::Backdrop)) Settlement.Hidden.AddUnique(BackdropOf(Room));
             if (KeepsPart(Claimant, Lost, EFFXRoomPart::CharacterShadows)) Settlement.Hidden.AddUnique(CharacterShadowsOf(Room));
+        }
+
+        void AddKeptParts(const FClaimant& Claimant, const TArray<FString>& Lost)
+        {
+            for (const EFFXRoomPart Part : TEnumRange<EFFXRoomPart>())
+            {
+                if (KeepsPart(Claimant, Lost, Part)) Settlement.Parts.Add(Part);
+            }
         }
 
         static bool KeepsPart(const FClaimant& Claimant, const TArray<FString>& Lost, EFFXRoomPart Part)
@@ -232,6 +243,11 @@ TArray<TSet<FName>> FFXRoomRoles::Resolve(const TArray<FFXRoomLevelAsset>& Level
 TArray<TSet<FName>> FFXRoomRoles::Leaving(const TArray<FFXRoomLevelAsset>& Levels)
 {
     return FRoomSettler(Levels).Settle().Leaving;
+}
+
+TSet<EFFXRoomPart> FFXRoomRoles::KeptParts(const TArray<FFXRoomLevelAsset>& Levels)
+{
+    return FRoomSettler(Levels).Settle().Parts;
 }
 
 TArray<TPair<FString, FString>> FFXRoomRoles::KeptShapes(const TArray<FFXRoomLevelAsset>& RoomLevels)

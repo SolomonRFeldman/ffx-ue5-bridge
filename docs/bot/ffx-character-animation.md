@@ -577,7 +577,7 @@ game thread, its `FFFXHandsOnBodies` works out where the palms go:
 - It only looks while a field script holds the player and the actor plays a room's motion (an `_roomNN_` bank), never in
   battle, and steps aside while a mod's own animation plays instead. The mod reads the first from the field's script
   controller (`0x1325BA3` bit `0x10`, set by `FUN_00871f30` while the player lacks control or a message is open) and sends
-  it with the scene on `ffx.scene` (`UFFXLevelDirectorSubsystem::IsScriptTakeover`).
+  it on `ffx.player` (`UFFXLevelDirectorSubsystem::IsScriptTakeover`).
 - FFX's palm is measured off 14 limb segments of each body near it. It touches a limb within that limb's own distance
   (8 cm for a hand, 18 for the spine) if it faces it, and the touch fades over the 10 cm past that.
 - The mesh's palm goes as far off the same limbs of that character's stand-in, then out of the stand-in's physics asset's

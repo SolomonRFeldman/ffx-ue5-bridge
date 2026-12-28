@@ -153,47 +153,6 @@ internal enum GameHarnessResponse : uint
     Error    = 3,
 }
 
-// Bot: FFX_UE5_GameHarnessWalkmesh, a generational section holding the room's walkmesh as FFX keeps it: VpaTri triangles
-// (3 vertex indices, 3 neighbour indices across edges v0-v1, v1-v2, v2-v0 with -1 a wall, then flags: bits 0-6
-// the group, 7-8 the battle zone), then VpaVertex vertices (x, y, z, pad as i16, field units times Scale).
-internal static class WalkmeshLayout
-{
-    public const string AnchorName    = "FFX_UE5_GameHarnessWalkmesh";
-    public const uint   LayoutVersion = 1;
-
-    public const int OffTriangleCount = 0;
-    public const int OffVertexCount   = 4;
-    public const int OffScale         = 8;
-    public const int OffGroupRemap    = 16; // Bot: u32 per group from FirstRemappedGroup, what a script remapped it to
-    public const int OffTriangles     = OffGroupRemap + RemappedGroupCount * 4;
-
-    public const int TriangleSize = 16;
-    public const int VertexSize   = 8;
-
-    public const int FirstRemappedGroup = 0x31;
-    public const int RemappedGroupCount = 16;
-}
-
-// Bot: FFX_UE5_GameHarnessExits, a generational section holding the room's exits: u32 count, then per exit u16 script worker,
-// u8 armed, u8 destination count, its trigger segment's start and end (3 f32 each, field units, y down), then per
-// destination i16 room and i16 entrance (-1 where the script computes it).
-internal static class ExitsLayout
-{
-    public const string AnchorName    = "FFX_UE5_GameHarnessExits";
-    public const uint   LayoutVersion = 1;
-
-    public const int OffExitCount    = 0;
-    public const int OffExits        = 4;
-    public const int ExitHeaderSize  = 28;
-    public const int DestinationSize = 4;
-
-    public const int OffExitArmed            = 2;
-    public const int OffExitDestinationCount = 3;
-    public const int OffExitStart            = 4;
-    public const int OffExitEnd              = 16;
-    public const int OffDestinationEntrance  = 2;
-}
-
 // Bot: FFX_UE5_GameHarnessText, a generational section holding a SnapshotPayload: u32 byte count, then its JSON.
 internal static class SnapshotTextLayout
 {

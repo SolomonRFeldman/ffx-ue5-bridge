@@ -6,26 +6,26 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameState/FFXSessionSubsystem.h"
 #include "Menu/FFXMenuInputSettings.h"
-#include "Pause/FFXPauseSubsystem.h"
 
-bool FFXPauseKey::OwnsStart(const UFFXPauseSubsystem& Pause)
+bool FFXPauseKey::OwnsStart(const UFFXSessionSubsystem& Session)
 {
-    return Pause.IsPaused() || Pause.IsFfxInPlay();
+    return Session.IsPaused() || Session.IsInPlay();
 }
 
-TArray<FKey> FFXPauseKey::OwnedKeys(const APlayerController& PlayerController, const UFFXPauseSubsystem& Pause)
+TArray<FKey> FFXPauseKey::OwnedKeys(const APlayerController& PlayerController, const UFFXSessionSubsystem& Session)
 {
-    if (!OwnsStart(Pause)) return {};
+    if (!OwnsStart(Session)) return {};
     const UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController.GetLocalPlayer());
     const UInputAction* PauseAction = UFFXMenuInputSettings::Pause();
     if (!Input || !PauseAction) return {};
     return Input->QueryKeysMappedToAction(PauseAction);
 }
 
-void FFXPauseKey::Follow(APlayerController& PlayerController, const UFFXPauseSubsystem& Pause)
+void FFXPauseKey::Follow(APlayerController& PlayerController, const UFFXSessionSubsystem& Session)
 {
-    const bool bWanted = OwnsStart(Pause);
+    const bool bWanted = OwnsStart(Session);
     if (UFFXHudLayout* Shown = HudLayout.Get(); Shown && (!bWanted || Shown->GetOwningPlayer() != &PlayerController))
     {
         Shown->DeactivateWidget();

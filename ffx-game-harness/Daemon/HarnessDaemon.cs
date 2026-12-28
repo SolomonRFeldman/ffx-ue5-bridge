@@ -44,9 +44,9 @@ internal static class HarnessDaemon
         using var frameGate = new FrameGateClient();
         using var driver = new GameHarnessClient(frameGate);
         using var trace = new GameHarnessTraceClient();
-        using var walkmesh = new WalkmeshReader();
+        var walkmesh = new WalkmeshReader();
         var ffx = new FfxCommands(driver);
-        using var exits = new ExitsReader();
+        var exits = new ExitsReader();
         var walker = new Walker(driver, walkmesh, exits);
         var autoSave = new AutoSaveGuard(paths, ownership, log);
         autoSave.Resume();

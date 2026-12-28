@@ -60,7 +60,7 @@ internal static unsafe partial class MessageChoiceSource
         }
 
         bool drawnAsImages = labels.Length == TitleMenuLabels.Length && labels.All(label => label.Length == 0);
-        return drawnAsImages && SceneIdentitySource.ReadLevelName() == TitleMenuLevel ? TitleMenuLabels : labels;
+        return drawnAsImages && LevelNames.ReadLoaded() == TitleMenuLevel ? TitleMenuLabels : labels;
     }
 
     [GeneratedRegex(@"\{CHOICE:([0-9A-F]{2})\}(.*?)(?=\{CHOICE:|\{LF\}|\r|\n|$)")]

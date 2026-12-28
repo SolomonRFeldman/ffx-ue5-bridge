@@ -43,7 +43,7 @@ they are named by FFX's own command names.
 | Definition → HD texture paths (`fp/tex`, `et_tex`) | `FpTextureLookup` | static | have in the mod; not written to the catalog |
 | Spell names, groups, who casts them | `spells.json` | static | have |
 | Battle effect names (status auras, element auras, death, hit result), owners | `battle_effects.json` | static | have |
-| Room's human name | `AtelGetSaveDicName(save_dic_index)` | live, save-point granularity | readable; the scene channel already carries it |
+| Room's human name | `AtelGetSaveDicName(save_dic_index)` | live, save-point granularity | readable; `ffx.room` carries it as `PlaceName` |
 | Room → human name for every room | none found | static | gap: curated area table (about 40 area prefixes) |
 | Semantic names for single-room field effects ("left waterfall sheet") | none | — | gap: comes from picking and the modder's rule name |
 | Static binding of fp entries to actors | field event scripts (fp bind calls by script ID) | static | gap: needs a field script scan like `AtelEffectCallScanner` |

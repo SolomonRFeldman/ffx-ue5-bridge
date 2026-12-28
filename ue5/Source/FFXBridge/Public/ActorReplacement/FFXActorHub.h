@@ -140,8 +140,7 @@ private:
     // Bot: Rebuilds StandInsByModel when the stand-ins have changed, reporting bad model paths once.
     void RefreshReplacementIndex();
     void IndexStandIns(const TArray<FFFXActorStandIn>& StandIns, bool bReplaces);
-    // Bot: The room's own name, kept while FFX names none between two rooms.
-    void FollowRoom();
+    void FollowLevel();
     TArray<FModelStandIn> StandInsOf(int32 ModelId) const;
     // Bot: Ends the slots whose model's stand-ins changed, so their next update spawns the new ones.
     void EndOccupanciesOfChangedModels();
@@ -165,7 +164,7 @@ private:
     FFXBridgeLink Bridge;
 
     uint32 IndexedRevision = 0;
-    FString Room;
+    FString Level;
     TMap<uint16, TArray<FModelStandIn>> StandInsByModel;
     TSet<uint16> ReplacedModels;
 

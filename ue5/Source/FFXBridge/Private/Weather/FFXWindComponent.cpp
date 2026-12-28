@@ -1,11 +1,12 @@
 #include "Weather/FFXWindComponent.h"
 
 #include "Components/WindDirectionalSourceComponent.h"
-#include "Weather/FFXWeatherHub.h"
+#include "GameState/FFXLevelSubsystem.h"
 
 UFFXWindComponent::UFFXWindComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bTickEvenWhenPaused = true;
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
 }
 
@@ -27,7 +28,7 @@ void UFFXWindComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-    const FFFXWindState Wind = GetWorld()->GetSubsystem<UFFXWeatherHub>()->GetWind();
+    const FFFXWindState& Wind = GetWorld()->GetSubsystem<UFFXLevelSubsystem>()->GetWind();
     Source->SetWorldRotation(Wind.Direction.Rotation());
     Source->SetSpeed(Wind.MetresPerSecond);
 }

@@ -160,7 +160,7 @@ internal sealed unsafe class SceneDrawCapture
         // everything re-resolves from live observations.
         if (_sceneGeneration.Current != previousGeneration) _geometryIdentity.Reset();
 
-        string level = SceneIdentitySource.ReadLevelName();
+        string level = LevelNames.ReadLoaded();
         _effectReplacement.OnGameUpdate(level);
         _characterShadows.OnGameUpdate(level);
         _realizedModels.Sync();

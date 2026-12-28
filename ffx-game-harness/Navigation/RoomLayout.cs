@@ -7,14 +7,15 @@ using System.Threading.Tasks;
 
 namespace FfxGameHarness;
 
-// Bot: The walkmesh tool's answer: the room's text map, extent and exits, seen from where the player stands.
+// Bot: The walkmesh tool's answer: the room's text map, extent and exits, seen from where the player stands. An arena has
+// no exits, as the ones FFX keeps meanwhile are the field room's.
 internal sealed class RoomLayout(FfxCommands ffx, WalkmeshReader walkmesh, ExitsReader exits)
 {
     public async Task<object> DescribeAsync(CancellationToken ct)
     {
         FfxSnapshot now = await ffx.CurrentAsync(ct);
         Walkmesh mesh = walkmesh.Current();
-        IReadOnlyList<RoomExit> roomExits = exits.Current();
+        IReadOnlyList<RoomExit> roomExits = now.InBattle ? [] : exits.Current();
         (Vector2 min, Vector2 max) = mesh.Bounds();
         Vector2? player = now.Player is { } at ? new Vector2(at.X, at.Z) : null;
         return new

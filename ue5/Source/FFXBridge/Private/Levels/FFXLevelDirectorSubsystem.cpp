@@ -4,6 +4,9 @@
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
+#include "GameState/FFXLevelSubsystem.h"
+#include "GameState/FFXRoomSubsystem.h"
+#include "Levels/FFXMapName.h"
 #include "Levels/FFXRoomLevelDiscovery.h"
 #include "Levels/FFXRoomReplacementSummary.h"
 #include "Levels/FFXRoomRoles.h"
@@ -21,7 +24,9 @@ void UFFXLevelDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection
 {
     Super::Initialize(Collection);
     UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
-    Scene = Channels.ReceiveState<FFFXSceneIdentity>(TEXT("ffx.scene"));
+    Player = Channels.ReceiveState<FFFXPlayerRecord>(TEXT("ffx.player"));
+    FfxLevel = Collection.InitializeDependency<UFFXLevelSubsystem>();
+    Room = Collection.InitializeDependency<UFFXRoomSubsystem>();
 }
 
 TStatId UFFXLevelDirectorSubsystem::GetStatId() const
@@ -33,95 +38,66 @@ void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
 
-    FFFXSceneIdentity Identity;
-    const bool bHasScene = Scene.TryGet(Identity) && !Identity.LevelName.IsEmpty();
-    bScriptTakeover = bHasScene && Identity.bScriptTakeover;
-    if (!bHasScene)
-        return;
+    const FString& Shown = FfxLevel->GetLevelName();
+    TArray<FString> Names = { Shown, Room->GetLevelName(), FfxLevel->GetNextLevelName() };
+    if (Names == WantedNames) return;
+    WantedNames = MoveTemp(Names);
 
-    if (Identity.LevelName == ActiveLevelName)
-        return;
+    for (FResidentLevel& Resident : Residents)
+    {
+        if (!WantedNames.Contains(Resident.Name)) Resident.Unload();
+    }
+    Residents.RemoveAll([this](const FResidentLevel& Resident) { return !WantedNames.Contains(Resident.Name); });
 
-    FSceneKey Key;
-    Key.LevelName = Identity.LevelName;
-    Key.DisplayName = Identity.DisplayName;
-    FString AreaCode;
-    if (!FFFXSceneIdentity::ParseAreaAndFolder(Key.LevelName, AreaCode, Key.Folder))
-        return;
-
-    if (ApplyKey(Key, ResolveLevels(Key)))
-        ActiveLevelName = Key.LevelName;
+    for (const FString& Name : WantedNames) Stream(Name);
+    for (const FResidentLevel& Resident : Residents) Resident.SetVisible(Resident.Name == Shown);
 }
 
-FString UFFXLevelDirectorSubsystem::GetRoomName() const
+bool UFFXLevelDirectorSubsystem::IsScriptTakeover() const
 {
-    FFFXSceneIdentity Identity;
-    return Scene.TryGet(Identity) ? Identity.LevelName : FString();
+    FFFXPlayerRecord Record;
+    return Player.TryGet(Record) && Record.bHeldByScript;
 }
 
-TArray<FFXRoomLevelAsset> UFFXLevelDirectorSubsystem::ResolveLevels(const FSceneKey& Key)
+TArray<FFXRoomLevelAsset> UFFXLevelDirectorSubsystem::ResolveLevels(const FString& Name)
 {
+    FString Area, Folder;
+    if (!FFXMapName::ParseAreaAndFolder(Name, Area, Folder)) return {};
+
     TArray<FFXRoomLevelAsset> Levels = FFXRoomLevelDiscovery::FindBase();
     if (Levels.IsEmpty())
     {
         UE_LOG(LogTemp, Error, TEXT("FFXBridge: [level-director] the base level %s is missing; %s streams without it"),
-               FFXRoomLevelDiscovery::BaseLevelPackageName, *Key.ToString());
+               FFXRoomLevelDiscovery::BaseLevelPackageName, *Name);
     }
-    Levels.Append(FFXRoomLevelDiscovery::Find(TEXT("_") + Key.Folder));
+    Levels.Append(FFXRoomLevelDiscovery::Find(TEXT("_") + Folder));
     return Levels;
 }
 
-bool UFFXLevelDirectorSubsystem::ApplyKey(const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels)
+void UFFXLevelDirectorSubsystem::Stream(const FString& Name)
 {
+    if (Name.IsEmpty() || Residents.ContainsByPredicate([&Name](const FResidentLevel& Resident) { return Resident.Name == Name; })) return;
+
+    const TArray<FFXRoomLevelAsset> Levels = ResolveLevels(Name);
     TArray<FString> PackageNames;
     for (const FFXRoomLevelAsset& Level : Levels) PackageNames.Add(Level.PackageName);
-    UE_LOG(LogTemp, Log, TEXT("FFXBridge: [level-director] scene -> %s (%s)"),
-           *Key.ToString(), PackageNames.IsEmpty() ? TEXT("no UE5 level") : *FString::Join(PackageNames, TEXT(", ")));
+    UE_LOG(LogTemp, Log, TEXT("FFXBridge: [level-director] streaming %s (%s)"),
+           *Name, PackageNames.IsEmpty() ? TEXT("no UE5 level") : *FString::Join(PackageNames, TEXT(", ")));
 
-    if (Key.IsBattle())
-    {
-        if (!StreamRoom(ResidentBattle, Key, Levels))
-            return false;
-        ResidentBattle.SetVisible(true);
-        ResidentField.SetVisible(false);
-        return true;
-    }
-
-    if (!ResidentField.IsEmpty() && ResidentField.LevelName != Key.LevelName)
-        ResidentBattle.Unload();
-    if (!StreamRoom(ResidentField, Key, Levels))
-        return false;
-    ResidentField.SetVisible(true);
-    ResidentBattle.SetVisible(false);
-    return true;
-}
-
-bool UFFXLevelDirectorSubsystem::StreamRoom(FResidentRoom& Room, const FSceneKey& Key, const TArray<FFXRoomLevelAsset>& Levels)
-{
-    if (!Room.IsEmpty() && Room.LevelName == Key.LevelName)
-        return true;
-
-    Room.Unload();
-    if (Levels.IsEmpty())
-        return true;
-
+    FResidentLevel& Resident = Residents.AddDefaulted_GetRef();
+    Resident.Name = Name;
     const TArray<TSet<FName>> Leaving = FFXRoomRoles::Resolve(Levels);
     for (int32 Index = 0; Index < Levels.Num(); ++Index)
     {
         if (ULevelStreamingDynamic* Level = StreamLevel(Levels[Index].PackageName))
         {
             Level->OnLevelLoaded.AddUniqueDynamic(this, &UFFXLevelDirectorSubsystem::SettleLoadedLevels);
-            Room.Levels.Add({ Level, Levels[Index], Leaving[Index] });
+            Resident.Levels.Add({ Level, Levels[Index], Leaving[Index] });
         }
     }
-    if (Room.IsEmpty())
-        return false;
-
-    Room.LevelName = Key.LevelName;
-    return true;
 }
 
-void UFFXLevelDirectorSubsystem::FResidentRoom::SetVisible(bool bVisible) const
+void UFFXLevelDirectorSubsystem::FResidentLevel::SetVisible(bool bVisible) const
 {
     for (const FStreamedLevel& Level : Levels)
     {
@@ -130,7 +106,7 @@ void UFFXLevelDirectorSubsystem::FResidentRoom::SetVisible(bool bVisible) const
     }
 }
 
-void UFFXLevelDirectorSubsystem::FResidentRoom::Unload()
+void UFFXLevelDirectorSubsystem::FResidentLevel::Unload()
 {
     SetVisible(false);
     for (const FStreamedLevel& Level : Levels)
@@ -138,12 +114,10 @@ void UFFXLevelDirectorSubsystem::FResidentRoom::Unload()
         if (Level.Streaming.IsValid())
             Level.Streaming->SetShouldBeLoaded(false);
     }
-    Levels.Reset();
-    LevelName.Reset();
 }
 
 // Bot: Runs as each level loads, before it joins the world, so the actors leaving it never begin play.
-void UFFXLevelDirectorSubsystem::FResidentRoom::SettleLoadedLevels()
+void UFFXLevelDirectorSubsystem::FResidentLevel::SettleLoadedLevels()
 {
     for (FStreamedLevel& Level : Levels)
     {
@@ -164,8 +138,7 @@ void UFFXLevelDirectorSubsystem::FResidentRoom::SettleLoadedLevels()
 
 void UFFXLevelDirectorSubsystem::SettleLoadedLevels()
 {
-    ResidentField.SettleLoadedLevels();
-    ResidentBattle.SettleLoadedLevels();
+    for (FResidentLevel& Resident : Residents) Resident.SettleLoadedLevels();
 }
 
 ULevelStreamingDynamic* UFFXLevelDirectorSubsystem::StreamLevel(const FString& PackageName)
@@ -180,11 +153,4 @@ ULevelStreamingDynamic* UFFXLevelDirectorSubsystem::StreamLevel(const FString& P
         return nullptr;
     }
     return Level;
-}
-
-FString UFFXLevelDirectorSubsystem::FSceneKey::ToString() const
-{
-    return DisplayName.IsEmpty()
-        ? LevelName
-        : FString::Printf(TEXT("%s (%s)"), *LevelName, *DisplayName);
 }

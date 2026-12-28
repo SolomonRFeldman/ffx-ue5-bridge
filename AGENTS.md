@@ -130,8 +130,9 @@ folder, so agents leave it to the harness.
 In the Fahrenheit folder:
 ```
 logs\<timestamp>\FfxUe5.UiMirrorModule.log
-logs\<timestamp>\FfxUe5.DataSyncModule.log
+logs\<timestamp>\FfxUe5.Channels.log
 ```
+`ffx.ShowGameState <subsystem>` in UE5 prints what FFX says now, such as `room`.
 
 # Tools
 ## Fahrenheit

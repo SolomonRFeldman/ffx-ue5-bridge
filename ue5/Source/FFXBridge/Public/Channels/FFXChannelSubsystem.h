@@ -53,7 +53,8 @@ public:
     FFFXChannelsReceived OnReceived;
 
     // Bot: The bridge's: a frame starts, FFX's step is in, and FFX is about to be released.
-    void BeginFrame();
+    // True when FFX started or stopped.
+    bool BeginFrame();
     void ReceiveFromFfx();
     void SendToFfx();
 

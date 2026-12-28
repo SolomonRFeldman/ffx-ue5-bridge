@@ -14,13 +14,13 @@
 namespace
 {
     FAutoConsoleCommandWithWorldAndArgs ShowChannelCommand(
-        TEXT("ffx.ShowChannel"), TEXT("ffx.ShowChannel <name>: shows what a channel between FFX and UE5 holds, e.g. ffx.scene."),
+        TEXT("ffx.ShowChannel"), TEXT("ffx.ShowChannel <name>: shows what a channel between FFX and UE5 holds, e.g. ffx.room."),
         FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
         {
             constexpr float ShownSeconds = 10.0f;
             UFFXChannelSubsystem* Channels = World ? World->GetSubsystem<UFFXChannelSubsystem>() : nullptr;
             const FString Text = !Channels ? TEXT("[channels] no game is playing")
-                : Args.IsEmpty() ? TEXT("[channels] name a channel, e.g. ffx.ShowChannel ffx.scene")
+                : Args.IsEmpty() ? TEXT("[channels] name a channel, e.g. ffx.ShowChannel ffx.room")
                 : FString::Printf(TEXT("[channels] %s: %s"), *Args[0], *Channels->Describe(Args[0]));
             UE_LOG(LogTemp, Display, TEXT("%s"), *Text);
             if (GEngine) GEngine->AddOnScreenDebugMessage(INDEX_NONE, ShownSeconds, FColor::White, Text, false);
@@ -64,9 +64,11 @@ void UFFXChannelSubsystem::Deinitialize()
     Super::Deinitialize();
 }
 
-void UFFXChannelSubsystem::BeginFrame()
+bool UFFXChannelSubsystem::BeginFrame()
 {
-    if (Channels->BeginFrame()) OnReceived.Broadcast();
+    const bool bFfxChanged = Channels->BeginFrame();
+    if (bFfxChanged) OnReceived.Broadcast();
+    return bFfxChanged;
 }
 
 void UFFXChannelSubsystem::ReceiveFromFfx()

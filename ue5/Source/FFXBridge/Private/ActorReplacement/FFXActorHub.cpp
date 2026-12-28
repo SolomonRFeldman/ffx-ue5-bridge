@@ -10,7 +10,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "FFXBridgeComponent.h"
-#include "Levels/FFXLevelDirectorSubsystem.h"
+#include "GameState/FFXLevelSubsystem.h"
 #include "Realization/FFXRealizedActor.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 #include "Replacement/FFXStandInRetirement.h"
@@ -63,7 +63,7 @@ void UFFXActorHub::Deinitialize()
 
 void UFFXActorHub::OnWorldPreActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds)
 {
-    if (World != GetWorld()) return;
+    if (World != GetWorld() || !World->HasBegunPlay()) return;
 
     OnFrameStart.Broadcast(ReadFrame());
 }
@@ -73,7 +73,7 @@ bool UFFXActorHub::ReadFrame()
     const UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
     if (!BridgeComponent || !BridgeComponent->IsFrameFresh() || !EnsureChannels()) return false;
 
-    FollowRoom();
+    FollowLevel();
     RefreshReplacementIndex();
     Motion->Sync();
     FollowChannels();
@@ -152,13 +152,12 @@ void UFFXActorHub::EndOccupancy(int32 Slot)
     }
 }
 
-void UFFXActorHub::FollowRoom()
+void UFFXActorHub::FollowLevel()
 {
-    UFFXLevelDirectorSubsystem* LevelDirector = GetWorld()->GetSubsystem<UFFXLevelDirectorSubsystem>();
-    const FString Now = LevelDirector ? LevelDirector->GetRoomName() : FString();
-    if (Now.IsEmpty() || Now == Room) return;
+    const FString& Now = GetWorld()->GetSubsystem<UFFXLevelSubsystem>()->GetLevelName();
+    if (Now == Level) return;
 
-    Room = Now;
+    Level = Now;
     EndOccupanciesOfChangedModels();
 }
 
@@ -192,7 +191,7 @@ TArray<UFFXActorHub::FModelStandIn> UFFXActorHub::StandInsOf(int32 ModelId) cons
 {
     TArray<FModelStandIn> StandIns = StandInsByModel.FindRef(static_cast<uint16>(ModelId));
     FString Model;
-    if (FFXModelPath::ToPath(static_cast<uint16>(ModelId), Model) && UFFXReplacementSubsystem::Get().IsRealizedInRoom(Room, Model))
+    if (FFXModelPath::ToPath(static_cast<uint16>(ModelId), Model) && UFFXReplacementSubsystem::Get().IsRealizedInRoom(Level, Model))
     {
         StandIns.Add({ AFFXRealizedActor::StaticClass(), false });
     }

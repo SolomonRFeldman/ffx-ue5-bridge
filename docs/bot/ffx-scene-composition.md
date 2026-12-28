@@ -87,7 +87,7 @@ them against a literal.
   `calcShadeCoeffWithConfidence` / `graphicCharacterLightingSetLightDir`, fed per actor from
   `Actor.chr_shade_r/g/b_vec` at `+0x330`. There is nothing importable as a UE5 light in the scene files;
   the room's character lighting is read live instead, from the renderer's rig, the room script's point lights and
-  the walkmesh's corner shade (`upper`, below) (mod `src/Lighting/`, plugin `FFX Room Lights`).
+  the walkmesh's corner shade (`upper`, below) (mod `src/GameState/Level/`, plugin `FFX Room Lights`).
 - **No animation clips** in mesh clusters.
 - **No collision or navigation** — that is the VPA, an entirely separate file lineage.
 - **No actor placement.** Characters load as their own clusters and draw through per-actor *clones*
