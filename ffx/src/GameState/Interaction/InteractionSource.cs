@@ -7,7 +7,7 @@ using Fahrenheit.FFX;
 namespace FfxUe5;
 
 // Bot: Reads what the player can interact with in the room, which of it is in reach and what the player is at, from the
-// field's script controller. In a battle, whose scripts aren't the room's, it all stays as it was, with nothing in reach.
+// field's script controller. In a battle of the room, whose scripts aren't the room's, it all stays as it was, with nothing in reach.
 internal sealed unsafe class InteractionSource
 {
     // Bot: By a script's address, which stays put while its room is in, and entry point.
@@ -29,7 +29,8 @@ internal sealed unsafe class InteractionSource
         things = new([]);
         places = new([]);
         now    = new(InteractionRecord.None, _conversation.With, _conversation.Count);
-        if (FfxBattle.IsOn)
+        bool inBattle = FfxBattle.IsOn;
+        if (inBattle && _room == FfxUiRooms.CurrentRoomId)
         {
             _scripts.Clear();
             return false;
@@ -37,7 +38,7 @@ internal sealed unsafe class InteractionSource
 
         _usable.Clear();
         AtelWorkerController* controller = Globals.Atel.current_controller;
-        EnterRoom(RoomArrival.IsIn && controller != null ? *Globals.event_id : 0);
+        EnterRoom(!inBattle && RoomArrival.IsIn && controller != null ? *Globals.event_id : 0);
         if (_room == 0)
         {
             now = new(InteractionRecord.None, InteractionRecord.None, _conversation.Count);
@@ -50,9 +51,9 @@ internal sealed unsafe class InteractionSource
         {
             AtelBasicWorker* worker = controller->worker(id);
             var thing = new Interactable(worker);
-            bool active = id == _conversation.With;
 
-            // Bot: A script can switch its own thing off, or point it at another entry point, while the player is still at it.
+            // Bot: A script can switch its own thing off, or point it at another entry point, by the time it is done.
+            bool active = id == _conversation.With || id == _conversation.JustLeft;
             if (!thing.IsOn && !active) continue;
 
             TalkScript? current = ScriptOf(worker, TalkScript.EntryFor(worker, TalkScript.TalkKind));
@@ -76,7 +77,7 @@ internal sealed unsafe class InteractionSource
         if (room == _room) return;
         _room = room;
         _scripts.Clear();
-        _conversation.End();
+        _conversation.Forget();
         IsAtChest = false;
     }
 

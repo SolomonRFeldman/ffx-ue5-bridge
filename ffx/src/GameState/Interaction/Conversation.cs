@@ -14,9 +14,17 @@ internal sealed unsafe class Conversation
     public ushort Entry { get; private set; }
     public uint   Count { get; private set; }
 
+    // Bot: The one whose script was done this update.
+    public int JustLeft { get; private set; } = InteractionRecord.None;
+
     public void Follow(AtelWorkerController* controller)
     {
-        if (With != InteractionRecord.None && !Runs(controller->worker(With), Entry)) End();
+        JustLeft = InteractionRecord.None;
+        if (With != InteractionRecord.None && !Runs(controller->worker(With), Entry))
+        {
+            JustLeft = With;
+            With     = InteractionRecord.None;
+        }
         if (With != InteractionRecord.None || ((byte*)controller)[OffsetPressed] == 0) return;
 
         short target = *(short*)((byte*)controller + OffsetTarget);
@@ -31,7 +39,7 @@ internal sealed unsafe class Conversation
         Count++;
     }
 
-    public void End() => With = InteractionRecord.None;
+    public void Forget() => With = JustLeft = InteractionRecord.None;
 
     // Bot: A request waits in its worker's queue until its entry point returns.
     private static bool Runs(AtelBasicWorker* worker, ushort entry)
