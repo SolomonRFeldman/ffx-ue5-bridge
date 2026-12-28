@@ -42,7 +42,7 @@ protected:
     virtual void Listen(UWorld& World, AActor& Heard) override;
 
 private:
-    void Tell(const FFFXCombatant& Combatant);
+    void Tell(UFFXCombatant* Combatant);
 };
 
 UCLASS(MinimalAPI)
@@ -62,7 +62,7 @@ protected:
     virtual void Listen(UWorld& World, AActor& Heard) override;
 
 private:
-    void Tell(const FFFXCombatant& Combatant, int32 PreviousHp);
+    void Tell(UFFXCombatant* Combatant, int32 PreviousHp);
 };
 
 UCLASS(MinimalAPI)
@@ -82,5 +82,5 @@ protected:
     virtual void Listen(UWorld& World, AActor& Heard) override;
 
 private:
-    void Tell(const FFFXCombatant& Combatant);
+    void Tell(UFFXCombatant* Combatant);
 };

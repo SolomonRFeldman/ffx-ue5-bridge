@@ -7,7 +7,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXSpellSpawner.generated.h"
 
-struct FFFXSpellCast;
+struct FFFXSpellCastRecord;
 
 // Bot: The caster's number and which of its casts this is.
 using FFFXCastKey = TPair<int32, int32>;
@@ -29,7 +29,7 @@ private:
     // Bot: The cast and the target the stand-ins sit on.
     using FPlace = TPair<FFFXCastKey, int32>;
 
-    void Follow(const FFFXSpellCast& Cast, const FFFXEffectHandle& Effect, const FFFXEffectCharacter& Target, TSet<FPlace>& Present);
+    void Follow(const FFFXSpellCastRecord& Cast, const FFFXEffectHandle& Effect, const FFFXEffectCharacter& Target, TSet<FPlace>& Present);
 
     TFFXLiveEffects<FFFXCastKey> Live;
     TFFXEffectHits<FFFXCastKey> Hits;

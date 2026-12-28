@@ -5,9 +5,13 @@
 #include "Effects/FFXEffectRegistry.h"
 #include "Engine/World.h"
 #include "GameState/FFXActorSubsystem.h"
+#include "GameState/FFXBattleEffect.h"
 #include "GameState/FFXBattleHappenings.h"
+#include "GameState/FFXBattleObjects.h"
 #include "GameState/FFXBattleViews.h"
+#include "GameState/FFXCombatant.h"
 #include "GameState/FFXSessionSubsystem.h"
+#include "GameState/FFXSpellCast.h"
 #include "GameState/FFXStateText.h"
 #include "GameState/FFXTableReader.h"
 
@@ -25,19 +29,15 @@ namespace
     }
 
     bool IsUndecided(EFFXBattlePhase Phase) { return Phase == EFFXBattlePhase::Starting || Phase == EFFXBattlePhase::Fighting; }
-
-    const FFFXCombatant* FindIn(const TArray<FFFXCombatant>& Combatants, int32 Number)
-    {
-        return Combatants.FindByPredicate([Number](const FFFXCombatant& Each) { return Each.Number == Number; });
-    }
-
-    template <typename T>
-    bool TryCopy(const T* Found, T& Out)
-    {
-        if (Found) Out = *Found;
-        return Found != nullptr;
-    }
 }
+
+struct UFFXBattleSubsystem::FTold
+{
+    EFFXBattlePhase Phase = EFFXBattlePhase::None;
+    TArray<int32> FrontLine;
+    TMap<TWeakObjectPtr<UFFXCombatant>, FFFXCombatantRecord> Combatants;
+    uint32 GamesStarted = 0;
+};
 
 void UFFXBattleSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -45,7 +45,11 @@ void UFFXBattleSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     Session = Collection.InitializeDependency<UFFXSessionSubsystem>();
     StandIns = Collection.InitializeDependency<UFFXEffectRegistry>();
     UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
-    Views = MakePimpl<FFFXBattleViews>(Channels, *Collection.InitializeDependency<UFFXTableReader>());
+    const UFFXTableReader& Tables = *Collection.InitializeDependency<UFFXTableReader>();
+    Views = MakePimpl<FFFXBattleViews>(Channels, Tables);
+    Objects = NewObject<UFFXBattleObjects>(this);
+    Objects->Open(*Views, Tables);
+    Told = MakePimpl<FTold>();
     Happenings = MakePimpl<FFFXBattleHappenings>(Channels, *this);
 
     StandIns->OnStandInAppeared.AddWeakLambda(this, [this](AActor& StandIn, EFFXEffectFamily Family)
@@ -63,62 +67,57 @@ bool UFFXBattleSubsystem::IsInBattle() const { return IsBattle(GetPhase()); }
 const FString& UFFXBattleSubsystem::GetEncounter() const { return Views->Battle.Get().Encounter; }
 EFFXAmbush UFFXBattleSubsystem::GetAmbush() const { return Views->Battle.Get().Ambush; }
 bool UFFXBattleSubsystem::IsUnderwater() const { return Views->Battle.Get().bUnderwater; }
-const TArray<FFFXCombatant>& UFFXBattleSubsystem::GetCombatants() const { return Views->Combatants.Get(); }
-int32 UFFXBattleSubsystem::GetTurnOf() const { return Views->Battle.Get().TurnOf; }
-const TArray<int32>& UFFXBattleSubsystem::GetTurnOrder() const { return Views->Battle.Get().TurnOrder; }
-int32 UFFXBattleSubsystem::GetChooser() const { return Views->Choice.Get().Chooser; }
 const TArray<FFFXCommand>& UFFXBattleSubsystem::GetCommands() const { return Views->Choice.Get().Commands; }
-const TArray<int32>& UFFXBattleSubsystem::GetTargets() const { return Views->Choice.Get().Targets; }
 const FFFXBattleRewards& UFFXBattleSubsystem::GetRewards() const { return Views->Rewards.Get(); }
-const TArray<FFFXSpellCast>& UFFXBattleSubsystem::GetSpells() const { return Views->Spells.Get().Casts; }
-const TArray<FFFXBattleEffect>& UFFXBattleSubsystem::GetEffects() const { return Views->Effects.Get().Playing; }
+TArray<UFFXCombatant*> UFFXBattleSubsystem::GetCombatants() const { return ObjectPtrDecay(Latest().GetCombatants()); }
+UFFXCombatant* UFFXBattleSubsystem::GetTurnOf() const { return Latest().Find(Views->Battle.Get().TurnOf); }
+TArray<UFFXCombatant*> UFFXBattleSubsystem::GetTurnOrder() const { return ObjectPtrDecay(Latest().FindAll(Views->Battle.Get().TurnOrder)); }
+UFFXCombatant* UFFXBattleSubsystem::GetChooser() const { return Latest().Find(Views->Choice.Get().Chooser); }
+TArray<UFFXCombatant*> UFFXBattleSubsystem::GetTargets() const { return ObjectPtrDecay(Latest().FindAll(Views->Choice.Get().Targets)); }
+TArray<UFFXSpellCast*> UFFXBattleSubsystem::GetSpells() const { return ObjectPtrDecay(Latest().GetSpells()); }
+TArray<UFFXBattleEffect*> UFFXBattleSubsystem::GetEffects() const { return ObjectPtrDecay(Latest().GetEffects()); }
 
-const FFFXCombatant* UFFXBattleSubsystem::Find(int32 Number) const { return FindIn(GetCombatants(), Number); }
+void UFFXBattleSubsystem::Refresh() const { Objects->Refresh(); }
+
+const UFFXBattleObjects& UFFXBattleSubsystem::Latest() const
+{
+    Refresh();
+    return *Objects;
+}
+
 const UFFXActorSubsystem& UFFXBattleSubsystem::Actors() const { return *GetWorld()->GetSubsystem<UFFXActorSubsystem>(); }
 
-bool UFFXBattleSubsystem::GetCombatant(int32 Number, FFFXCombatant& Combatant) const { return TryCopy(Find(Number), Combatant); }
+UFFXCombatant* UFFXBattleSubsystem::GetCombatant(int32 Number) const
+{
+    UFFXCombatant* Combatant = Latest().Find(Number);
+    return Combatant && Combatant->IsPresent() ? Combatant : nullptr;
+}
 
-bool UFFXBattleSubsystem::GetCombatantOf(const AActor* StandIn, FFFXCombatant& Combatant) const
+UFFXCombatant* UFFXBattleSubsystem::GetCombatantOf(const AActor* StandIn) const
 {
     const int32 Slot = StandIn ? FFXActorEvents::SlotHeardBy(Actors(), *StandIn) : INDEX_NONE;
-    if (Slot == INDEX_NONE) return false;
-    return TryCopy(GetCombatants().FindByPredicate([Slot](const FFFXCombatant& Each) { return Each.ActorSlot == Slot; }), Combatant);
+    if (Slot == INDEX_NONE) return nullptr;
+    const TObjectPtr<UFFXCombatant>* Found = Latest().GetCombatants().FindByPredicate([Slot](const UFFXCombatant* Each) { return Each->GetRecord().ActorSlot == Slot; });
+    return Found ? Found->Get() : nullptr;
 }
 
-bool UFFXBattleSubsystem::GetSpellOf(const AActor* StandIn, FFFXSpellCast& Spell) const
+UFFXSpellCast* UFFXBattleSubsystem::GetSpellOf(const AActor* StandIn) const
 {
     const FFFXEffectState* State = StandIns->GetBoundState(StandIn);
-    if (!State || State->Context.Family != EFFXEffectFamily::Spell) return false;
-    return TryCopy(GetSpells().FindByPredicate([&](const FFFXSpellCast& Each)
+    if (!State || State->Context.Family != EFFXEffectFamily::Spell) return nullptr;
+    const TObjectPtr<UFFXSpellCast>* Found = Latest().GetSpells().FindByPredicate([&](const UFFXSpellCast* Each)
     {
-        return Each.Caster == State->Context.Attacker.Chr && Each.CastNumber == State->Context.Instance;
-    }), Spell);
+        return Each->GetRecord().Caster == State->Context.Attacker.Chr && Each->GetCastNumber() == State->Context.Instance;
+    });
+    return Found ? Found->Get() : nullptr;
 }
 
-bool UFFXBattleSubsystem::GetEffectOf(const AActor* StandIn, FFFXBattleEffect& Effect) const
+UFFXBattleEffect* UFFXBattleSubsystem::GetEffectOf(const AActor* StandIn) const
 {
     const FFFXEffectState* State = StandIns->GetBoundState(StandIn);
-    if (!State || State->Context.Family != EFFXEffectFamily::BattleEffect) return false;
-    return TryCopy(GetEffects().FindByPredicate([&](const FFFXBattleEffect& Each) { return Each.Instance == State->Context.Instance; }), Effect);
-}
-
-TArray<AActor*> UFFXBattleSubsystem::GetSpellStandIns(const FFFXSpellCast& Spell, bool bAdded) const
-{
-    for (const FFFXEffectHandle& Playing : StandIns->GetSpells(Spell.MagicId))
-    {
-        const FFFXEffectContext& Context = StandIns->GetState(Playing)->Context;
-        if (Context.Attacker.Chr == Spell.Caster && Context.Instance == Spell.CastNumber) return StandIns->GetStandIns(Playing, bAdded ? EFFXStandInRole::Adds : EFFXStandInRole::Replaces);
-    }
-    return {};
-}
-
-TArray<AActor*> UFFXBattleSubsystem::GetEffectStandIns(const FFFXBattleEffect& Effect, bool bAdded) const
-{
-    for (const FFFXEffectHandle& Playing : StandIns->GetBattleEffects(Effect.Source, Effect.EffNo))
-    {
-        if (StandIns->GetState(Playing)->Context.Instance == Effect.Instance) return StandIns->GetStandIns(Playing, bAdded ? EFFXStandInRole::Adds : EFFXStandInRole::Replaces);
-    }
-    return {};
+    if (!State || State->Context.Family != EFFXEffectFamily::BattleEffect) return nullptr;
+    const TObjectPtr<UFFXBattleEffect>* Found = Latest().GetEffects().FindByPredicate([&](const UFFXBattleEffect* Each) { return Each->GetInstance() == State->Context.Instance; });
+    return Found ? Found->Get() : nullptr;
 }
 
 bool UFFXBattleSubsystem::TryGetEffectCharacter(int32 Number, FFFXEffectCharacter& Character) const
@@ -136,9 +135,10 @@ FFFXHeardCombatant::FHeard& UFFXBattleSubsystem::OnDefeated(const AActor* StandI
 void UFFXBattleSubsystem::RaiseEvents()
 {
     const FFFXBattleHappenings Happened = Happenings->Take();
-    const FTold Before = MoveTemp(Told);
-    const FTold Now = { GetPhase(), Views->Battle.Get().FrontLine, GetCombatants(), Session->GetGamesStarted() };
-    Told = Now;
+    const FTold Before = MoveTemp(*Told);
+    FTold Now{ GetPhase(), Views->Battle.Get().FrontLine, {}, Session->GetGamesStarted() };
+    for (UFFXCombatant* Combatant : GetCombatants()) Now.Combatants.Add(Combatant, Combatant->GetRecord());
+    *Told = Now;
 
     // Bot: A game that starts is the session's to tell of, alone.
     if (Now.GamesStarted != Before.GamesStarted || Session->IsGameStarting()) return;
@@ -163,7 +163,7 @@ void UFFXBattleSubsystem::RaiseSwaps(const FTold& Before, const FTold& Now)
     {
         const int32 Left = Before.FrontLine[Place], Joined = Now.FrontLine[Place];
         if (Left == Joined || !IsMember(Left) || !IsMember(Joined) || Now.FrontLine.Contains(Left) || Before.FrontLine.Contains(Joined)) continue;
-        OnMemberSwapped.Broadcast(Left, Joined);
+        OnMemberSwapped.Broadcast(Latest().Find(Left), Latest().Find(Joined));
     }
 }
 
@@ -172,19 +172,17 @@ void UFFXBattleSubsystem::RaiseHappenings(const FFFXBattleHappenings& Happened)
     const UFFXTableReader& Tables = *GetWorld()->GetSubsystem<UFFXTableReader>();
     for (const FFFXTurnRecord& Turn : Happened.Turns)
     {
-        FFFXCombatant Combatant;
-        if (!GetCombatant(Turn.Chr, Combatant)) continue;
+        UFFXCombatant* Combatant = GetCombatant(Turn.Chr);
+        if (!Combatant) continue;
         OnAnyTurnStarted.Broadcast(Combatant);
-        TurnHeard.Broadcast(Actors(), Combatant.ActorSlot, Combatant);
+        TurnHeard.Broadcast(Actors(), Combatant->GetRecord().ActorSlot, Combatant);
     }
-    for (const FFFXActionRecord& Action : Happened.Actions) OnActionStarted.Broadcast(FFXBattleRecords::ToAction(Action, Tables));
+    for (const FFFXActionRecord& Action : Happened.Actions) OnActionStarted.Broadcast(FFXBattleRecords::ToAction(Action, Tables, Latest()));
     for (const FFFXHitRecord& Record : Happened.Hits)
     {
-        const FFFXHit Hit = FFXBattleRecords::ToHit(Record, Tables);
-        const FFFXCombatant* Target = Find(Hit.Target);
-        const int32 TargetSlot = Target ? Target->ActorSlot : INDEX_NONE;
+        const FFFXHit Hit = FFXBattleRecords::ToHit(Record, Tables, Latest());
         OnAnyHit.Broadcast(Hit);
-        HitHeard.Broadcast(Actors(), TargetSlot, Hit);
+        if (Hit.Target) HitHeard.Broadcast(Actors(), Hit.Target->GetRecord().ActorSlot, Hit);
     }
 }
 
@@ -193,23 +191,24 @@ void UFFXBattleSubsystem::RaiseChanges(const FTold& Before, const FTold& Now)
     // Bot: FFX fills everyone in as the battle sets off, which is no change to tell of.
     if (!IsBattle(Now.Phase) || Before.Phase == EFFXBattlePhase::None || Before.Phase == EFFXBattlePhase::Starting) return;
 
-    for (const FFFXCombatant& Combatant : Now.Combatants)
+    for (UFFXCombatant* Combatant : GetCombatants())
     {
-        const FFFXCombatant* Was = FindIn(Before.Combatants, Combatant.Number);
-        if (Was && *Was == Combatant) continue;
+        const FFFXCombatantRecord& Is = Combatant->GetRecord();
+        const FFFXCombatantRecord* Was = Before.Combatants.Find(Combatant);
+        if (Was && *Was == Is) continue;
 
         OnCombatantChanged.Broadcast(Combatant);
         if (!Was) continue;
 
-        if (Was->Hp != Combatant.Hp)
+        if (Was->Hp != Is.Hp)
         {
             OnAnyHpChanged.Broadcast(Combatant, Was->Hp);
-            HpHeard.Broadcast(Actors(), Combatant.ActorSlot, Combatant, Was->Hp);
+            HpHeard.Broadcast(Actors(), Is.ActorSlot, Combatant, Was->Hp);
         }
-        if (Combatant.bDefeated && !Was->bDefeated)
+        if (Is.bDead && !Was->bDead)
         {
             OnAnyDefeated.Broadcast(Combatant);
-            DefeatHeard.Broadcast(Actors(), Combatant.ActorSlot, Combatant);
+            DefeatHeard.Broadcast(Actors(), Is.ActorSlot, Combatant);
         }
     }
 }
@@ -223,15 +222,15 @@ void UFFXBattleSubsystem::RaiseEnd(const FTold& Before, const FTold& Now)
 FString UFFXBattleSubsystem::Describe() const
 {
     TArray<FString> Lines = { FFXStateText::Of(Views->Battle.Get()) };
-    for (const FFFXCombatant& Combatant : GetCombatants()) Lines.Add(FFXStateText::Of(Combatant));
-    if (GetChooser() != INDEX_NONE)
+    for (const UFFXCombatant* Combatant : GetCombatants()) Lines.Add(FFXStateText::Of(Combatant->GetRecord()));
+    if (const UFFXCombatant* Chooser = GetChooser())
     {
-        const auto Names = [](const TArray<FFFXCommand>& Commands) { return FString::JoinBy(Commands, TEXT(", "), [](const FFFXCommand& Each) { return Each.Name; }); };
-        const FString Targets = FString::JoinBy(GetTargets(), TEXT(", "), [](int32 Each) { return FString::FromInt(Each); });
-        Lines.Add(FString::Printf(TEXT("%d chooses from [%s], targets [%s]"), GetChooser(), *Names(GetCommands()), *Targets));
+        const FString Commands = FString::JoinBy(GetCommands(), TEXT(", "), [](const FFFXCommand& Each) { return Each.Name; });
+        const FString Targets = FString::JoinBy(GetTargets(), TEXT(", "), [](const UFFXCombatant* Each) { return Each->GetName(); });
+        Lines.Add(FString::Printf(TEXT("%s chooses from [%s], targets [%s]"), *Chooser->GetName(), *Commands, *Targets));
     }
-    for (const FFFXSpellCast& Spell : GetSpells()) Lines.Add(TEXT("spell ") + FFXStateText::Of(Spell));
-    for (const FFFXBattleEffect& Effect : GetEffects()) Lines.Add(TEXT("effect ") + FFXStateText::Of(Effect));
+    for (const UFFXSpellCast* Spell : GetSpells()) Lines.Add(TEXT("spell ") + FFXStateText::Of(Spell->GetRecord()));
+    for (const UFFXBattleEffect* Effect : GetEffects()) Lines.Add(TEXT("effect ") + FFXStateText::Of(Effect->GetRecord()));
     Lines.Add(TEXT("rewards ") + FFXStateText::Of(GetRewards()));
     return FString::Join(Lines, TEXT("\n"));
 }

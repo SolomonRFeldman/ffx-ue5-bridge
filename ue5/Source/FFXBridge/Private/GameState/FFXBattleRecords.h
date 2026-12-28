@@ -7,6 +7,7 @@
 #include "GameState/FFXBattleTypes.h"
 #include "FFXBattleRecords.generated.h"
 
+class UFFXBattleObjects;
 class UFFXTableReader;
 
 // Bot: The channels ffx.battle*, from the mod's BattleRecord.cs and BattleEffectRecords.cs.
@@ -59,6 +60,8 @@ struct FFFXCombatantRecord
     UPROPERTY() TArray<EFFXElement> HalvedElements;
     UPROPERTY() TArray<EFFXElement> WeakToElements;
     UPROPERTY() TArray<FFFXCurrentStatus> Statuses;
+
+    bool operator==(const FFFXCombatantRecord& Other) const = default;
 };
 
 USTRUCT()
@@ -238,14 +241,12 @@ struct FFFXBattleEffectsRecord
     UPROPERTY() TArray<FFFXEffectCharacterRecord> Characters;
 };
 
-// Bot: What each record is to a mod, with the details from FFX's tables.
+// Bot: What each record is to a mod, with the details from FFX's tables and the battle's combatants in place of their numbers.
 namespace FFXBattleRecords
 {
-    TArray<FFFXCombatant> ToCombatants(const FFFXCombatantsRecord& Record);
+    bool IsEnemy(int32 Chr);
     TArray<FFFXCommand> ToCommands(const TArray<int32>& Ids, const UFFXTableReader& Tables);
-    FFFXHit ToHit(const FFFXHitRecord& Record, const UFFXTableReader& Tables);
-    FFFXBattleAction ToAction(const FFFXActionRecord& Record, const UFFXTableReader& Tables);
+    FFFXHit ToHit(const FFFXHitRecord& Record, const UFFXTableReader& Tables, const UFFXBattleObjects& Battle);
+    FFFXBattleAction ToAction(const FFFXActionRecord& Record, const UFFXTableReader& Tables, const UFFXBattleObjects& Battle);
     FFFXBattleRewards ToRewards(const FFFXRewardsRecord& Record, const UFFXTableReader& Tables);
-    FFFXSpellCast ToSpell(const FFFXSpellCastRecord& Record, const UFFXTableReader& Tables);
-    FFFXBattleEffect ToEffect(const FFFXBattleEffectRecord& Record, const UFFXTableReader& Tables);
 }

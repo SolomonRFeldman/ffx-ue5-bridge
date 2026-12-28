@@ -3,12 +3,12 @@
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXPointSockets.h"
 #include "CharacterAnimation/Skeleton/FFXModelBasis.h"
-#include "Effects/FFXBattleEffectKey.h"
 #include "Effects/FFXModelPoint.h"
 #include "Effects/FFXWeaponTrailPoints.h"
 #include "Engine/World.h"
 #include "GameState/FFXActor.h"
 #include "GameState/FFXActorSubsystem.h"
+#include "GameState/FFXBattleEffect.h"
 #include "GameState/FFXBattleRecords.h"
 #include "GameState/FFXBattleSubsystem.h"
 #include "GameState/FFXLevelEffect.h"
@@ -73,8 +73,9 @@ FFFXEffectCharacter FFXEffectContextBuilder::Character(const FFFXEffectCharacter
     return Out;
 }
 
-FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& Effect, const UFFXBattleSubsystem& Battle)
+FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const UFFXBattleEffect& Playing, const UFFXBattleSubsystem& Battle)
 {
+    const FFFXBattleEffectRecord& Effect = Playing.GetRecord();
     FFFXEffectContext Context;
     Context.Family      = EFFXEffectFamily::BattleEffect;
     Context.Instance    = Effect.Instance;
@@ -85,25 +86,22 @@ FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& 
     for (const int32 Target : Effect.Targets) Context.Targets.Add(Involved(Target, Battle));
     Context.HitCount = Effect.Hits.Num();
 
-    Context.BattleEffect.Source    = Effect.Source;
+    Context.BattleEffect.Source    = Playing.GetSource();
     Context.BattleEffect.Role      = Effect.Role;
     Context.BattleEffect.EffNo     = Effect.EffNo;
     Context.BattleEffect.Copy      = Effect.Copy;
     Context.BattleEffect.CopyCount = Effect.CopyCount;
 
-    Context.BattleEffect.bHasTrail = Effect.bHasTrail;
-    if (Effect.bHasTrail)
+    Context.BattleEffect.bHasTrail = Playing.GetTrail(Context.BattleEffect.TrailStart, Context.BattleEffect.TrailEnd, Context.BattleEffect.TrailColour);
+    if (Context.BattleEffect.bHasTrail && Context.DrawnOn.bHasModel)
     {
-        Context.BattleEffect.TrailStart  = Effect.TrailStart;
-        Context.BattleEffect.TrailEnd    = Effect.TrailEnd;
-        Context.BattleEffect.TrailColour = Effect.TrailColour;
         const UFFXActorSubsystem& Actors = *Battle.GetWorld()->GetSubsystem<UFFXActorSubsystem>();
-        if (Context.DrawnOn.bHasModel) FFXWeaponTrailPoints::Find(Actors, Context.DrawnOn.ActorSlot, Context.BattleEffect.TrailStart, Context.BattleEffect.TrailEnd);
+        FFXWeaponTrailPoints::Find(Actors, Context.DrawnOn.ActorSlot, Context.BattleEffect.TrailStart, Context.BattleEffect.TrailEnd);
     }
     return Context;
 }
 
-FFFXEffectHit FFXEffectContextBuilder::Hit(const FFFXHit& Hit, const UFFXBattleSubsystem& Battle)
+FFFXEffectHit FFXEffectContextBuilder::Hit(const FFFXHitRecord& Hit, const UFFXBattleSubsystem& Battle)
 {
     FFFXEffectHit Out;
     Out.Target           = Involved(Hit.Target, Battle);
@@ -120,11 +118,11 @@ FFFXEffectHit FFXEffectContextBuilder::Hit(const FFFXHit& Hit, const UFFXBattleS
     return Out;
 }
 
-FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, const UFFXBattleSubsystem& Battle)
+FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCastRecord& Cast, const UFFXBattleSubsystem& Battle)
 {
     FFFXEffectContext Context;
     Context.Family       = EFFXEffectFamily::Spell;
-    Context.Instance     = Cast.CastNumber;
+    Context.Instance     = Cast.Counter;
     Context.bHasAttacker = true;
     Context.Attacker     = Involved(Cast.Caster, Battle);
     for (const int32 Target : Cast.Targets) Context.Targets.Add(Involved(Target, Battle));

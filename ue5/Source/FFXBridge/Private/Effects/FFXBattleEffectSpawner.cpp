@@ -3,6 +3,8 @@
 #include "Effects/FFXBattleEffectKey.h"
 #include "Effects/FFXEffectContextBuilder.h"
 #include "Engine/World.h"
+#include "GameState/FFXBattleEffect.h"
+#include "GameState/FFXBattleRecords.h"
 #include "GameState/FFXBattleSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Replacement/FFXReplacementSubsystem.h"
@@ -40,13 +42,14 @@ void UFFXBattleEffectSpawner::Tick(float DeltaTime)
     UFFXEffectRegistry& Registry = *GetWorld()->GetSubsystem<UFFXEffectRegistry>();
     const bool bLog = CVarLogBattleEffects.GetValueOnGameThread();
     TSet<int32> Present;
-    for (const FFFXBattleEffect& Effect : Battle.GetEffects())
+    for (const UFFXBattleEffect* Playing : Battle.GetEffects())
     {
+        const FFFXBattleEffectRecord& Effect = Playing->GetRecord();
         Present.Add(Effect.Instance);
 
-        FFFXEffectState State{ FFXEffectContextBuilder::BattleEffect(Effect, Battle) };
+        FFFXEffectState State{ FFXEffectContextBuilder::BattleEffect(*Playing, Battle) };
         if (bLog) DescribeOnce(Effect, State.Context);
-        State.Hits = Hits.Follow(Effect.Instance, Effect.Hits, [&](const FFFXHit& Hit)
+        State.Hits = Hits.Follow(Effect.Instance, Effect.Hits, [&](const FFFXHitRecord& Hit)
         {
             const FFFXEffectHit Seen = FFXEffectContextBuilder::Hit(Hit, Battle);
             UE_CLOG(bLog, LogTemp, Log, TEXT("[battle-effects] instance %d hit %s"), Effect.Instance, *FFXEffectContextBuilder::DescribeHit(Seen));
@@ -67,15 +70,15 @@ void UFFXBattleEffectSpawner::Tick(float DeltaTime)
     Hits.KeepOnly(Present);
 }
 
-TArray<const FFFXEffectRule*> UFFXBattleEffectSpawner::RulesFor(const FFFXBattleEffect& Effect)
+TArray<const FFFXEffectRule*> UFFXBattleEffectSpawner::RulesFor(const FFFXBattleEffectRecord& Effect)
 {
     const TFFXEffectRules<int32>& Rules = UFFXReplacementSubsystem::Get().GetBattleEffectRules();
-    TArray<const FFFXEffectRule*> Covering = Rules.Listing(FFXBattleEffectKey::RuleKeysOf(Effect.SourceId, Effect.Role, Effect.EffNo));
+    TArray<const FFFXEffectRule*> Covering = Rules.Listing(FFXBattleEffectKey::RuleKeysOf(static_cast<uint16>(Effect.Source), Effect.Role, Effect.EffNo));
     Covering.RemoveAll([](const FFFXEffectRule* Rule) { return !Rule->SpawnsAnything(); });
     return Covering;
 }
 
-void UFFXBattleEffectSpawner::DescribeOnce(const FFFXBattleEffect& Effect, const FFFXEffectContext& Context)
+void UFFXBattleEffectSpawner::DescribeOnce(const FFFXBattleEffectRecord& Effect, const FFFXEffectContext& Context)
 {
     if (Described.Contains(Effect.Instance)) return;
     Described.Add(Effect.Instance);
@@ -84,7 +87,7 @@ void UFFXBattleEffectSpawner::DescribeOnce(const FFFXBattleEffect& Effect, const
     const FFFXEffectCharacter& Attacker = Context.Attacker;
     UE_LOG(LogTemp, Log, TEXT("[battle-effects] instance %d: %s (0x%02X)%s on chr %d%s (copy %d of %d; height %.1f, width %.1f, size %.2f, %s, hover %.1f, ground %d, at %s, "
                               "home %s, killed by %d%s), attacker %d (weapon %s, elements 0x%02X), targets [%s]"),
-           Effect.Instance, *FFXBattleEffectKey::Describe(Effect.SourceId, Effect.Role, Effect.EffNo), Effect.EffNo,
+           Effect.Instance, *FFXBattleEffectKey::Describe(static_cast<uint16>(Effect.Source), Effect.Role, Effect.EffNo), Effect.EffNo,
            RulesFor(Effect).IsEmpty() ? TEXT("") : TEXT(" (has stand-ins)"),
            Effect.DrawnOn, DrawnOn.bHasModel ? TEXT("") : TEXT(" (no model)"), Effect.Copy, Effect.CopyCount,
            DrawnOn.Height, DrawnOn.Width, DrawnOn.SizeScale, DrawnOn.bFlying ? TEXT("flying") : TEXT("not flying"), DrawnOn.HoverHeight, DrawnOn.Ground,

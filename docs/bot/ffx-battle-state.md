@@ -34,6 +34,9 @@ Decompiled 2026-12-27, unless a line says it was seen live.
 - In the fight: `in_battle` (+0xDC8). A monster killed leaves it (`stat_death` (+0xDCC) 2, `ram.status_suffer`
   DEATH, HP 0) but keeps `in_hp_list` (+0xDD8), which unused monster slots don't have; every party member and aeon
   has `in_hp_list`, fighting or not. `stat_exist_flag` (+0xDD2) is set in every slot, used or not (2026-11-24).
+- Who a monster slot holds (+0x0E) is set for the whole battle by `FUN_0079c110`, from the encounter's list, as `FUN_00783e20` loads it.
+  Within the battle a script can take a slot out of the fight and back in (`FUN_007b4b70`, property 0x15 writes `in_battle`), but
+  neither it nor the other writers of `in_battle` and `in_hp_list` give the slot another monster (decompiled 2026-12-28, not seen live).
 - Name: `ram.name` (+0x540), FFX-encoded, the name FFX shows (a renamed Tidus included); monsters' too
   (2026-11-24).
 - HP and MP: `ram.hp` (+0x5D0) / `ram.max_hp`, `ram.mp` (+0x5D4) / `ram.max_mp`. `ram.current_hp` and `ram.current_mp` (+0x6E4, +0x6E8) are what

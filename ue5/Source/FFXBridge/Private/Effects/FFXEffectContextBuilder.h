@@ -4,20 +4,20 @@
 #include "Effects/FFXEffectContext.h"
 
 class UFFXActorSubsystem;
+class UFFXBattleEffect;
 class UFFXBattleSubsystem;
-struct FFFXBattleEffect;
 struct FFFXEffectCharacterRecord;
-struct FFFXHit;
-struct FFFXSpellCast;
+struct FFFXHitRecord;
+struct FFFXSpellCastRecord;
 
 // Bot: Builds what a stand-in is told about its FFX effect, in UE5 world space. A character a UE5 actor shows has its model points
 // at that actor's FFX_<Point> sockets, where it has them.
 namespace FFXEffectContextBuilder
 {
-    FFFXEffectContext BattleEffect(const FFFXBattleEffect& Effect, const UFFXBattleSubsystem& Battle);
+    FFFXEffectContext BattleEffect(const UFFXBattleEffect& Playing, const UFFXBattleSubsystem& Battle);
     // Bot: A spell itself is drawn on no one; UFFXEffectRegistry gives each of its stand-ins its target as DrawnOn.
-    FFFXEffectContext Spell(const FFFXSpellCast& Cast, const UFFXBattleSubsystem& Battle);
-    FFFXEffectHit Hit(const FFFXHit& Hit, const UFFXBattleSubsystem& Battle);
+    FFFXEffectContext Spell(const FFFXSpellCastRecord& Cast, const UFFXBattleSubsystem& Battle);
+    FFFXEffectHit Hit(const FFFXHitRecord& Hit, const UFFXBattleSubsystem& Battle);
     FFFXEffectContext LevelEffect(UFFXLevelEffect& Effect);
 
     FFFXEffectCharacter Character(const FFFXEffectCharacterRecord& Record, const UFFXActorSubsystem& Actors);

@@ -486,6 +486,11 @@ How it was built. These were the builder's choices, not ones the user has settle
   subsystem.
 - **`FFFXHit` is Battle's, and `FFFXEffectHit` stays** on the effect stand-ins' own state, so their Blueprints keep working.
 - **`OnMemberSwapped` is for party members only**, not for an aeon taking their place.
+- **`UFFXBattleObjects` makes the combatants, spells and effects.** Each keeps FFX's latest record of itself, brought up to date when
+  it or the subsystem is asked, so one a mod kept is never behind.
+- **Combatants are new in each battle**, from when it sets off, and the same through it: for a member swapped out and back, and for
+  an enemy a script takes out and brings back, as FFX never gives an enemy's number to another within a battle.
+- **An enemy's row of FFX's table** is `GetMonster`, false for anyone else.
 - Turns, actions and hits are a channel each, so within one update turns fire first, then actions, then hits.
 - `UFFXSpellSpawner` and `UFFXBattleEffectSpawner` keep only the stand-ins. `UFFXEffectRegistry` tells of each one that appears or
   leaves.

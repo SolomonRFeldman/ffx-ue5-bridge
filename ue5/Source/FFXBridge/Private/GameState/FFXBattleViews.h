@@ -18,27 +18,15 @@ public:
         TArray<int32> Targets;
     };
 
-    struct FSpells
-    {
-        TArray<FFFXSpellCast> Casts;
-        TArray<FFFXEffectCharacterRecord> Characters;
-    };
-
-    struct FEffects
-    {
-        TArray<FFFXBattleEffect> Playing;
-        TArray<FFFXEffectCharacterRecord> Characters;
-    };
-
     FFFXBattleViews(UFFXChannelSubsystem& Channels, const UFFXTableReader& Tables);
 
     // Bot: Null for one no spell or effect now involves.
     const FFFXEffectCharacterRecord* FindEffectCharacter(int32 Number) const;
 
     TFFXStateView<FFFXBattleRecord, FFFXBattleRecord> Battle;
-    TFFXStateView<FFFXCombatantsRecord, TArray<FFFXCombatant>> Combatants;
+    TFFXStateView<FFFXCombatantsRecord, FFFXCombatantsRecord> Combatants;
     TFFXStateView<FFFXChoiceRecord, FChoice> Choice;
     TFFXStateView<FFFXRewardsRecord, FFFXBattleRewards> Rewards;
-    TFFXStateView<FFFXSpellCastsRecord, FSpells> Spells;
-    TFFXStateView<FFFXBattleEffectsRecord, FEffects> Effects;
+    TFFXStateView<FFFXSpellCastsRecord, FFFXSpellCastsRecord> Spells;
+    TFFXStateView<FFFXBattleEffectsRecord, FFFXBattleEffectsRecord> Effects;
 };

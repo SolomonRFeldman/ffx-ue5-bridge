@@ -5,6 +5,8 @@
 #include "ActorReplacement/FFXModelPath.h"
 #include "Effects/FFXBattleEffectKey.h"
 #include "Engine/World.h"
+#include "GameState/FFXBattleEffect.h"
+#include "GameState/FFXBattleRecords.h"
 #include "GameState/FFXBattleSubsystem.h"
 #include "StandIns/FFXStandInEditor.h"
 
@@ -176,12 +178,14 @@ FFFXEffectLiveChange FFFXBattleEffectSection::ReadLive()
     const UFFXBattleSubsystem* Battle = FindPlaySubsystem<UFFXBattleSubsystem>();
     if (!Battle || !Battle->GetWorld()->HasBegunPlay()) return Change;
 
-    for (const FFFXBattleEffect& Effect : Battle->GetEffects())
+    for (const UFFXBattleEffect* Playing : Battle->GetEffects())
     {
-        Change.bRowsAdded |= Seen.Add(EffectKey::Pack(Effect.SourceId, Effect.Role, Effect.EffNo));
+        const FFFXBattleEffectRecord& Effect = Playing->GetRecord();
+        const uint16 Source = static_cast<uint16>(Effect.Source);
+        Change.bRowsAdded |= Seen.Add(EffectKey::Pack(Source, Effect.Role, Effect.EffNo));
 
         TSet<int32> Keys;
-        for (const int32 RuleKey : EffectKey::RuleKeysOf(Effect.SourceId, Effect.Role, Effect.EffNo))
+        for (const int32 RuleKey : EffectKey::RuleKeysOf(Source, Effect.Role, Effect.EffNo))
         {
             Keys.Add(RuleKey);
             Keys.Add(EffectKey::EveryModelRowOf(RuleKey));

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Effects/FFXEffectContext.h"
-#include "GameState/FFXBattleTypes.h"
+#include "GameState/FFXBattleRecords.h"
 
 // Bot: The hits of one family's live effects as their stand-ins are told of them, by the key the family names an effect by: each with
 // its target as it was when the hit came.
@@ -11,7 +11,7 @@ class TFFXEffectHits
 {
 public:
     // Bot: Applied is every hit of the effect so far. NowSeen gives one that is new since the last time.
-    const TArray<FFFXEffectHit>& Follow(const KeyType& Key, const TArray<FFFXHit>& Applied, TFunctionRef<FFFXEffectHit(const FFFXHit&)> NowSeen)
+    const TArray<FFFXEffectHit>& Follow(const KeyType& Key, const TArray<FFFXHitRecord>& Applied, TFunctionRef<FFFXEffectHit(const FFFXHitRecord&)> NowSeen)
     {
         TArray<FFFXEffectHit>& Seen = SeenByKey.FindOrAdd(Key);
         while (Seen.Num() < Applied.Num())
