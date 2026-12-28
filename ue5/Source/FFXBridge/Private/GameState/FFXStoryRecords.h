@@ -11,7 +11,7 @@ struct FFFXCaptureRecord
 {
     GENERATED_BODY()
 
-    UPROPERTY() int32 MonsterId = 0;
+    UPROPERTY() TArray<int32> MonsterIds;
     UPROPERTY() int32 Count = 0;
 };
 

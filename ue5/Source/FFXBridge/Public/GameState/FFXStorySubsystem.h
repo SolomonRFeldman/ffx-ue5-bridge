@@ -53,11 +53,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Story")
     FFXBRIDGE_API int32 GetAffection(int32 CharacterId) const;
 
-    // Every monster caught for the monster arena.
+    // Every kind of monster caught for the monster arena. The three sizes of Piranha are one kind, as are those of Splasher.
     UFUNCTION(BlueprintPure, Category = "FFX|Story")
     FFXBRIDGE_API TArray<FFFXCapture> GetCaptures() const;
 
-    // How many of a monster were caught for the monster arena, by monster id: up to 10, and 0 for one that can't
+    // How many of a monster's kind were caught for the monster arena, by monster id: up to 10, and 0 for one that can't
     // be caught.
     UFUNCTION(BlueprintPure, Category = "FFX|Story")
     FFXBRIDGE_API int32 GetCaptureCount(int32 MonsterId) const;

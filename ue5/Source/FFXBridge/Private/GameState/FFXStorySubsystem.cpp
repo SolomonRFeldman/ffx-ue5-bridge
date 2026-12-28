@@ -95,7 +95,7 @@ int32 UFFXStorySubsystem::GetAffection(int32 CharacterId) const
 
 int32 UFFXStorySubsystem::GetCaptureCount(int32 MonsterId) const
 {
-    const FFFXCaptureRecord* Capture = Views->Story.Get().Captures.FindByPredicate([MonsterId](const FFFXCaptureRecord& Each) { return Each.MonsterId == MonsterId; });
+    const FFFXCaptureRecord* Capture = Views->Story.Get().Captures.FindByPredicate([MonsterId](const FFFXCaptureRecord& Each) { return Each.MonsterIds.Contains(MonsterId); });
     return Capture ? Capture->Count : 0;
 }
 
@@ -104,7 +104,7 @@ TArray<FFFXCapture> UFFXStorySubsystem::GetCaptures() const
     TArray<FFFXCapture> Caught;
     for (const FFFXCaptureRecord& Capture : Views->Story.Get().Captures)
     {
-        const FFFXMonster* Monster = Capture.Count > 0 ? Tables->Monsters.Find(Capture.MonsterId) : nullptr;
+        const FFFXMonster* Monster = Capture.Count > 0 ? Tables->Monsters.Find(Capture.MonsterIds[0]) : nullptr;
         if (Monster) Caught.Add({ *Monster, Capture.Count });
     }
     return Caught;
