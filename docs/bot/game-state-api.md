@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2 and 3 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3 and 7 are built.
 
 ## Settled with the user
 
@@ -47,7 +47,7 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards, stand-in appeared or left |
 | Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
 | Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
-| Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
+| Story | story progress, primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | | | progressed, watched variable changed |
 | Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
 | Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
 | Interaction | | | | in reach, talking to, chests, save spheres, shops, and their contents | in reach, started, ended, treasure received |
@@ -432,8 +432,27 @@ are right after a battle, a shop, a chest and a loaded save.
 
 ### 7. add a story subsystem
 
+Built 2026-12-28, in `ffx/src/GameState/Story` and FFXBridge's `GameState` folders.
+
 Story progress and script variables by FFX's ids, plus any save byte by its offset, for flags nobody has named. Done when
 they match the harness across a story scene and a loaded save.
+
+Chosen while building, not settled with the user:
+- **One offset for everything in the save**, counted from its start, as Fahrenheit's `SaveData` and the FFX Data Parser do. FFX's
+  ids for script variables are offsets too, but from 0x1EC on, so story progress is 0xBEC here and 0xA00 in a script and the
+  harness's `set_state`.
+- **A listener names its variable**: `OnVariableChanged(Offset, Type, Owner, Handler)`, in Blueprint the node `Listen For FFX
+  Variable`. No event tells of every variable.
+- **Variables are whole numbers**, but for `GetFloatVariable`: of the variables FFX's rooms declare, seven are floats.
+
+| Channel | Is |
+|---|---|
+| `ffx.story` | what `UFFXStorySubsystem` has a name for |
+| `ffx.story.save` | the whole save, 26 KB, sent when any of it changes |
+
+- `celestials_obtained` has its bits in an order of its own: Tidus, Yuna, Wakka, Auron, Kimahri, Lulu, Rikku. The two fields for
+  half and full power go by character id. Read from the scripts that set them (`luca0400`, `kino0000`, `kami0000`, `mcfr0100`).
+- `unlocked_airship_destinations` holds only the places the airship's list gains or loses. `hiku2100` adds the others always.
 
 ### 8. add actor, player and camera subsystems
 
