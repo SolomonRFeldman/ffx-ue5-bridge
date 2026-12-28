@@ -16,6 +16,7 @@ class IFFXStateReceiver
 public:
     virtual ~IFFXStateReceiver() = default;
     virtual bool TryGet(void* Out) const = 0;
+    virtual uint32 GetChangeCount() const = 0;
     virtual FDelegateHandle Subscribe(const UObject* Owner, TFunction<void()> Handler) = 0;
     virtual void Unsubscribe(FDelegateHandle Handle) = 0;
 };
@@ -75,6 +76,9 @@ private:
     TSharedPtr<IFFXStateSender> Channel;
 };
 
+template <typename TRecord, typename TValue>
+class TFFXStateView;
+
 // Bot: The latest value FFX set.
 template <typename T>
 class TFFXStateReceiver
@@ -91,6 +95,9 @@ public:
     void Unsubscribe(FDelegateHandle Handle) const { Channel->Unsubscribe(Handle); }
 
 private:
+    template <typename TRecord, typename TValue>
+    friend class TFFXStateView;
+
     TSharedPtr<IFFXStateReceiver> Channel;
 };
 

@@ -8,13 +8,14 @@ using FfxCall = Fahrenheit.FFX.FhCall;
 
 namespace FfxUe5;
 
-// Bot: One command FFX has loaded: its id, its data and its name.
-internal readonly unsafe struct LoadedCommand(int id, CommandTable table, Command* data, string name)
+// Bot: One command FFX has loaded: its id, its data, its name and its description.
+internal readonly unsafe struct LoadedCommand(int id, CommandTable table, Command* data, string name, string description)
 {
     public int          Id    { get; } = id;
     public CommandTable Table { get; } = table;
     public Command*     Data  { get; } = data;
     public string       Name  { get; } = name;
+    public string       Description { get; } = description;
 }
 
 // Bot: A kernel command file FFX loads (FUN_00781d40) into the pointer MsGetComData reads for one command id kind
@@ -62,7 +63,8 @@ internal static unsafe class CommandTables
         byte* textBase = null;
         Command* command = FfxCall.MsGetComData.fnptr!(commandId, &textBase);
         if (command == null || textBase == null) throw new InvalidOperationException($"FFX has no data for {table.File} command 0x{commandId:X4}");
-        return new LoadedCommand(commandId, table, command, FfxMenuText.Label(textBase + command->name.standard.text_offset));
+        return new LoadedCommand(commandId, table, command,
+            FfxMenuText.Label(textBase + command->name.standard.text_offset), FfxMenuText.Lines(textBase + command->desc.standard.text_offset));
     }
 
     private static byte* Container(CommandTable table)

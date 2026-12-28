@@ -18,6 +18,9 @@ internal static unsafe partial class FfxMenuText
 
     public static string Label(byte* text) => StripOps(Decode(text));
 
+    // Bot: Keeps the lines apart, as a description has several.
+    public static string Lines(byte* text) => StripOps(Decode(text).Replace("{LF}", "\n"));
+
     public static string StripOps(string decoded) => Op().Replace(decoded, "").Trim();
 
     [GeneratedRegex(@"\{[A-Z_]+(:[0-9A-F]{2})*\}")]

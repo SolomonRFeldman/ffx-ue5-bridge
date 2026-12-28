@@ -65,6 +65,7 @@ public:
     FFFXIncomingState(const FString& InName, const UScriptStruct& InStruct);
 
     virtual bool TryGet(void* Out) const override;
+    virtual uint32 GetChangeCount() const override { return ChangeCount; }
     virtual FDelegateHandle Subscribe(const UObject* Owner, TFunction<void()> Handler) override;
     virtual void Unsubscribe(FDelegateHandle Handle) override { Handlers.Remove(Handle); }
     virtual void Raise() override;
@@ -78,6 +79,7 @@ private:
     FStructOnScope Latest;
     bool bHasLatest = false;
     bool bChanged = false;
+    uint32 ChangeCount = 0;
     FSimpleMulticastDelegate Handlers;
 };
 
