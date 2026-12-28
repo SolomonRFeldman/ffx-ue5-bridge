@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3 and 8 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3, 6 and 8 are built.
 
 ## Settled with the user
 
@@ -48,8 +48,8 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Camera | position, field of view | | | script driving it, shot cuts | shot cut, script took or gave it back |
 | Player | script holds the player, which actor is the player | | | | held by a script or released |
 | Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
-| Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
-| Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
+| Party | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive gauge and modes, kills, aeons | | | | joined or left, formation, HP or MP, stats, level gained, ability learned |
+| Inventory | items, key items, gil, weapons, armour, gear abilities, who wears it | | | | item, key item, gear or gil changed, customized, equipped |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
 | Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
 | Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
@@ -75,8 +75,9 @@ their own subsystem.
 These look the same and aren't:
 - **Aeons:** Party has each one's stats and joined flag (`PlySave`). Story has the save's separate unlock flags for Anima,
   Yojimbo and the Magus Sisters.
-- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. When FFX copies one to the other isn't
-  known, so Party and Battle both have it.
+- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. The save's doesn't follow a fight: FFX
+  copies it into the battle as one starts and back only as it ends (stage 6). So in a fight Party reads the battle's, as
+  Battle does, and both give the same HP. Battle has the monsters' too.
 
 ### Replacements
 
@@ -196,6 +197,7 @@ it's a table. A room's exits never change, but which room you're in does, so Roo
 |---|---|---|
 | Commands | name, description, cost, power, element | |
 | Items | name, description, effects | price |
+| Key items | name, description | |
 | Gear abilities | name, description, effects | price |
 | Monsters | name, base stats | |
 | Characters | name | |
@@ -208,6 +210,7 @@ For what no subsystem is showing: a bestiary, or a mod that names an item itself
 |---|---|---|
 | `FFFXCommand` | `Get FFX Command` | `Get All FFX Commands` |
 | `FFFXItem` | `Get FFX Item` | `Get All FFX Items` |
+| `FFFXKeyItem` | `Get FFX Key Item` | `Get All FFX Key Items` |
 | `FFFXGearAbility` | `Get FFX Gear Ability` | `Get All FFX Gear Abilities` |
 | `FFFXMonster` | `Get FFX Monster` | `Get All FFX Monsters` |
 | `FFFXCharacter` | `Get FFX Character` | `Get All FFX Characters` |
@@ -438,7 +441,7 @@ Settled with the user:
 | `ffx.level` | the level FFX has loaded and the one it is about to load, for the next room or a battle |
 | `ffx.level.ground`, `.lighting`, `.wind` | in FFX's units; `UFFXLevelSubsystem` turns them into the world's when asked |
 | `ffx.player` | whether a script holds the player; stage 8 added the rest |
-| `ffx.tables.commands`, `.items`, `.gear-abilities`, `.monsters`, `.characters` | FFX's tables |
+| `ffx.tables.commands`, `.items`, `.key-items`, `.gear-abilities`, `.monsters`, `.characters` | FFX's tables |
 
 - A table is a state holding all its rows, not a store: a store keeps a section of shared memory for each key, and there
   are hundreds of rows.
@@ -490,8 +493,45 @@ matches by its shown names in a packaged game.
 
 ### 6. add party and inventory subsystems
 
-Fahrenheit maps the save data. Settle first whether the save's HP follows a fight or only its end. Done when both subsystems
-are right after a battle, a shop, a chest and a loaded save.
+Built 2026-12-28, in `ffx/src/GameState/Party` and `Inventory` and FFXBridge's `GameState` folders. Fahrenheit maps the save
+data. Done when both subsystems are right after a battle, a shop, a chest and a loaded save.
+
+Settled with the user:
+- **A character is asked about by a function for each thing**, such as `GetHp(Character)`, not handed over as one struct: the API
+  is asked for what someone can do or how they are, not for their data.
+- **In a battle Party gives what is true there now**, not what the save still holds. The user is fine with this but has no
+  strong wish for it.
+
+Chosen while building, not by the user, so open to change:
+- HP and MP have an event of their own, `OnHealthChanged`, so that a handler of `OnStatsChanged` doesn't run on every hit.
+- Key items are a table with lookups like the others. FFX numbers them from 0xA000, the Al Bhed primers among them.
+
+Whether the save's HP follows a fight: **only its end.**
+- `FUN_0079b4f0` fills each fighter from the save as a battle starts. `FUN_00785fc0` copies them back in the update the battle
+  ends, just before the fighters are freed. In between the fight's damage and healing never reach the save; a change of gear
+  only cuts its HP and MP to a lower maximum. The results screen comes after the copy.
+- Copied back with them: the front line and reserves, and the overdrive gauge and mode. Someone knocked out is saved with 1 HP.
+- Written to the save at once, in a fight too: items, gil, gear and who wears it, abilities learned, kills. A change of gear
+  also works out the save's stats anew.
+- FFX's own `FUN_00787230` answers from the battle while there is one and else from the save, for HP, MP and stats.
+  `PartySource` does the same, from when the battle's level is in (`FfxBattle.HasFighters`).
+- As it copies them back, `FUN_007860f0` works out the aeons' stats anew from Yuna's and the number of battles, so their stats
+  can change after any fight. `OnStatsChanged` tells of it.
+- In a fight a heal can leave HP above the maximum: an X-Potion on someone with 1 of 2780 gave 2781. The copy cuts it back.
+- While Yuna has an aeon out, that aeon alone is the front line, and Yuna is in neither line.
+- The battle's line-up is at `Btl` + 0x1FC5 (front) and + 0x1FD3 (reserves), one byte for each character's id, 0xFF for none.
+
+| Channel | Is |
+|---|---|
+| `ffx.party` | the front line and reserves, and for each of the 18 whether they are in the party, HP, MP, stats, overdrive gauge and mode, AP, sphere levels and kills |
+| `ffx.party.abilities` | the commands and overdrive modes each has learned |
+| `ffx.inventory` | gil, items with their counts, key items |
+| `ffx.inventory.gear` | every weapon and piece of armour, with its name, abilities, owner and who wears it |
+
+- FFX keeps the overdrives learned in one map for everyone; the command's own data says whose each is.
+- FFX looks for items in the first 112 places of the save's 256 only.
+- A piece of gear keeps its slot in FFX's list for as long as the party has it, so gained, lost, customized and worn are told
+  by comparing slots.
 
 ### 7. add a story subsystem
 

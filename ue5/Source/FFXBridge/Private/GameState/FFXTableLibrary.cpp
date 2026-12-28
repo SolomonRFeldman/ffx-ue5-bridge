@@ -49,6 +49,18 @@ TArray<FFFXItem> UFFXTableLibrary::GetAllFFXItems(const UObject* WorldContextObj
     return Reader ? Reader->Items.GetAll() : TArray<FFFXItem>();
 }
 
+bool UFFXTableLibrary::GetFFXKeyItem(const UObject* WorldContextObject, int32 Id, FFFXKeyItem& KeyItem)
+{
+    const UFFXTableReader* Reader = ReaderOf(WorldContextObject);
+    return Reader && TryFind(Reader->KeyItems, Id, KeyItem);
+}
+
+TArray<FFFXKeyItem> UFFXTableLibrary::GetAllFFXKeyItems(const UObject* WorldContextObject)
+{
+    const UFFXTableReader* Reader = ReaderOf(WorldContextObject);
+    return Reader ? Reader->KeyItems.GetAll() : TArray<FFFXKeyItem>();
+}
+
 bool UFFXTableLibrary::GetFFXGearAbility(const UObject* WorldContextObject, int32 Id, FFFXGearAbility& GearAbility)
 {
     const UFFXTableReader* Reader = ReaderOf(WorldContextObject);

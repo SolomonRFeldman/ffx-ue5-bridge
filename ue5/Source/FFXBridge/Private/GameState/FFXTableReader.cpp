@@ -15,6 +15,7 @@ void UFFXTableReader::Initialize(FSubsystemCollectionBase& Collection)
     UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
     Commands.Open(TEXT("commands"), Channels.ReceiveState<FFFXCommandTable>(TEXT("ffx.tables.commands")));
     Items.Open(TEXT("items"), Channels.ReceiveState<FFFXItemTable>(TEXT("ffx.tables.items")));
+    KeyItems.Open(TEXT("key items"), Channels.ReceiveState<FFFXKeyItemTable>(TEXT("ffx.tables.key-items")));
     GearAbilities.Open(TEXT("gear abilities"), Channels.ReceiveState<FFFXGearAbilityTable>(TEXT("ffx.tables.gear-abilities")));
     Monsters.Open(TEXT("monsters"), Channels.ReceiveState<FFFXMonsterTable>(TEXT("ffx.tables.monsters")));
     Characters.Open(TEXT("characters"), Channels.ReceiveState<FFFXCharacterTable>(TEXT("ffx.tables.characters")));

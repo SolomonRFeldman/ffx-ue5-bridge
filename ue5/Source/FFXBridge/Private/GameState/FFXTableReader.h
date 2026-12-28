@@ -23,6 +23,14 @@ struct FFFXItemTable
 };
 
 USTRUCT()
+struct FFFXKeyItemTable
+{
+    GENERATED_BODY()
+
+    UPROPERTY() TArray<FFFXKeyItem> Rows;
+};
+
+USTRUCT()
 struct FFFXGearAbilityTable
 {
     GENERATED_BODY()
@@ -60,7 +68,24 @@ public:
         return Row ? &Table.Rows[*Row] : nullptr;
     }
 
+    // Bot: Its details, or its id alone when FFX has none.
+    TRow Describe(int32 Id) const
+    {
+        if (const TRow* Row = Find(Id)) return *Row;
+        TRow Unknown;
+        Unknown.Id = Id;
+        return Unknown;
+    }
+
+    TArray<TRow> Describe(const TArray<int32>& Ids) const
+    {
+        TArray<TRow> Described;
+        for (const int32 Id : Ids) Described.Add(Describe(Id));
+        return Described;
+    }
+
     const TArray<TRow>& GetAll() const { return View.Get().Rows; }
+    uint32 GetRevision() const { return View.GetRevision(); }
 
 private:
     struct FIndexed
@@ -92,6 +117,7 @@ public:
 
     TFFXTable<FFFXCommand, FFFXCommandTable> Commands;
     TFFXTable<FFFXItem, FFFXItemTable> Items;
+    TFFXTable<FFFXKeyItem, FFFXKeyItemTable> KeyItems;
     TFFXTable<FFFXGearAbility, FFFXGearAbilityTable> GearAbilities;
     TFFXTable<FFFXMonster, FFFXMonsterTable> Monsters;
     TFFXTable<FFFXCharacter, FFFXCharacterTable> Characters;

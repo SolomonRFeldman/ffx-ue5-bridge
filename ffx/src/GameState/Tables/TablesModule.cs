@@ -13,6 +13,7 @@ public sealed class TablesModule : FhModule
 {
     private readonly StateSender<FfxTable<CommandRow>>     _commands      = Ue5Channels.SendState<FfxTable<CommandRow>>("ffx.tables.commands");
     private readonly StateSender<FfxTable<ItemRow>>        _items         = Ue5Channels.SendState<FfxTable<ItemRow>>("ffx.tables.items");
+    private readonly StateSender<FfxTable<KeyItemRow>>     _keyItems      = Ue5Channels.SendState<FfxTable<KeyItemRow>>("ffx.tables.key-items");
     private readonly StateSender<FfxTable<GearAbilityRow>> _gearAbilities = Ue5Channels.SendState<FfxTable<GearAbilityRow>>("ffx.tables.gear-abilities");
     private readonly StateSender<FfxTable<MonsterRow>>     _monsters      = Ue5Channels.SendState<FfxTable<MonsterRow>>("ffx.tables.monsters");
     private readonly StateSender<FfxTable<CharacterRow>>   _characters    = Ue5Channels.SendState<FfxTable<CharacterRow>>("ffx.tables.characters");
@@ -36,6 +37,7 @@ public sealed class TablesModule : FhModule
 
         _commands.Set(new(ActionTables.ReadCommands()));
         _items.Set(new(ActionTables.ReadItems()));
+        _keyItems.Set(new(KeyItemTable.Read()));
         _gearAbilities.Set(new(GearAbilityTable.Read()));
         _monsters.Set(new(MonsterTable.Read()));
     }

@@ -6,11 +6,6 @@ namespace FfxUe5;
 // Bot: Reads the level FFX has loaded, keeping the one it leaves until the next room is in, and the one it is about to load.
 internal sealed unsafe class LevelSource
 {
-    // Bot: FUN_00783020's steps from queuing a battle to having its level in.
-    private const byte BattleQueued       = 4;
-    private const byte BattleLevelLoads   = 9;
-    private const byte BattleLevelSettles = 0x22;
-
     private string? _loaded;
 
     // Bot: Null until FFX's first room is in.
@@ -24,7 +19,5 @@ internal sealed unsafe class LevelSource
     }
 
     private static string NextBattleLevel()
-        => Globals.Battle.btl->battle_state is >= BattleQueued and <= BattleLevelLoads or BattleLevelSettles
-            ? LevelNames.Of(Globals.Battle.btl->battlefield_id)
-            : "";
+        => FfxBattle.IsLoading ? LevelNames.Of(Globals.Battle.btl->battlefield_id) : "";
 }
