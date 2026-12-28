@@ -72,7 +72,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearLost;
 
-    // A piece got other abilities, as customizing it does.
+    // A piece got other abilities: the player customized it, or it grew stronger, as the Brotherhood does.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearCustomized;
 

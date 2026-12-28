@@ -530,8 +530,8 @@ Whether the save's HP follows a fight: **only its end.**
 
 - FFX keeps the overdrives learned in one map for everyone; the command's own data says whose each is.
 - FFX looks for items in the first 112 places of the save's 256 only.
-- A piece of gear keeps its slot in FFX's list for as long as the party has it, so gained, lost, customized and worn are told
-  by comparing slots.
+- A piece of gear keeps its slot in FFX's list for as long as the party has it: a new one takes the first free slot
+  (`FUN_007ab910`) and nothing sorts them. So gained, lost, customized and worn are told by comparing slots.
 
 ### 7. add a story subsystem
 

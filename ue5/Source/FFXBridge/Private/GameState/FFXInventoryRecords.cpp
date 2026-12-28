@@ -10,8 +10,9 @@ int32 FFFXInventoryRecord::CountOf(int32 ItemId) const
 
 bool FFFXGearPieceRecord::IsSamePiece(const FFFXGearPieceRecord& Other) const
 {
+    if (bBrotherhood && Other.bBrotherhood) return true;
     return bArmor == Other.bArmor && Owner == Other.Owner && Power == Other.Power && CriticalBonus == Other.CriticalBonus
-        && AbilitySlots == Other.AbilitySlots && bCelestial == Other.bCelestial && bBrotherhood == Other.bBrotherhood;
+        && AbilitySlots == Other.AbilitySlots && bCelestial == Other.bCelestial;
 }
 
 const FFFXGearPieceRecord* FFFXGearRecord::InSlot(int32 Slot) const
