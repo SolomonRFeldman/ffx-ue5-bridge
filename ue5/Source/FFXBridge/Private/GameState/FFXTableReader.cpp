@@ -18,4 +18,5 @@ void UFFXTableReader::Initialize(FSubsystemCollectionBase& Collection)
     GearAbilities.Open(TEXT("gear abilities"), Channels.ReceiveState<FFFXGearAbilityTable>(TEXT("ffx.tables.gear-abilities")));
     Monsters.Open(TEXT("monsters"), Channels.ReceiveState<FFFXMonsterTable>(TEXT("ffx.tables.monsters")));
     Characters.Open(TEXT("characters"), Channels.ReceiveState<FFFXCharacterTable>(TEXT("ffx.tables.characters")));
+    SphereNodeKinds.Open(TEXT("sphere node kinds"), Channels.ReceiveState<FFFXSphereNodeKindTable>(TEXT("ffx.tables.sphere-node-kinds")));
 }

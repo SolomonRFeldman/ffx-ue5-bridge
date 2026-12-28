@@ -18,13 +18,14 @@ internal readonly record struct ActionEffect(
 
 internal readonly record struct CommandRow(int Id, string Name, string Description, int MpCost, int OverdriveCost, ActionEffect Effect);
 
-internal readonly record struct ItemRow(int Id, string Name, string Description, bool UsableInBattle, bool UsableOutsideBattle, ActionEffect Effect);
+internal readonly record struct ItemRow(int Id, string Name, string Description, bool UsableInBattle, bool UsableOutsideBattle, int BasePrice, ActionEffect Effect);
 
 // Bot: SOS: it works only while its wearer's HP is low. StatIncrease is what each of IncreasedStats gains, in percent.
 internal readonly record struct GearAbilityRow(
     int    Id,
     string Name,
     string Description,
+    int    BasePrice,
     bool   Sos,
     FfxElement[] StrikeElements,
     FfxElement[] AbsorbedElements,
@@ -63,6 +64,9 @@ internal readonly record struct MonsterRow(
     FfxStatus[] AutoStatuses);
 
 internal readonly record struct CharacterRow(int Id, string Name);
+
+// Bot: Amount is what each of Stats gains. CommandId is what it teaches, 0 when nothing.
+internal readonly record struct SphereNodeKindRow(int Id, string Name, string Description, int Amount, FfxStat[] Stats, int CommandId);
 
 // Bot: StatIncreaseFlags's bits.
 internal enum FfxStat : byte

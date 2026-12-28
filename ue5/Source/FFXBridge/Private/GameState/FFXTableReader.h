@@ -38,6 +38,28 @@ struct FFFXMonsterTable
     UPROPERTY() TArray<FFFXMonster> Rows;
 };
 
+// Bot: What a node of the sphere grid can be. Its command is filled in by the sphere grid's subsystem.
+USTRUCT()
+struct FFFXSphereNodeKindRow
+{
+    GENERATED_BODY()
+
+    UPROPERTY() int32 Id = 0;
+    UPROPERTY() FString Name;
+    UPROPERTY() FString Description;
+    UPROPERTY() int32 Amount = 0;
+    UPROPERTY() TArray<EFFXStat> Stats;
+    UPROPERTY() int32 CommandId = 0;
+};
+
+USTRUCT()
+struct FFFXSphereNodeKindTable
+{
+    GENERATED_BODY()
+
+    UPROPERTY() TArray<FFFXSphereNodeKindRow> Rows;
+};
+
 USTRUCT()
 struct FFFXCharacterTable
 {
@@ -60,7 +82,24 @@ public:
         return Row ? &Table.Rows[*Row] : nullptr;
     }
 
+    // Bot: Its details, or its id alone when FFX has none.
+    TRow Describe(int32 Id) const
+    {
+        if (const TRow* Row = Find(Id)) return *Row;
+        TRow Unknown;
+        Unknown.Id = Id;
+        return Unknown;
+    }
+
+    TArray<TRow> Describe(const TArray<int32>& Ids) const
+    {
+        TArray<TRow> Described;
+        for (const int32 Id : Ids) Described.Add(Describe(Id));
+        return Described;
+    }
+
     const TArray<TRow>& GetAll() const { return View.Get().Rows; }
+    uint32 GetRevision() const { return View.GetRevision(); }
 
 private:
     struct FIndexed
@@ -95,4 +134,5 @@ public:
     TFFXTable<FFFXGearAbility, FFFXGearAbilityTable> GearAbilities;
     TFFXTable<FFFXMonster, FFFXMonsterTable> Monsters;
     TFFXTable<FFFXCharacter, FFFXCharacterTable> Characters;
+    TFFXTable<FFFXSphereNodeKindRow, FFFXSphereNodeKindTable> SphereNodeKinds;
 };
