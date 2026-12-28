@@ -3,6 +3,7 @@
 #include "Channels/FFXChannelSubsystem.h"
 #include "GameState/FFXFilledIn.h"
 #include "GameState/FFXInteractionRecords.h"
+#include "GameState/FFXRoomSubsystem.h"
 #include "GameState/FFXSameGame.h"
 #include "GameState/FFXStateText.h"
 #include "GameState/FFXStateView.h"
@@ -15,7 +16,7 @@
 class FFFXInteractionState
 {
 public:
-    FFFXInteractionState(UFFXChannelSubsystem& Channels, const UFFXSessionSubsystem& InSession, const UFFXTableReader& InTables) : Session(InSession), Tables(InTables)
+    FFFXInteractionState(UFFXChannelSubsystem& Channels, const UFFXSessionSubsystem& InSession, const UFFXRoomSubsystem& InRoom, const UFFXTableReader& InTables) : Session(InSession), Room(InRoom), Tables(InTables)
     {
         Now.Open(TEXT("interaction"), Channels.ReceiveState<FFFXInteractionRecord>(TEXT("ffx.interaction")), [](const FFFXInteractionRecord& Sent) { return Sent; });
         Things.Open(TEXT("interactables"), Channels.ReceiveState<FFFXInteractablesRecord>(TEXT("ffx.interaction.things")), [](const FFFXInteractablesRecord& Sent) { return Sent; });
@@ -40,6 +41,7 @@ public:
 
     // Bot: The subsystems the collection keeps for as long as this one.
     const UFFXSessionSubsystem& Session;
+    const UFFXRoomSubsystem& Room;
     const UFFXTableReader& Tables;
 
     TFFXStateView<FFFXInteractionRecord, FFFXInteractionRecord> Now;
@@ -52,6 +54,7 @@ public:
     FFFXSameGame SameGame;
     TOptional<FFFXInteractable> ToldInReach;
     TOptional<FFFXInteractable> ToldCurrent;
+    int32 ToldRoom = 0;
     uint32 ToldStarted = 0;
 
 private:
@@ -62,7 +65,7 @@ void UFFXInteractionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
     State = MakePimpl<FFFXInteractionState>(*Collection.InitializeDependency<UFFXChannelSubsystem>(),
-        *Collection.InitializeDependency<UFFXSessionSubsystem>(), *Collection.InitializeDependency<UFFXTableReader>());
+        *Collection.InitializeDependency<UFFXSessionSubsystem>(), *Collection.InitializeDependency<UFFXRoomSubsystem>(), *Collection.InitializeDependency<UFFXTableReader>());
     State->Treasures.Received(this, [this](const FFFXTreasureReceived& Received) { State->TreasuresToTell.Add(Received); });
 }
 
@@ -133,13 +136,19 @@ void UFFXInteractionSubsystem::RaiseEnteredReach()
 
 void UFFXInteractionSubsystem::RaiseCurrent()
 {
+    // Bot: Ids are a room's own, so what ended is looked up again only in its room.
+    const int32 Room = State->Room.GetId();
+    if (State->ToldCurrent && State->ToldRoom == Room)
+        if (const FFFXInteractable* Latest = State->Find(State->ToldCurrent->Id)) State->ToldCurrent = *Latest;
+    State->ToldRoom = Room;
+
     const TOptional<FFFXInteractable> Before = State->ToldCurrent;
     const FFFXInteractionRecord& Record = State->Now.Get();
+    if (Record.Active == (Before ? Before->Id : INDEX_NONE) && Record.Started == State->ToldStarted) return;
+
     const FFFXInteractable* Current = State->Find(Record.Active);
     const TOptional<FFFXInteractable> Now = Current ? TOptional<FFFXInteractable>(*Current) : NullOpt;
     State->ToldCurrent = Now;
-    if (Record.Active == (Before ? Before->Id : INDEX_NONE) && Record.Started == State->ToldStarted) return;
-
     State->ToldStarted = Record.Started;
     if (Before) OnEnded.Broadcast(*Before);
     if (Now) OnStarted.Broadcast(*Now);
