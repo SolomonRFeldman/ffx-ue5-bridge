@@ -1,7 +1,8 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2 and 3 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2 and 3 are built, and 10 but for what goes into the
+subsystems of stages 8 and 9.
 
 ## Settled with the user
 
@@ -50,8 +51,9 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
 | Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
 | Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
-| Interaction | | | | in reach, talking to, chests, save spheres, shops, and their contents | in reach, started, ended, treasure received |
-| Sphere Grid | | | open or not, which of the three grids (`SaveData.config_grid_type`) | active nodes, who activated them | opened, closed, node activated |
+| Interaction | in reach, talking to, chests, save spheres, shops, and their contents | | | | in reach, left reach, started, ended, treasure received |
+| Sphere Grid | open or not, which of the three grids, its nodes and links, who activated them, where each character stands | | | | opened, closed, node activated |
+| Sound | which music plays | | | | music started or stopped, sound effect started |
 | Menu | | pause menu, save list, battle lists, popups, cursor | HUD showing | other submenus | opened, closed, cursor moved, HUD shown or hidden |
 | Config | | | the game's language, FFX's settings | which settings its Config menu has, what writing each one takes | setting changed |
 
@@ -132,8 +134,8 @@ it's a table. A room's exits never change, but which room you're in does, so Roo
 | Table | Today | Research |
 |---|---|---|
 | Commands | name, description, cost, power, element | |
-| Items | name, description, effects | price |
-| Gear abilities | name, description, effects | price |
+| Items | name, description, effects, base price | |
+| Gear abilities | name, description, effects, base price | |
 | Monsters | name, base stats | |
 | Characters | name | |
 
@@ -454,6 +456,58 @@ Only what is mapped. Done when each line, choice, scene and menu fires once, thr
 Reverse engineering first. Both subsystems wait on it, as the table shows. The rest goes into the subsystems that exist by
 then: base prices, who is speaking, scene or short talk, shot cuts, other submenus. Music and sound effects get a subsystem
 if FFX's start of each track is found. Note here whatever isn't found, with what was tried.
+
+Built 2026-12-28: `UFFXInteractionSubsystem`, `UFFXSphereGridSubsystem`, `UFFXSoundSubsystem` and the base prices. The user has
+not looked at these choices, which are the building agent's:
+- **Sound is one subsystem** for music and sound effects. FFX knows both by number only, so neither has a name.
+- **In reach is one thing or none**: what Cross would pick, by FFX's own test. `GetInteractables` has all of the room's.
+- **Treasure received is what `MsFieldItemGet` gives**: chests and most gifts, saying which. Key items, gil and battle items
+  that scripts give by other calls (Std 0x10D, 0x15F, 0x136, 0x137, Btl 0x0ED) raise nothing.
+- **Sphere Grid answers while the grid is closed too**, from the save. Places on it are in the grid's own units, y down.
+- **A node carries its details**, and there is no lookup for kinds of node.
+
+| Channel | Is |
+|---|---|
+| `ffx.interaction` | what is in reach, what the player is talking to, and a count of talks begun |
+| `ffx.interaction.things`, `.places` | the room's interactables and what they hold, and where they are, which changes more often |
+| `ffx.interaction.treasure` | events |
+| `ffx.sphere-grid`, `.nodes`, `.layout` | open, which grid and who stands where; who activated each node; the grid's nodes and links |
+| `ffx.sound.music` | the track's number |
+| `ffx.sound.effects` | events: number, volume, pan |
+| `ffx.tables.sphere-node-kinds` | what each kind of node gives |
+
+Found:
+- **What a thing is comes from its script.** The entry point Cross runs opens a chest, a shop or the save menu by calls with
+  constant arguments (`TalkScript`). Scripts point the request elsewhere as they go: an opened chest's is an empty entry point,
+  so it is out of reach and still listed.
+- **A shop's prices** are the base price times a percentage the talk script sets just before it opens the shop (Std 0x225).
+  Some scripts work it out, as in `genk05`: until the player talks to them the price given is at 100%.
+- **Mod side cost** per update: interaction 0.010 ms, sphere grid 0.0015 ms, sound 0.001 ms. The first read of a room's
+  scripts took up to 18 ms once as a save loaded, and of the grid's file 6 ms.
+
+For the camera subsystem (stage 8), watched through one scene in `guad00`:
+- **A script drives the camera** while a scene's camera is awake. A view keeps up to four cameras at VA 0x11381A8, 8 bytes each:
+  a handle, then a byte that is 1 while it sleeps. Bits 16-19 of the handle are its rank, 1 for the room's own and 3 for a
+  scene's. Rank 3 was awake from the scene's start and went to sleep a tick before the player had control back. A chest,
+  a shop and a talk left it alone. A room can hold a rank 3 camera that is asleep.
+- **A shot cut** moves the eye and the aim in one tick while the script drives; between cuts they stood still or slid. All
+  seven of the scene's cuts showed as one jump, 4 to 212 units for the eye. FFX sets a camera at once in `FUN_007bf940` and
+  begins a slide in `FUN_007bde50`: hook those rather than guess from distance. That is from reading the code: neither has
+  been hooked yet.
+
+For the dialogue, cutscene and menu subsystems (stage 9):
+- **Who is speaking** is the first line of the window's text, which FFX lays out apart. In the window, +0x22 is 1 when there is
+  such a line and +0x24 is the name's length: 7 for Tromell, 5 for a party member, 0 for a shopkeeper with no name. +0x28 is where
+  the words begin. It is a name, not an actor.
+- **Scene or short talk:** both hold the player, with the same flags. Interaction's `GetCurrent` tells them apart: a talk, chest,
+  shop or save sphere has one, and a scene, which nobody pressed Cross for, has none. Seen in one scene. A scene that begins
+  from a talk would still count as the talk; an awake rank 3 camera may tell those.
+- **Which menu is open** is a bit mask at VA 0x18408EC, bit n for menu n: 1 the main menu, 12 a gear shop, 13 an item shop,
+  14 naming, 15 saving, 17 battle results, 19 the sphere grid.
+
+Not found:
+- **Which actor speaks.** The window holds no actor. Actor's talking flag is the likely answer, not checked against a scene.
+- **Names for music and sound effects.** Only numbers reach the calls that start them.
 
 ### 11. add a config subsystem
 

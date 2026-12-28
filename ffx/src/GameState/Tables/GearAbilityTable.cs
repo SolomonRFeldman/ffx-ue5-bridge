@@ -70,6 +70,7 @@ internal static unsafe class GearAbilityTable
             id,
             FfxMenuText.Label((byte*)text + ability->name.standard.text_offset),
             FfxMenuText.Lines((byte*)text + ability->desc.standard.text_offset),
+            BasePrices.OfGearAbility(id),
             ability->is_sos,
             FfxTerms.Elements(ability->elem_strike),
             FfxTerms.Elements(ability->elem_absorb),

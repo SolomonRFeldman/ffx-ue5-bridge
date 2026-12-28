@@ -17,6 +17,8 @@ public sealed class TablesModule : FhModule
     private readonly StateSender<FfxTable<MonsterRow>>     _monsters      = Ue5Channels.SendState<FfxTable<MonsterRow>>("ffx.tables.monsters");
     private readonly StateSender<FfxTable<CharacterRow>>   _characters    = Ue5Channels.SendState<FfxTable<CharacterRow>>("ffx.tables.characters");
 
+    private readonly StateSender<FfxTable<SphereNodeKindRow>> _sphereNodeKinds = Ue5Channels.SendState<FfxTable<SphereNodeKindRow>>("ffx.tables.sphere-node-kinds");
+
     private readonly CharacterTable _characterTable = new();
     private nint[] _sent = [];
 
@@ -38,6 +40,7 @@ public sealed class TablesModule : FhModule
         _items.Set(new(ActionTables.ReadItems()));
         _gearAbilities.Set(new(GearAbilityTable.Read()));
         _monsters.Set(new(MonsterTable.Read()));
+        _sphereNodeKinds.Set(new(SphereNodeKindTable.Read()));
     }
 
     private bool HasNewTables()

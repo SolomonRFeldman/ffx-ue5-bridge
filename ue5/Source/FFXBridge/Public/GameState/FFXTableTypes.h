@@ -208,6 +208,10 @@ struct FFFXItem
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bUsableOutsideBattle = false;
 
+    // What it costs in gil before a shop's own percentage.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    int32 BasePrice = 0;
+
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FFFXActionEffect Effect;
 };
@@ -227,6 +231,10 @@ struct FFFXGearAbility
 
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FString Description;
+
+    // What it adds in gil to the price of a weapon or armour, before what FFX multiplies that by for its slots.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    int32 BasePrice = 0;
 
     // It works only while its wearer's HP is low.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")

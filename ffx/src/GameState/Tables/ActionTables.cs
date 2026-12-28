@@ -22,7 +22,7 @@ internal static unsafe class ActionTables
     {
         List<ItemRow> rows = [];
         foreach (LoadedCommand item in CommandTables.All(CommandTable.Items))
-            rows.Add(new ItemRow(item.Id, item.Name, item.Description, item.Data->is_usable_in_combat, item.Data->is_usable_outside_combat, EffectOf(item.Data)));
+            rows.Add(new ItemRow(item.Id, item.Name, item.Description, item.Data->is_usable_in_combat, item.Data->is_usable_outside_combat, BasePrices.OfItem(item.Id), EffectOf(item.Data)));
         return rows;
     }
 
