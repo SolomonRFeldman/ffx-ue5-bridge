@@ -6,6 +6,7 @@
 #include "UObject/Object.h"
 #include "FFXGear.generated.h"
 
+class UFFXGearList;
 class UFFXPartyMember;
 struct FFFXGearPieceRecord;
 
@@ -70,9 +71,10 @@ public:
 private:
     friend class UFFXGearList;
 
-    static UFFXGear* Make(UObject& Outer, const FFFXGearPieceRecord& Piece);
+    static UFFXGear* Make(UFFXGearList& List, const FFFXGearPieceRecord& Piece);
     void Follow(const FFFXGearPieceRecord& Piece);
     void Lose();
+    const FFFXGearPieceRecord& Now() const;
 
     TPimplPtr<FFFXGearPieceRecord> Record;
     bool bPresent = true;

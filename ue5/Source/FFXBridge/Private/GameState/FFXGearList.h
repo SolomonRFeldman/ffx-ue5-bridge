@@ -19,6 +19,10 @@ class UFFXGearList : public UObject
 public:
     void Open(UFFXChannelSubsystem& Channels, const UFFXSessionSubsystem& InSession);
 
+    // Bot: Brings the pieces up to date with what FFX last sent. A piece does it before each answer, as handlers may ask one before
+    // the inventory raises its events.
+    void Refresh();
+
     // Bot: As FFX lists them, one for each of the record's pieces.
     const TArray<TObjectPtr<UFFXGear>>& Get();
     const FFFXGearRecord& GetRecord() const;

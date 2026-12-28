@@ -17,11 +17,16 @@ uint32 UFFXGearList::GetRevision() const { return Now.GetRevision(); }
 
 const TArray<TObjectPtr<UFFXGear>>& UFFXGearList::Get()
 {
+    Refresh();
+    return Pieces;
+}
+
+void UFFXGearList::Refresh()
+{
     // Bot: A save's gear comes in while the game still starts, so the pieces are made anew then and as it has started.
     const bool bStarted = GamesStarted != Session->GetGamesStarted();
     GamesStarted = Session->GetGamesStarted();
     if (bStarted || FollowedRevision != Now.GetRevision()) Follow(!bStarted && !Session->IsGameStarting() && Session->IsInPlay());
-    return Pieces;
 }
 
 void UFFXGearList::Follow(bool bSameGame)
