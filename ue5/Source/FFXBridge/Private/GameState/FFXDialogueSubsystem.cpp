@@ -59,7 +59,7 @@ void UFFXDialogueSubsystem::RaiseEvents()
     // Bot: Copies, as a handler may ask for the state anew.
     const FFFXDialogueRecord Dialogue = Views->Dialogue.Get();
     const FFFXVoiceRecord Voice = Views->Voice.Get();
-    const FTold Before = Told ? MoveTemp(*Told) : FTold{ {}, 0, Dialogue.Made.Number, Voice.Number };
+    const FTold Before = Told ? MoveTemp(*Told) : FTold{ {}, 0, Dialogue.Made.Number, Voice.bPlaying ? 0 : Voice.Number };
     Told = FTold{ Dialogue.Lines, Dialogue.Choice.Number, Dialogue.Made.Number, Voice.Number };
 
     if (Dialogue.Made.Number != 0 && Dialogue.Made.Number != Before.MadeNumber) OnChoiceMade.Broadcast(Dialogue.Made);

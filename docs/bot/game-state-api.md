@@ -461,6 +461,7 @@ Chosen while building, not settled with the user:
   is of kind None in a screen nothing reads yet, such as Items in the main menu.
 - **The title menu is Menu's**, though FFX makes it a message window. **The results screen is Battle's**, so Menu has neither it nor a
   kind for it.
+- **Entering a number, as at a safe, is no choice**: it has digits rather than options. Nothing tells of it yet.
 - **Loading a save silences none of these events**, as a line, movie or menu isn't something a save changes.
 - **The harness's `menu_choice` keeps its place in the snapshot**, read by the subsystems' readers, so that a harness of one build
   still reads a mod of another.

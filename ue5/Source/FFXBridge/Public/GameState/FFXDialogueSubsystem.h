@@ -24,7 +24,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Dialogue")
     FFXBRIDGE_API const TArray<FFFXDialogueLine>& GetLines() const;
 
-    // The choice waiting on the player. False when there is none.
+    // The choice waiting on the player. False when there is none, or when the player enters a number, as at a safe.
     UFUNCTION(BlueprintPure, Category = "FFX|Dialogue")
     FFXBRIDGE_API bool GetChoice(FFFXDialogueChoice& Choice) const;
 
