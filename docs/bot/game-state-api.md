@@ -532,6 +532,8 @@ Whether the save's HP follows a fight: **only its end.**
 - FFX looks for items in the first 112 places of the save's 256 only.
 - A piece of gear keeps its slot in FFX's list for as long as the party has it: a new one takes the first free slot
   (`FUN_007ab910`) and nothing sorts them. So gained, lost, customized and worn are told by comparing slots.
+- On the results screen FFX counts gil up by one an update, so `OnGilChanged` fires for each step. AP counts up too, so
+  `OnLevelGained` fires as each level is reached.
 
 ### 7. add a story subsystem
 
