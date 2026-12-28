@@ -1,43 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-
-using Fahrenheit;
-using Fahrenheit.FFX;
-using Fahrenheit.FFX.Battle;
-
-using FfxCall = Fahrenheit.FFX.FhCall;
 
 namespace FfxUe5;
 
-// Bot: Keeps each hit FFX applies for the followed battle effects and the spell cast it belongs to. FUN_0078f060(attacker, command serial, target,
-// out, flags) applies the target's next hit of that command and returns bit 1 when it did. A target's hit records: 2
-// blocks of 0x2D8 at chr+0x774, each +0 the next hit, +1 the hit count, +2 the attacker, +3 the command serial, hits of
-// 0x2C from +0x18.
-internal sealed unsafe class EffectHitAttribution
+// Bot: Keeps each hit FFX applies for the followed battle effects and the spell cast it belongs to.
+internal sealed class EffectHitAttribution
 {
-    private const uint HitApplied      = 2;
-    private const int  ChrHitRecords   = 0x774;
-    private const int  HitRecordStride = 0x2D8;
-    private const int  HitRecordBlocks = 2;
-    private const int  RecordNextHit   = 0;
-    private const int  RecordHitCount  = 1;
-    private const int  RecordAttacker  = 2;
-    private const int  RecordCommand   = 3;
-    private const int  RecordHits      = 0x18;
-    private const int  HitStride       = 0x2C;
-    private const int  HitOutcome      = 0x01;
-    private const int  HitDamageMask   = 0x18;
-    private const int  HitHp           = 0x20;
-    private const int  HitMp           = 0x24;
-    private const int  HitCtb          = 0x28;
-
-    private readonly CachedCall<FfxCall.d_AfterDamageProcess> _applyHit = new(() => FfxCall.AfterDamageProcess);
-
     private readonly BattleEffectRoots _roots;
     private readonly SpellCastHits _spellHits;
-    private readonly List<BattleEffectRoot> _hitOwners = new();
 
     public EffectHitAttribution(BattleEffectRoots roots, SpellCastHits spellHits)
     {
@@ -45,58 +15,33 @@ internal sealed unsafe class EffectHitAttribution
         _spellHits = spellHits;
     }
 
-    public bool Install(FhModule owner) => _applyHit.Hook(owner, h_apply_hit);
+    public void Listen() => BattleHits.Applied += Attribute;
 
-    // Bot: The battle effects a hit FFX applies belongs to. From inside an effect (ET op 0x22, skills and spells): the one
-    // running. Otherwise, as for a normal attack, whose hit FUN_007b7680 applies right after starting the hit
-    // effect: every followed effect started this update whose owner is that attacker and whose targets include that
-    // character. An older effect may keep its owner slot (a status aura) and would collect later attacks' hits.
-    private void CollectHitOwners(int attacker, int target, List<BattleEffectRoot> owners)
+    // Bot: Poison and regen belong to no effect, though one may run as they hurt.
+    private void Attribute(HitRecord hit)
     {
-        owners.Clear();
-        if (_roots.TryGetRunning(out _, out BattleEffectRoot? running))
+        if (hit.Cause != HitCause.Command) return;
+
+        AddToEffects(hit);
+        if ((uint)hit.Attacker < BattleParticipantReader.ChrCount) _spellHits.OfCasting((byte)hit.Attacker)?.Add(hit);
+    }
+
+    // Bot: From inside an effect (ET op 0x22, skills and spells), a hit is the running one's. Otherwise, as for a normal attack,
+    // whose hit FUN_007b7680 applies right after starting the hit effect, it is every followed effect's started this update whose
+    // owner is that attacker and whose targets include that character. An older effect may keep its owner slot (a status aura) and
+    // would collect later attacks' hits.
+    private void AddToEffects(HitRecord hit)
+    {
+        if (_roots.TryGetRunning(out BattleEffectRoot? running))
         {
-            owners.Add(running);
+            running.Hits.Add(hit);
             return;
         }
         foreach ((nint root, BattleEffectRoot effect) in _roots)
         {
             if (effect.SpawnedUpdate != _roots.Update || !BattleEffectRoots.IsLive(root, effect)) continue;
             BattleEffectOwner owner = BattleEffectOwnerReader.Read(root);
-            if (owner.Attacker == attacker && Array.IndexOf(owner.Targets, (byte)target) >= 0) owners.Add(effect);
+            if (owner.Attacker == hit.Attacker && Array.IndexOf(owner.Targets, (byte)hit.Target) >= 0) effect.Hits.Add(hit);
         }
-    }
-
-    // Bot: The hit it will apply is read before the call: once a record's last hit is applied, FFX may clear the record.
-    [UnmanagedCallConv(CallConvs = [ typeof(CallConvCdecl) ])]
-    private uint h_apply_hit(int attacker, uint command, int target, uint* result, uint flags)
-    {
-        Chr* characters = Globals.Battle.player_characters;
-        if (characters == null || (uint)target >= BattleParticipantReader.ChrCount)
-            return _applyHit.Next(attacker, command, target, result, flags);
-
-        CollectHitOwners(attacker, target, _hitOwners);
-        List<BattleEffectHit>? castHits = (uint)attacker < BattleParticipantReader.ChrCount ? _spellHits.OfCasting((byte)attacker) : null;
-        if (_hitOwners.Count == 0 && castHits == null) return _applyHit.Next(attacker, command, target, result, flags);
-
-        byte* records = (byte*)(characters + target) + ChrHitRecords;
-        Span<BattleEffectHit> pending = stackalloc BattleEffectHit[HitRecordBlocks];
-        int pendingCount = 0;
-        for (int block = 0; block < HitRecordBlocks; block++)
-        {
-            byte* record = records + block * HitRecordStride;
-            if (record[RecordAttacker] != (byte)attacker || record[RecordCommand] != (byte)command || record[RecordNextHit] >= record[RecordHitCount]) continue;
-
-            byte* hit = record + RecordHits + record[RecordNextHit] * HitStride;
-            pending[pendingCount++] = new BattleEffectHit((byte)target, (sbyte)hit[HitOutcome], *(ushort*)(hit + HitDamageMask),
-                                                          *(int*)(hit + HitHp), *(int*)(hit + HitMp), *(int*)(hit + HitCtb));
-        }
-
-        uint applied = _applyHit.Next(attacker, command, target, result, flags);
-        if ((applied & HitApplied) == 0) return applied;
-        foreach (BattleEffectRoot effect in _hitOwners)
-            for (int i = 0; i < pendingCount; i++) effect.Hits.Add(pending[i]);
-        for (int i = 0; castHits != null && i < pendingCount; i++) castHits.Add(pending[i]);
-        return applied;
     }
 }

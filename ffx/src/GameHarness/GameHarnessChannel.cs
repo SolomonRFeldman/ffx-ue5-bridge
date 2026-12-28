@@ -41,7 +41,7 @@ internal sealed class GameHarnessChannel
     {
         if (!_channel.IsOpen) return;
 
-        _text.Publish(new SnapshotPayload(snapshot.LevelName, snapshot.Choice?.Options ?? [], snapshot.Battle?.Report, snapshot.Results, snapshot.Frames));
+        _text.Publish(new SnapshotPayload(snapshot.LevelName, snapshot.Choice?.Options ?? [], snapshot.Pick, snapshot.Results, snapshot.Frames));
 
         _channel.WriteUInt32(OffSnapshotVersion, ++_snapshotVersion);
         _channel.WriteUInt16(OffRoomId,           snapshot.RoomId);
@@ -68,7 +68,7 @@ internal sealed class GameHarnessChannel
             _channel.WriteSingle(OffPlayerZ,        player.Position.Z);
             _channel.WriteSingle(OffPlayerFacing,   player.Facing);
         }
-        foreach (GroundPlace place in snapshot.Battle?.Places ?? []) WritePlace(place);
+        foreach (GroundPlace place in snapshot.BattlePlaces) WritePlace(place);
         _channel.WriteUInt32(OffSnapshotVersion, ++_snapshotVersion);
 
         _channel.WriteUInt32(OffTick, ++_tick);

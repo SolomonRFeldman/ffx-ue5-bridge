@@ -8,12 +8,6 @@ using Fahrenheit.FFX.Battle;
 
 namespace FfxUe5;
 
-// Bot: One hit FFX applied to a target (FUN_0078f060), from the target's hit record entry, which FUN_0078e630
-// fills as it computes the hit: Outcome entry +1 (FUN_0078c640: 0 landed, 1 missed, 2 immune; FFX shows popup 3 or 4
-// for 1 and 2), DamageMask entry +0x18 (bits 0-2 which of Hp, Mp and Ctb it applies, 0x20 halved by Shell, 0x40
-// halved by Protect, 0x100 critical), and the amounts (+0x20, +0x24, +0x28; a negative one heals).
-internal readonly record struct BattleEffectHit(byte Target, sbyte Outcome, ushort DamageMask, int Hp, int Mp, int Ctb);
-
 // Bot: A battle character an effect involves: where FFX draws it, its equipped weapon look (a party member's,
 // chr/wep/wNNN; NoWeapon otherwise), that weapon's elements, its body as FFX's effects see it, where it stands in
 // formation and who killed it.

@@ -18,7 +18,7 @@ internal readonly record struct BattleEffectTrail(Vector3 Start, Vector3 End, ui
 // each target), CopyCount how many so far; Owner its attacker and targets; Hits every hit FFX applied while it ran,
 // oldest first; Trail is set once it has stretched a ribbon.
 internal readonly record struct BattleEffect(int Instance, BattleEffectKey Key, byte DrawnOn, int Copy, int CopyCount,
-                                             BattleEffectOwner Owner, IReadOnlyList<BattleEffectHit> Hits, BattleEffectTrail? Trail);
+                                             BattleEffectOwner Owner, IReadOnlyList<HitRecord> Hits, BattleEffectTrail? Trail);
 
 // Bot: Follows the effects FFX plays in battle from its battle common effect file (status and element auras, enemy
 // death, reflect) and from each model's own effect data (attack hits, monster glows), which the yonishi ET engine
@@ -81,8 +81,8 @@ internal sealed unsafe class BattleEffectTracker
             _logger.Error("[battle-effects] ET hooks failed; battle effects cannot be replaced.");
     }
 
-    // Bot: The characters the live effects read by the last ReadLive involve (anchors, attackers, targets), by chr.
-    public IReadOnlyDictionary<byte, BattleCharacter> Characters => _characters.ByChr;
+    // Bot: The characters the live effects read by the last ReadLive involve (anchors, attackers, targets).
+    public InvolvedCharacters Characters => _characters;
 
     // Bot: Drops ended effects and lists the live ones that have drawn, with the characters they involve.
     // Outside battle the pool is not FFX's to keep, so nothing is read there.
@@ -111,7 +111,7 @@ internal sealed unsafe class BattleEffectTracker
             BattleEffectOwner owner = BattleEffectOwnerReader.Read(root);
             if (owner.Attacker is byte attacker) _characters.Involve(attacker);
             foreach (byte target in owner.Targets) _characters.Involve(target);
-            foreach (BattleEffectHit hit in effect.Hits) _characters.Involve(hit.Target);
+            foreach (HitRecord hit in effect.Hits) _characters.Involve((byte)hit.Target);
             for (int copy = 0; copy < effect.Copies.Count; copy++)
             {
                 BattleEffectRoot.DrawnCopy drawn = effect.Copies[copy];

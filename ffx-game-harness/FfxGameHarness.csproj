@@ -16,6 +16,8 @@
         <Compile Include="..\ffx\src\Sync\FrameGateLayout.cs" Link="Ffx\FrameGateLayout.cs" />
         <Compile Include="..\ffx\src\GameState\Level\LevelRecord.cs" Link="Ffx\LevelRecord.cs" />
         <Compile Include="..\ffx\src\GameState\Room\RoomRecord.cs" Link="Ffx\RoomRecord.cs" />
+        <Compile Include="..\ffx\src\GameState\Battle\BattleRecord.cs" Link="Ffx\BattleRecord.cs" />
+        <Compile Include="..\ffx\src\GameState\Tables\FfxTermEnums.cs" Link="Ffx\FfxTermEnums.cs" />
         <Compile Include="..\ffx\src\Channels\ChannelLayout.cs;..\ffx\src\Channels\ChannelSectionReader.cs;..\ffx\src\Channels\GenerationalSectionReader.cs"
                  Link="Ffx\Channels\%(Filename)%(Extension)" />
         <Compile Include="..\ffx\src\Channels\Format\Value*.cs" Link="Ffx\Channels\%(Filename)%(Extension)" />

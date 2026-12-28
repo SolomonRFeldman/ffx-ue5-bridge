@@ -30,13 +30,17 @@ FFXEffectStandIn FFXEffectStandIn::Spawn(UWorld& World, const FFFXEffectStandInS
     StandIn.Registry = World.GetSubsystem<UFFXEffectRegistry>();
     StandIn.Registry->Bind(*Spawned, Effect, PlacedOn, Source.bHides);
     Spawned->FinishSpawning(FTransform::Identity);
+    StandIn.Registry->OnStandInAppeared.Broadcast(*Spawned, Effect.Family);
     return StandIn;
 }
 
 void FFXEffectStandIn::Retire() const
 {
-    if (UFFXEffectRegistry* ActorRegistry = Registry.Get()) ActorRegistry->Unbind(Actor);
-    if (AActor* Spawned = Actor.Get()) FFXStandInRetirement::Retire(*Spawned);
+    UFFXEffectRegistry* ActorRegistry = Registry.Get();
+    AActor* Spawned = Actor.Get();
+    if (Spawned && ActorRegistry) ActorRegistry->OnStandInLeft.Broadcast(*Spawned, ActorRegistry->GetBoundEffect(Spawned).Family);
+    if (ActorRegistry) ActorRegistry->Unbind(Actor);
+    if (Spawned) FFXStandInRetirement::Retire(*Spawned);
 }
 
 void FFXEffectStandIn::DestroyNow() const

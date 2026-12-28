@@ -31,8 +31,8 @@ struct FFXBRIDGE_API FFFXEffectState
     TArray<FFFXEffectHit> Hits;
 };
 
-// Bot: The FFX effects that stand-ins can be on, and the stand-in actors spawned for each. The spawning classes
-// publish each tick, before TG_PostUpdateWork, where the effect components read it.
+// Bot: The FFX effects that stand-ins can be on, and the stand-in actors spawned for each. The spawners (UFFXSpellSpawner,
+// UFFXBattleEffectSpawner, UFFXLevelEffectStandInSpawner) publish each tick, before TG_PostUpdateWork, where the effect components read it.
 UCLASS()
 class FFXBRIDGE_API UFFXEffectRegistry : public UWorldSubsystem
 {
@@ -49,6 +49,10 @@ public:
     // actor that stands in for no effect, or once its effect ended; valid until the next update.
     const FFFXEffectState* GetBoundState(const AActor* Actor) const;
 
+    // Bot: As a stand-in has begun play, and as it is about to be retired. One that destroyed itself leaves without it.
+    TMulticastDelegate<void(AActor& StandIn, EFFXEffectFamily Family)> OnStandInAppeared;
+    TMulticastDelegate<void(AActor& StandIn, EFFXEffectFamily Family)> OnStandInLeft;
+
     // Bot: Null once the effect ended.
     const FFFXEffectState* GetState(const FFFXEffectHandle& Effect) const;
 
@@ -64,7 +68,7 @@ public:
     // Bot: The actors standing in for Effect: those of Role, or all without one.
     TArray<AActor*> GetStandIns(const FFFXEffectHandle& Effect, TOptional<EFFXStandInRole> Role) const;
 
-    // Bot: For what spawns the stand-ins: the effect hubs and UFFXLevelEffectStandInSpawner.
+    // Bot: For the spawners.
     FFFXEffectHandle Begin(EFFXEffectFamily Family);
     void Publish(const FFFXEffectHandle& Effect, FFFXEffectState&& State);
     void End(const FFFXEffectHandle& Effect);

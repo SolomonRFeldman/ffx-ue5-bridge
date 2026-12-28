@@ -4,6 +4,8 @@
 
 #include "Algo/Find.h"
 #include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameState/FFXBattleSubsystem.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 #include "StandIns/FFXStandInEditor.h"
 
@@ -94,10 +96,10 @@ FFFXEffectLiveChange FFFXSpellSection::ReadLive()
     PlayingByMagicId.Reset();
 
     FFFXEffectLiveChange Change;
-    const UFFXSpellHub* Hub = FindPlaySubsystem<UFFXSpellHub>();
-    if (!Hub) return Change;
+    const UFFXBattleSubsystem* Battle = FindPlaySubsystem<UFFXBattleSubsystem>();
+    if (!Battle || !Battle->GetWorld()->HasBegunPlay()) return Change;
 
-    for (const FFFXSpellCast& Cast : Hub->GetCasts())
+    for (const FFFXSpellCast& Cast : Battle->GetSpells())
     {
         ++PlayingByMagicId.FindOrAdd(Cast.MagicId);
         bool bAlreadyPlayed = false;

@@ -7,9 +7,9 @@ using static FfxUe5.SnapshotTextLayout;
 
 namespace FfxGameHarness;
 
-// Bot: A snapshot's text: FFX's level name, the option labels of the choice being picked, the battle, the results
+// Bot: A snapshot's text: FFX's level name, the option labels of the choice being picked, what can be targeted, the results
 // screen and FFX's frame rate, the last two null from a mod that doesn't publish them.
-internal sealed record SnapshotText(string Level, string[] Options, BattleView? Battle, ResultsScreen? Results, FrameRate? Frames)
+internal sealed record SnapshotText(string Level, string[] Options, TargetPick? Pick, ResultsScreen? Results, FrameRate? Frames)
 {
     public static SnapshotText None { get; } = new("", [], null, null, null);
 }
@@ -30,7 +30,7 @@ internal sealed class SnapshotTextReader : IDisposable
         var json = new byte[view.ReadUInt32(OffJsonBytes)];
         view.ReadArray(OffJson, json, 0, json.Length);
         SnapshotPayload payload = SnapshotPayload.Decode(json);
-        return new SnapshotText(payload.Level, payload.Options, payload.Battle is { } battle ? BattleViews.From(battle) : null, payload.Results, payload.Frames);
+        return new SnapshotText(payload.Level, payload.Options, payload.Pick, payload.Results, payload.Frames);
     }
 
     public void Dispose() => _section.Dispose();

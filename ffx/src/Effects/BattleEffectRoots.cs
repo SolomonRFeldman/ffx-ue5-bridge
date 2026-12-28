@@ -14,7 +14,7 @@ internal sealed class BattleEffectRoot(BattleEffectKey key, ushort id, int spawn
     public int             SpawnedUpdate { get; } = spawnedUpdate;
     public List<DrawnCopy> Copies   { get; } = new();
     public BattleEffectTrail? Trail { get; set; }
-    public List<BattleEffectHit> Hits { get; } = new();
+    public List<HitRecord> Hits { get; } = new();
 }
 
 // Bot: The followed battle effects by root unit, and which of them is running. A unit runs for the root found by
@@ -48,6 +48,8 @@ internal sealed unsafe class BattleEffectRoots
 
     public static bool IsLive(nint root, BattleEffectRoot effect)
         => *(nint*)root != 0 && *(ushort*)(root + EtUnit.Parent) == 0 && *(ushort*)(root + EtUnit.Id) == effect.Id;
+
+    public bool TryGetRunning([NotNullWhen(true)] out BattleEffectRoot? effect) => TryGetRunning(out _, out effect);
 
     public bool TryGetRunning(out byte* unit, [NotNullWhen(true)] out BattleEffectRoot? effect)
     {

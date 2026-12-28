@@ -6,22 +6,22 @@ namespace FfxUe5;
 // through api 0x3BC, FUN_0078d980 with the caster as attacker. Game thread only.
 internal sealed class SpellCastHits
 {
-    private static readonly IReadOnlyList<BattleEffectHit> None = [];
+    private static readonly IReadOnlyList<HitRecord> None = [];
 
-    private readonly Dictionary<(byte Caster, int Counter), List<BattleEffectHit>> _byCast = new();
+    private readonly Dictionary<(byte Caster, int Counter), List<HitRecord>> _byCast = new();
     private readonly List<(byte Caster, int Counter)> _ended = new();
 
     // Bot: The hit list of the cast attacker is playing, or null when it plays none.
-    public List<BattleEffectHit>? OfCasting(byte attacker)
+    public List<HitRecord>? OfCasting(byte attacker)
     {
         if (!SpellCastReader.TryGetPlaying(attacker, out int counter)) return null;
 
-        if (!_byCast.TryGetValue((attacker, counter), out List<BattleEffectHit>? hits)) _byCast[(attacker, counter)] = hits = new();
+        if (!_byCast.TryGetValue((attacker, counter), out List<HitRecord>? hits)) _byCast[(attacker, counter)] = hits = new();
         return hits;
     }
 
-    public IReadOnlyList<BattleEffectHit> Of(byte caster, int counter)
-        => _byCast.TryGetValue((caster, counter), out List<BattleEffectHit>? hits) ? hits : None;
+    public IReadOnlyList<HitRecord> Of(byte caster, int counter)
+        => _byCast.TryGetValue((caster, counter), out List<HitRecord>? hits) ? hits : None;
 
     public void KeepOnly(IReadOnlyList<SpellCast> playing)
     {

@@ -31,6 +31,7 @@ internal sealed class GameHarnessClient : IDisposable
     private readonly MemoryMappedViewAccessor _view;
     private readonly SemaphoreSlim            _send = new(1, 1);
     private readonly SnapshotTextReader       _text = new();
+    private readonly BattleReportReader       _battle = new();
 
     public GameHarnessClient(FrameGateClient frameGate)
     {
@@ -89,7 +90,7 @@ internal sealed class GameHarnessClient : IDisposable
             {
                 Level      = text.Level,
                 MenuChoice = choiceWindow == NoChoice ? null : new MenuChoice(choiceWindow, MenuNames.Of(choiceWindow), choiceCursor, text.Options),
-                Battle     = text.Battle,
+                Battle     = inBattle ? BattleViews.From(_battle.Read(text.Pick)) : null,
                 Results    = text.Results,
                 Frames     = text.Frames,
             };

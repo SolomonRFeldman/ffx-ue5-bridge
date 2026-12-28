@@ -9,7 +9,7 @@ template <typename TRecord, typename TValue>
 class TFFXStateView
 {
 public:
-    using FConvert = TValue (*)(const TRecord&);
+    using FConvert = TFunction<TValue(const TRecord&)>;
 
     TFFXStateView() = default;
     UE_NONCOPYABLE(TFFXStateView);
@@ -19,7 +19,7 @@ public:
     {
         What = InWhat;
         Receiver = InReceiver;
-        Convert = InConvert;
+        Convert = MoveTemp(InConvert);
     }
 
     const TValue& Get() const
@@ -43,7 +43,7 @@ public:
 private:
     const TCHAR* What = TEXT("");
     TFFXStateReceiver<TRecord> Receiver;
-    FConvert Convert = nullptr;
+    FConvert Convert;
     mutable TOptional<TValue> Value;
     mutable uint32 ValueRevision = 0;
 };

@@ -365,11 +365,11 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
   actor replacement does, or none to only hide. Rules stack, as actor replacements do: every enabled rule
   matching an effect spawns its own stand-in, side by side, and none outranks another. `UFFXReplacementSubsystem`
   indexes each family's rules by key at every publish (`FFXEffectRules`, `TFFXEffectRules`); the mod's suppression
-  state, the hubs and the FFX Effects tab all read that one index. The tab's edits (`FFXRuleEdits.h`) run through
+  state, the spawners and the FFX Effects tab all read that one index. The tab's edits (`FFXRuleEdits.h`) run through
   `UFFXReplacementSubsystem::EditMap`, which saves and publishes when one changed the map.
-- **Spawning**: `UFFXLevelEffectStandInSpawner`, `UFFXSpellHub` and `UFFXBattleEffectHub` (world subsystems, play worlds only).
-  The first asks `UFFXLevelSubsystem` for the room's effects and publishes those a rule lists to `UFFXEffectRegistry`; the hubs
-  read their channel each tick and publish every live effect. All spawn a stand-in per live
+- **Spawners**: `UFFXLevelEffectStandInSpawner`, `UFFXSpellSpawner` and `UFFXBattleEffectSpawner` (world subsystems, play worlds
+  only). The first asks `UFFXLevelSubsystem` for the room's effects and publishes those a rule lists to `UFFXEffectRegistry`; the
+  other two ask `UFFXBattleSubsystem` for the spells and effects playing and publish every one. All spawn a stand-in per live
   instance and rule matching it (`TFFXEffectStandIns::Keep`), and retire it when FFX's effect ends or the rule
   changes. They never place or drive a stand-in (the map says "spawn this", the spawned thing
   queries its own state).
@@ -381,7 +381,7 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
   `GetState(Handle)`,
   `FindLevelEffect(LevelEffect)`, `GetSpells(MagicId)`, `GetBattleEffects(Source, EffNo)`, `GetStandIns(Handle)`.
 - **Stand-in contract, as actor replacement's**: every stand-in is an actor, only spawned (at the world origin),
-  bound and retired. It opts in with components that read the registry in TG_PostUpdateWork, after the hubs tick
+  bound and retired. It opts in with components that read the registry in TG_PostUpdateWork, after the spawners tick
   (`FTickableGameObject::TickObjects` runs before that group, so they read the same tick's state):
   `UFFXEffectPlacementComponent` puts it on the effect from Begin Play on (its own Anchor point for spells and
   battle effects), `UFFXEffectNiagaraComponent` plays the actor's Niagara components (Auto Activate ones start once
@@ -464,11 +464,11 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     FFX Effects tab lights the rows of running entries from it through the catalog.
   - `ffx.suppression` carries the replaced magic ids. `SpellCastReader`
     reads every battle character whose effect state is Start/Hit/Finish, with its cast counter and
-    targets; `SpellCastChannel` (`FFX_UE5_Spells`, layout 6) publishes every playing cast with its caster,
-    targets and hits, and the same per-chr character table as the battle effect channel
-    (`BattleCharacterLayout`: actor slot, render matrix, 22 model points from `ModelPointReader`, weapon look,
+    targets; the channel `ffx.battle.spells` (`BattleEffectRecords.cs`) carries every playing cast with its caster,
+    targets and hits, and the characters they involve, as the battle effect channel does
+    (`EffectCharacterRecord`: actor slot, render matrix, 22 model points from `ModelPointReader`, weapon look,
     elements and body). A magic DLL applies its hits through api 0x3BC, which is `FUN_0078d980` with the
-    caster as attacker (decompiled 2026-12-05), so `EffectHitAttribution`'s `FUN_0078f060` hook gives a hit to
+    caster as attacker (decompiled 2026-12-05), so `EffectHitAttribution`, hearing every hit from `BattleHits`' `FUN_0078f060` hook, gives a hit to
     the cast its attacker is playing (`SpellCastHits`), as well as to any battle effect it belongs to.
   - `EffectReplacement` groups all of the above for `SceneDrawCapture`.
 - **UE5**:
@@ -482,7 +482,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     matrix (the stand-in's placement follows it: `FieldPointMatrix` conjugation, FFX position, rotation and
     authored scale), and retires it when the entry stops, hides, leaves the channel (room change,
     battle) or its rule changes. A retired stand-in's Effect Niagara lets its particles finish.
-  - `SpellReplacements` (magic id = the `magic_NNNN` file number, name, ReplacedBy, enabled). `UFFXSpellHub`
+  - `SpellReplacements` (magic id = the `magic_NNNN` file number, name, ReplacedBy, enabled). `UFFXSpellSpawner`
     spawns one stand-in per rule and (caster, cast counter, target) while the cast plays, bound to that target
     (no Place On or Start At; a stand-in waits for the Hit phase itself), whose point its
     placement follows as FFX computes it (rotation and scale from the render matrix), and retires it when the cast ends or its rule changes. On a participant shown by a UE5
@@ -590,12 +590,11 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     from the units that create the effect's VFX objects (+0x18), not the root's: the root holds whoever
     started it (for an enemy's death, the attacker). An effect is published only once it has drawn.
     `EffectOwnership` attributes a VFX object to the battle effect whose unit is running (walking
-    children to their root), and `EffectDrawScope` skips the replaced ones. `BattleEffectChannel`
-    (`FFX_UE5_BattleEffects`, layout 9, 64 effects) publishes every live one with its source,
-    effNo and the chr it is drawn on, placed by the per-chr character table the spell channel shares
-    (`BattleCharacterLayout`). `ffx.suppression` carries the packed keys the enabled rules list (see
+    children to their root), and `EffectDrawScope` skips the replaced ones. The channel
+    `ffx.battle.effects` carries every live one with its source, effNo and the chr it is drawn on, and the characters
+    they involve. `ffx.suppression` carries the packed keys the enabled rules list (see
     Rule keys above).
-  - UE5: `UFFXBattleEffectHub` spawns one stand-in per instance and rule covering it, bound to the character it is
+  - UE5: `UFFXBattleEffectSpawner` spawns one stand-in per instance and rule covering it, bound to the character it is
     drawn on, and retires it when the effect ends. `ffx.BattleEffects.Log 1` logs every
     battle effect once as it starts (file, effNo, character, attacker, weapon, targets, replaced or not) and
     each hit it applies.
@@ -644,9 +643,8 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       attacker (0x72, 0x48), hide characters (0x97), the end notice (0x7F). Replacing hides in UE5 only, so
       FFX still does all of these on its own timing.
     - Mod: `BattleEffectOwnerReader`, `BattleCharacterReader` (weapon look as the tracker keys it, ChrRam
-      elem_wpn) and the tracker's `FUN_0078f060` hook (the hit to apply is read before the call; a hit counts
-      only while one of the followed effects' units runs). Channel layout 5 adds per effect the attacker,
-      targets and the newest 8 hits with a running count, and a per-chr table of involved characters.
+      elem_wpn) and `BattleHits`' `FUN_0078f060` hook (the hit to apply is read before the call). The channel has each
+      effect's attacker, targets and every hit so far, and the characters involved.
     - UE5: one stand-in API for every family. `FFFXEffectContext` holds Family, Instance, the drawn-on character,
       attacker, targets and hit count (each character's transform and Battle Effect Centre, weapon look, elements
       and body, `bHasBody`), plus per-family details: `LevelEffect` (the `UFFXLevelEffect`
