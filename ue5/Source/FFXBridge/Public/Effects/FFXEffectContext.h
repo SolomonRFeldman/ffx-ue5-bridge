@@ -3,20 +3,8 @@
 #include "CoreMinimal.h"
 #include "Effects/FFXBattleEffectRole.h"
 #include "Effects/FFXModelPoint.h"
+#include "GameState/FFXElement.h"
 #include "FFXEffectContext.generated.h"
-
-// Bot: A weapon's elements, as FFX keeps them (ChrRam elem_wpn).
-UENUM(BlueprintType, meta = (Bitflags, UseEnumValuesAsMaskValuesInEditor = "true"))
-enum class EFFXElement : uint8
-{
-    None    = 0 UMETA(Hidden),
-    Fire    = 1 << 0,
-    Ice     = 1 << 1,
-    Thunder = 1 << 2,
-    Water   = 1 << 3,
-    Holy    = 1 << 4,
-};
-ENUM_CLASS_FLAGS(EFFXElement);
 
 // Bot: Which kind of FFX effect a stand-in replaces; it says which of FFFXEffectContext's details are filled.
 UENUM(BlueprintType)

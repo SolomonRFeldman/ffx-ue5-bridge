@@ -20,42 +20,18 @@ internal sealed record Monster(int Index, string Name, ushort ModelId, ushort St
 // (FUN_0079b4f0).
 internal static unsafe class MonsterReader
 {
-    // Bot: FUN_007844c0 loads kernel monster1, monster2 and monster3 once, into the three pointers.
-    private const nint LoadMonsterTablesRva = 0x3844C0;
-    private static readonly nint[] MonsterTableRvas = [0xD2CA6C, 0xD2CA70, 0xD2CA74];
-
     // Bot: A monster file starts with its section count and offsets; section 1 is its atel script chunk
     // (FUN_00783b00 sets chr+0xF78 from it).
     private const int ScriptChunkOffset = 4;
     private const int MonsterModelKind = 1;
 
-    private static FhCallHandle<d_LoadMonsterTables> LoadMonsterTables => new(new FhCallLocation("FFX.exe", LoadMonsterTablesRva));
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void d_LoadMonsterTables();
-
     public static List<Monster> Read(IReadOnlyDictionary<int, string> filesByIndex)
     {
-        LoadMonsterTables.fnptr!();
-
         var monsters = new List<Monster>();
-        foreach (nint tableRva in MonsterTableRvas)
+        foreach (LoadedMonster monster in MonsterTable.All())
         {
-            byte* table = (byte*)FhUtil.get_at<nint>(tableRva);
-            if (table == null) throw new InvalidOperationException($"FFX did not load the monster table at 0x{tableRva:X}");
-
-            foreach (ExcelHeader header in ExcelHeaders.Of(table))
-            {
-                for (int index = header.index_first; index <= header.index_last; index++)
-                {
-                    int textBase;
-                    MonStats* stats = (MonStats*)FfxCall.MsGetExcelData.fnptr!(index, (nint)table, &textBase);
-                    string name = FfxMenuText.Label((byte*)(textBase + stats->name.text_offset));
-
-                    List<AtelEffectCall>? calls = filesByIndex.TryGetValue(index, out string? path) ? ScanScript(path) : null;
-                    monsters.Add(new Monster(index, name, (ushort)(MonsterModelKind << 12 | index), stats->model_idx, calls ?? [], calls != null));
-                }
-            }
+            List<AtelEffectCall>? calls = filesByIndex.TryGetValue(monster.Index, out string? path) ? ScanScript(path) : null;
+            monsters.Add(new Monster(monster.Index, monster.Name, (ushort)(MonsterModelKind << 12 | monster.Index), monster.Data->model_idx, calls ?? [], calls != null));
         }
         return monsters;
     }

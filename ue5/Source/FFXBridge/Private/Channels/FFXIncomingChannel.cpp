@@ -145,6 +145,7 @@ bool FFFXIncomingState::Receive(FFFXChannelSectionReader& From, TOptional<uint32
         return false;
     }
     bHasLatest = bChanged = true;
+    ++ChangeCount;
     return true;
 }
 
@@ -154,6 +155,7 @@ void FFFXIncomingState::Forget()
 
     bHasLatest = false;
     bChanged = true;
+    ++ChangeCount;
 }
 
 FFFXIncomingEvents::FFFXIncomingEvents(const FString& InName, const UScriptStruct& InStruct, uint32 InOwnSession)
