@@ -481,7 +481,8 @@ Found:
   constant arguments (`TalkScript`). Scripts point the request elsewhere as they go: an opened chest's is an empty entry point,
   so it is out of reach and still listed.
 - **A shop's prices** are the base price times a percentage the talk script sets just before it opens the shop (Std 0x225).
-  Some scripts work it out, as in `genk05`: until the player talks to them the price given is at 100%.
+  Some scripts work it out, as in `genk05`: until the shop
+  opens the price given is at 100%.
 - **Mod side cost** per update: interaction 0.010 ms, sphere grid 0.0015 ms, sound 0.001 ms. The first read of a room's
   scripts took up to 18 ms once as a save loaded, and of the grid's file 6 ms.
 
@@ -507,6 +508,8 @@ For the dialogue, cutscene and menu subsystems (stage 9):
 
 Not found:
 - **Which actor speaks.** The window holds no actor. Actor's talking flag is the likely answer, not checked against a scene.
+- **How long FFX waits with a sound effect it starts late** (`FUN_0067a2f0`): what its last argument counts in. The event
+  comes as FFX asks for it.
 - **Names for music and sound effects.** Only numbers reach the calls that start them.
 
 ### 11. add a config subsystem

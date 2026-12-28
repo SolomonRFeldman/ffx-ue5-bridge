@@ -10,14 +10,13 @@ internal sealed unsafe class Conversation
     private const int OffsetKind    = 0x1E6;
     private const int OffsetTarget  = 0x1E8;
 
-    private ushort _entry;
-
-    public int  With  { get; private set; } = InteractionRecord.None;
-    public uint Count { get; private set; }
+    public int    With  { get; private set; } = InteractionRecord.None;
+    public ushort Entry { get; private set; }
+    public uint   Count { get; private set; }
 
     public void Follow(AtelWorkerController* controller)
     {
-        if (With != InteractionRecord.None && !Runs(controller->worker(With), _entry)) End();
+        if (With != InteractionRecord.None && !Runs(controller->worker(With), Entry)) End();
         if (With != InteractionRecord.None || ((byte*)controller)[OffsetPressed] == 0) return;
 
         short target = *(short*)((byte*)controller + OffsetTarget);
@@ -27,8 +26,8 @@ internal sealed unsafe class Conversation
         ushort entry = TalkScript.EntryFor(worker, ((byte*)controller)[OffsetKind]);
         if (!Runs(worker, entry)) return;
 
-        With   = target;
-        _entry = entry;
+        With  = target;
+        Entry = entry;
         Count++;
     }
 

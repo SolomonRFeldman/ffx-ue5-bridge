@@ -18,6 +18,9 @@ internal sealed unsafe class InteractionSource
     private readonly PlayerReach _reach = new();
     private readonly Conversation _conversation = new();
 
+    // Bot: The room all of it is of, 0 while none is in.
+    private int _room;
+
     public bool IsAtChest { get; private set; }
 
     // Bot: False when the things are to stay as they were.
@@ -26,15 +29,17 @@ internal sealed unsafe class InteractionSource
         things = new([]);
         places = new([]);
         now    = new(InteractionRecord.None, _conversation.With, _conversation.Count);
-        if (FfxBattle.IsOn) return false;
+        if (FfxBattle.IsOn)
+        {
+            _scripts.Clear();
+            return false;
+        }
 
         _usable.Clear();
         AtelWorkerController* controller = Globals.Atel.current_controller;
-        if (!RoomArrival.IsIn || controller == null)
+        EnterRoom(RoomArrival.IsIn && controller != null ? *Globals.event_id : 0);
+        if (_room == 0)
         {
-            _scripts.Clear();
-            _conversation.End();
-            IsAtChest = false;
             now = new(InteractionRecord.None, InteractionRecord.None, _conversation.Count);
             return true;
         }
@@ -47,12 +52,12 @@ internal sealed unsafe class InteractionSource
             var thing = new Interactable(worker);
             bool active = id == _conversation.With;
 
-            // Bot: A script can switch its own thing off while the player is still at it.
+            // Bot: A script can switch its own thing off, or empty its entry point, while the player is still at it.
             if (!thing.IsOn && !active) continue;
 
             TalkScript? current = ScriptOf(worker, TalkScript.EntryFor(worker, TalkScript.TalkKind));
             if (current is not null) _usable.Add(id);
-            if ((current ?? Emptied(controller, worker)) is not TalkScript script) continue;
+            if ((current ?? (active ? ScriptOf(worker, _conversation.Entry) : Emptied(controller, worker))) is not TalkScript script) continue;
 
             InteractableRecord described = Describe(controller, id, thing, script, active);
             IsAtChest |= active && described.Kind == FfxInteractableKind.Chest;
@@ -63,6 +68,15 @@ internal sealed unsafe class InteractionSource
         int inReach = _conversation.With == InteractionRecord.None ? _reach.Find(controller) : InteractionRecord.None;
         now = new(_usable.Contains(inReach) ? inReach : InteractionRecord.None, _conversation.With, _conversation.Count);
         return true;
+    }
+
+    private void EnterRoom(int room)
+    {
+        if (room == _room) return;
+        _room = room;
+        _scripts.Clear();
+        _conversation.End();
+        IsAtChest = false;
     }
 
     private TalkScript? ScriptOf(AtelBasicWorker* worker, ushort entry)
@@ -76,7 +90,7 @@ internal sealed unsafe class InteractionSource
     private TalkScript? Emptied(AtelWorkerController* controller, AtelBasicWorker* worker)
     {
         TalkScript? script = ScriptOf(worker, TalkScript.OwnEntryFor(worker, TalkScript.TalkKind));
-        return script?.Given?.IsSet(controller) == true ? script : null;
+        return script?.HasGiven(controller) == true ? script : null;
     }
 
     private InteractableRecord Describe(AtelWorkerController* controller, int id, in Interactable thing, TalkScript script, bool active)
@@ -86,7 +100,7 @@ internal sealed unsafe class InteractionSource
         List<ShopRecord> shops = [];
         foreach (ShopOpening shop in script.Shops) shops.Add(ShopOf(shop, active));
 
-        return new InteractableRecord(id, KindOf(script, thing.ActorSlot), script.Given?.IsSet(controller) ?? false, gives, shops);
+        return new InteractableRecord(id, KindOf(script, thing.ActorSlot), script.HasGiven(controller), gives, shops);
     }
 
     private static FfxInteractableKind KindOf(TalkScript script, int slot)
@@ -104,10 +118,10 @@ internal sealed unsafe class InteractionSource
         return model >> 12 == 5;
     }
 
-    // Bot: Prices a script works out are known only once it has, as the player talks to it.
+    // Bot: Prices a script works out are known only once it has, just before the shop opens.
     private ShopRecord ShopOf(in ShopOpening shop, bool active)
     {
-        int percent = shop.PricePercent ?? (active ? ShopPrices.PercentNow : ShopPrices.FullPercent);
+        int percent = shop.PricePercent ?? (active && ShopPrices.AreAsked ? ShopPrices.PercentNow : ShopPrices.FullPercent);
         (int, bool, int) key = (shop.Id, shop.SellsGear, percent);
         if (!_shops.TryGetValue(key, out ShopRecord record)) _shops[key] = record = Shops.Read(shop.Id, shop.SellsGear, percent);
         return record;

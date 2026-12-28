@@ -14,7 +14,7 @@ internal readonly unsafe record struct ScriptFlag(AtelScriptVar Variable, int El
     private const uint LocationMask  = 7;
     private const uint InSave        = 0;
 
-    // Bot: The first a script sets from an offset of its code on, up to its return; null when it sets none. The compiler
+    // Bot: The first a script sets from an offset of its code on, up to its return; null when it sets none, or works out which. The compiler
     // writes it "index, dup, push variable, mask, or, pop variable", without the index and dup for one that is no array.
     public static ScriptFlag? FirstSetFrom(AtelBasicWorker* worker, int offset)
     {
@@ -31,7 +31,10 @@ internal readonly unsafe record struct ScriptFlag(AtelScriptVar Variable, int El
             bool sets = op is AtelOp.POPV or AtelOp.POPAR && last[4].Op == AtelOp.OR && last[3].Op == AtelOp.PUSHII;
             AtelScriptVar variable = sets ? worker->table_var[operand] : default;
             if (sets && (variable.lo >> LocationShift & LocationMask) == InSave)
-                return new ScriptFlag(variable, op == AtelOp.POPAR && last[0].Op == AtelOp.PUSHII ? last[0].Operand : 0, last[3].Operand);
+            {
+                if (op == AtelOp.POPV) return new ScriptFlag(variable, 0, last[3].Operand);
+                return last[0].Op == AtelOp.PUSHII ? new ScriptFlag(variable, last[0].Operand, last[3].Operand) : null;
+            }
 
             last = [last[1], last[2], last[3], last[4], (op, operand)];
         }

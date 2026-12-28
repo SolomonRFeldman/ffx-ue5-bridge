@@ -11,7 +11,7 @@ namespace FfxUe5;
 internal readonly record struct ShopOpening(int Id, bool SellsGear, int? PricePercent);
 
 // Bot: What a worker's script does when the player talks to it, from the calls it makes: the treasures it gives, by number, the
-// flag it keeps that it has given them, and what it opens.
+// flags it keeps that it has given them, and what it opens.
 internal sealed unsafe class TalkScript
 {
     public const int TalkKind = 0;
@@ -34,7 +34,7 @@ internal sealed unsafe class TalkScript
     private const byte ActorScriptType    = 1;
 
     public required int[] Treasures { get; init; }
-    public required ScriptFlag? Given { get; init; }
+    public required ScriptFlag[] Given { get; init; }
     public required ShopOpening[] Shops { get; init; }
     public required bool OpensSave { get; init; }
 
@@ -53,10 +53,17 @@ internal sealed unsafe class TalkScript
         return new TalkScript
         {
             Treasures = [.. gifts.Select(gift => gift.FromTop(1)!.Value).Distinct()],
-            Given     = gifts.Length > 0 ? ScriptFlag.FirstSetFrom(worker, gifts[0].NextOffset) : null,
+            Given     = [.. gifts.Select(gift => ScriptFlag.FirstSetFrom(worker, gift.NextOffset)).OfType<ScriptFlag>().Distinct()],
             Shops     = ReadShops(calls),
             OpensSave = menus.Any(menu => menu >> 16 == SaveSphereMenu),
         };
+    }
+
+    public bool HasGiven(AtelWorkerController* controller)
+    {
+        foreach (ScriptFlag flag in Given)
+            if (!flag.IsSet(controller)) return false;
+        return Given.Length > 0;
     }
 
     private static ShopOpening[] ReadShops(List<ScriptCall> calls)

@@ -7,7 +7,7 @@
 
 class FFFXSoundState;
 
-// A sound effect as FFX starts it.
+// A sound effect as FFX starts it. One that FFX starts after a delay comes as it asks for it.
 USTRUCT(BlueprintType)
 struct FFFXSoundEffect
 {

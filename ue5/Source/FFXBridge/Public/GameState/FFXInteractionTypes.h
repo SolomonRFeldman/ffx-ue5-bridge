@@ -101,7 +101,7 @@ struct FFFXShopOffer
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FFFXOfferedGear Gear;
 
-    // In gil. A few shops settle their prices only as the player talks to them: until then it is what FFX asks by default.
+    // In gil. A few shops settle their prices only as they open: until then it is what FFX asks by default.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 Price = 0;
 };
