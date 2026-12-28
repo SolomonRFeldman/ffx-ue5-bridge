@@ -26,7 +26,7 @@ internal readonly record struct BattleCharacterHome(bool Known, Vector3 Position
 
 // Bot: Who killed a dead battle character: FUN_0078c740, its death, sets chr+0xDCC, the killer chr+0xDEE and, when
 // the killing damage passed its overkill threshold, chr+0xF5F (FFX's "Overkill" popup); FUN_0078d530 clears that on
-// revival. KilledBy is null while it lives.
+// revival. KilledBy is null while it lives, or when nobody did.
 internal readonly record struct BattleCharacterDeath(byte? KilledBy, bool Overkilled)
 {
     public static readonly BattleCharacterDeath Alive = new(null, false);
@@ -75,7 +75,7 @@ internal static unsafe class BattleEffectOwnerReader
         int count = Math.Min((int)slot[SlotTargetCount], MaxTargets);
         var targets = new byte[count];
         for (int i = 0; i < count; i++) targets[i] = slot[SlotTargets + i];
-        return new BattleEffectOwner(slot[SlotAttacker], targets);
+        return new BattleEffectOwner(slot[SlotAttacker] == BattleParticipant.FfxNobody ? null : slot[SlotAttacker], targets);
     }
 }
 
@@ -168,6 +168,6 @@ internal static unsafe class BattleCharacterDeathReader
         byte* bytes = (byte*)character;
         return character->stat_death == 0
             ? BattleCharacterDeath.Alive
-            : new BattleCharacterDeath(bytes[ChrKilledBy], bytes[ChrOverkilled] != 0);
+            : new BattleCharacterDeath(bytes[ChrKilledBy] == BattleParticipant.FfxNobody ? null : bytes[ChrKilledBy], bytes[ChrOverkilled] != 0);
     }
 }

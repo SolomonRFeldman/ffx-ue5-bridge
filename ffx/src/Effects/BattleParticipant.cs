@@ -8,7 +8,11 @@ namespace FfxUe5;
 
 // Bot: A battle character by its chr id and, when it has a model, its actor's slot in FFX's
 // actor array, where FFX draws it and its model points (all render space).
-internal readonly record struct BattleParticipant(byte Chr, bool HasActor, ushort ActorSlot, Matrix4x4 RenderMatrix, Vector3[]? Points);
+internal readonly record struct BattleParticipant(byte Chr, bool HasActor, ushort ActorSlot, Matrix4x4 RenderMatrix, Vector3[]? Points)
+{
+    // Bot: What FFX writes where a chr id would be, for nobody.
+    public const byte FfxNobody = 0xFF;
+}
 
 // Bot: Reads a battle character (chr id 0-0x1E) for UE5's placement.
 internal static unsafe class BattleParticipantReader

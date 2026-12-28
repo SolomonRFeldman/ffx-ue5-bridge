@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3 and 8 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1 to 4 and 8 are built.
 
 ## Settled with the user
 
@@ -75,7 +75,7 @@ their own subsystem.
 These look the same and aren't:
 - **Aeons:** Party has each one's stats and joined flag (`PlySave`). Story has the save's separate unlock flags for Anima,
   Yojimbo and the Magus Sisters.
-- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. When FFX copies one to the other isn't
+- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.hp`) each store it. When FFX copies one to the other isn't
   known, so Party and Battle both have it.
 
 ### Replacements

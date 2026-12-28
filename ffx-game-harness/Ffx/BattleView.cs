@@ -8,7 +8,6 @@ namespace FfxGameHarness;
 
 // Bot: A battle as agents read it: who is acting, FFX's predicted turn order, the party and enemies, and while a
 // target is being picked, who is selected and everything that can be, a group's names joined by commas. Names are FFX's, with duplicate enemies numbered ("Condor 1", "Condor 2").
-// An older mod publishes only acting and the party's names, and leaves the rest and Report null.
 public sealed record BattleView(string? Acting, string[]? TurnOrder, Fighter[] Party, Fighter[]? Enemies, string[]? Targeting, string[]? CanTarget,
                                 [property: JsonIgnore] BattleReport? Report);
 
