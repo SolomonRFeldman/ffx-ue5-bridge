@@ -47,7 +47,7 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Level | level name, which parts are replaced, its effects and their stand-ins, lights, fog, walkable ground and its shade, wind | | | | level loading, level loaded, lighting changed, wind changed |
 | Camera | position, field of view | | | script driving it, shot cuts | shot cut, script took or gave it back |
 | Player | script holds the player, which actor is the player | | | | held by a script or released |
-| Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
+| Battle | spells being cast, every hit, stand-ins of spells and effects, HP, MP, statuses, status turns, turn order, who acts, targets, command list, stats, elements, overdrive, encounter, ambush, underwater, drops, rewards | | | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards, stand-in appeared or left |
 | Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
 | Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |

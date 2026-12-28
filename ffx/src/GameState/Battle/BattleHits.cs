@@ -122,7 +122,7 @@ internal static unsafe class BattleHits
 
         var damages = (DamageMask)(*(ushort*)(hit + HitDamageMask));
         return new HitRecord(
-            target, attacker, origin.CommandId, HitCause.Command, (HitOutcome)hit[HitResult], FfxTerms.Elements(origin.Elements),
+            target, (uint)attacker < BattleParticipantReader.ChrCount ? attacker : BattleRecord.NoChr, origin.CommandId, HitCause.Command, (HitOutcome)hit[HitResult], FfxTerms.Elements(origin.Elements),
             (damages & DamageMask.Critical) != 0, (damages & DamageMask.HalvedByProtect) != 0, (damages & DamageMask.HalvedByShell) != 0,
             (damages & DamageMask.Hp) != 0, (damages & DamageMask.Mp) != 0, (damages & DamageMask.Ctb) != 0,
             *(int*)(hit + HitHp), *(int*)(hit + HitMp), *(int*)(hit + HitCtb));

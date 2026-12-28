@@ -21,7 +21,8 @@ public sealed class BattleModule : FhModule
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
-        if (!BattleHits.Install(this) || !_turns.Install(this)) _logger.Error("[battle] hooks failed; UE5 hears of no hits, turns or actions");
+        if (!BattleHits.Install(this)) _logger.Error("[battle] a hit hook failed; UE5 misses hits");
+        if (!_turns.Install(this)) _logger.Error("[battle] a turn hook failed; UE5 misses turns or actions");
 
         BattleHits.Applied  += hit => _hitsChannel.Send(hit);
         _turns.TurnGiven    += turn => _turnsChannel.Send(turn);
@@ -39,6 +40,7 @@ public sealed class BattleModule : FhModule
         _combatantsChannel.Set(new CombatantsRecord(CombatantSource.Read()));
         _choiceChannel.Set(ChoiceSource.Read());
 
+        if (battle.Phase == BattlePhase.Starting) _rewardsChannel.Set(RewardSource.None);
         // Bot: Once, as FFX counts them down on its screen.
         if (battle.Phase == BattlePhase.Results && _phase != BattlePhase.Results) _rewardsChannel.Set(RewardSource.Read());
         _phase = battle.Phase;

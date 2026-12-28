@@ -90,7 +90,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Battle")
     FFXBRIDGE_API const TArray<int32>& GetTargets() const;
 
-    // What the last battle gave, as its rewards screen shows.
+    // What the last battle gave, as its rewards screen shows. Nothing until that opens.
     UFUNCTION(BlueprintPure, Category = "FFX|Battle")
     FFXBRIDGE_API const FFFXBattleRewards& GetRewards() const;
 

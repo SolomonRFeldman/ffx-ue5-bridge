@@ -5,7 +5,7 @@ Addresses are VAs in FFX.exe (image base 0x400000); Fahrenheit's `Globals` take 
 
 ## From start to end
 Decompiled 2026-12-27, unless a line says it was seen live.
-- `battle_state` (Btl+0x10): 1 fighting. 2 checks whether the fight is over (`FUN_007917d0`) and goes back to 1 when it isn't,
+- `battle_state` (Btl+0x10): 0 no battle, 4 to 9 and then 0x22 from when one is queued until its level is in (`LevelSource`), 1 fighting. 2 checks whether the fight is over (`FUN_007917d0`) and goes back to 1 when it isn't,
   as 0x17 does, so both still count as fighting. Once it is decided FFX sets `battle_end_type` (Btl+0x2121) and moves on to
   0x18, then 0x19-0x21 for the ending.
 - `battle_end_type`: 1 lost, 2 won, 3 the party escaped, 4 the enemies escaped, 5 a script's or debug end that FFX treats as an
