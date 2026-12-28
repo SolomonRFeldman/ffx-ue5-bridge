@@ -419,7 +419,7 @@ hook keeps only the effects and spells it follows, so it has to widen.
 then 2 and 25-31 while ending, then 0 (`ffx-battle-state.md`). The results screen comes after that, so results is a state of its
 own.
 
-### 5. open the channel API to mods
+### 5. add a guide and example mod for the channel API
 
 A guide and an example mod with code in both games, using only what is public. Done when it works from the released
 download in both directions, and the log says which half is missing when one is. Check whether a struct made in Blueprint
