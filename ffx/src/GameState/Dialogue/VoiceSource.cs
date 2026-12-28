@@ -40,8 +40,10 @@ internal sealed unsafe class VoiceSource
 
     private uint h_load(nint voice, uint id, uint argument)
     {
+        // Bot: Noted after the call, which ends the recording before it: until then that one still counts as playing.
+        uint result = Load.Next(voice, id, argument);
         _loadedId = id;
-        return Load.Next(voice, id, argument);
+        return result;
     }
 
     public VoiceRecord Read()

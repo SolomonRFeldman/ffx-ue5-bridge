@@ -1,5 +1,3 @@
-using System;
-
 using Fahrenheit;
 
 namespace FfxUe5;
@@ -51,7 +49,7 @@ internal static unsafe class MessageWindows
     public static MessageChoice? ReadChoice()
     {
         for (int window = 0; window < Count; window++)
-            if (StateOf(window) == StateChoosing) return ReadChoice(window);
+            if (StateOf(window) == StateChoosing && PageOf(window) != null) return ReadChoice(window);
         return null;
     }
 
@@ -73,18 +71,10 @@ internal static unsafe class MessageWindows
     {
         byte* block = (byte*)_choiceTable[window];
         byte* work  = (byte*)_workTable[window];
-        byte* page  = *(byte**)(work + OffsetPage);
         sbyte first = (sbyte)block[OffsetFirst];
         int   count = (sbyte)block[OffsetEnd] - first;
 
-        string[] options = page == null ? BlankOptions(count) : MessagePage.Read(window, page).Options(first, count);
+        string[] options = MessagePage.Read(window, PageOf(window)).Options(first, count);
         return new MessageChoice(window, CursorOf(window), options, *(short*)(work + OffsetOptionKind) == KindNumberEntry);
-    }
-
-    private static string[] BlankOptions(int count)
-    {
-        var options = new string[count];
-        Array.Fill(options, "");
-        return options;
     }
 }
