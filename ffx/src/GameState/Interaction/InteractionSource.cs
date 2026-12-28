@@ -21,6 +21,10 @@ internal sealed unsafe class InteractionSource
     // Bot: The room all of it is of, 0 while none is in.
     private int _room;
 
+    // Bot: The percentage the talk of this count opened its shop at, null until it has.
+    private int? _askedPercent;
+    private uint _askedIn;
+
     public bool IsAtChest { get; private set; }
 
     // Bot: False when the things are to stay as they were.
@@ -46,6 +50,7 @@ internal sealed unsafe class InteractionSource
         }
 
         _conversation.Follow(controller);
+        FollowPrices();
         IsAtChest = false;
         for (int id = 0; id < controller->runnable_script_count; id++)
         {
@@ -79,6 +84,13 @@ internal sealed unsafe class InteractionSource
         _scripts.Clear();
         _conversation.Forget();
         IsAtChest = false;
+    }
+
+    private void FollowPrices()
+    {
+        if (_askedIn != _conversation.Count) _askedPercent = null;
+        _askedIn = _conversation.Count;
+        if (ShopPrices.AreAsked) _askedPercent = ShopPrices.PercentNow;
     }
 
     private TalkScript? ScriptOf(AtelBasicWorker* worker, ushort entry)
@@ -123,7 +135,7 @@ internal sealed unsafe class InteractionSource
     // Bot: Prices a script works out are known only once it has, just before the shop opens.
     private ShopRecord ShopOf(in ShopOpening shop, bool active)
     {
-        int percent = shop.PricePercent ?? (active && ShopPrices.AreAsked ? ShopPrices.PercentNow : ShopPrices.FullPercent);
+        int percent = shop.PricePercent ?? (active ? _askedPercent : null) ?? ShopPrices.FullPercent;
         (int, bool, int) key = (shop.Id, shop.SellsGear, percent);
         if (!_shops.TryGetValue(key, out ShopRecord record)) _shops[key] = record = Shops.Read(shop.Id, shop.SellsGear, percent);
         return record;
