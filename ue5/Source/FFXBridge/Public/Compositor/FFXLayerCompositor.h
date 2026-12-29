@@ -29,6 +29,9 @@ public:
         uint32 InFrameId, const FVector2f& InDepthMapping, const FFXDisplayInverseInputs& InInverseInputs, bool bInInterfaceShown,
         float InDeltaSeconds);
 
+    // Bot: Once per UE5 frame, before it renders, once its bodies are posed: FFXEffectRenderer::SetShifts.
+    void ShiftEffects_RenderThread(TMap<int32, FMatrix>&& Shifts) { Effects.SetShifts(MoveTemp(Shifts)); }
+
     // Bot: Any thread: the FFX session last drawn; 0 before any.
     uint32 GetShownSession() const { return ShownSession; }
 

@@ -94,7 +94,7 @@ struct FFFXWindRecord
 };
 
 // Bot: From the mod's LevelEffectRecord.cs: every fp entry of the loaded room, by its index. WorldMatrix is FFX's row-vector matrix
-// in field space (y down).
+// in field space (y down), as is BoneMatrix, the bone it is bound to as FFX last placed it there.
 USTRUCT()
 struct FFFXLevelEffectRecord
 {
@@ -105,6 +105,8 @@ struct FFFXLevelEffectRecord
     UPROPERTY() FMatrix WorldMatrix = FMatrix::Identity;
     UPROPERTY() int32 BoundToSlot = INDEX_NONE;
     UPROPERTY() int32 BoundBone = INDEX_NONE;
+    UPROPERTY() bool bHasBoneMatrix = false;
+    UPROPERTY() FMatrix BoneMatrix = FMatrix::Identity;
 };
 
 USTRUCT()
@@ -123,4 +125,6 @@ namespace FFXLevelRecords
     FFFXLevelLighting ToLighting(const FFFXLightingRecord& Record);
     FFFXWindState ToWind(const FFFXWindRecord& Record);
     FTransform ToEffectTransform(const FMatrix& FieldMatrix);
+    // Bot: With the axes that bone has on a body of ours that poses FFX's skeleton.
+    FTransform ToBoneTransform(const FMatrix& FieldMatrix);
 }

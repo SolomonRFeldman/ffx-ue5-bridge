@@ -671,6 +671,13 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     - Bound level effects: `FpBind` +0 flag 1 binds an entry to a bone of an actor (+4 the
       Actor*, +8 the bone; `FUN_00833c30`), flags 2 and 8 to a map group or part. The mod sends the bound
       actor's slot and the bone; `UFFXLevelEffect::GetBoundActor` is that actor, whose model points come with the actor. `ffx.ShowGameState level` lists the running entries and what each is bound to.
+    - A bound level effect follows the body UE5 shows, every UE5 frame. The mod reads the bone (`FUN_00833c30`, field space, axes at
+      a thousandth) in the hook on `FUN_00728ac0`, as FFX places the entry on it, and sends it with the entry; it tags each of the entry's
+      draws with the entry (`EntryOnBone` in `FFX_UE5_EffectFrames`). `FFXShownBone` gives the world move from that bone to the
+      replacement's: onto the bone of that name (`SkeletonNode_<N>`), else by as much as the body's origin is from the
+      actor's. Not by `FFX_<Point>`: of the 842 dumped models' 78,267 bones 4,265 have a point. Scripts bind mostly to objects: the save
+      sphere above all, and the trials' spheres, Kilika's (klyt10) included, whose bones all rest at the origin. `UFFXLevelEffect::TryGetTransform` has the move in it, so stand-ins follow, and `UFFXEffectStreamSubsystem` moves FFX's
+      own draws by it. It only moves, never turns: with the bone's turn in it, the Kilika sphere's glow swung off the sphere as Tidus broke into a run.
     - Body and copies (channel layout 6): per character Height and Width (FUN_007950f0, FUN_00795a20), SizeScale
       max/18 (FUN_00800c10's factor), Flying (Chr+0x505), HoverHeight (Chr+0x534, field y), Ground (FUN_0083d7e0 on
       ET's actor table DAT_012a8100[chr], the id op 0xD4 jumps on; ids unmapped); Niagara gets FFXSizeScale,

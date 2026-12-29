@@ -40,6 +40,7 @@ internal sealed unsafe class SceneDrawRecordBuilder
         ID3D11DeviceContext* deviceContext,
         SceneDrawState state,
         SceneEffectDraw effect,
+        int? entryOnBone,
         uint vertexCount,
         uint byteOffset)
     {
@@ -90,6 +91,7 @@ internal sealed unsafe class SceneDrawRecordBuilder
             IsDistortionLayer = isDistortionLayer,
             IsTransparentLayer = isTransparentLayer,
             LayerRun = FrameLayerMarkers.CurrentRun,
+            EntryOnBone = entryOnBone,
             RenderTarget = _pipeline.RenderTargetView,
         };
     }

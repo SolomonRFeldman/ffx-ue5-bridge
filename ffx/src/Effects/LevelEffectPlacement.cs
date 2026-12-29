@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 using Fahrenheit;
 
@@ -18,7 +19,7 @@ internal enum LevelEffectRunState : byte
 // Bot: Each fp entry's live world matrix and run state. pppFpLoop computes an entry's world
 // matrix (bone and map-part bindings included) into g_pppWorldMtx through FUN_00728ac0, once per frame
 // for every entry it runs; FFX culls distant anonymous entries first, so an entry far from the camera
-// has no matrix until FFX first runs it.
+// has no matrix until FFX first runs it. The bone of an entry bound to one is read as FFX places the entry on it.
 internal sealed unsafe class LevelEffectPlacement
 {
     public const int Capacity = 128;
@@ -42,11 +43,22 @@ internal sealed unsafe class LevelEffectPlacement
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void d_FpWorldMatrix(nint part, nint bind, nint entry);
 
+    // Bot: FUN_00833c30: a bone's matrix in field space, its axes a thousandth of their length.
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void d_ReadBone(nint actor, int bone, Matrix4x4* matrix);
+
+    private const nint  ReadBoneRva   = 0x433C30;
+    private const float BoneAxisScale = 1000.0f;
+
     private readonly CachedCall<d_FpWorldMatrix> _worldMatrix = CachedCall<d_FpWorldMatrix>.InFfx(0x328AC0);
+    private readonly CachedCall<d_ReadBone> _readBone = CachedCall<d_ReadBone>.InFfx(ReadBoneRva);
 
     private readonly FhLogger _logger;
     private readonly Matrix4x4[] _matrixByEntry = new Matrix4x4[Capacity];
     private readonly bool[] _hasMatrix = new bool[Capacity];
+    private readonly Matrix4x4[] _boneByEntry = new Matrix4x4[Capacity];
+    private readonly bool[] _onBone = new bool[Capacity];
+    private volatile bool _anyOnBone;
 
     public LevelEffectPlacement(FhLogger logger)
     {
@@ -60,7 +72,25 @@ internal sealed unsafe class LevelEffectPlacement
     }
 
     // Bot: Game thread, when the room changes: the last room's matrices belong to other entries.
-    public void Clear() => Array.Clear(_hasMatrix);
+    public void Clear()
+    {
+        Array.Clear(_hasMatrix);
+        Array.Clear(_onBone);
+        _anyOnBone = false;
+    }
+
+    // Bot: Any thread.
+    public bool AnyOnBone => _anyOnBone;
+
+    // Bot: Any thread: whether FFX last placed the entry on an actor's bone.
+    public bool IsOnBone(int entry) => Volatile.Read(ref _onBone[entry]);
+
+    // Bot: Game thread: that bone, in field space, as FFX last placed the entry on it.
+    public bool TryGetBone(int entry, out Matrix4x4 bone)
+    {
+        bone = _boneByEntry[entry];
+        return _onBone[entry];
+    }
 
     public bool TryGetMatrix(int entry, out Matrix4x4 matrix)
     {
@@ -95,5 +125,21 @@ internal sealed unsafe class LevelEffectPlacement
         if ((uint)index >= Capacity) return;
         _matrixByEntry[index] = *FhUtil.ptr_at<Matrix4x4>(WorldMatrixRva);
         _hasMatrix[index] = true;
+        ReadBone(index);
+    }
+
+    private void ReadBone(int entry)
+    {
+        bool onBone = TryReadBoundActor(entry, out nint actor, out int bone) && ActorArray.Holds(actor);
+        if (onBone)
+        {
+            Matrix4x4 matrix = Matrix4x4.Identity;
+            _readBone.Function(actor, bone, &matrix);
+            _boneByEntry[entry] = Matrix4x4.CreateScale(BoneAxisScale) * matrix;
+        }
+        if (_onBone[entry] == onBone) return;
+
+        Volatile.Write(ref _onBone[entry], onBone);
+        _anyOnBone = Array.IndexOf(_onBone, true) >= 0;
     }
 }

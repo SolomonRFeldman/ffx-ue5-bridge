@@ -45,6 +45,9 @@ public:
         // Bot: Which run of its layer kind's draws this frame; drawn at the layer of the same run.
         uint8 LayerRun = 0;
 
+        // Bot: FFXEffectFrameDraw::EntryOnBone.
+        int32 EntryOnBone = INDEX_NONE;
+
         bool SamplesHeldFrame() const { return FrameCopySource != EFFXHeldFrame::None; }
         EFFXHeldFrame SampledHeldFrame() const { return bFrozenFrame ? EFFXHeldFrame::Snapshot : FrameCopySource; }
 
@@ -96,6 +99,8 @@ public:
 
     // Bot: Render thread, like everything here.
     void SetFrame(FFrameData&& Frame);
+    // Bot: By a level effect's entry, how far to move its draws in UE5's world to keep them on the body shown.
+    void SetShifts(TMap<int32, FMatrix>&& InShifts) { Shifts = MoveTemp(InShifts); }
     bool HasEffects() const { return !Data.IsEmpty(); }
 
     // Bot: Views that don't show FFX's frame hold none of its frames: the scene's and the transparent pass's effects
@@ -125,4 +130,5 @@ private:
         FRDGBuilder& GraphBuilder, const FScreenPassRenderTarget& Output, TConstArrayView<FBatch> Batches);
 
     FFrameData Data;
+    TMap<int32, FMatrix> Shifts;
 };

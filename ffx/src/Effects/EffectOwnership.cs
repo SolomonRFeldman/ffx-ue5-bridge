@@ -59,7 +59,7 @@ internal sealed unsafe class EffectOwnership
     public static int LoadedMagicId => *Globals.Magic.current_id;
 
     // Bot: Objects created once and never updated (bsil05's waterfall sheets) are only seen at creation,
-    // so creation is always tracked; per-frame updates only while some effect is suppressed.
+    // so creation is always tracked; per-frame updates only while some effect is suppressed or on an actor's bone.
     public bool TrackUpdates { get; set; }
 
     public void Install(FhModule owner)

@@ -1,5 +1,6 @@
 #include "GameState/FFXLevelRecords.h"
 
+#include "CharacterAnimation/Skeleton/FFXModelBasis.h"
 #include "SceneCapture/FFXWorldTransform.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXLevelRecords)
@@ -81,6 +82,12 @@ FTransform FFXLevelRecords::ToEffectTransform(const FMatrix& FieldMatrix)
     static const FMatrix FieldToWorld = FFXWorldTransform::FieldPointMatrix();
     static const FMatrix WorldToField = FieldToWorld.Inverse();
     return FTransform(WorldToField * FieldMatrix * FieldToWorld);
+}
+
+FTransform FFXLevelRecords::ToBoneTransform(const FMatrix& FieldMatrix)
+{
+    static const FMatrix ComponentToModel = FFXModelBasis::PointMatrix().Inverse();
+    return FTransform(ComponentToModel * FieldMatrix * FFXWorldTransform::FieldPointMatrix());
 }
 
 FFFXWindState FFXLevelRecords::ToWind(const FFFXWindRecord& Record)

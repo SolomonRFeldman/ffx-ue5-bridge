@@ -1,5 +1,6 @@
 #include "GameState/FFXLevelEffect.h"
 
+#include "Effects/FFXShownBone.h"
 #include "GameState/FFXActor.h"
 #include "GameState/FFXLevelRecords.h"
 #include "GameState/FFXLevelSubsystem.h"
@@ -16,7 +17,14 @@ bool UFFXLevelEffect::TryGetTransform(FTransform& Transform) const
     if (!Record->bHasWorldMatrix) return false;
 
     Transform = FFXLevelRecords::ToEffectTransform(Record->WorldMatrix);
+    if (FTransform Shift; TryGetShiftOntoBody(Shift)) Transform *= Shift;
     return true;
+}
+
+bool UFFXLevelEffect::TryGetShiftOntoBody(FTransform& Shift) const
+{
+    const UFFXActor* Actor = GetBoundActor();
+    return Actor && Record->bHasBoneMatrix && FFXShownBone::TryGetShift(*Actor, Record->BoundBone, FFXLevelRecords::ToBoneTransform(Record->BoneMatrix), Shift);
 }
 
 UFFXActor* UFFXLevelEffect::GetBoundActor() const

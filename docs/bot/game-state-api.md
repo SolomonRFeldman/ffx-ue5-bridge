@@ -525,7 +525,7 @@ written through it as well.
 |---|---|
 | `ffx.actors` | every slot of FFX's actor array: model, place, look, speed, swimming, look target |
 | `ffx.actors.animation` | the clip FFX shows on each, its frame, and whether its mouth moves |
-| `ffx.level.effects` | every fp entry of the room: run state, matrix, the actor and bone it is on |
+| `ffx.level.effects` | every fp entry of the room: run state, matrix, the actor and bone it is on and that bone's matrix |
 | `ffx.player` | whether a script holds the player or a battle is on, their actor's slot |
 
 Found in FFX:

@@ -43,7 +43,7 @@ internal sealed class EffectReplacement
         _battleEffects        = new BattleEffectSuppression();
         _battleEffectChannel  = new BattleEffectChannel(logger);
         _hits                 = new EffectHitAttribution(_battleEffectTracker.Roots, _spellHits);
-        _drawScope            = new EffectDrawScope(logger, _ownership, _levelEffects, _spells, _battleEffects);
+        _drawScope            = new EffectDrawScope(logger, _ownership, _levelEffectPlacement, _levelEffects, _spells, _battleEffects);
 
         _spellCasts.Open();
         _battleEffectChannel.Open();
@@ -51,6 +51,7 @@ internal sealed class EffectReplacement
 
     // Bot: Render thread, inside a draw.
     public bool CurrentDrawSuppressed => _drawScope.CurrentDrawSuppressed;
+    public int? CurrentEntryOnBone => _drawScope.CurrentEntryOnBone;
 
     public void Install(FhModule owner)
     {
@@ -71,7 +72,7 @@ internal sealed class EffectReplacement
     // Bot: Game thread.
     public void OnGameUpdate(string level)
     {
-        _ownership.TrackUpdates = _levelEffects.HasRules || _spells.HasRules || _battleEffects.HasRules;
+        _ownership.TrackUpdates = _levelEffectPlacement.AnyOnBone || _levelEffects.HasRules || _spells.HasRules || _battleEffects.HasRules;
         _ownership.PublishIfChanged();
 
         if (_levelEffectRoom.OnGameUpdate(level))

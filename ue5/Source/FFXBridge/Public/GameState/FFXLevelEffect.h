@@ -37,7 +37,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Level")
     FFXBRIDGE_API EFFXLevelEffectRunState GetRunState() const;
 
-    // Where it is, at FFX's own scale. False until FFX has placed it.
+    // Where it is, at FFX's own scale: on the stand-in that replaces the actor it is on, else where FFX has it. False until FFX has
+    // placed it.
     UFUNCTION(BlueprintPure, Category = "FFX|Level", meta = (DisplayName = "Get Transform"))
     FFXBRIDGE_API bool TryGetTransform(FTransform& Transform) const;
 
@@ -64,6 +65,10 @@ public:
     // Every stand-in on it: its replacements and additions.
     UFUNCTION(BlueprintPure, Category = "FFX|Level", meta = (DisplayName = "Get Stand-Ins"))
     FFXBRIDGE_API TArray<AActor*> GetStandIns() const;
+
+    // Bot: The bridge's: the move that takes it from FFX's actor onto what replaces that one in UE5, in the world and rigid. False
+    // where nothing does.
+    bool TryGetShiftOntoBody(FTransform& Shift) const;
 
 private:
     // Bot: Makes them, keeps them to FFX's latest update and says when their level is gone.
