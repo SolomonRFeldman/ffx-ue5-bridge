@@ -45,7 +45,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API TArray<UFFXPartyMember*> GetReserves() const;
 
-    // Someone joined the party, or Yuna got an aeon. None of their own events tells of what they joined with.
+    // Someone joined the party, or Yuna got an aeon. Their HP, stat, level and ability events don't tell of what they joined with.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyMemberEvent OnJoined;
 
