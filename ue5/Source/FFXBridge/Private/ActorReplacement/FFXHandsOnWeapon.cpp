@@ -1,7 +1,6 @@
 #include "ActorReplacement/FFXHandsOnWeapon.h"
 
-#include "ActorReplacement/FFXActorHub.h"
-#include "ActorReplacement/FFXModelPath.h"
+#include "ActorReplacement/FFXActorPoses.h"
 #include "ActorReplacement/FFXPartyHolds.h"
 #include "CharacterAnimation/Grip/FFXGripBones.h"
 #include "CharacterAnimation/Pose/FFXAnimNode_Pose.h"
@@ -10,6 +9,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 
 namespace
 {
@@ -43,30 +44,31 @@ const FFFXGripTargets& FFFXHandsOnWeapon::Update(const UAnimInstance& AnimInstan
 bool FFFXHandsOnWeapon::FindHeld(USkeletalMeshComponent& Mesh, FHeld& Out)
 {
     const UWorld* World = Mesh.GetWorld();
-    Out.Hub = World ? World->GetSubsystem<UFFXActorHub>() : nullptr;
-    if (!Out.Hub) return false;
+    const UFFXActorSubsystem* Actors = World ? World->GetSubsystem<UFFXActorSubsystem>() : nullptr;
+    Out.Poses = World ? World->GetSubsystem<UFFXActorPoses>() : nullptr;
+    if (!Actors || !Out.Poses) return false;
 
-    Out.Holder = Out.Hub->GetBoundActor(Mesh.GetOwner());
-    if (!Out.Holder.IsSet() || !Out.Hub->TryGetPlacement(Out.Holder, Out.HolderPlacement)) return false;
+    Out.Holder = Actors->GetActorOf(Mesh.GetOwner());
+    if (!Out.Holder || !Out.Holder->TryGetPlacement(Out.HolderPlacement)) return false;
 
-    for (const FFFXActorHandle& Attached : Out.Hub->GetAttachedActors(Out.Holder))
+    for (const UFFXActor* Held : Out.Holder->GetHeldActors())
     {
-        if (!Out.Hub->TryGetPlacement(Attached, Out.WeaponPlacement)) continue;
+        if (!Held->TryGetPlacement(Out.WeaponPlacement)) continue;
         if (Out.WeaponPlacement.AttachedToPoint != EFFXModelPoint::WeaponHand) continue;
 
-        Out.Hold = FFXPartyHolds::Find(Out.Holder.ModelId);
+        Out.Hold = FFXPartyHolds::Find(Out.Holder->GetModelId());
         if (!Out.Hold)
         {
             bool bReported = false;
-            ReportedHolders.Add(Out.Holder.ModelId, &bReported);
+            ReportedHolders.Add(Out.Holder->GetModelId(), &bReported);
             if (!bReported) UE_LOG(LogTemp, Error, TEXT("[weapon-grip] %s holds a weapon, but only FFX's party members have a hold; its off hand leaves it be"),
-                                   *FFXModelPath::Describe(Out.Holder.ModelId));
+                                   *Out.Holder->GetModel());
             return false;
         }
         // Bot: A worn weapon moves with the arm it is worn on; the hands have nothing to hold.
         if (Out.Hold->Style == EFFXHoldStyle::Worn) return false;
 
-        for (AActor* Weapon : Out.Hub->GetReplacingActors(Attached))
+        for (AActor* Weapon : Held->GetModReplacements())
         {
             const USceneComponent& Root = *Weapon->GetRootComponent();
             if (!Root.GetAttachParent() || Root.GetAttachParent()->GetOwner() != Mesh.GetOwner()) continue;
@@ -104,7 +106,7 @@ bool FFFXHandsOnWeapon::FindHeld(USkeletalMeshComponent& Mesh, FHeld& Out)
 
 void FFFXHandsOnWeapon::Hold(const UAnimInstance& AnimInstance, USkeletalMeshComponent& Mesh, const FHeld& Held, float DeltaSeconds)
 {
-    if (!PrepareHands(Held, AnimInstance, Mesh) || !FfxHold.Sample(*Held.Hub, Held.WeaponPlacement, Held.HolderPlacement.Transform.GetScale3D().X)
+    if (!PrepareHands(Held, AnimInstance, Mesh) || !FfxHold.Sample(*Held.Poses, Held.WeaponPlacement, Held.HolderPlacement.Transform.GetScale3D().X)
         || !Hands.Right->FitsPose(FfxHold.GetPose()) || !Hands.Left->GetFfx().FitsPose(FfxHold.GetPose()))
     {
         Release(DeltaSeconds);
@@ -170,16 +172,16 @@ bool FFFXHandsOnWeapon::PrepareHands(const FHeld& Held, const UAnimInstance& Ani
     const USkeletalMesh* Asset = Mesh.GetSkeletalMeshAsset();
     const FFFXAnimNode_Pose* PoseNode = FFFXAnimNode_Pose::FindIn(AnimInstance);
     const UIKRetargeter* Retargeter = PoseNode ? PoseNode->Retargeter.Get() : nullptr;
-    if (Hands.Mesh.Get() == Asset && Hands.Model == Held.Holder.ModelId && Hands.Retargeter.Get() == Retargeter) return Hands.Right && Hands.Left;
+    if (Hands.Mesh.Get() == Asset && Hands.Model == Held.Holder->GetModelId() && Hands.Retargeter.Get() == Retargeter) return Hands.Right && Hands.Left;
 
-    // Bot: FFX's hands are read in the skeleton the FFX Pose node retargets from. The hub logs why it has no source yet;
+    // Bot: FFX's hands are read in the skeleton the FFX Pose node retargets from. UFFXActorPoses logs why it has no source yet;
     // asked again next frame, as FFX may yet send the model's skeleton.
     const UFFXSkeletonProfile* Profile = PoseNode && PoseNode->SourceSkeleton ? PoseNode->SourceSkeleton.GetDefaultObject() : nullptr;
-    const TSharedPtr<const FFFXCharacterSource> Source = Profile ? Held.Hub->GetCharacterSource(Held.Holder.ModelId, *Profile, PoseNode->ReferenceStance) : nullptr;
+    const TSharedPtr<const FFFXCharacterSource> Source = Profile ? Held.Poses->GetCharacterSource(Held.Holder->GetModelId(), *Profile, PoseNode->ReferenceStance) : nullptr;
     if (Profile && !Source) return false;
 
     Hands.Mesh       = Asset;
-    Hands.Model      = Held.Holder.ModelId;
+    Hands.Model      = Held.Holder->GetModelId();
     Hands.Retargeter = Retargeter;
     Hands.Right.Reset();
     Hands.Left.Reset();
@@ -188,7 +190,7 @@ bool FFFXHandsOnWeapon::PrepareHands(const FHeld& Held, const UAnimInstance& Ani
     {
         Hands.Right = FFFXRightHandHold::Make(*Source, *Asset, Retargeter, Error);
         if (Hands.Right) Hands.Left = FFFXPalmFit::Make(*Source, *Asset, Retargeter, FFXGripBones::OffArm(), Error);
-        else if (Error.IsEmpty()) Error = FString::Printf(TEXT("%s has no right-hand point"), *FFXModelPath::Describe(Held.Holder.ModelId));
+        else if (Error.IsEmpty()) Error = FString::Printf(TEXT("%s has no right-hand point"), *Held.Holder->GetModel());
     }
     else if (PoseNode) Error = FString::Printf(TEXT("%s's FFX Pose node has no Source Skeleton"), *GetNameSafe(AnimInstance.GetClass()));
     else Error = FString::Printf(TEXT("%s has no FFX Pose node, whose retargeter the hands follow"), *GetNameSafe(AnimInstance.GetClass()));

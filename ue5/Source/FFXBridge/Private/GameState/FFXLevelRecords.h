@@ -93,10 +93,34 @@ struct FFFXWindRecord
     UPROPERTY() float PitchDegrees = 0.0f;
 };
 
+// Bot: From the mod's LevelEffectRecord.cs: every fp entry of the loaded room, by its index. WorldMatrix is FFX's row-vector matrix
+// in field space (y down).
+USTRUCT()
+struct FFFXLevelEffectRecord
+{
+    GENERATED_BODY()
+
+    UPROPERTY() EFFXLevelEffectRunState RunState = EFFXLevelEffectRunState::Stopped;
+    UPROPERTY() bool bHasWorldMatrix = false;
+    UPROPERTY() FMatrix WorldMatrix = FMatrix::Identity;
+    UPROPERTY() int32 BoundToSlot = INDEX_NONE;
+    UPROPERTY() int32 BoundBone = INDEX_NONE;
+};
+
+USTRUCT()
+struct FFFXLevelEffectsRecord
+{
+    GENERATED_BODY()
+
+    UPROPERTY() FString LevelName;
+    UPROPERTY() TArray<FFFXLevelEffectRecord> Entries;
+};
+
 // Bot: What each record is in the world, in centimetres.
 namespace FFXLevelRecords
 {
     FFFXLevelGround ToGround(const FFFXGroundRecord& Record);
     FFFXLevelLighting ToLighting(const FFFXLightingRecord& Record);
     FFFXWindState ToWind(const FFFXWindRecord& Record);
+    FTransform ToEffectTransform(const FMatrix& FieldMatrix);
 }

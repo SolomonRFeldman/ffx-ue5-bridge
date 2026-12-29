@@ -1,25 +1,24 @@
 #include "ActorReplacement/FFXActorClipFeed.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "Engine/World.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 
-FFFXActorClipFeed::FFFXActorClipFeed(UFFXActorHub& InHub, const FFFXActorHandle& InFfxActor, TSharedRef<FFFXMotionClipLibrary> Library)
-    : Hub(&InHub)
-    , FfxActor(InFfxActor)
+FFFXActorClipFeed::FFFXActorClipFeed(const UFFXActor& InFfxActor, TSharedRef<FFFXMotionClipLibrary> Library)
+    : FfxActor(&InFfxActor)
     , Player(MoveTemp(Library))
 {
 }
 
 const FFFXActorClipPose& FFFXActorClipFeed::CurrentPose()
 {
-    UFFXActorHub* LiveHub = Hub.Get();
-    if (LiveHub && UpdatedFrame != GFrameCounter)
+    const UFFXActor* Live = FfxActor.Get();
+    if (Live && UpdatedFrame != GFrameCounter)
     {
         UpdatedFrame = GFrameCounter;
 
-        FFFXActorClipRecord Clip;
-        const bool bHasClip = LiveHub->TryGetClip(FfxActor, Clip);
-        Player.Update(LiveHub->GetWorld()->GetDeltaSeconds(), static_cast<uint32>(LiveHub->GetTick()), bHasClip ? &Clip : nullptr);
+        const UWorld& World = *Live->GetWorld();
+        Player.Update(World.GetDeltaSeconds(), World.GetSubsystem<UFFXActorSubsystem>()->GetTick(), Live->IsPresent() ? Live->FindClip() : nullptr);
     }
     return Player.GetPose();
 }

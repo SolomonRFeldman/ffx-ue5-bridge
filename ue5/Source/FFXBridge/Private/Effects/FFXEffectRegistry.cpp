@@ -1,6 +1,7 @@
 #include "Effects/FFXEffectRegistry.h"
 
 #include "GameFramework/Actor.h"
+#include "GameState/FFXLevelEffect.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXEffectRegistry)
 
@@ -19,6 +20,19 @@ namespace
 bool UFFXEffectRegistry::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
     return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+// Bot: The contexts name objects, which must last as long as the effect.
+void UFFXEffectRegistry::AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector)
+{
+    Super::AddReferencedObjects(InThis, Collector);
+    UFFXEffectRegistry* This = CastChecked<UFFXEffectRegistry>(InThis);
+    const auto Add = [&Collector, This](FFFXEffectState& State)
+    {
+        Collector.AddPropertyReferencesWithStructARO(FFFXEffectContext::StaticStruct(), &State.Context, This);
+    };
+    for (TPair<FFFXEffectHandle, FLiveEffect>& Live : This->LiveEffects) Add(Live.Value.State);
+    for (TPair<TWeakObjectPtr<const AActor>, FBinding>& Bound : This->Bindings) Add(Bound.Value.PlacedState);
 }
 
 FFFXEffectHandle UFFXEffectRegistry::GetBoundEffect(const AActor* Actor) const
@@ -49,11 +63,22 @@ const FFFXEffectState* UFFXEffectRegistry::GetState(const FFFXEffectHandle& Effe
     return Live ? &Live->State : nullptr;
 }
 
-FFFXEffectHandle UFFXEffectRegistry::FindLevelEffect(const FString& Level, int32 Entry) const
+TArray<AActor*> UFFXEffectRegistry::GetStandIns(const FFFXEffectHandle& Effect, TOptional<EFFXStandInRole> Role) const
 {
-    const TArray<FFFXEffectHandle> Found = Matching([&Level, Entry](const FFFXEffectHandle& Effect, const FFFXEffectContext& Context)
+    TArray<AActor*> Found;
+    for (const TPair<TWeakObjectPtr<const AActor>, FBinding>& Bound : Bindings)
     {
-        return Effect.Family == EFFXEffectFamily::LevelEffect && Context.LevelEffect.Entry == Entry && Context.LevelEffect.Level.Equals(Level, ESearchCase::IgnoreCase);
+        AActor* StandIn = const_cast<AActor*>(Bound.Key.Get());
+        if (StandIn && Bound.Value.Effect == Effect && (!Role || Bound.Value.bReplaces == (*Role == EFFXStandInRole::Replaces))) Found.Add(StandIn);
+    }
+    return Found;
+}
+
+FFFXEffectHandle UFFXEffectRegistry::FindLevelEffect(const UFFXLevelEffect& LevelEffect) const
+{
+    const TArray<FFFXEffectHandle> Found = Matching([&LevelEffect](const FFFXEffectHandle&, const FFFXEffectContext& Context)
+    {
+        return Context.LevelEffect == &LevelEffect;
     });
     return Found.IsEmpty() ? FFFXEffectHandle() : Found[0];
 }
@@ -102,9 +127,9 @@ void UFFXEffectRegistry::End(const FFFXEffectHandle& Effect)
     LiveEffects.Remove(Effect);
 }
 
-void UFFXEffectRegistry::Bind(const AActor& Actor, const FFFXEffectHandle& Effect, int32 PlacedOn)
+void UFFXEffectRegistry::Bind(AActor& Actor, const FFFXEffectHandle& Effect, int32 PlacedOn, bool bReplaces)
 {
-    Bindings.Add(&Actor, FBinding{ Effect, PlacedOn });
+    Bindings.Add(&Actor, FBinding{ Effect, PlacedOn, bReplaces });
 }
 
 void UFFXEffectRegistry::Unbind(const TWeakObjectPtr<const AActor>& Actor)

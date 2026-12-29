@@ -1,9 +1,11 @@
 #include "ActorReplacement/FFXBattleLookPublisher.h"
 
-#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXActorStandInSpawner.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXBattleLookPublisher)
 
@@ -15,36 +17,30 @@ bool UFFXBattleLookPublisher::DoesSupportWorldType(const EWorldType::Type WorldT
 void UFFXBattleLookPublisher::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    UFFXActorHub* Hub = Collection.InitializeDependency<UFFXActorHub>();
-    FrameStartHandle = Hub->OnFrameStart.AddUObject(this, &UFFXBattleLookPublisher::OnFrameStart);
+    UFFXActorStandInSpawner* Spawner = Collection.InitializeDependency<UFFXActorStandInSpawner>();
+    StandInsReadyHandle = Spawner->OnStandInsReady.AddUObject(this, &UFFXBattleLookPublisher::Publish);
 }
 
 void UFFXBattleLookPublisher::Deinitialize()
 {
-    if (UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>()) Hub->OnFrameStart.Remove(FrameStartHandle);
+    if (UFFXActorStandInSpawner* Spawner = GetWorld()->GetSubsystem<UFFXActorStandInSpawner>()) Spawner->OnStandInsReady.Remove(StandInsReadyHandle);
     Super::Deinitialize();
 }
 
-void UFFXBattleLookPublisher::OnFrameStart(bool bNewUpdate)
+void UFFXBattleLookPublisher::Publish()
 {
-    if (!bNewUpdate) return;
-
     for (auto It = Applied.CreateIterator(); It; ++It)
     {
         if (!It->Key.IsValid()) It.RemoveCurrent();
     }
 
-    const UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
-    for (AActor* StandIn : Hub->GetStandIns())
-    {
-        FFFXActorPlacementState Placement;
-        if (Hub->TryGetPlacement(Hub->GetBoundActor(StandIn), Placement)) Apply(*StandIn, Placement.Look);
-    }
+    const UFFXActorSubsystem& Actors = *GetWorld()->GetSubsystem<UFFXActorSubsystem>();
+    for (AActor* StandIn : Actors.GetAllStandIns()) Apply(*StandIn, Actors.GetActorOf(StandIn)->GetLookRecord());
 }
 
-void UFFXBattleLookPublisher::Apply(AActor& StandIn, const FFFXActorLook& Look)
+void UFFXBattleLookPublisher::Apply(AActor& StandIn, const FFFXActorLookRecord& Look)
 {
-    const FFFXActorLook* Previous = Applied.Find(&StandIn);
+    const FFFXActorLookRecord* Previous = Applied.Find(&StandIn);
     if (Previous && *Previous == Look) return;
 
     Applied.Add(&StandIn, Look);

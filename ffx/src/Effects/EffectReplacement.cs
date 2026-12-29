@@ -13,7 +13,7 @@ internal sealed class EffectReplacement
     private readonly LevelEffectRoom _levelEffectRoom;
     private readonly LevelEffectSuppression _levelEffects;
     private readonly LevelEffectPlacement _levelEffectPlacement;
-    private readonly LevelEffectInstanceChannel _levelEffectInstances;
+    private readonly LevelEffectPublisher _levelEffectPublisher;
     private readonly SpellSuppression _spells;
     private readonly SpellCastChannel _spellCasts;
     private readonly SpellCastHits _spellHits;
@@ -36,7 +36,7 @@ internal sealed class EffectReplacement
         _levelEffectRoom      = new LevelEffectRoom(logger);
         _levelEffects         = new LevelEffectSuppression();
         _levelEffectPlacement = new LevelEffectPlacement(logger);
-        _levelEffectInstances = new LevelEffectInstanceChannel(logger);
+        _levelEffectPublisher = new LevelEffectPublisher(logger);
         _spells               = new SpellSuppression();
         _spellCasts           = new SpellCastChannel(logger);
         _spellHits            = new SpellCastHits();
@@ -45,7 +45,6 @@ internal sealed class EffectReplacement
         _hits                 = new EffectHitAttribution(_battleEffectTracker.Roots, _spellHits);
         _drawScope            = new EffectDrawScope(logger, _ownership, _levelEffects, _spells, _battleEffects);
 
-        _levelEffectInstances.Open();
         _spellCasts.Open();
         _battleEffectChannel.Open();
     }
@@ -80,7 +79,7 @@ internal sealed class EffectReplacement
             _levelEffects.SetRoom(_levelEffectRoom.Level);
             _levelEffectPlacement.Clear();
         }
-        _levelEffectInstances.Publish(_levelEffectRoom.Level, _levelEffectRoom.EntryCount, _levelEffectPlacement);
+        _levelEffectPublisher.Publish(_levelEffectRoom.Level, _levelEffectRoom.EntryCount, _levelEffectPlacement);
 
         SpellCastReader.ReadPlaying(_playing, _spellHits, _spellCharacters);
         _spellCasts.Publish(_playing, _spellCharacters.ByChr);

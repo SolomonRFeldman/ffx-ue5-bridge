@@ -8,7 +8,8 @@
 #include "CharacterAnimation/Grip/FFXGripTargets.h"
 
 class AActor;
-class UFFXActorHub;
+class UFFXActor;
+class UFFXActorPoses;
 class UAnimInstance;
 class UIKRetargeter;
 class USkeletalMeshComponent;
@@ -34,8 +35,8 @@ public:
 private:
     struct FHeld
     {
-        UFFXActorHub* Hub = nullptr;
-        FFFXActorHandle Holder;
+        UFFXActorPoses* Poses = nullptr;
+        const UFFXActor* Holder = nullptr;
         FFFXActorPlacementState HolderPlacement;
         FFFXActorPlacementState WeaponPlacement;
         const FFFXPartyHold* Hold = nullptr;

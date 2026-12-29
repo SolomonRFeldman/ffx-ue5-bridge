@@ -1,10 +1,12 @@
 #include "ActorReplacement/FFXActorPlacementComponent.h"
 
-#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXActorStandInSpawner.h"
 #include "ActorReplacement/FFXPointSockets.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXActorPlacementComponent)
 
@@ -12,32 +14,32 @@ void UFFXActorPlacementComponent::BeginPlay()
 {
     Super::BeginPlay();
 
-    UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
-    FfxActor = Hub ? Hub->GetBoundActor(GetOwner()) : FFFXActorHandle();
-    if (!FfxActor.IsSet()) return;
+    const UFFXActorSubsystem* Actors = GetWorld()->GetSubsystem<UFFXActorSubsystem>();
+    FfxActor = Actors ? Actors->GetActorOf(GetOwner()) : nullptr;
+    if (!FfxActor) return;
 
-    FrameStartHandle = Hub->OnFrameStart.AddUObject(this, &UFFXActorPlacementComponent::OnFrameStart);
+    StandInsReadyHandle = GetWorld()->GetSubsystem<UFFXActorStandInSpawner>()->OnStandInsReady.AddUObject(this, &UFFXActorPlacementComponent::Place);
 }
 
 void UFFXActorPlacementComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    if (UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>()) Hub->OnFrameStart.Remove(FrameStartHandle);
+    if (UFFXActorStandInSpawner* Spawner = GetWorld()->GetSubsystem<UFFXActorStandInSpawner>()) Spawner->OnStandInsReady.Remove(StandInsReadyHandle);
     Super::EndPlay(EndPlayReason);
 }
 
-void UFFXActorPlacementComponent::OnFrameStart(bool bNewUpdate)
+void UFFXActorPlacementComponent::Place()
 {
-    if (!bNewUpdate) return;
+    // Bot: One that only stays until its effects end no longer follows the actor, as another may stand in for it.
+    if (GetWorld()->GetSubsystem<UFFXActorSubsystem>()->GetActorOf(GetOwner()) != FfxActor) return;
 
-    const UFFXActorHub& Hub = *GetWorld()->GetSubsystem<UFFXActorHub>();
     FFFXActorPlacementState Placement;
-    if (Hub.TryGetPlacement(FfxActor, Placement)) Apply(Hub, Placement);
+    if (FfxActor->TryGetPlacement(Placement)) Apply(Placement);
 }
 
-void UFFXActorPlacementComponent::Apply(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement)
+void UFFXActorPlacementComponent::Apply(const FFFXActorPlacementState& Placement)
 {
     AActor* Owner = GetOwner();
-    if (!TryAttach(Hub, Placement))
+    if (!TryAttach(Placement))
     {
         Detach();
         Owner->SetActorTransform(Placement.Transform, false, nullptr, ETeleportType::TeleportPhysics);
@@ -50,12 +52,12 @@ void UFFXActorPlacementComponent::Apply(const UFFXActorHub& Hub, const FFFXActor
     }
 }
 
-bool UFFXActorPlacementComponent::TryAttach(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement)
+bool UFFXActorPlacementComponent::TryAttach(const FFFXActorPlacementState& Placement)
 {
-    if (!bAttachesToStandIns || !Placement.AttachedTo.IsSet()) return false;
+    if (!bAttachesToStandIns || !Placement.AttachedTo) return false;
 
     // Bot: FFX's own holder shows, and FFX draws what it holds there.
-    const TArray<AActor*> Holders = Hub.GetReplacingActors(Placement.AttachedTo);
+    const TArray<AActor*> Holders = Placement.AttachedTo->GetModReplacements();
     if (Holders.IsEmpty()) return false;
 
     const EFFXModelPoint Point = Placement.AttachedToPoint;

@@ -7,7 +7,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-internal readonly record struct ActorClipStart(int Slot, ushort ModelId, int MotionId, string BankKey, int ClipIndex, MotionPlace Place,
+internal readonly record struct ActorClipStart(int Slot, ushort ModelId, int MotionId, string BankKey, int ClipIndex, MotionPlace Place, bool StartsMotion,
                                                int StartFrame, int EndFrame, short LoopMode, short BlendFrames);
 
 // Bot: The motion set-motion (FUN_00837ac0) recorded on an actor, read from actor+0x70C.
@@ -30,6 +30,7 @@ internal readonly struct ActorClipState
     [FieldOffset(0x00)] public readonly int   Start;          // actor+0x718
     [FieldOffset(0x04)] public readonly int   LastFrame;      // actor+0x71C, end - 1
     [FieldOffset(0x0C)] public readonly short LoopMode;       // actor+0x724, +0x726 overrides the caller's
+    [FieldOffset(0x26)] public readonly byte  StartsMotion;   // actor+0x73E, 1 from set-motion until the motion's first clip has started
     [FieldOffset(0x3A)] public readonly short BlendCountdown; // actor+0x752, +0x73A or 1
 }
 
@@ -90,7 +91,7 @@ internal sealed unsafe class ClipStartHook
         if (!place.IsInMotion) _logger.Warning($"[clip-start] {bankKey}/c{clipIndex} isn't a clip of motion 0x{motion.MotionId:X8}");
 
         _onClipStart(new ActorClipStart(ActorArray.SlotOf(actor), modelId, motion.MotionId,
-                                        bankKey, clipIndex, place,
+                                        bankKey, clipIndex, place, clip.StartsMotion != 0,
                                         clip.Start >> 8, (clip.LastFrame + 1) >> 8, clip.LoopMode, clip.BlendCountdown));
     }
 }

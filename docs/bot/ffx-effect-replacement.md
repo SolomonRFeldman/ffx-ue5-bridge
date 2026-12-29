@@ -353,7 +353,7 @@ once. Rebuilding the published owner table stayed under 0.06 ms a frame (about 4
 | 2 state | pull: world transform (incl. bone binding), colour, run state; spells: caster/target handles, phase, ticks since start | spell projectile from caster to each target, impact on HIT |
 | 3 particles (opt-in, deferred) | FFX's own captured particle geometry for that owner (positions, tints, UVs) as a Niagara feed; keeps that owner's capture alive | keep FFX's choreography, re-skin the look |
 
-Tier 0 reuses the existing `Replacements` workflow almost unchanged. Tiers 1–2 mirror the actor hub
+Tier 0 reuses the existing `Replacements` workflow almost unchanged. Tiers 1–2 mirror the actor stand-ins
 (spawn per instance, opaque handles, pull API, the spawned class narrows itself). Tier 3 needs the
 draw-owner join and a GPU-side feed (render target or custom Niagara data interface — Niagara has no
 stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
@@ -367,18 +367,19 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
   indexes each family's rules by key at every publish (`FFXEffectRules`, `TFFXEffectRules`); the mod's suppression
   state, the hubs and the FFX Effects tab all read that one index. The tab's edits (`FFXRuleEdits.h`) run through
   `UFFXReplacementSubsystem::EditMap`, which saves and publishes when one changed the map.
-- **Hubs**: `UFFXLevelEffectHub`, `UFFXSpellHub` and `UFFXBattleEffectHub` (world subsystems, play worlds only)
-  read their channel each tick, publish every live effect to `UFFXEffectRegistry`, spawn a stand-in per live
+- **Spawning**: `UFFXLevelEffectStandInSpawner`, `UFFXSpellHub` and `UFFXBattleEffectHub` (world subsystems, play worlds only).
+  The first asks `UFFXLevelSubsystem` for the room's effects and publishes those a rule lists to `UFFXEffectRegistry`; the hubs
+  read their channel each tick and publish every live effect. All spawn a stand-in per live
   instance and rule matching it (`TFFXEffectStandIns::Keep`), and retire it when FFX's effect ends or the rule
   changes. They never place or drive a stand-in (the map says "spawn this", the spawned thing
   queries its own state).
-- **Query API, as `UFFXActorHub`'s**: `UFFXEffectRegistry` holds every live effect, replaced or not, by
+- **Query API, as `UFFXActorSubsystem`'s**: `UFFXEffectRegistry` holds those effects by
   `FFFXEffectHandle` (stops resolving when FFX's effect ends), as FFX's own data: `FFFXEffectState` is the
-  `FFFXEffectContext` (family, instance, the characters with every model point, the family's details: a field
-  effect's run state and world matrix) and every hit so far. Spells and battle effects carry no position of their
+  `FFFXEffectContext` (family, instance, the characters with every model point, the family's details: for a level
+  effect its `UFFXLevelEffect`) and every hit so far. Spells and battle effects carry no position of their
   own; whoever reads them picks a character's point. Lookups: `GetBoundEffect(Actor)`, `GetBoundState(Actor)` (a spell stand-in's DrawnOn is its target),
   `GetState(Handle)`,
-  `FindLevelEffect(Level, Entry)`, `GetSpells(MagicId)`, `GetBattleEffects(Source, EffNo)`.
+  `FindLevelEffect(LevelEffect)`, `GetSpells(MagicId)`, `GetBattleEffects(Source, EffNo)`, `GetStandIns(Handle)`.
 - **Stand-in contract, as actor replacement's**: every stand-in is an actor, only spawned (at the world origin),
   bound and retired. It opts in with components that read the registry in TG_PostUpdateWork, after the hubs tick
   (`FTickableGameObject::TickObjects` runs before that group, so they read the same tick's state):
@@ -387,7 +388,7 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
   placed, every one gets the effect's user parameters each tick), `UFFXEffectStateComponent` broadcasts On Started,
   On Updated and On Hit. A Niagara stand-in is an actor Blueprint with a Niagara component, Effect Placement and
   Effect Niagara (composition, as actors; no stand-in base class). FFX stays authoritative: the
-  effect's end retires the actor, never a duration. Retiring (`FFXStandInRetirement`, shared with `UFFXActorHub`)
+  effect's end retires the actor, never a duration. Retiring (`FFXStandInRetirement`, shared with actors' stand-ins)
   destroys it at once unless a component implements `IFFXRetiringComponent`; Effect Niagara stops its systems
   emitting and the actor goes once their live particles have. `UFFXEffectHitBurstComponent` (Effect Hit Burst)
   bursts a Niagara system at each hit it hears on Effect State.
@@ -443,7 +444,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
   - `EffectOwnership` maps VFX objects to their owner on the game thread: an fp entry, the loaded
     magic id while the magic DLL runs, or the battle effect whose unit is running (see Battle effects below). Creation is always
     tracked, because the waterfall sheets are created once and never updated; updates are tracked
-    only while rules exist.
+    only while rules exist or an effect is on an actor's bone.
   - `EffectDrawScope` hooks the render-thread segment call and flags draws of suppressed entries, spells and
     battle effects.
   - `SceneDrawCapture` skips flagged draws.
@@ -458,10 +459,9 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     matrix into `g_pppWorldMtx` (bone and map-part bindings included), and keeps every entry's
     matrix. Run state comes from `FpPart+0` (-0x1000 stopped, >= 0 start-delay countdown,
     other negative running) and `FpBind` flag 0x10 (hidden).
-  - `LevelEffectInstanceChannel` (`FFX_UE5_LevelEffects`) publishes every entry of the
-    room every game update, replaced or not (layout 4): entry, run state, matrix (FFX field space,
-    y down). UE5's level effect hub spawns stand-ins at the entries its rules list; the FFX
-    Effects tab lights the rows of running entries through the catalog, from the play session's hub.
+  - `LevelEffectPublisher` sends every entry of the room each game update on `ffx.level.effects`, replaced or not: run state,
+    matrix (FFX field space, y down) and what it is bound to. `UFFXLevelSubsystem::GetEffects` serves each as a `UFFXLevelEffect`; the
+    FFX Effects tab lights the rows of running entries from it through the catalog.
   - `ffx.suppression` carries the replaced magic ids. `SpellCastReader`
     reads every battle character whose effect state is Start/Hit/Finish, with its cast counter and
     targets; `SpellCastChannel` (`FFX_UE5_Spells`, layout 6) publishes every playing cast with its caster,
@@ -478,7 +478,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     FFX Proxies import.
   - Selecting a proxy shows its row in the FFX Effects tab, which sets the rule.
   - A rule's `ReplacedBy` (actor class) names its stand-in.
-    `UFFXLevelEffectHub` (world subsystem) spawns one per rule and (level, entry) while the entry runs and has a
+    `UFFXLevelEffectStandInSpawner` spawns one per rule and (level, entry) while the entry runs and has a
     matrix (the stand-in's placement follows it: `FieldPointMatrix` conjugation, FFX position, rotation and
     authored scale), and retires it when the entry stops, hides, leaves the channel (room change,
     battle) or its rule changes. A retired stand-in's Effect Niagara lets its particles finish.
@@ -487,7 +487,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     (no Place On or Start At; a stand-in waits for the Hit phase itself), whose point its
     placement follows as FFX computes it (rotation and scale from the render matrix), and retires it when the cast ends or its rule changes. On a participant shown by a UE5
     actor, each point sits at the actor's `FFX_<Point>` socket (`FFXPointSockets::PlaceAtSockets`), else at FFX's.
-    The three hubs share `TFFXEffectStandIns`.
+    All three families share `TFFXEffectStandIns`.
   - **Spell catalog (Dump FFX):** `extract/effects/spells.json` (`SpellCatalogReader`), read by the FFX Effects
     tab's Spells section. Every magic id the kernel item, command, monmagic1 and monmagic2 files name as
     `anim_1`/`anim_2` (read through `MsGetComData`; their pointers `0xD2A940/2C/30/34`, loaded by
@@ -649,11 +649,11 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       targets and the newest 8 hits with a running count, and a per-chr table of involved characters.
     - UE5: one stand-in API for every family. `FFFXEffectContext` holds Family, Instance, the drawn-on character,
       attacker, targets and hit count (each character's transform and Battle Effect Centre, weapon look, elements
-      and body, `bHasBody`), plus per-family details: `LevelEffect` (level, entry,
-      run state, world matrix), `Spell` (magic id, phase), `BattleEffect` (source, role, effNo, copy). `FFFXEffectHit` is a hit.
+      and body, `bHasBody`), plus per-family details: `LevelEffect` (the `UFFXLevelEffect`
+      itself), `Spell` (magic id, phase), `BattleEffect` (source, role, effNo, copy). `FFFXEffectHit` is a hit.
       A Replaced By actor's `UFFXEffectStateComponent` broadcasts On Started, On Updated every tick and On Hit
       for spells and battle effects alike, whichever family's rule spawned it; spells get the caster as Attacker and
-      the cast's targets, level effects bound to an actor that actor as DrawnOn (with its bone), and no hits. `ffx.Spells.Log 1` logs every spell hit. A `UFFXEffectNiagaraComponent` sets its actor's systems' user parameters FFXAttackerPosition,
+      the cast's targets, and level effects no characters and no hits. `ffx.Spells.Log 1` logs every spell hit. A `UFFXEffectNiagaraComponent` sets its actor's systems' user parameters FFXAttackerPosition,
       FFXTargetPosition, FFXTargetCentre, FFXHasAttacker, FFXTargetCount, FFXHitCount,
       FFXLastHitPosition, FFXLastHitDamage, for battle effects FFXWeaponElements and the trail (FFXTrailStart and the
       rest; the context's `BattleEffect` trail fields for actors), and for spells FFXSpellPhase. FFXTargetCentre and
@@ -668,10 +668,9 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       (actor+0x194 bit 29), otherwise `DAT_01301af8[DAT_01301b00 * 4 + (actor+0x828 >> 9 & 3)]`, a table an atel
       call (`FUN_00a77b30`) fills per room for the walkmesh's four surface kinds; which look each id means is
       still unmapped.
-    - Bound level effects (field layout 4): `FpBind` +0 flag 1 binds an entry to a bone of an actor (+4 the
-      Actor*, +8 the bone; `FUN_00833c30`), flags 2 and 8 to a map group or part. The mod publishes the bound
-      actor as a participant (chr 0xFF) and the bone; the context's DrawnOn is that actor (no body) and
-      `LevelEffect.BoundBone` the bone. `ffx.LevelEffects.Log 1` logs entries as they bind and unbind.
+    - Bound level effects: `FpBind` +0 flag 1 binds an entry to a bone of an actor (+4 the
+      Actor*, +8 the bone; `FUN_00833c30`), flags 2 and 8 to a map group or part. The mod sends the bound
+      actor's slot and the bone; `UFFXLevelEffect::GetBoundActor` is that actor, whose model points come with the actor. `ffx.ShowGameState level` lists the running entries and what each is bound to.
     - Body and copies (channel layout 6): per character Height and Width (FUN_007950f0, FUN_00795a20), SizeScale
       max/18 (FUN_00800c10's factor), Flying (Chr+0x505), HoverHeight (Chr+0x534, field y), Ground (FUN_0083d7e0 on
       ET's actor table DAT_012a8100[chr], the id op 0xD4 jumps on; ids unmapped); Niagara gets FFXSizeScale,

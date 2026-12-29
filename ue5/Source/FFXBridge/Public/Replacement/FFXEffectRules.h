@@ -7,14 +7,12 @@
 struct FFFXStandInClaims;
 struct FFXStandInAsset;
 
-// Bot: One stand-in's rule as it is listed at a key: its Blueprint, what it spawns (nothing for a claims-only one),
-// whether it hides FFX's effect (an addition shows beside it), and which stand-in it is.
+// Bot: One stand-in's rule as it is listed at a key: its Blueprint, what it spawns (nothing for a claims-only one) and
+// which stand-in it is.
 struct FFFXEffectRule : FFFXEffectStandInSource
 {
     TSoftClassPtr<AActor> StandIn;
-    bool bHides = true;
     int32 RuleIndex = INDEX_NONE;
-
 };
 
 // Bot: One effect family's rules by the FFX effect identity they key on, each once per key in stand-in order. Every

@@ -1,6 +1,5 @@
 #include "Levels/FFXLevelDirectorSubsystem.h"
 
-#include "Channels/FFXChannelSubsystem.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
@@ -23,8 +22,6 @@ bool UFFXLevelDirectorSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void UFFXLevelDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    UFFXChannelSubsystem& Channels = *Collection.InitializeDependency<UFFXChannelSubsystem>();
-    Player = Channels.ReceiveState<FFFXPlayerRecord>(TEXT("ffx.player"));
     FfxLevel = Collection.InitializeDependency<UFFXLevelSubsystem>();
     Room = Collection.InitializeDependency<UFFXRoomSubsystem>();
 }
@@ -51,12 +48,6 @@ void UFFXLevelDirectorSubsystem::Tick(float DeltaTime)
 
     for (const FString& Name : WantedNames) Stream(Name);
     for (const FResidentLevel& Resident : Residents) Resident.SetVisible(Resident.Name == Shown);
-}
-
-bool UFFXLevelDirectorSubsystem::IsScriptTakeover() const
-{
-    FFFXPlayerRecord Record;
-    return Player.TryGet(Record) && Record.bHeldByScript;
 }
 
 TArray<FFXRoomLevelAsset> UFFXLevelDirectorSubsystem::ResolveLevels(const FString& Name)

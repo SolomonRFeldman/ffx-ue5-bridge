@@ -6,7 +6,7 @@
 #include "CharacterAnimation/Motion/FFXMotionClipSampler.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 
-// Bot: A clip from the dev dump played, looping, on the skeleton of the model whose bank holds it, sampled as the hub
+// Bot: A clip from the dev dump played, looping, on the skeleton of the model whose bank holds it, sampled as UFFXActorPoses
 // samples FFX's: what FFX Face shows while no FFX actor drives it. Immutable, any thread.
 class FFFXFacePreviewClip
 {

@@ -6,10 +6,10 @@
 #include "FFXGameHarnessTraceSubsystem.generated.h"
 
 class IFileHandle;
-class UFFXActorHub;
+class UFFXActorSubsystem;
 
 // Bot: While ffx-game-harness asks, writes one JSON line per FFX tick: every FFX actor of a model a stand-in
-// replaces, with the actors bound to it beside the hub's placement. Exists only in an editor the harness launched.
+// replaces, with the actors bound to it beside where FFX places it. Exists only in an editor the harness launched.
 UCLASS()
 class UFFXGameHarnessTraceSubsystem : public UWorldSubsystem
 {
@@ -25,10 +25,10 @@ private:
     void OnWorldTickEnd(UWorld* World, ELevelTick TickType, float DeltaSeconds);
     bool Start(const FString& Path);
     void Stop();
-    void WriteTick(UFFXActorHub& Hub);
+    void WriteTick(const UFFXActorSubsystem& Actors);
 
     FFXGameHarnessTraceChannel Channel;
     FDelegateHandle TickEndHandle;
     TUniquePtr<IFileHandle> File;
-    int64 LastTracedTick = 0;
+    uint32 LastTracedTick = 0;
 };

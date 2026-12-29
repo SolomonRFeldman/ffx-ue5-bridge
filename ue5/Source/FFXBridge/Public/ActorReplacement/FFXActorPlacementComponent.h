@@ -1,11 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "ActorReplacement/FFXActorTypes.h"
 #include "Components/ActorComponent.h"
 #include "FFXActorPlacementComponent.generated.h"
 
-class UFFXActorHub;
+class UFFXActor;
+struct FFFXActorPlacementState;
 
 // Puts this actor where FFX places its FFX actor, each FFX update before anything on it ticks, and hides it while FFX
 // doesn't draw it. One FFX attaches to another actor's model point (a weapon in a hand) is attached by its origin to
@@ -25,14 +25,15 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
-    void OnFrameStart(bool bNewUpdate);
-    void Apply(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement);
-    bool TryAttach(const UFFXActorHub& Hub, const FFFXActorPlacementState& Placement);
+    void Place();
+    void Apply(const FFFXActorPlacementState& Placement);
+    bool TryAttach(const FFFXActorPlacementState& Placement);
     void Detach();
     void ReportMissingSocket(const AActor& Holder, FName Socket);
 
-    FFFXActorHandle FfxActor;
-    FDelegateHandle FrameStartHandle;
+    UPROPERTY(Transient)
+    TObjectPtr<UFFXActor> FfxActor;
+    FDelegateHandle StandInsReadyHandle;
     TOptional<bool> LastDrawn;
     FString ReportedMissingSocket;
 };

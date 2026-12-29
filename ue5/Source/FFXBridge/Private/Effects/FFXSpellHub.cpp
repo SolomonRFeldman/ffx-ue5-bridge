@@ -1,9 +1,9 @@
 #include "Effects/FFXSpellHub.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "Effects/FFXEffectContextBuilder.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameState/FFXActorSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
@@ -37,7 +37,7 @@ void UFFXSpellHub::Tick(float DeltaTime)
     if (!Bridge.IsFrameFresh(GetWorld()) || !Channel.TryRead(Casts, Characters)) return;
 
     UFFXEffectRegistry& Registry = *GetWorld()->GetSubsystem<UFFXEffectRegistry>();
-    const UFFXActorHub& Actors = *GetWorld()->GetSubsystem<UFFXActorHub>();
+    const UFFXActorSubsystem& Actors = *GetWorld()->GetSubsystem<UFFXActorSubsystem>();
     TSet<TPair<uint8, int32>> PresentCasts;
     TSet<FFFXSpellStandInKey> Present;
     for (const FFFXSpellCast& Cast : Casts)

@@ -9,13 +9,14 @@ class UFFXEffectRegistry;
 struct FFFXEffectHandle;
 class UWorld;
 
-// Bot: What a stand-in's rule spawns for an FFX effect.
+// Bot: What a stand-in's rule spawns for an FFX effect, and whether it hides FFX's own (an addition shows beside it).
 struct FFXBRIDGE_API FFFXEffectStandInSource
 {
     TSoftClassPtr<AActor> ReplacedBy;
+    bool bHides = true;
 
     bool SpawnsAnything() const { return !ReplacedBy.IsNull(); }
-    bool SpawnsSameAs(const FFFXEffectStandInSource& Other) const { return ReplacedBy == Other.ReplacedBy; }
+    bool SpawnsSameAs(const FFFXEffectStandInSource& Other) const { return ReplacedBy == Other.ReplacedBy && bHides == Other.bHides; }
 };
 
 // Bot: The actor UE5 shows for one live FFX effect instance: its rule's Replaced By, spawned bound to its effect in
@@ -67,23 +68,20 @@ public:
             return;
         }
 
+        // Bot: What goes is told of before what takes its place.
         TArray<FFXEffectStandIn>& Shown = StandIns.FindOrAdd(Key);
+        while (Shown.Num() > Wanted.Num()) Shown.Pop().Retire();
         for (int32 Index = 0; Index < Wanted.Num(); ++Index)
         {
             const FFFXWantedStandIn& Want = Wanted[Index];
-            if (Shown.IsValidIndex(Index) && Shown[Index].IsSpawnedFrom(*Want.Source)) continue;
+            const bool bShown = Shown.IsValidIndex(Index);
+            if (bShown && Shown[Index].IsSpawnedFrom(*Want.Source)) continue;
 
+            if (bShown) Shown[Index].Retire();
             FFXEffectStandIn Spawned = FFXEffectStandIn::Spawn(World, *Want.Source, Effect, Want.PlacedOn);
-            if (!Shown.IsValidIndex(Index))
-            {
-                Shown.Add(MoveTemp(Spawned));
-                continue;
-            }
-            Shown[Index].Retire();
-            Shown[Index] = MoveTemp(Spawned);
+            if (bShown) Shown[Index] = MoveTemp(Spawned);
+            else Shown.Add(MoveTemp(Spawned));
         }
-        for (int32 Index = Wanted.Num(); Index < Shown.Num(); ++Index) Shown[Index].Retire();
-        Shown.RemoveAt(Wanted.Num(), Shown.Num() - Wanted.Num());
     }
 
     void Retire(const KeyType& Key)

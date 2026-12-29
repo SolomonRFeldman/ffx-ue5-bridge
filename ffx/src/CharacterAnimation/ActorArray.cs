@@ -11,8 +11,10 @@ internal static unsafe class ActorArray
     public static int  Count => FhUtil.get_at<int>(CountRva);
     private static nint Base => (nint)Globals.actors;
 
-    // Bot: Changes whenever FFX reallocates the array, on each event jump.
-    public static (nint Base, int Count) Shape => (Base, Count);
+    // Bot: Another once FFX allocates the array again, for each room. The next may be as long and at the same address, so Number, which
+    // ActorArrayHook counts up, tells them apart.
+    public static (nint Base, int Count, int Number) Allocation => (Base, Count, Number);
+    public static int Number { get; set; }
 
     public static nint Address(int slot) => (nint)(Globals.actors + slot);
 

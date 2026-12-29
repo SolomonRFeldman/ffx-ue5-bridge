@@ -158,6 +158,7 @@ bytes per actor, enabled byte at `+0x02`. Set-motion writes:
 | `+0x72C` | global motion id |
 | `+0x70C` / `+0x710` / `+0x714` | sequence entry, MSEQ, script |
 | `+0x73A` | blend frames: 4 by default; a pending `+0x73C` overrides it |
+| `+0x73E` | 1 until the motion's first clip has started (`FUN_00837900` op 1 clears it) |
 | `+0x7ED` | 1 when the motion id is not in a loaded MSEQ |
 
 Blend frames vary per call: 4 runs, 3 attacks, 6 turns, 0 (hard cut) for a motion chained from the
@@ -289,7 +290,7 @@ by `+0x1B4`, offset by `+0x1A4..+0x1AC`. Tidus's w007 rides his bone 50. Weapons
 
 ## Transport
 
-All shared memory; the layouts are internal and versioned, and the actor hub is the public API. Nothing has
+All shared memory, on the channel API; `UFFXActorSubsystem` is what the rest reads. Nothing has
 a fixed capacity: memory is sized to what FFX holds and freed when FFX frees it.
 
 **Generational sections** (`GenerationalSection.cs` / `FFXGenerationalSection`): a section is replaced, never
@@ -298,10 +299,10 @@ resized. A fixed 16-byte anchor `{name}` (layout, session, generation) names the
 mapped for readers finishing with it. The session is random per game run, so the plugin sees a restart as
 `NewSession` and drops everything of the last run.
 
-**`FFX_UE5_ActorAnimation`** (layout 11), written from `ClipClockHooks`: a generation per actor array FFX allocates
-(`ActorArray.Shape`: base and count, which change on each event jump), holding the tick, the actor count and one
-112-byte record per actor slot of what FFX shows on it: the clip (version, model, clip index, start/end frame, loop
-mode, blend frames, motion id, place in the motion, bank key) and the frame of it FFX last decoded (its tick, frame and step, frames << 8).
+**`ffx.actors.animation`** (state on the channel API, `ActorAnimation.cs` / `FFXActorClip.h`), filled by
+`ActorAnimationPublisher` from `ClipClockHooks` and sent as each update ends: the tick, and for every slot of FFX's actor array
+what FFX shows on it: the clip (version, model, clip index, start/end frame, loop
+mode, blend frames, motion id, place in the motion, bank key) and the frame of it FFX last decoded (its tick, frame and step, in clip frames).
 The place lays the motion's clips end to end, whole, in the order its script first plays them (`MotionTimeline`): the frames
 before this clip, and the motion's in all, 0 for a clip that isn't the motion's own. Of 6,217 motions 22 play two clips and
 the rest one (2026-12-18, every script in the game's files): mostly blitzball reactions that end with a pass of the idle
@@ -309,14 +310,14 @@ the rest one (2026-12-18, every script in the game's files): mostly blitzball re
 The clip-start hook only queues a clip; it reaches the record in the update FFX first decodes it. `ClipClockHooks` hooks FFX's per-actor animation update
 `FUN_00838c90` and the clip decode inside it, `FUN_008393c0`: the decode reads the clock at `actor+0x740`, and the
 step is how far the update moved the clock after it. The step carries the actor's speed `actor+0x750` (battle sets
-it in `FUN_0078ac20`: haste ×2, slow ×½, petrify and threaten 0) times the clip's `actor+0x754`. A new generation starts with no clips; versions count on across
-generations so none repeats. The tick increments at each game update's PreUpdate. State, not events, so UE5 can
+it in `FUN_0078ac20`: haste ×2, slow ×½, petrify and threaten 0) times the clip's `actor+0x754`. Once FFX allocates another actor array
+(`ActorArray.Allocation`, for each room) the slots start with no clips; versions count on, so none repeats. The tick increments at each game update's PreUpdate. State, not events, so UE5 can
 join at any update.
 
 Each record also carries the actor's **babble**, FFX's random jaw flap on an actor its script marks as talking
 (`actor+0x4D4`). `FUN_008344f0` turns the jaw joint (model point 13) to its rest plus the flap angle (`actor+0x4DC`,
 tenths of a degree, 0 to 6.9) about the model's jaw axis, after the clip decode, so it overrides the clip; once the flag
-clears the jaw eases shut. At PostUpdate the record takes just the flag (`ActorTalking`); UE5 flaps its own mouths. `BabbleStartHooks`
+clears the jaw eases shut. Once the update has ended (`GameUpdate.Ended`) the record takes just the flag (`ActorTalking`); UE5 flaps its own mouths. `BabbleStartHooks`
 adds the **babble site**, the script call that turned the flag on, as `{event or battle}/{offset in its script's code}`,
 e.g. `mtgz0200/24465`: the name is in the script chunk, and the thread's `pc` stands on the call while the command runs
 (its storage argument is the thread + 0x2C). The calls are `Ch_076` (the script's own actor), `Ch_07E` (another),
@@ -334,10 +335,13 @@ each `Commit` and read without a seqlock. A withdrawn payload is freed once a di
   data, from the first update an actor of it is enabled until Fahrenheit's cluster map stops listing its
   asset (polled every 30 updates).
 
-**`ffx.actors`** (state on the channel API, `ActorPlacement.cs` / `FFXActorPlacement.h`): once each update ends, every
-slot's model, whether it is enabled and drawn, render matrix, attachment, cloth and look. The hub reads it and the
-animation channel once, on the UE5 frame that selects the update (FFX then waits at the frame gate), and holds them until
-the next.
+**`ffx.actors`** (state on the channel API, `ActorPlacement.cs` / `FFXActorRecords.h`): once each update ends, every
+slot's model, whether it is enabled and drawn, render matrix, attachment, cloth, look, speed, whether it swims and what its
+head looks at. UE5 takes it and the animation channel in as they come, on the UE5 frame that selects the update.
+
+**What an actor looks at** (`ActorGaze.cs`): `FUN_008348d0` turns the head each update by the mode at `actor+0x40D`: 1 the
+field camera, 2 an actor (its head pivot, model point 9), 3 a point, 4 angles, which are to nothing in particular. The target is
+at `actor+0x4C0`, and `chr_neck_mot_target_pct` is 0 while the head is left to the clip.
 
 FFX sizes its actor array per event: `max(36, chunk[0x36] − chunk[0x14] − chunk[0x16] − chunk[0x1C] +
 area[+4] + 8)` from the event's script chunk (`FUN_00875510` → `FUN_0083b460` → `FUN_00825670`). Across the
@@ -356,30 +360,34 @@ FFX's placement while blending, and exact once blended. After a skipped FFX tick
 
 Three public layers:
 
-1. **FFX motion**, profile-free: `UFFXActorHub::GetMotionLibrary` (one `FFFXMotionClipLibrary` per model),
+1. **FFX motion**, profile-free: `UFFXActorPoses::GetMotionLibrary` (one `FFFXMotionClipLibrary` per model),
    `FFFXActorClipPlayer`, `FFFXMotionClipSampler::SampleJointPose` (component space per FFX joint,
    Unreal basis; frames blended parent-relative, then recomposed).
 2. **Skeleton profiles**: `FFFXSourcePoseMapper` maps that pose onto a profile's source skeleton.
-3. **Poses**: `UFFXActorHub::MakePoseSource(Handle, Profile, Reference)` gives an `FFFXActorPoseSource`; every source
-   on one actor shares the hub's `FFFXActorClipFeed`, which catches up once a frame. `FFFXTargetPoseWriter`
+3. **Poses**: `UFFXActorPoses::MakePoseSource(FfxActor, Profile, Reference)` gives an `FFFXActorPoseSource`; every source
+   on one actor shares its `FFFXActorClipFeed`, which catches up once a frame. `FFFXTargetPoseWriter`
    puts a source pose on a target mesh, retargeted or copied by bone name. `UFFXClipAnimInstance` holds the
    pair.
 
-### Actor hub
+### Actors and their stand-ins
 
 `ActorReplacements` on the ReplacementMap: model (`chr/pc/c001`) → `ReplacedBy` class. Every listed model
-is suppressed game-wide; for every FFX actor of it the hub spawns each `ReplacedBy` (none = just delete).
+is suppressed game-wide; for every FFX actor of it `UFFXActorStandInSpawner` spawns each `ReplacedBy` (none = just delete).
 Model paths are `kind << 12 | number` (`FFXModelPath`), kinds from `FUN_00829c90` / `FUN_00829d80`:
 0 `pc/c`, 1 `mon/m`, 2 `npc/n`, 3 `sum/s`, 4 `wep/w`, 5 `obj/f`, 6 `skl/k`.
 
-`UFFXActorHub` (world subsystem) is the one reader of the actor channels. It keeps one occupant per slot
-of FFX's actor array, ending those past it when FFX shrinks it, and every occupant on a game restart. When a
-slot's occupant changes it retires what it spawned (`FFXStandInRetirement`: destroyed, or once its retiring components such as Effect Niagara have wound down), gives the slot a new generation and spawns deferred, so
-the actor is bound before BeginPlay. A ReplacementMap edit that changes a model's Replaced By classes ends
-its slots, so the next frame spawns the new ones. A self-destroyed instance isn't respawned until the occupant changes. Queries take an
-`FFFXActorHandle` (slot + generation + model): `GetBoundActor`, `GetActorsWithModel`, `GetPlacement`,
-`TryGetClip`, `TryGetBabble`, `GetTick`. It caches each model's motion library while FFX holds the model, and a
-character source (profile skeleton, source mesh, pose mapper) per profile and reference stance.
+Three world subsystems share the work:
+
+- `UFFXActorSubsystem`, the game state subsystem mods ask, says what FFX's actors are and do. `FFFXActorRoster` gives each
+  slot's actor a `UFFXActor`, which answers for itself, and a new one once the slot's model changes or it goes out of use, as
+  the channel comes in and so before any event. The subsystem also remembers which stand-ins are on which actor, as the spawner tells it.
+- `UFFXActorStandInSpawner` runs on each new update before actors tick. It retires the stand-ins of actors that are gone or whose
+  model has other stand-ins now (`FFXStandInRetirement`: destroyed, or once its retiring components such as Effect Niagara have
+  wound down), then spawns deferred on every actor it hasn't seen, so a stand-in knows its actor in BeginPlay. A self-destroyed
+  one isn't respawned. `OnStandInsReady` then has the placement components and the battle looks follow.
+- `UFFXActorPoses` caches each model's motion library while FFX holds the model, a character source (profile skeleton, source
+  mesh, pose mapper) per profile and reference stance, and each actor's clip player, and gives the poses. A stand-in that takes
+  over from another on the same actor goes on in the pose the actor is in.
 
 Built on that API:
 
@@ -438,7 +446,7 @@ Built on that API:
   (layers from +0, 0x34 apart) and the picture set chosen. `FUN_0077F360` runs each layer every update. An eye layer plays
   set 2 whatever set is chosen: a random 60 to 149 ticks open (picture 0), then 3 shut (picture 1). Sets 3 and 4 hold the
   eyes shut or open and 0x11 to 0x14 are expressions, chosen by a script (`Ch_078`, `Btl_0E2`) or a clip's event.
-- `UFFXActorPlacementComponent`, on an actor the hub spawns: each FFX update, moves the root to the FFX actor in the
+- `UFFXActorPlacementComponent`, on a stand-in: each FFX update, moves the root to the FFX actor in the
   shown frame, hidden while FFX doesn't draw it. An actor FFX attaches to another's model point (the mod's
   `ActorAttachments` hooks FFX's attach) is attached by its origin, as FFX attaches its
   model's, to the holder's stand-in where `FFXPointSockets::Find` puts that point (authored, or from FFX Meta Human Points
@@ -515,7 +523,7 @@ above; the holder poses its hands:
   joints 1 to 3 of models 0x403D to 0x4041 (w061 to w065), and `FFXWornClaws` does the same for a realized pair.
 - `FFFXAnimNode_WeaponGrip` (FFX Weapon Grip) in the holder's Animation Blueprint, after FFX Pose, with no wiring, reaches
   the left hand to the weapon. Before each anim update, on the game thread, its `FFFXHandsOnWeapon` finds the weapon
-  itself: the FFX actor FFX attaches to its character's weapon hand (`UFFXActorHub::GetAttachedActors`), and that weapon's
+  itself: the FFX actor FFX attaches to its character's weapon hand (`UFFXActor::GetHeldActors`), and that weapon's
   stand-in attached on this mesh's `weapon_r`. A weapon attached to the character but not on a `weapon_r` right under
   `hand_r` logs `[weapon-grip]` once per cause and the left hand leaves it be. It works on Epic's standard skeleton only
   (MetaHumans, the UE5 mannequins; names in `FFXGripBones`), and logs once on a skeleton without those bones. Both nodes
@@ -577,7 +585,7 @@ game thread, its `FFFXHandsOnBodies` works out where the palms go:
 - It only looks while a field script holds the player and the actor plays a room's motion (an `_roomNN_` bank), never in
   battle, and steps aside while a mod's own animation plays instead. The mod reads the first from the field's script
   controller (`0x1325BA3` bit `0x10`, set by `FUN_00871f30` while the player lacks control or a message is open) and sends
-  it on `ffx.player` (`UFFXLevelDirectorSubsystem::IsScriptTakeover`).
+  it on `ffx.player` (`UFFXPlayerSubsystem::IsHeldByScript`).
 - FFX's palm is measured off 14 limb segments of each body near it. It touches a limb within that limb's own distance
   (8 cm for a hand, 18 for the spine) if it faces it, and the touch fades over the 10 cm past that.
 - The mesh's palm goes as far off the same limbs of that character's stand-in, then out of the stand-in's physics asset's

@@ -4,40 +4,30 @@
 #include "Effects/FFXModelPoint.h"
 #include "FFXActorTypes.generated.h"
 
-// Bot: Names one FFX actor for as long as it holds its slot. Once FFX frees the slot or gives it to
-// another model the handle stops resolving, so it never reads the new occupant.
-struct FFXBRIDGE_API FFFXActorHandle
-{
-    int32  Slot = INDEX_NONE;
-    uint32 Generation = 0;
-    uint16 ModelId = 0;
+class UFFXActor;
 
-    bool IsSet() const { return Slot != INDEX_NONE; }
-};
-
-// Bot: The look FFX gives an actor's model, as FFXBattleLookPublisher.h hands it to stand-ins. Colour multiplies the
-// model, alpha its opacity (a death fades it to blue, then out; spells fade it). HsvScale offsets its saturation and value
-// (petrify). The vertex colour sweep (Threaten) multiplies in VertexColourOrigin at world height VertexColourHeightNow,
-// blending to VertexColourModify at VertexColourHeightNow + VertexColourHeightGradient, both Unreal world Z.
+// Bot: How FFX colours an actor's model, as the mod's ActorModelLook sends it.
 USTRUCT()
-struct FFXBRIDGE_API FFFXActorLook
+struct FFFXActorLookRecord
 {
     GENERATED_BODY()
 
     UPROPERTY() FLinearColor Colour = FLinearColor::White;
-    UPROPERTY() FVector4f    HsvScale = FVector4f(0.0f, 0.0f, 0.0f, -1.0f);
+    // Bot: Hue, saturation and value in 256ths; FFX shifts by them unless the last number is negative.
+    UPROPERTY() FVector4 HsvScale = FVector4(0.0, 0.0, 0.0, -1.0);
+    // Bot: The colour sweep's: Origin at the height Now, Modify at Now + Gradient.
     UPROPERTY() FLinearColor VertexColourOrigin = FLinearColor::White;
     UPROPERTY() FLinearColor VertexColourModify = FLinearColor::White;
-    UPROPERTY() float        VertexColourHeightNow = 0.0f;
-    UPROPERTY() float        VertexColourHeightGradient = 1.0f;
+    UPROPERTY() float VertexColourHeightNow = 0.0f;
+    UPROPERTY() float VertexColourHeightGradient = 1.0f;
 
-    bool operator==(const FFFXActorLook&) const = default;
+    bool operator==(const FFFXActorLookRecord&) const = default;
 };
 
 // Bot: Whether FFX runs an actor's cloth this frame, whether by its battle rules, and whether the cloth rests on the ground
 // at the actor's feet.
 USTRUCT()
-struct FFXBRIDGE_API FFFXActorCloth
+struct FFFXActorCloth
 {
     GENERATED_BODY()
 
@@ -48,20 +38,18 @@ struct FFXBRIDGE_API FFFXActorCloth
 
 // Bot: Where FFX draws an actor in the frame the bridge camera shows. Transform places a root whose
 // meshes sit unrotated under it, as a MetaHuman Blueprint lays out its body.
-struct FFXBRIDGE_API FFFXActorPlacementState
+struct FFFXActorPlacementState
 {
     FTransform Transform;
     bool       bDrawn = false;
     FFFXActorCloth Cloth;
     uint32     FrameId = 0;
 
-    // Bot: The FFX actor whose model point FFX attached this one to (a weapon in a hand), and the point; unset if none.
-    FFFXActorHandle AttachedTo;
+    // Bot: The FFX actor whose model point FFX attached this one to (a weapon in a hand), and the point; null if none.
+    UFFXActor*      AttachedTo = nullptr;
     EFFXModelPoint  AttachedToPoint = EFFXModelPoint::Root;
     // Bot: What FFX resolved the point to: a joint of the holder's model, and where this actor's origin sits in that
     // joint's space, a translation in component centimetres (as FFXModelBasis maps the model).
     int32           AttachedToJoint = INDEX_NONE;
     FVector         AttachedOffset = FVector::ZeroVector;
-
-    FFFXActorLook   Look;
 };

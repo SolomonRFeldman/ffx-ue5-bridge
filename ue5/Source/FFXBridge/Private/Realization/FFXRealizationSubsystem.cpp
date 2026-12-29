@@ -1,6 +1,6 @@
 #include "Realization/FFXRealizationSubsystem.h"
 
-#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXActorPoses.h"
 #include "ActorReplacement/FFXCharacterSource.h"
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXPointSockets.h"
@@ -153,9 +153,8 @@ void UFFXRealizationSubsystem::StartBuild(uint16 ModelId, FRealizedModel& Realiz
     if (!Geometry.TryGet(KeyOf(ModelId), File)) return;
 
     // Bot: The skeleton mirror publishes a model as soon as an actor of it is enabled, well before the mod reads the
-    // geometry back; until then the hub has nothing and reports why.
-    UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
-    TSharedPtr<const FFFXCharacterSource> Source = Hub->GetCharacterSource(ModelId, *GetDefault<UFFXVanillaSkeletonProfile>());
+    // geometry back; until then UFFXActorPoses has nothing and reports why.
+    TSharedPtr<const FFFXCharacterSource> Source = GetWorld()->GetSubsystem<UFFXActorPoses>()->GetCharacterSource(ModelId, *GetDefault<UFFXVanillaSkeletonProfile>());
     if (!Source) return;
 
     const uint32 Ticket = Realized.BuildTicket = ++LastTicket;

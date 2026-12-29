@@ -4,6 +4,7 @@
 
 #include "EffectCatalog/FFXModelLabel.h"
 #include "Engine/Engine.h"
+#include "GameState/FFXLevelEffect.h"
 #include "LevelExtract/FFXLevelEffectProxyTags.h"
 #include "Replacement/FFXLevelEffectDefinition.h"
 #include "Replacement/FFXReplacementSubsystem.h"
@@ -194,18 +195,19 @@ FFFXEffectLiveChange FFFXLevelEffectSection::ReadLive()
     PlayingById.Reset();
 
     FFFXEffectLiveChange Change;
-    const UFFXLevelEffectHub* Hub = FindPlaySubsystem<UFFXLevelEffectHub>();
-    if (!Hub) return Change;
-    const FFFXLevelEffectSnapshot& Live = Hub->GetSnapshot();
+    const UFFXLevelSubsystem* FfxLevel = FindPlaySubsystem<UFFXLevelSubsystem>();
+    const TArray<UFFXLevelEffect*> Effects = FfxLevel ? FfxLevel->GetEffects() : TArray<UFFXLevelEffect*>();
+    if (Effects.IsEmpty()) return Change;
 
-    const int32* LevelIndex = LevelIndexByName.Find(Live.LevelName);
+    const FString& LevelName = Effects[0]->GetLevelName();
+    const int32* LevelIndex = LevelIndexByName.Find(LevelName);
     if (!LevelIndex) return Change;
 
     const TArray<uint64>& DefinitionByEntry = Catalog.Levels[*LevelIndex].Entries;
-    for (const FFFXLevelEffectInstance& Instance : Live.Instances)
+    for (const UFFXLevelEffect* Effect : Effects)
     {
-        if (Instance.RunState != EFFXLevelEffectRunState::Running || !DefinitionByEntry.IsValidIndex(Instance.Entry)) continue;
-        for (const FString& Id : RowIdsOf(Live.LevelName, DefinitionByEntry[Instance.Entry]))
+        if (Effect->GetRunState() != EFFXLevelEffectRunState::Running || !DefinitionByEntry.IsValidIndex(Effect->GetEntry())) continue;
+        for (const FString& Id : RowIdsOf(LevelName, DefinitionByEntry[Effect->GetEntry()]))
         {
             ++PlayingById.FindOrAdd(Id);
             bool bAlreadyPlayed = false;

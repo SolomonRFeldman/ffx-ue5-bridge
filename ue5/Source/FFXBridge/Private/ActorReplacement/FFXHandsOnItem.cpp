@@ -1,9 +1,10 @@
 #include "ActorReplacement/FFXHandsOnItem.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 
 namespace
 {
@@ -22,14 +23,14 @@ const FFFXItemTargets& FFFXHandsOnItem::Update(const USkeletalMeshComponent& Mes
 TOptional<FVector> FFFXHandsOnItem::FindFfxRightHand(const USkeletalMeshComponent& Mesh)
 {
     const UWorld* World = Mesh.GetWorld();
-    const UFFXActorHub* Hub = World ? World->GetSubsystem<UFFXActorHub>() : nullptr;
-    if (!Hub) return NullOpt;
+    const UFFXActorSubsystem* Actors = World ? World->GetSubsystem<UFFXActorSubsystem>() : nullptr;
+    const UFFXActor* Holder = Actors ? Actors->GetActorOf(Mesh.GetOwner()) : nullptr;
+    if (!Holder) return NullOpt;
 
-    for (const FFFXActorHandle& Attached : Hub->GetAttachedActors(Hub->GetBoundActor(Mesh.GetOwner())))
+    for (const UFFXActor* Item : Holder->GetHeldActors())
     {
-        FFFXActorPlacementState Item;
-        if (!Hub->TryGetPlacement(Attached, Item) || !Item.bDrawn || Item.AttachedToPoint != EFFXModelPoint::RightHand) continue;
-        if (!Hub->IsModelReplaced(Attached)) return Item.Transform.GetLocation();
+        if (!Item->IsVisible() || !Item->IsHeldAt(EFFXModelPoint::RightHand)) continue;
+        if (!Item->IsReplacedByMod()) return Item->GetTransform().GetLocation();
     }
     return NullOpt;
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "CharacterAnimation/Transport/FFXActorAnimationChannel.h"
+#include "CharacterAnimation/Motion/FFXActorClip.h"
 
 class FFFXMotionClipLibrary;
 class FFFXMotionClipSampler;

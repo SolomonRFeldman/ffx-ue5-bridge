@@ -6,6 +6,8 @@
 #include "GameState/FFXElement.h"
 #include "FFXEffectContext.generated.h"
 
+class UFFXLevelEffect;
+
 // Bot: Which kind of FFX effect a stand-in replaces; it says which of FFFXEffectContext's details are filled.
 UENUM(BlueprintType)
 enum class EFFXEffectFamily : uint8
@@ -13,16 +15,6 @@ enum class EFFXEffectFamily : uint8
     LevelEffect,
     Spell,
     BattleEffect,
-};
-
-// Bot: Where an fp entry is in FFX's run of it (the values are the mod's LevelEffectRunState).
-UENUM(BlueprintType)
-enum class EFFXLevelEffectRunState : uint8
-{
-    Stopped = 0,
-    Waiting = 1,
-    Running = 2,
-    Hidden  = 3,
 };
 
 // Bot: The battle character's effect state while FFX's magic DLL plays the spell (the values are FFX's).
@@ -46,15 +38,13 @@ enum class EFFXHitOutcome : uint8
     Immune = 2,
 };
 
-// Bot: A character an FFX effect involves, where FFX shows it this tick: a battle character, or for a level effect
-// the actor FFX binds it to.
+// Bot: A battle character an FFX effect involves, where FFX shows it this tick.
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXEffectCharacter
 {
     GENERATED_BODY()
 
-    // Bot: FFX's battle character number: 0-6 the party, 7 Seymour, 8-17 the aeons, 20-27 the monsters; -1 for a
-    // field actor.
+    // Bot: FFX's battle character number: 0-6 the party, 7 Seymour, 8-17 the aeons, 20-27 the monsters.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 Chr = INDEX_NONE;
 
@@ -184,36 +174,6 @@ struct FFXBRIDGE_API FFFXEffectHit
     int32 CtbDamage = 0;
 };
 
-// Bot: One fp entry of the loaded room, as FFX runs it.
-USTRUCT(BlueprintType)
-struct FFXBRIDGE_API FFFXLevelEffectDetails
-{
-    GENERATED_BODY()
-
-    // Bot: e.g. "map/bsil/bsil05".
-    UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    FString Level;
-
-    // Bot: The fp entry's index in its room.
-    UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    int32 Entry = 0;
-
-    UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    EFFXLevelEffectRunState RunState = EFFXLevelEffectRunState::Stopped;
-
-    // Bot: False until FFX has placed it; then Transform is its world matrix, at FFX's own scale.
-    UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    bool bHasTransform = false;
-
-    UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    FTransform Transform;
-
-    // Bot: While FFX binds the entry to a bone of an actor (the context's DrawnOn), that bone's number in the actor's
-    // model; -1 when it is not bound to one.
-    UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    int32 BoundBone = INDEX_NONE;
-};
-
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXSpellDetails
 {
@@ -266,7 +226,7 @@ struct FFXBRIDGE_API FFFXBattleEffectDetails
 };
 
 // Bot: What FFX's effect knows, for the stand-in replacing it, whichever kind of effect it is. Family says which of
-// LevelEffect, Spell and BattleEffect is filled. Targets are in FFX's order (front line first; a multi-hit attack
+// LevelEffect, Spell and BattleEffect is set. Targets are in FFX's order (front line first; a multi-hit attack
 // lists a target once per hit).
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXEffectContext
@@ -282,8 +242,8 @@ struct FFXBRIDGE_API FFFXEffectContext
     int32 Instance = 0;
 
     // Bot: The character it is on: the one FFX draws a battle effect on; for a spell stand-in, the target it sits on
-    // (a spell itself is on no one); for a level effect, the actor FFX binds it to a bone of (LevelEffect.BoundBone),
-    // with no body. False when it is on no one; then DrawnOn says nothing.
+    // (a spell itself is on no one). False when it is on no one, as a level effect always is: LevelEffect gives the actor FFX
+    // has it on. Then DrawnOn says nothing.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bHasDrawnOn = false;
 
@@ -306,8 +266,9 @@ struct FFXBRIDGE_API FFFXEffectContext
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 HitCount = 0;
 
+    // The level effect itself, which says where it is and which actor it is on. None for the other kinds.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    FFFXLevelEffectDetails LevelEffect;
+    TObjectPtr<UFFXLevelEffect> LevelEffect;
 
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FFFXSpellDetails Spell;

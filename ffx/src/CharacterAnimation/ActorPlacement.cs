@@ -6,12 +6,14 @@ using SharedCall = Fahrenheit.FhCall;
 
 namespace FfxUe5;
 
-// Bot: The channel ffx.actors, which the plugin reads as FFXActorPlacement.h's structs: every slot of FFX's actor array.
-internal readonly record struct ActorPlacements(ActorPlacement[] Actors);
+// Bot: The channel ffx.actors, which the plugin reads as FFXActorRecords.h's structs: every slot of FFX's actor array, and which of
+// its arrays that is, by ActorArray.Number.
+internal readonly record struct ActorPlacements(int ArrayNumber, ActorPlacement[] Actors);
 
 // Bot: One actor's placement as FFX hands it to Phyre. An attached actor (a weapon in a hand) also names the slot and model
 // point it rides, and what FFX resolved that point to: a joint of the holder's model and an offset in that joint's space,
-// in model units. Look is the model's battle look.
+// in model units. Look is the model's battle look, and Speed how far FFX walks the actor each update in field units. Swims:
+// FFX moves it as a swimmer.
 internal readonly record struct ActorPlacement(
     ushort         ModelId,
     bool           Enabled,
@@ -22,7 +24,10 @@ internal readonly record struct ActorPlacement(
     byte           AttachedToPoint,
     int            AttachedToJoint,
     Vector3        AttachedOffset,
-    ActorModelLook Look);
+    ActorModelLook Look,
+    float          Speed,
+    bool           Swims,
+    ActorGaze      Gaze);
 
 // Bot: Runs: FFX ran the actor's cloth (ActorClothRuns). InBattle: by its battle rules (FUN_00780c90: a battle runs or is
 // queued). OnFloor: the cloth rests on the ground at the actor's feet, as FUN_00824800 sets for a few motions and rooms.
@@ -50,6 +55,10 @@ internal static unsafe class ActorPlacementReader
     // from it in the joint's space, a translation.
     private const int AttachJointOffset     = 0x1A0;
     private const int AttachOffsetOffset    = 0x1A4;
+
+    // Bot: chr_motion_type, which a room's script sets as an actor goes into or out of water: FUN_00832e10 then moves it by FUN_00835d30,
+    // with its swimming motions.
+    private const byte  SwimmingMotionType = 2;
 
     private const byte  StateSkipsRender = 0x20;
     private const byte  ClothRestsOnFloor = 0x08;
@@ -84,7 +93,10 @@ internal static unsafe class ActorPlacementReader
             AttachedToPoint: attached ? (byte)point : (byte)0,
             AttachedToJoint: attached ? *(int*)(actor + AttachJointOffset) : -1,
             AttachedOffset:  attached ? *(Vector3*)(actor + AttachOffsetOffset) : Vector3.Zero,
-            Look:            model != 0 ? looks.For(model) : ActorModelLook.Neutral);
+            Look:            model != 0 ? looks.For(model) : ActorModelLook.Neutral,
+            Speed:           ActorSpeed.Read(actor),
+            Swims:           typed->chr_motion_type == SwimmingMotionType,
+            Gaze:            enabled ? ActorGazeReader.Read(actor) : ActorGaze.None);
     }
 
     public static Matrix4x4 ReadRenderMatrix(byte* actor)
