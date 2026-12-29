@@ -152,27 +152,27 @@ FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, cons
     return Context;
 }
 
-FFFXEffectContext FFXEffectContextBuilder::FieldEffect(const FString& LevelName, const FFFXFieldEffectInstance& Instance, const UFFXActorHub& Actors)
+FFFXEffectContext FFXEffectContextBuilder::LevelEffect(const FString& LevelName, const FFFXLevelEffectInstance& Instance, const UFFXActorHub& Actors)
 {
     static const FMatrix FieldToUnreal = FFXWorldTransform::FieldPointMatrix();
     static const FMatrix UnrealToField = FieldToUnreal.Inverse();
 
     FFFXEffectContext Context;
-    Context.Family   = EFFXEffectFamily::FieldEffect;
+    Context.Family   = EFFXEffectFamily::LevelEffect;
     Context.Instance = Instance.Entry;
 
-    Context.FieldEffect.Level         = LevelName;
-    Context.FieldEffect.Entry         = Instance.Entry;
-    Context.FieldEffect.RunState      = Instance.RunState;
-    Context.FieldEffect.bHasTransform = Instance.bHasWorldMatrix;
+    Context.LevelEffect.Level         = LevelName;
+    Context.LevelEffect.Entry         = Instance.Entry;
+    Context.LevelEffect.RunState      = Instance.RunState;
+    Context.LevelEffect.bHasTransform = Instance.bHasWorldMatrix;
     // Bot: Conjugated by the axis map, so its mirror cancels and the effect keeps FFX's own scale.
-    if (Instance.bHasWorldMatrix) Context.FieldEffect.Transform = FTransform(UnrealToField * Instance.WorldMatrix * FieldToUnreal);
+    if (Instance.bHasWorldMatrix) Context.LevelEffect.Transform = FTransform(UnrealToField * Instance.WorldMatrix * FieldToUnreal);
 
     Context.bHasDrawnOn = Instance.bBoundToActor;
     if (Instance.bBoundToActor)
     {
         Context.DrawnOn = Model(Instance.BoundActor, Actors);
-        Context.FieldEffect.BoundBone = Instance.BoundBone;
+        Context.LevelEffect.BoundBone = Instance.BoundBone;
     }
     return Context;
 }

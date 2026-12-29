@@ -8,14 +8,14 @@ using Fahrenheit;
 namespace FfxUe5;
 
 // Bot: Publishes every fp entry of the loaded room once per game update, replaced or not, read by the plugin's
-// FFXFieldEffectInstanceChannel while FFX waits at the frame gate. Header: layout version u32, instance count u32,
+// FFXLevelEffectInstanceChannel while FFX waits at the frame gate. Header: layout version u32, instance count u32,
 // level name length u16, then the level name (UTF-8) at OffLevelName. Per instance (InstanceStride bytes from
 // OffInstances): entry index u16, run state u8, has-matrix u8, bound u8, pad, bone u16, FFX's row-vector world matrix
 // (16 x f32, FFX world units, y down; meaningful only with has-matrix set), then with bound set the actor whose bone
 // FFX binds the entry to, as a participant (chr 0xFF).
-internal sealed class FieldEffectInstanceChannel
+internal sealed class LevelEffectInstanceChannel
 {
-    public const string MmfName = "FFX_UE5_FieldEffects";
+    public const string MmfName = "FFX_UE5_LevelEffects";
     public const int    MmfSize = OffInstances + MaxInstances * InstanceStride;
 
     private const uint LayoutVersion   = 4;
@@ -30,7 +30,7 @@ internal sealed class FieldEffectInstanceChannel
     private const int  InstanceMatrix  = 8;
     private const int  InstanceActor   = 72;
     private const int  InstanceStride  = InstanceActor + BattleParticipantLayout.Stride;
-    private const int  MaxInstances    = FieldEffectPlacement.Capacity;
+    private const int  MaxInstances    = LevelEffectPlacement.Capacity;
 
     private readonly SharedMemoryChannel _channel = new();
     private readonly FhLogger _logger;
@@ -38,7 +38,7 @@ internal sealed class FieldEffectInstanceChannel
     private bool _publishedEmpty;
     private bool _reportedStrayBinding;
 
-    public FieldEffectInstanceChannel(FhLogger logger)
+    public LevelEffectInstanceChannel(FhLogger logger)
     {
         _logger = logger;
     }
@@ -50,7 +50,7 @@ internal sealed class FieldEffectInstanceChannel
     }
 
     // Bot: Game thread. A room with no entries is published once, then costs no work per frame.
-    public void Publish(string level, int entryCount, FieldEffectPlacement placement)
+    public void Publish(string level, int entryCount, LevelEffectPlacement placement)
     {
         if (!_channel.IsOpen) return;
         if (entryCount == 0)
@@ -74,7 +74,7 @@ internal sealed class FieldEffectInstanceChannel
             bool hasMatrix = placement.TryGetMatrix(entry, out Matrix4x4 matrix);
 
             _channel.WriteUInt16(at + 0, (ushort)entry);
-            _channel.WriteByte  (at + 2, (byte)FieldEffectPlacement.ReadRunState(entry));
+            _channel.WriteByte  (at + 2, (byte)LevelEffectPlacement.ReadRunState(entry));
             _channel.WriteByte  (at + 3, hasMatrix ? (byte)1 : (byte)0);
             if (hasMatrix) _channel.WriteStruct(at + InstanceMatrix, ref matrix);
             WriteBoundActor(at, entry);
@@ -85,7 +85,7 @@ internal sealed class FieldEffectInstanceChannel
 
     private unsafe void WriteBoundActor(int at, int entry)
     {
-        bool bound = FieldEffectPlacement.TryReadBoundActor(entry, out nint actor, out int bone) && IsInActorArray(actor, entry);
+        bool bound = LevelEffectPlacement.TryReadBoundActor(entry, out nint actor, out int bone) && IsInActorArray(actor, entry);
         _channel.WriteByte(at + InstanceBound, bound ? (byte)1 : (byte)0);
         if (!bound) return;
 
@@ -101,7 +101,7 @@ internal sealed class FieldEffectInstanceChannel
         if (!_reportedStrayBinding)
         {
             _reportedStrayBinding = true;
-            _logger.Error($"[field-effects] fp entry {entry} is bound to actor 0x{actor:X}, outside FFX's actor array; it is published unbound.");
+            _logger.Error($"[level-effects] fp entry {entry} is bound to actor 0x{actor:X}, outside FFX's actor array; it is published unbound.");
         }
         return false;
     }

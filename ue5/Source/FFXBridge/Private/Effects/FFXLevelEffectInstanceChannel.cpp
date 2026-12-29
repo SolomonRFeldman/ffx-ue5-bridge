@@ -1,9 +1,9 @@
-#include "Effects/FFXFieldEffectInstanceChannel.h"
+#include "Effects/FFXLevelEffectInstanceChannel.h"
 
 namespace
 {
-    const TCHAR*     FieldEffectSectionName   = TEXT("FFX_UE5_FieldEffects");
-    constexpr uint32 FieldEffectLayoutVersion = 4;
+    const TCHAR*     LevelEffectSectionName   = TEXT("FFX_UE5_LevelEffects");
+    constexpr uint32 LevelEffectLayoutVersion = 4;
 
     constexpr int32 OffLevelLength         = 12;
     constexpr int32 OffLevelName           = 16;
@@ -20,29 +20,29 @@ namespace
     constexpr int32 OffInstances           = 64;
     constexpr int32 InstanceStride         = InstanceActor + FFXBattleParticipantLayout::Stride;
     constexpr int32 MaxInstances           = 128;
-    constexpr int32 FieldEffectSectionSize = OffInstances + MaxInstances * InstanceStride;
+    constexpr int32 LevelEffectSectionSize = OffInstances + MaxInstances * InstanceStride;
 }
 
-FFXFieldEffectInstanceChannel::FFXFieldEffectInstanceChannel()
-    : Reader(FieldEffectSectionName, FieldEffectSectionSize)
+FFXLevelEffectInstanceChannel::FFXLevelEffectInstanceChannel()
+    : Reader(LevelEffectSectionName, LevelEffectSectionSize)
 {
 }
 
-bool FFXFieldEffectInstanceChannel::TryRead(FFFXFieldEffectSnapshot& Out)
+bool FFXLevelEffectInstanceChannel::TryRead(FFFXLevelEffectSnapshot& Out)
 {
-    FFFXFieldEffectSnapshot Decoded;
+    FFFXLevelEffectSnapshot Decoded;
     if (!Reader.IsPublished() || !Decode(Decoded)) return false;
 
     Out = MoveTemp(Decoded);
     return true;
 }
 
-bool FFXFieldEffectInstanceChannel::Decode(FFFXFieldEffectSnapshot& Out)
+bool FFXLevelEffectInstanceChannel::Decode(FFFXLevelEffectSnapshot& Out)
 {
     const uint32 Layout = Reader.Layout();
-    if (Layout != FieldEffectLayoutVersion)
+    if (Layout != LevelEffectLayoutVersion)
     {
-        ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, FieldEffectLayoutVersion));
+        ReportLayout(FString::Printf(TEXT("layout %u, expected %u"), Layout, LevelEffectLayoutVersion));
         return false;
     }
 
@@ -62,15 +62,15 @@ bool FFXFieldEffectInstanceChannel::Decode(FFFXFieldEffectSnapshot& Out)
     {
         const int32 At = OffInstances + static_cast<int32>(Index) * InstanceStride;
         const uint8 RunState = Reader.ReadAt<uint8>(At + InstanceRunState);
-        if (RunState > static_cast<uint8>(EFFXFieldEffectRunState::Hidden))
+        if (RunState > static_cast<uint8>(EFFXLevelEffectRunState::Hidden))
         {
             ReportLayout(FString::Printf(TEXT("run state %u"), RunState));
             return false;
         }
 
-        FFFXFieldEffectInstance& Instance = Out.Instances[Index];
+        FFFXLevelEffectInstance& Instance = Out.Instances[Index];
         Instance.Entry           = Reader.ReadAt<uint16>(At + InstanceEntry);
-        Instance.RunState        = static_cast<EFFXFieldEffectRunState>(RunState);
+        Instance.RunState        = static_cast<EFFXLevelEffectRunState>(RunState);
         Instance.bHasWorldMatrix = Reader.ReadAt<uint8>(At + InstanceHasMatrix) != 0;
         for (int32 Row = 0; Row < 4; ++Row)
         {
@@ -89,10 +89,10 @@ bool FFXFieldEffectInstanceChannel::Decode(FFFXFieldEffectSnapshot& Out)
     return true;
 }
 
-void FFXFieldEffectInstanceChannel::ReportLayout(const FString& Problem)
+void FFXLevelEffectInstanceChannel::ReportLayout(const FString& Problem)
 {
     if (bReportedLayout) return;
     bReportedLayout = true;
-    UE_LOG(LogTemp, Error, TEXT("[field-effects] %s holds %s; rebuild the mod and the plugin together. No field effect is spawned."),
-           FieldEffectSectionName, *Problem);
+    UE_LOG(LogTemp, Error, TEXT("[level-effects] %s holds %s; rebuild the mod and the plugin together. No level effect is spawned."),
+           LevelEffectSectionName, *Problem);
 }

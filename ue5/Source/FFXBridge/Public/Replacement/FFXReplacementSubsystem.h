@@ -44,7 +44,7 @@ public:
     // Bot: Every stand-in merged by load order, of those claiming. What plays.
     const TArray<FFFXActorStandIn>& GetActorReplacements() const { return Effective.ActorReplacements; }
     const TArray<FFFXActorStandIn>& GetActorAdditions() const { return Effective.ActorAdditions; }
-    const TFFXEffectRules<FFFXFieldEffectEntry>& GetFieldEffectRules() const { return Effective.FieldEffectRules; }
+    const TFFXEffectRules<FFFXLevelEffectEntry>& GetLevelEffectRules() const { return Effective.LevelEffectRules; }
     const TFFXEffectRules<int32>& GetSpellRules() const { return Effective.SpellRules; }
     const TFFXEffectRules<int32>& GetBattleEffectRules() const { return Effective.BattleEffectRules; }
 
@@ -76,7 +76,7 @@ public:
     // Bot: The authoring root's own stand-ins and their effect rules (RuleIndex is the index in
     // GetAuthoringStandIns): what the editor's catalogs show and edit.
     const TArray<FFXStandInAsset>& GetAuthoringStandIns() const { return AuthoringStandIns; }
-    const TFFXEffectRules<FFFXFieldEffectEntry>& GetAuthoringFieldEffectRules() const { return AuthoringFieldEffectRules; }
+    const TFFXEffectRules<FFFXLevelEffectEntry>& GetAuthoringLevelEffectRules() const { return AuthoringLevelEffectRules; }
     const TFFXEffectRules<int32>& GetAuthoringSpellRules() const { return AuthoringSpellRules; }
     const TFFXEffectRules<int32>& GetAuthoringBattleEffectRules() const { return AuthoringBattleEffectRules; }
 #endif
@@ -110,7 +110,7 @@ private:
     FString AuthoringRoot = FFXModLoadOrder::ProjectRoot;
     uint32 AuthoringRevision = 0;
     TArray<FFXStandInAsset> AuthoringStandIns;
-    TFFXEffectRules<FFFXFieldEffectEntry> AuthoringFieldEffectRules;
+    TFFXEffectRules<FFFXLevelEffectEntry> AuthoringLevelEffectRules;
     TFFXEffectRules<int32> AuthoringSpellRules;
     TFFXEffectRules<int32> AuthoringBattleEffectRules;
 #endif

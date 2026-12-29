@@ -22,7 +22,7 @@ public:
 
     void SetModelStandIn(const FString& Model, const TSoftClassPtr<AActor>& Class, bool bStandsIn);
 
-    void SetFieldEffectStandIn(const TArray<FFFXFieldEffectEntry>& Entries, const TSoftClassPtr<AActor>& Class, bool bStandsIn);
+    void SetLevelEffectStandIn(const TArray<FFFXLevelEffectEntry>& Entries, const TSoftClassPtr<AActor>& Class, bool bStandsIn);
     void SetSpellStandIn(int32 MagicId, const TSoftClassPtr<AActor>& Class, bool bStandsIn);
 
     // Bot: Keys are FFXBattleEffectKey rule keys.

@@ -4,9 +4,9 @@
 #include "Effects/FFXBattleEffectRole.h"
 #include "FFXReplacementKeys.generated.h"
 
-// One fp entry of one room: FFX's own identity for a field effect it runs.
+// One fp entry of one room: FFX's own identity for a level effect it runs.
 USTRUCT(BlueprintType)
-struct FFFXFieldEffectEntry
+struct FFFXLevelEffectEntry
 {
     GENERATED_BODY()
 
@@ -18,10 +18,10 @@ struct FFFXFieldEffectEntry
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
     int32 Entry = 0;
 
-    bool operator==(const FFFXFieldEffectEntry& Other) const { return Entry == Other.Entry && LevelName == Other.LevelName; }
+    bool operator==(const FFFXLevelEffectEntry& Other) const { return Entry == Other.Entry && LevelName == Other.LevelName; }
 };
 
-inline uint32 GetTypeHash(const FFFXFieldEffectEntry& Key)
+inline uint32 GetTypeHash(const FFFXLevelEffectEntry& Key)
 {
     return HashCombine(GetTypeHash(Key.LevelName), ::GetTypeHash(Key.Entry));
 }

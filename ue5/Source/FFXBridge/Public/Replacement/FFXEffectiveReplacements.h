@@ -30,7 +30,7 @@ struct FFXBRIDGE_API FFXEffectiveReplacements
     // Bot: Effect rules' RuleIndex is the stand-in's index in StandIns.
     TArray<FFFXActorStandIn> ActorReplacements;
     TArray<FFFXActorStandIn> ActorAdditions;
-    TFFXEffectRules<FFFXFieldEffectEntry> FieldEffectRules;
+    TFFXEffectRules<FFFXLevelEffectEntry> LevelEffectRules;
     TFFXEffectRules<int32> SpellRules;
     TFFXEffectRules<int32> BattleEffectRules;
 

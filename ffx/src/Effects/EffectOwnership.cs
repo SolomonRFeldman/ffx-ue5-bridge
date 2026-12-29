@@ -19,7 +19,7 @@ internal enum EffectOwnerKind : byte
     BattleEffect,
 }
 
-// Bot: Id is the fp entry index for a field entry, the magic id for a spell, the packed BattleEffectKey for a
+// Bot: Id is the fp entry index for a level effect, the magic id for a spell, the packed BattleEffectKey for a
 // battle effect.
 internal readonly record struct EffectOwner(EffectOwnerKind Kind, int Id);
 

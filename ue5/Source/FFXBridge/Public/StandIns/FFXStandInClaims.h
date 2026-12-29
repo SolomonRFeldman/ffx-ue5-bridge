@@ -30,9 +30,9 @@ struct FFXBRIDGE_API FFFXStandInClaims
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
     TArray<FString> Models;
 
-    // Spawned wherever FFX runs one of these field effects.
+    // Spawned wherever FFX runs one of these level effects.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
-    TArray<FFFXFieldEffectEntry> FieldEffectEntries;
+    TArray<FFFXLevelEffectEntry> LevelEffectEntries;
 
     // Spawned on each target of these spells, by magic id: the number in its magic_NNNN file, e.g. 82 for Fira.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FFX")
@@ -44,7 +44,7 @@ struct FFXBRIDGE_API FFFXStandInClaims
 
     bool operator==(const FFFXStandInClaims& Other) const
     {
-        return Role == Other.Role && bClaimsAtStart == Other.bClaimsAtStart && Models == Other.Models && FieldEffectEntries == Other.FieldEffectEntries
+        return Role == Other.Role && bClaimsAtStart == Other.bClaimsAtStart && Models == Other.Models && LevelEffectEntries == Other.LevelEffectEntries
             && SpellMagicIds == Other.SpellMagicIds && BattleEffects == Other.BattleEffects;
     }
 };

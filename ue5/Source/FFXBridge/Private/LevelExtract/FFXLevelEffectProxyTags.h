@@ -3,12 +3,12 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
-// Bot: The tags a field effect proxy carries: FFXFieldEffect, the level name, then the entry index,
+// Bot: The tags a level effect proxy carries: FFXLevelEffect, the level name, then the entry index,
 // definition and kind under fixed prefixes. The proxy importer writes them; the FFX Effects tab reads
 // them back to show a selected proxy's row.
-namespace FFXFieldEffectProxyTags
+namespace FFXLevelEffectProxyTags
 {
-    inline const FName Marker(TEXT("FFXFieldEffect"));
+    inline const FName Marker(TEXT("FFXLevelEffect"));
 
     inline constexpr const TCHAR* EntryPrefix      = TEXT("fp:");
     inline constexpr const TCHAR* DefinitionPrefix = TEXT("def:");
@@ -33,7 +33,7 @@ namespace FFXFieldEffectProxyTags
         };
     }
 
-    // Bot: False for any actor that is not a field effect proxy.
+    // Bot: False for any actor that is not a level effect proxy.
     inline bool TryRead(const AActor& Actor, FIdentity& Out)
     {
         if (!Actor.ActorHasTag(Marker) || Actor.Tags.Num() < 2) return false;

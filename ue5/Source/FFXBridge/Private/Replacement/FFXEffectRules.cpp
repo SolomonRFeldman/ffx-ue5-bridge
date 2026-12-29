@@ -25,9 +25,9 @@ namespace
     }
 }
 
-void FFXEffectRules::AddFieldEffects(TFFXEffectRules<FFFXFieldEffectEntry>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex)
+void FFXEffectRules::AddLevelEffects(TFFXEffectRules<FFFXLevelEffectEntry>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex)
 {
-    for (const FFFXFieldEffectEntry& Entry : StandIn.Summary.Claims.FieldEffectEntries) Rules.Add(Entry, RuleOf(StandIn, RuleIndex));
+    for (const FFFXLevelEffectEntry& Entry : StandIn.Summary.Claims.LevelEffectEntries) Rules.Add(Entry, RuleOf(StandIn, RuleIndex));
 }
 
 void FFXEffectRules::AddSpells(TFFXEffectRules<int32>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex)

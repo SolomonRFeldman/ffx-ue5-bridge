@@ -131,7 +131,7 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
 | `UFFXActor` | Actor | place, model, animation, look, holder and what it holds, stand-ins, its party member |
 | `UFFXCombatant` | Battle | HP, statuses, stats; its actor, its party member |
 | `UFFXSpellCast`, `UFFXBattleEffect` | Battle | details, whose it is, stand-ins |
-| `UFFXFieldEffect` | Level | details, whether it is replaced, stand-ins |
+| `UFFXLevelEffect` | Level | details, whether it is replaced, stand-ins |
 | `UFFXInteractable` | Interaction | what it is, place, in reach or not |
 | `UFFXSphereNode` | Sphere Grid | what it holds, place, who activated it, the nodes it links to |
 
@@ -148,7 +148,7 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
 - **A fact only some of them have** returns a bool beside its value, such as a member's celestial weapon: Seymour and the aeons
   have none, which isn't the same as one not found yet. It is no error to ask.
 - **Events hand over the same objects**, so a hit names its combatants, not their numbers. `FFFXEffectContext`, which
-  effect stand-ins read, does too: Battle's stage changes its characters, and the actor stage its field effect,
+  effect stand-ins read, does too: Battle's stage changes its characters, and the actor stage its level effect,
   which answers with the actor it is bound to, as that one may be no combatant.
 - **A combatant's body is its actor's**: place, model points, size and height are asked of `Combatant->GetActor()`. Battle has
   only what a fight adds, such as its home position.
@@ -358,7 +358,7 @@ The others move with the subsystem that takes them over, so that they change onc
 |---|---|
 | 3 | Wind, RoomLights, RoomShade |
 | 4 | Spells, BattleEffects |
-| 8 | ActorAnimation, FieldEffects |
+| 8 | ActorAnimation, LevelEffects |
 
 The harness's channels stay as they are here. Each of its readers in `ffx/src/GameHarness` becomes a subsystem's reader, and
 runs in every game, in the stage that builds that subsystem, so harness and subsystems show the same values. The first one
@@ -484,8 +484,8 @@ they match the harness across a story scene and a loaded save.
 ### 8. add actor, player and camera subsystems
 
 `UFFXActorHub` reads FFX's actors, spawns their stand-ins and builds poses. Split it: the subsystem keeps the state, and
-spawning and poses become classes of their own that use it. `UFFXFieldEffectHub` splits the same way, with the level
-subsystem serving which of the room's effects run. The ActorAnimation and FieldEffects channels move onto the channel API
+spawning and poses become classes of their own that use it. `UFFXLevelEffectHub` splits the same way, with the level
+subsystem serving which of the room's effects run. The ActorAnimation and LevelEffects channels move onto the channel API
 here, and their old layouts go, the last ones left.
 
 Done when positions match FFX's in the same update, stand-ins still work in the mods here, and frame time matches main in a

@@ -59,7 +59,7 @@ TOptional<FFXStandInSummary> FFXStandInSummary::Of(const UClass& ActorClass)
         FFFXStandInClaims& Merged = Summary->Claims;
         Merged.bClaimsAtStart &= Claims.bClaimsAtStart;
         AppendUnique(Merged.Models, Claims.Models);
-        AppendUnique(Merged.FieldEffectEntries, Claims.FieldEffectEntries);
+        AppendUnique(Merged.LevelEffectEntries, Claims.LevelEffectEntries);
         AppendUnique(Merged.SpellMagicIds, Claims.SpellMagicIds);
         AppendUnique(Merged.BattleEffects, Claims.BattleEffects);
     });

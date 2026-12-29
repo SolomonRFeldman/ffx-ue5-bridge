@@ -38,7 +38,7 @@ void FFXLevelProxyToolbar::Register(FFXLevelExtractClient& Client)
 {
     ImportCommand = MakeUnique<FAutoConsoleCommand>(
         TEXT("ffx.Proxies"),
-        TEXT("FFX Proxies: imports the open room's geometry and field effect markers from the running game, as the toolbar button does."),
+        TEXT("FFX Proxies: imports the open room's geometry and level effect markers from the running game, as the toolbar button does."),
         FConsoleCommandDelegate::CreateLambda([&Client]() { OnImportClicked(Client); }));
 
     LevelProxyToolbarStartupHandle = UToolMenus::RegisterStartupCallback(

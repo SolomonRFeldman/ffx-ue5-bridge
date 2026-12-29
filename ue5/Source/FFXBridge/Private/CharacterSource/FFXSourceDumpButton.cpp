@@ -74,7 +74,7 @@ void FFXSourceDumpButton::Register()
             "DumpFFXSource",
             FUIAction(FExecuteAction::CreateStatic(&OnDumpClicked)),
             INVTEXT("Dump FFX"),
-            INVTEXT("Saves from the running game every FFX model's mesh, skeleton and animations, so they can be mounted, and the battle effect, spell and field effect catalogs the FFX Effects tab lists."),
+            INVTEXT("Saves from the running game every FFX model's mesh, skeleton and animations, so they can be mounted, and the battle effect, spell and level effect catalogs the FFX Effects tab lists."),
             FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.Download")));
     }));
 }

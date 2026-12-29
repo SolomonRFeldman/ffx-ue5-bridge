@@ -7,7 +7,7 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-internal enum FieldEffectRunState : byte
+internal enum LevelEffectRunState : byte
 {
     Stopped = 0,
     Waiting = 1,
@@ -19,7 +19,7 @@ internal enum FieldEffectRunState : byte
 // matrix (bone and map-part bindings included) into g_pppWorldMtx through FUN_00728ac0, once per frame
 // for every entry it runs; FFX culls distant anonymous entries first, so an entry far from the camera
 // has no matrix until FFX first runs it.
-internal sealed unsafe class FieldEffectPlacement
+internal sealed unsafe class LevelEffectPlacement
 {
     public const int Capacity = 128;
 
@@ -48,7 +48,7 @@ internal sealed unsafe class FieldEffectPlacement
     private readonly Matrix4x4[] _matrixByEntry = new Matrix4x4[Capacity];
     private readonly bool[] _hasMatrix = new bool[Capacity];
 
-    public FieldEffectPlacement(FhLogger logger)
+    public LevelEffectPlacement(FhLogger logger)
     {
         _logger = logger;
     }
@@ -56,7 +56,7 @@ internal sealed unsafe class FieldEffectPlacement
     public void Install(FhModule owner)
     {
         if (!_worldMatrix.Hook(owner, h_world_matrix))
-            _logger.Error("[field-effects] world matrix hook failed; field effect replacements cannot be placed.");
+            _logger.Error("[level-effects] world matrix hook failed; level effect replacements cannot be placed.");
     }
 
     // Bot: Game thread, when the room changes: the last room's matrices belong to other entries.
@@ -68,13 +68,13 @@ internal sealed unsafe class FieldEffectPlacement
         return _hasMatrix[entry];
     }
 
-    public static FieldEffectRunState ReadRunState(int entry)
+    public static LevelEffectRunState ReadRunState(int entry)
     {
-        if ((*FhUtil.ptr_at<uint>(FpBindRva + entry * FpBindStride) & BindDisplayOff) != 0) return FieldEffectRunState.Hidden;
+        if ((*FhUtil.ptr_at<uint>(FpBindRva + entry * FpBindStride) & BindDisplayOff) != 0) return LevelEffectRunState.Hidden;
 
         int state = *FhUtil.ptr_at<int>(FpPartRva + entry * FpPartStride);
-        if (state == StateStopped) return FieldEffectRunState.Stopped;
-        return state >= 0 ? FieldEffectRunState.Waiting : FieldEffectRunState.Running;
+        if (state == StateStopped) return LevelEffectRunState.Stopped;
+        return state >= 0 ? LevelEffectRunState.Waiting : LevelEffectRunState.Running;
     }
 
     // Bot: The actor and bone the entry is bound to, or false when it is bound to none.

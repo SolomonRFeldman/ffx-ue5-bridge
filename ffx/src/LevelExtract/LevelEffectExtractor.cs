@@ -6,46 +6,46 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-internal sealed record ExtractedFieldEffect(FpEntryPlacement Placement, ulong Definition, ushort Reach, string Kind, string[] Models);
+internal sealed record ExtractedLevelEffect(FpEntryPlacement Placement, ulong Definition, ushort Reach, string Kind, string[] Models);
 
-// Bot: A level's field effect entries with their definition keys and authored placement, for the editor's proxies,
+// Bot: A level's effect entries with their definition keys and authored placement, for the editor's proxies,
 // read from the level's map file so any room works with FFX booted. The reach of each definition needs every level,
-// so the field effect catalog is read on the first extraction.
-internal sealed class FieldEffectExtractor
+// so the level effect catalog is read on the first extraction.
+internal sealed class LevelEffectExtractor
 {
     private readonly FhLogger _logger;
-    private readonly FieldEffectKeyReader _reader = new();
-    private FieldEffectCatalog? _catalog;
+    private readonly LevelEffectKeyReader _reader = new();
+    private LevelEffectCatalog? _catalog;
 
-    public FieldEffectExtractor(FhLogger logger)
+    public LevelEffectExtractor(FhLogger logger)
     {
         _logger = logger;
     }
 
-    public IReadOnlyList<ExtractedFieldEffect> Extract(string clusterPath)
+    public IReadOnlyList<ExtractedLevelEffect> Extract(string clusterPath)
     {
         string level = LevelOf(clusterPath);
         _catalog ??= ReadCatalog();
 
         // Bot: The catalog leaves out levels with no fp entries.
-        if (_catalog.LevelOf(level) is not LevelFieldEffects levelEffects) return Array.Empty<ExtractedFieldEffect>();
+        if (_catalog.LevelOf(level) is not LevelEffects levelEffects) return Array.Empty<ExtractedLevelEffect>();
 
-        var effects = new List<ExtractedFieldEffect>(levelEffects.DefinitionByEntry.Length);
+        var effects = new List<ExtractedLevelEffect>(levelEffects.DefinitionByEntry.Length);
         for (int entry = 0; entry < levelEffects.DefinitionByEntry.Length; entry++)
         {
             ulong definition = levelEffects.DefinitionByEntry[entry];
-            effects.Add(new ExtractedFieldEffect(levelEffects.PlacementByEntry[entry], definition, (ushort)_catalog.ReachOf(definition),
+            effects.Add(new ExtractedLevelEffect(levelEffects.PlacementByEntry[entry], definition, (ushort)_catalog.ReachOf(definition),
                                                  levelEffects.KindByDefinition[definition], levelEffects.ModelsByEntry[entry]));
         }
         return effects;
     }
 
-    private FieldEffectCatalog ReadCatalog()
+    private LevelEffectCatalog ReadCatalog()
     {
         var timer = Stopwatch.StartNew();
-        FieldEffectCatalog catalog = FieldEffectCatalogReader.Read(_reader);
-        _logger.Info($"[level-extract] field effect catalog: {catalog.Levels.Count} levels, {catalog.Definitions.Count} definitions, read in {timer.ElapsedMilliseconds} ms");
-        foreach (string unresolved in catalog.Unresolved) _logger.Error($"[level-extract] field effect catalog: {unresolved}");
+        LevelEffectCatalog catalog = LevelEffectCatalogReader.Read(_reader);
+        _logger.Info($"[level-extract] level effect catalog: {catalog.Levels.Count} levels, {catalog.Definitions.Count} definitions, read in {timer.ElapsedMilliseconds} ms");
+        foreach (string unresolved in catalog.Unresolved) _logger.Error($"[level-extract] level effect catalog: {unresolved}");
         return catalog;
     }
 

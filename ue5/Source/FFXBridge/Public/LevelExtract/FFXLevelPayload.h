@@ -22,9 +22,9 @@ struct FFXLevelObject
     TArray<FFXLevelSegment> Segments;
 };
 
-// Bot: One entry of the room's field effect table as its map file places it, in raw FFX space like the segments (rotation in
+// Bot: One entry of the room's level effect table as its map file places it, in raw FFX space like the segments (rotation in
 // radians). Definition is the content key shared by every room running the same effect; Reach counts those rooms.
-struct FFXLevelFieldEffectEntry
+struct FFXLevelPayloadEffect
 {
     uint16 EntryIndex = 0;
     uint64 Definition = 0;
@@ -47,7 +47,7 @@ struct FFXBRIDGE_API FFXLevelPayload
 {
     FString ClusterPath;
     TArray<FFXLevelObject> Objects;
-    TArray<FFXLevelFieldEffectEntry> FieldEffectEntries;
+    TArray<FFXLevelPayloadEffect> LevelEffectEntries;
 
     static bool Load(const FString& FilePath, FFXLevelPayload& Out, FString& Error);
 };

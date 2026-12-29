@@ -22,7 +22,7 @@ internal static class LevelPayloadWriter
     private const uint FlagUvs     = 4;
 
     public static void Write(
-        string outputPath, string clusterPath, List<ExtractedObject> objects, IReadOnlyList<ExtractedFieldEffect> fieldEffects)
+        string outputPath, string clusterPath, List<ExtractedObject> objects, IReadOnlyList<ExtractedLevelEffect> levelEffects)
     {
         string? directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
@@ -59,8 +59,8 @@ internal static class LevelPayloadWriter
             }
         }
 
-        writer.Write(fieldEffects.Count);
-        foreach (ExtractedFieldEffect effect in fieldEffects)
+        writer.Write(levelEffects.Count);
+        foreach (ExtractedLevelEffect effect in levelEffects)
         {
             writer.Write((ushort)effect.Placement.Index);
             writer.Write(effect.Definition);

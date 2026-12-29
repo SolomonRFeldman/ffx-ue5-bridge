@@ -30,7 +30,7 @@ their own table (`btlmap/bsil/bsil05_a` has 9 entries, measured 2026-11-09). **M
   **group** (+0x46). In bsil05 only entries 48–50 carry IDs; the other 48 are anonymous ambient
   emitters. Programs are shared: 16 entries run program 1, 9 run program 3, 7 run program 6; 16
   programs in all. Waterfall sheets are programs 0/4/7, mist 1/2/6/9, lens flare 11, save sphere
-  13–15 (see [Field effects](#field-effects-rules-list-fp-entries-written-per-definition)).
+  13–15 (see [Level effects](#level-effects-rules-list-fp-entries-written-per-definition)).
 - **Live state** (`FpPart[128]` 0xD2C260, stride 0x80): run state (STOP / countdown / running /
   ending), live position/rotation/scale (+0x40/+0x50/+0x60), colour (+0x70, room tint).
 - **Binding** (`FpBind[128]` 0xD30260, stride 0x4C): display-off flag 0x10; bound to a character bone,
@@ -116,7 +116,7 @@ alone could not do.
 
 Cutscene effects (`op_oef2_set` 0x7E3B70, 64-slot owner table at 0x11A04C0). Same engine (decompiled;
 its draws going through the VFX objects is inferred, not measured). **Out of v1**
-(cutscenes are probably just mirrored, undecided): v1 replaces field effects, spells and resident battle
+(cutscenes are probably just mirrored, undecided): v1 replaces level effects, spells and resident battle
 effects only.
 
 ## What a modder replaces (recommendation)
@@ -126,7 +126,7 @@ Grounded in the three owner systems above and in how effect mods usually work: t
 doesn't change everywhere by surprise, and live **"what is playing now" discovery** decides usability
 more than anything else. Static ID spreadsheets go stale.
 
-### Field effects: rules list fp entries, written per definition
+### Level effects: rules list fp entries, written per definition
 
 Parsed from all 433 room files (`mapout.vpa`, MAP1 section 10; matches the live bsil05 table exactly):
 274 rooms have fp data, 5,630 entries, 2,773 programs.
@@ -360,14 +360,14 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
 
 ## UE5 side (as built)
 
-- **ReplacementMap**: `FieldEffectReplacements` (fp entries, see above), `SpellReplacements` (magic id),
+- **ReplacementMap**: `LevelEffectReplacements` (fp entries, see above), `SpellReplacements` (magic id),
   `BattleEffectReplacements` (source, model, role, effNo). Each names a Replaced By actor class, as an
   actor replacement does, or none to only hide. Rules stack, as actor replacements do: every enabled rule
   matching an effect spawns its own stand-in, side by side, and none outranks another. `UFFXReplacementSubsystem`
   indexes each family's rules by key at every publish (`FFXEffectRules`, `TFFXEffectRules`); the mod's suppression
   state, the hubs and the FFX Effects tab all read that one index. The tab's edits (`FFXRuleEdits.h`) run through
   `UFFXReplacementSubsystem::EditMap`, which saves and publishes when one changed the map.
-- **Hubs**: `UFFXFieldEffectHub`, `UFFXSpellHub` and `UFFXBattleEffectHub` (world subsystems, play worlds only)
+- **Hubs**: `UFFXLevelEffectHub`, `UFFXSpellHub` and `UFFXBattleEffectHub` (world subsystems, play worlds only)
   read their channel each tick, publish every live effect to `UFFXEffectRegistry`, spawn a stand-in per live
   instance and rule matching it (`TFFXEffectStandIns::Keep`), and retire it when FFX's effect ends or the rule
   changes. They never place or drive a stand-in (the map says "spawn this", the spawned thing
@@ -378,7 +378,7 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
   effect's run state and world matrix) and every hit so far. Spells and battle effects carry no position of their
   own; whoever reads them picks a character's point. Lookups: `GetBoundEffect(Actor)`, `GetBoundState(Actor)` (a spell stand-in's DrawnOn is its target),
   `GetState(Handle)`,
-  `FindFieldEffect(Level, Entry)`, `GetSpells(MagicId)`, `GetBattleEffects(Source, EffNo)`.
+  `FindLevelEffect(Level, Entry)`, `GetSpells(MagicId)`, `GetBattleEffects(Source, EffNo)`.
 - **Stand-in contract, as actor replacement's**: every stand-in is an actor, only spawned (at the world origin),
   bound and retired. It opts in with components that read the registry in TG_PostUpdateWork, after the hubs tick
   (`FTickableGameObject::TickObjects` runs before that group, so they read the same tick's state):
@@ -399,9 +399,9 @@ stock DI that reads an existing RHI buffer; NDC/array DI are CPU-upload).
 1. How this joins the mod/pack extension model being designed in parallel: multiple packs replacing the
    same magic id, effNo or fp entry hit the same merge question actor replacements deferred.
 
-## Implementation status (v1: field effects, spells and battle effects, suppressed or spawned)
+## Implementation status (v1: level effects, spells and battle effects, suppressed or spawned)
 
-Built 2026-11-01 (field suppression) and 2026-11-02 (field tier 1 spawning, spells). Field effect
+Built 2026-11-01 (level effect suppression) and 2026-11-02 (level effect tier 1 spawning, spells). Level effect
 replacement is keyed by fp entry (room, entry), its rules written per definition; spell replacement is global and keyed by magic id. A rule
 either only hides the effect (stand-in art hand-placed in the room's level, as for static shapes) or names
 an actor class that UE5 spawns wherever a matching effect plays. Battle effects, from the
@@ -409,27 +409,27 @@ battle common file or a model's own effect data, are built the same way. Tier 2 
 (`UFFXEffectRegistry` and the effect components); tier 3 (FFX's particles as a feed) is not built. Stand-ins follow FFX's own scale, with
 no rule scale (settled): a modder sizes a stand-in against FFX's effect in the game.
 
-- **Definitions, computed by Dump FFX only** (`src/Effects/FieldEffectKey/`, porting the key rather
-  than shipping a generated table; never at play time): `FieldEffectKeyReader` computes each fp entry's definition
+- **Definitions, computed by Dump FFX only** (`src/Effects/LevelEffectKey/`, porting the key rather
+  than shipping a generated table; never at play time): `LevelEffectKeyReader` computes each fp entry's definition
   key from FFX's own files: the level's map file through `sceOpen` (`CdFiles`), and its HD fp textures through the
   VBF, listed by the folder's `fp/tex/TexList.txt` as FFX lists them (`FUN_00670fe0` -> `FUN_00671300`, which
   opens each name in `fp/tex/D3D11/`; the resident set is `yonishi_data/dat_et/bat_eff/et_tex/tex/`).
   Three rooms' map files are missing from FFX's CD file name table, so FFX cannot load them and the catalog
   lacks them (`map/azit/azit02`, `map/ikai/ikai02`, `map/mcfr/mcfr10`).
   Cost per level: bsil05 16-283 ms, znkd06 97-381 ms, which is why play time never reads them.
-- **Catalog**: Dump FFX writes `extract/effects/field_effects.json` (`FieldEffectCatalogReader`, every map file
+- **Catalog**: Dump FFX writes `extract/effects/level_effects.json` (`LevelEffectCatalogReader`, every map file
   in FFX's CD name table, about 4-7 s): each level's entries by definition, and each definition with its kind label,
   reach and levels. The level extract reads the same catalog on its first request, for the proxies' reach.
   An enabled rule listing no entries (one written before entries existed) logs an error at any publish: it replaces
   nothing until set again in the tab. Rules key on (level, entry), so a definition no level has matches nothing and
   needs no check of its own.
-  The FFX Effects tab's Field effects section lists it: definitions in 5 or more rooms, then rooms and battle
+  The FFX Effects tab's Level effects section lists it: definitions in 5 or more rooms, then rooms and battle
   maps by area, one row per definition per room with the fp entries using it; see One rule kind above.
   Battle maps (`btlmap/<area>/<name>`, the same MAP1 format) are in it too: 43 of 58 have fp data, 280 entries,
   124 definitions, none shared with a room (bsil05_a: 9 entries, 8 programs, all its own). `pppFpLoop` reads the same globals (`DAT_019138a0`,
   `*0xD2C258`) whichever map loaded section 10 (`FUN_009093b0` -> `FpInit`), so the mod needs no battle case.
   Measured (harness, bsil05 battle, mod only, a suppression snapshot of bsil05_a's 8 definitions written to the
-  channel by hand): `btlmap/bsil/bsil05_a: 9 of 9 field effects suppressed`, every entry running with a matrix at
+  channel by hand): `btlmap/bsil/bsil05_a: 9 of 9 level effects suppressed`, every entry running with a matrix at
   its authored position and scale, and `map/bsil/bsil05: 1 of 51` again after the battle. Leaving a battle, FFX
   loads the room's table a few updates before the level name changes back (about 200 ms, measured 2026-11-09);
   that load is asynchronous (`FUN_00909a20`), and the CD path it writes to `0x1934EE8` names the room until the
@@ -447,20 +447,20 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
   - `EffectDrawScope` hooks the render-thread segment call and flags draws of suppressed entries, spells and
     battle effects.
   - `SceneDrawCapture` skips flagged draws.
-  - `FieldEffectRoom` names the loaded room and its fp entry count; it reads no file. Known gap: nothing checks that
+  - `LevelEffectRoom` names the loaded room and its fp entry count; it reads no file. Known gap: nothing checks that
     FFX's live fp table belongs to the named level. The synchronous loader empties the table as the level changes and
     the asynchronous one is named by `AsyncMapLoad`, but an asynchronous switch between rooms with the same entry
     count would keep the old room's matrices for entries FFX hasn't run yet.
-  - `FieldEffectSuppression` takes the loaded room's entries from the rules' (room, entry) pairs.
-  - `ffx.suppression` carries the field effect entries by room. Level payload v3 carries the
+  - `LevelEffectSuppression` takes the loaded room's entries from the rules' (room, entry) pairs.
+  - `ffx.suppression` carries the level effect entries by room. Level payload v3 carries the
     room's entries (index, definition, reach, script ID, transform, kind, models).
-  - `FieldEffectPlacement` hooks `FUN_00728ac0`, which pppFpLoop calls per entry to compute its world
+  - `LevelEffectPlacement` hooks `FUN_00728ac0`, which pppFpLoop calls per entry to compute its world
     matrix into `g_pppWorldMtx` (bone and map-part bindings included), and keeps every entry's
     matrix. Run state comes from `FpPart+0` (-0x1000 stopped, >= 0 start-delay countdown,
     other negative running) and `FpBind` flag 0x10 (hidden).
-  - `FieldEffectInstanceChannel` (`FFX_UE5_FieldEffects`) publishes every entry of the
+  - `LevelEffectInstanceChannel` (`FFX_UE5_LevelEffects`) publishes every entry of the
     room every game update, replaced or not (layout 4): entry, run state, matrix (FFX field space,
-    y down). UE5's field effect hub spawns stand-ins at the entries its rules list; the FFX
+    y down). UE5's level effect hub spawns stand-ins at the entries its rules list; the FFX
     Effects tab lights the rows of running entries through the catalog, from the play session's hub.
   - `ffx.suppression` carries the replaced magic ids. `SpellCastReader`
     reads every battle character whose effect state is Start/Hit/Finish, with its cast counter and
@@ -472,13 +472,13 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     the cast its attacker is playing (`SpellCastHits`), as well as to any battle effect it belongs to.
   - `EffectReplacement` groups all of the above for `SceneDrawCapture`.
 - **UE5**:
-  - `FieldEffectReplacements` (definition, (room, entry) keys, name, enabled) in the
+  - `LevelEffectReplacements` (definition, (room, entry) keys, name, enabled) in the
     ReplacementMap, published with the shapes.
-  - Effect proxies (billboards tagged `FFXFieldEffect`, `fp:N`, `def:<hex>`, `kind:…`) come from the
+  - Effect proxies (billboards tagged `FFXLevelEffect`, `fp:N`, `def:<hex>`, `kind:…`) come from the
     FFX Proxies import.
   - Selecting a proxy shows its row in the FFX Effects tab, which sets the rule.
   - A rule's `ReplacedBy` (actor class) names its stand-in.
-    `UFFXFieldEffectHub` (world subsystem) spawns one per rule and (level, entry) while the entry runs and has a
+    `UFFXLevelEffectHub` (world subsystem) spawns one per rule and (level, entry) while the entry runs and has a
     matrix (the stand-in's placement follows it: `FieldPointMatrix` conjugation, FFX position, rotation and
     authored scale), and retires it when the entry stops, hides, leaves the channel (room change,
     battle) or its rule changes. A retired stand-in's Effect Niagara lets its particles finish.
@@ -496,7 +496,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     (`FUN_009da320`: `magic_%04d` of `0xC64CA0`); a magic id with no file is listed unresolved.
 - **Measured** (bsil05, harness, captures `ffx-game-harness/run/captures/20261101-1809*`): adding the
   three waterfall sheet definitions to the map published them, and the mod logged
-  `map/bsil/bsil05: 3 of 51 field effects suppressed`. The sheet left UE5's view while FFX kept
+  `map/bsil/bsil05: 3 of 51 level effects suppressed`. The sheet left UE5's view while FFX kept
   drawing it, and it came back when the rule was cleared.
 - **Measured, spawning** (harness, 2026-11-02, captures `20261102-0129*`/`0131*`/`0135*`): FountainLightweight
   on the three waterfall sheets and on save sphere program 13 (`1b6a630d696d1193`):
@@ -520,11 +520,11 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
     only the first). The mod hides the effect when any enabled rule lists one, and UE5 spawns every such rule's
     stand-in, once per rule. Keys are `Source << 16 | Role << 12 | EffNo`, source 0xFFFF battle common
     (`BattleEffectKey.cs`, `FFXBattleEffectKey.h`).
-  - **Every model is a tab macro** (the wildcard in the map becomes a UI macro), as a field effect's
+  - **Every model is a tab macro** (the wildcard in the map becomes a UI macro), as a level effect's
     shared row is: an Every model row (Hit, Trail, bound effects 4-7) lists that role or number on every model with a
     row for it, so ticking a stand-in there writes all their keys into one rule. A model's row sets only its own key:
     ticking adds it to the enabled rule of its every-model row spawning that stand-in, else a new rule (`FFXBattleEffectRuleEdits`,
-    sharing `TFFXKeyListRuleEdits` with field effects; spell and actor rules share `TFFXOneKeyRuleEdits`). A model missing from the catalog when the row was set is not
+    sharing `TFFXKeyListRuleEdits` with level effects; spell and actor rules share `TFFXOneKeyRuleEdits`). A model missing from the catalog when the row was set is not
     covered until it is set again.
   - **Roles:** Trail when the root's owner key's top byte is 0x30 (`FUN_007fc9b0` starts trails with
     `((serial + 0x300000) << 8) + chr`); Hit when effNo equals the drawing chr's `+0xE0E` (its hit number, 8
@@ -649,11 +649,11 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       targets and the newest 8 hits with a running count, and a per-chr table of involved characters.
     - UE5: one stand-in API for every family. `FFFXEffectContext` holds Family, Instance, the drawn-on character,
       attacker, targets and hit count (each character's transform and Battle Effect Centre, weapon look, elements
-      and body, `bHasBody`), plus per-family details: `FieldEffect` (level, entry,
+      and body, `bHasBody`), plus per-family details: `LevelEffect` (level, entry,
       run state, world matrix), `Spell` (magic id, phase), `BattleEffect` (source, role, effNo, copy). `FFFXEffectHit` is a hit.
       A Replaced By actor's `UFFXEffectStateComponent` broadcasts On Started, On Updated every tick and On Hit
       for spells and battle effects alike, whichever family's rule spawned it; spells get the caster as Attacker and
-      the cast's targets, field effects bound to an actor that actor as DrawnOn (with its bone), and no hits. `ffx.Spells.Log 1` logs every spell hit. A `UFFXEffectNiagaraComponent` sets its actor's systems' user parameters FFXAttackerPosition,
+      the cast's targets, level effects bound to an actor that actor as DrawnOn (with its bone), and no hits. `ffx.Spells.Log 1` logs every spell hit. A `UFFXEffectNiagaraComponent` sets its actor's systems' user parameters FFXAttackerPosition,
       FFXTargetPosition, FFXTargetCentre, FFXHasAttacker, FFXTargetCount, FFXHitCount,
       FFXLastHitPosition, FFXLastHitDamage, for battle effects FFXWeaponElements and the trail (FFXTrailStart and the
       rest; the context's `BattleEffect` trail fields for actors), and for spells FFXSpellPhase. FFXTargetCentre and
@@ -668,10 +668,10 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
       (actor+0x194 bit 29), otherwise `DAT_01301af8[DAT_01301b00 * 4 + (actor+0x828 >> 9 & 3)]`, a table an atel
       call (`FUN_00a77b30`) fills per room for the walkmesh's four surface kinds; which look each id means is
       still unmapped.
-    - Bound field effects (field layout 4): `FpBind` +0 flag 1 binds an entry to a bone of an actor (+4 the
+    - Bound level effects (field layout 4): `FpBind` +0 flag 1 binds an entry to a bone of an actor (+4 the
       Actor*, +8 the bone; `FUN_00833c30`), flags 2 and 8 to a map group or part. The mod publishes the bound
       actor as a participant (chr 0xFF) and the bone; the context's DrawnOn is that actor (no body) and
-      `FieldEffect.BoundBone` the bone. `ffx.FieldEffects.Log 1` logs entries as they bind and unbind.
+      `LevelEffect.BoundBone` the bone. `ffx.LevelEffects.Log 1` logs entries as they bind and unbind.
     - Body and copies (channel layout 6): per character Height and Width (FUN_007950f0, FUN_00795a20), SizeScale
       max/18 (FUN_00800c10's factor), Flying (Chr+0x505), HoverHeight (Chr+0x534, field y), Ground (FUN_0083d7e0 on
       ET's actor table DAT_012a8100[chr], the id op 0xD4 jumps on; ids unmapped); Niagara gets FFXSizeScale,
@@ -765,7 +765,7 @@ no rule scale (settled): a modder sizes a stand-in against FFX's effect in the g
 
 ## Not yet tested live
 
-- Field effects:
+- Level effects:
   - The waterfall mist (programs 1/2/6/9) as a rule.
 - Spells:
   - Whether a replaced spell's non-VFX parts (screen flashes, lighting) still show in UE5.
@@ -793,7 +793,7 @@ Seen working (harness 2026-11-09, bsil05_a battles, temporary rules added from e
 
 Seen working (harness 2026-11-10, bsil05 and bsil05_a, temporary rules from editor Python with
 the hit burst stand-in as Replaced By, a temporary log on the stand-in events):
-- The one stand-in interface for every family: the save sphere's stand-in got Started with Family FieldEffect,
+- The one stand-in interface for every family: the save sphere's stand-in got Started with Family LevelEffect,
   level, entry 48 and its definition, and Ended when a battle began and again after it. Yuna's Fira (magic 82)
   got Started at the hit on chr 20 with her as Attacker, one target, Phase Hit, and Ended at Phase Finish
   (measured with a Start At Hit rule and the stand-in class's own events, before Effect State; a stand-in now

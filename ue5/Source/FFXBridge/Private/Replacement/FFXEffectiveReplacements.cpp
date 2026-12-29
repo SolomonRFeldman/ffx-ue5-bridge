@@ -47,7 +47,7 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
 {
     FFXEffectiveReplacements Effective;
     TKeyOwners<FString> ModelOwners;
-    TEffectRuleMerge<FFFXFieldEffectEntry> FieldEffects;
+    TEffectRuleMerge<FFFXLevelEffectEntry> LevelEffects;
     TEffectRuleMerge<int32> Spells;
     TEffectRuleMerge<int32> BattleEffects;
 
@@ -82,13 +82,13 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
             ReplacedModels.Add(Model);
         }
 
-        TFFXEffectRules<FFFXFieldEffectEntry> FieldEffectsOfStandIn;
+        TFFXEffectRules<FFFXLevelEffectEntry> LevelEffectsOfStandIn;
         TFFXEffectRules<int32> SpellsOfStandIn;
         TFFXEffectRules<int32> BattleEffectsOfStandIn;
-        FFXEffectRules::AddFieldEffects(FieldEffectsOfStandIn, StandIn, Index);
+        FFXEffectRules::AddLevelEffects(LevelEffectsOfStandIn, StandIn, Index);
         FFXEffectRules::AddSpells(SpellsOfStandIn, StandIn, Index);
         FFXEffectRules::AddBattleEffects(BattleEffectsOfStandIn, StandIn, Index);
-        FieldEffects.Add(FieldEffectsOfStandIn, StandIn.Priority);
+        LevelEffects.Add(LevelEffectsOfStandIn, StandIn.Priority);
         Spells.Add(SpellsOfStandIn, StandIn.Priority);
         BattleEffects.Add(BattleEffectsOfStandIn, StandIn.Priority);
     }
@@ -96,7 +96,7 @@ FFXEffectiveReplacements FFXEffectiveReplacements::Merge(const TArray<FFXStandIn
     // Bot: Once every replacement is in, so a stand-in for a weapon or armor wins over the default whatever the load order.
     Effective.AddOwnedModels(ReplacedModels);
 
-    Effective.FieldEffectRules  = MoveTemp(FieldEffects.Merged);
+    Effective.LevelEffectRules  = MoveTemp(LevelEffects.Merged);
     Effective.SpellRules        = MoveTemp(Spells.Merged);
     Effective.BattleEffectRules = MoveTemp(BattleEffects.Merged);
     return Effective;

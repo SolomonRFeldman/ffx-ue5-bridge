@@ -3,12 +3,12 @@
 #if WITH_EDITOR
 
 #include "EffectCatalog/FFXModelLabel.h"
-#include "LevelExtract/FFXFieldEffectProxyTags.h"
+#include "LevelExtract/FFXLevelEffectProxyTags.h"
 #include "LevelExtract/FFXLevelPayload.h"
 #include "LevelExtract/FFXLevelProxyTags.h"
 #include "SceneCapture/FFXWorldTransform.h"
 #include "LevelExtract/FFXStaticSectionFactory.h"
-#include "Replacement/FFXFieldEffectDefinition.h"
+#include "Replacement/FFXLevelEffectDefinition.h"
 
 #include "Components/BillboardComponent.h"
 #include "Components/SceneComponent.h"
@@ -24,7 +24,7 @@ namespace
         TArray<AActor*> Stale;
         for (TActorIterator<AActor> It(World); It; ++It)
         {
-            const bool bProxy = It->ActorHasTag(FFXLevelProxyTags::Marker) || It->ActorHasTag(FFXFieldEffectProxyTags::Marker);
+            const bool bProxy = It->ActorHasTag(FFXLevelProxyTags::Marker) || It->ActorHasTag(FFXLevelEffectProxyTags::Marker);
             if (bProxy && It->ActorHasTag(LevelTag)) Stale.Add(*It);
         }
 
@@ -86,22 +86,22 @@ namespace
         return Slot;
     }
 
-    UTexture2D* LoadFieldEffectSprite()
+    UTexture2D* LoadLevelEffectSprite()
     {
         static const TCHAR* SpritePath = TEXT("/Engine/EditorResources/S_Emitter.S_Emitter");
 
         UTexture2D* Sprite = LoadObject<UTexture2D>(nullptr, SpritePath);
         if (Sprite == nullptr)
         {
-            UE_LOG(LogTemp, Error, TEXT("FFXBridge: [proxy import] field effect sprite %s missing; markers use the default sprite."), SpritePath);
+            UE_LOG(LogTemp, Error, TEXT("FFXBridge: [proxy import] level effect sprite %s missing; markers use the default sprite."), SpritePath);
         }
         return Sprite;
     }
 
-    // Bot: A field effect proxy is a screen-sized billboard at the entry's position: FFX's own transform
+    // Bot: A level effect proxy is a screen-sized billboard at the entry's position: FFX's own transform
     // sizes the effect's particles, not the marker. Rotation and scale are left unused. An entry the map file
     // leaves at the origin has no authored spot (FFX places it at run time), so it goes in a folder of its own.
-    bool SpawnFieldEffectProxy(UWorld* World, const FString& LevelName, const FFXLevelFieldEffectEntry& Entry, UTexture2D* Sprite)
+    bool SpawnLevelEffectProxy(UWorld* World, const FString& LevelName, const FFXLevelPayloadEffect& Entry, UTexture2D* Sprite)
     {
         FActorSpawnParameters Params;
         Params.ObjectFlags = RF_Transient;
@@ -109,7 +109,7 @@ namespace
         AActor* Actor = World->SpawnActor<AActor>(Params);
         if (Actor == nullptr) return false;
 
-        UBillboardComponent* Marker = NewObject<UBillboardComponent>(Actor, TEXT("FieldEffectMarker"), RF_Transient);
+        UBillboardComponent* Marker = NewObject<UBillboardComponent>(Actor, TEXT("LevelEffectMarker"), RF_Transient);
         if (Sprite != nullptr) Marker->SetSprite(Sprite);
         Marker->bIsScreenSizeScaled = true;
         Actor->SetRootComponent(Marker);
@@ -118,16 +118,16 @@ namespace
 
         Actor->SetActorLocation(ToWorldPosition(Entry.Position));
 
-        FFXFieldEffectProxyTags::FIdentity Identity;
+        FFXLevelEffectProxyTags::FIdentity Identity;
         Identity.LevelName  = LevelName;
         Identity.EntryIndex = FString::FromInt(Entry.EntryIndex);
-        Identity.Definition = FFXFieldEffectDefinition::ToText(Entry.Definition);
+        Identity.Definition = FFXLevelEffectDefinition::ToText(Entry.Definition);
         Identity.Kind       = Entry.Kind;
 
-        Actor->Tags = FFXFieldEffectProxyTags::Make(Identity);
+        Actor->Tags = FFXLevelEffectProxyTags::Make(Identity);
         const FString What = Entry.Models.IsEmpty() ? Entry.Kind : FString::Printf(TEXT("%s · %s"), *FFXModelLabel::Of(Entry.Models[0]), *Entry.Kind);
         Actor->SetActorLabel(FString::Printf(TEXT("fx %d %s (%d rooms)"), Entry.EntryIndex, *What, Entry.Reach));
-        const TCHAR* Folder = Entry.Position.IsZero() ? TEXT("/FieldEffects/AtOrigin") : TEXT("/FieldEffects");
+        const TCHAR* Folder = Entry.Position.IsZero() ? TEXT("/LevelEffects/AtOrigin") : TEXT("/LevelEffects");
         Actor->SetFolderPath(FName(*(TEXT("FFXProxies/") + LevelName + Folder)));
         return true;
     }
@@ -187,10 +187,10 @@ FFXLevelProxyImporter::FSpawnCounts FFXLevelProxyImporter::Spawn(UWorld* World, 
         ++Spawned.Shapes;
     }
 
-    UTexture2D* FieldEffectSprite = Payload.FieldEffectEntries.IsEmpty() ? nullptr : LoadFieldEffectSprite();
-    for (const FFXLevelFieldEffectEntry& Entry : Payload.FieldEffectEntries)
+    UTexture2D* LevelEffectSprite = Payload.LevelEffectEntries.IsEmpty() ? nullptr : LoadLevelEffectSprite();
+    for (const FFXLevelPayloadEffect& Entry : Payload.LevelEffectEntries)
     {
-        if (SpawnFieldEffectProxy(World, LevelName, Entry, FieldEffectSprite)) ++Spawned.FieldEffects;
+        if (SpawnLevelEffectProxy(World, LevelName, Entry, LevelEffectSprite)) ++Spawned.LevelEffects;
     }
 
     return Spawned;
