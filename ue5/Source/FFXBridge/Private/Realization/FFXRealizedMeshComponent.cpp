@@ -211,7 +211,7 @@ void UFFXRealizedMeshComponent::PlacePoints(const FFFXRealizedMesh& Realized)
             Placed = &PointComponents.Add(Point.Name, Component);
         }
         (*Placed)->AttachToComponent(this, FAttachmentTransformRules::KeepRelativeTransform, Point.Bone);
-        (*Placed)->SetRelativeLocation(Point.Location);
+        (*Placed)->SetRelativeLocationAndRotation(Point.Location, Point.Rotation);
     }
 }
 

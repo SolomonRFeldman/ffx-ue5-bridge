@@ -30,7 +30,7 @@ TOptional<FVector> FFFXHandsOnItem::FindFfxRightHand(const USkeletalMeshComponen
     for (const UFFXActor* Item : Holder->GetHeldActors())
     {
         if (!Item->IsVisible() || !Item->IsHeldAt(EFFXModelPoint::RightHand)) continue;
-        if (!Item->IsReplacedByMod()) return Item->GetTransform().GetLocation();
+        if (!Item->IsReplaced()) return Item->GetTransform().GetLocation();
     }
     return NullOpt;
 }

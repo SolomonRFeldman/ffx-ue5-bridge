@@ -17,17 +17,19 @@ struct FFFXModelFile;
 struct FReferenceSkeleton;
 class USkeletalMesh;
 
-// Bot: A named point of a realized model: Location in Bone's frame, on its mesh.
+// Bot: A named point of a realized model, in Bone's frame on its mesh. Rotation gives a point things are held at the standard's axes
+// (FFXRealizedHold).
 struct FFFXRealizedPoint
 {
     FName   Name;
     FName   Bone;
     FVector Location = FVector::ZeroVector;
+    FQuat   Rotation = FQuat::Identity;
 };
 
-// Bot: A realized model's FFX geometry as a mesh on its character source's skeleton, one section per segment, and, for
-// a weapon, the points its CHRDATA places that have a weapon point name (FFXPointSockets::ForWeaponPoint). Cloth is
-// null for a model without any.
+// Bot: A realized model's FFX geometry as a mesh on its character source's skeleton, one section per segment, and
+// the points its CHRDATA places: a weapon's trail (FFXPointSockets::ForWeaponPoint), and on any other model those things are held
+// at. Cloth is null for a model without any.
 struct FFFXRealizedMesh
 {
     TObjectPtr<USkeletalMesh> Mesh;

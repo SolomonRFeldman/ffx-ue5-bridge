@@ -68,7 +68,7 @@ bool FFFXHandsOnWeapon::FindHeld(USkeletalMeshComponent& Mesh, FHeld& Out)
         // Bot: A worn weapon moves with the arm it is worn on; the hands have nothing to hold.
         if (Out.Hold->Style == EFFXHoldStyle::Worn) return false;
 
-        for (AActor* Weapon : Held->GetModReplacements())
+        for (AActor* Weapon : Held->GetReplacements())
         {
             const USceneComponent& Root = *Weapon->GetRootComponent();
             if (!Root.GetAttachParent() || Root.GetAttachParent()->GetOwner() != Mesh.GetOwner()) continue;

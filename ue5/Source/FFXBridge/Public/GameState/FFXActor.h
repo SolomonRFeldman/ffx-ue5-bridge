@@ -128,9 +128,8 @@ public:
     FFFXActorLookRecord GetLookRecord() const;
     // Bot: The clip FFX shows and the frame of it; null before FFX shows one.
     const FFFXActorClipRecord* FindClip() const;
-    // Bot: Its replacements, but not FFX's own model lit by UE5: that is exactly where FFX has it, so FFX's places and points hold.
+    // Bot: Not where its replacement is FFX's own model lit by UE5.
     bool IsReplacedByMod() const;
-    TArray<AActor*> GetModReplacements() const;
     // Bot: The actor that holds it, or null, and whether one does at Point. Safe off the game thread, as neither makes an object.
     UFFXActor* FindHolder() const;
     bool IsHeldAt(EFFXModelPoint Point) const;
