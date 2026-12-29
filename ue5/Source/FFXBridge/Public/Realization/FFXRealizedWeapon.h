@@ -22,8 +22,6 @@ public:
     virtual void Tick(float DeltaSeconds) override;
 
 private:
-    FTransform MeshInGrip() const;
-
     UPROPERTY(VisibleAnywhere, Category = "FFX")
     TObjectPtr<USceneComponent> Grip;
 

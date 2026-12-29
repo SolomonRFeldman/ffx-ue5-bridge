@@ -601,7 +601,7 @@ Grip, reaches the right arm so `weapon_r` lands on FFX's point 5 (Right Hand) wh
 replace hangs on it: the trials spheres, NPCs' tools. A stand-in's hand isn't where its FFX character's is, so without it the item floats off
 the hand: about 8 cm for a sphere in Rosa-sized Tidus's hand, about 20 for stock Rosa holding Kilika's port workers' hammer and
 saw. Before each anim update, on the game thread, its `FFFXHandsOnItem` looks for a drawn actor attached at point 5 whose
-model no stand-in claims, a claims-only one included. FFX's point 5 is read off that item, whose origin FFX puts on the
+model nothing replaces: a stand-in, or FFX's own model lit by UE5, attaches to the hand itself. FFX's point 5 is read off that item, whose origin FFX puts on the
 point each tick: the mod sends each actor's place, not a body's joints. Point 14 (Weapon Hand) is left alone: party weapons hang there and are
 always shown in UE5 with their owner, so they are FFX Weapon Grip's, and a two-handed or armored arm there would need the
 off hand and wrist too. The left hand isn't covered.

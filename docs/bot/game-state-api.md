@@ -153,8 +153,8 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
   keep it. `GetAnimation` is null before FFX has played anything. `OnAnimationStarted` gives the actor alone, which is asked for the rest.
 - **Stand-ins are asked for by role**, agreed with the user: `GetReplacements` gives what makes up the winning mod's version, which can be
   several Blueprints and all go when another mod wins. `GetAdditions` gives what any mod adds, whoever wins, and `GetStandIns` both.
-  FFX's own model lit by UE5 is a replacement too, the one any mod's beats: FFX's drawing of it stops. It is exactly where FFX has it,
-  so the bridge's code for places and points asks `GetModReplacements`, which leaves it out.
+  FFX's own model lit by UE5 is a replacement too, the one any mod's beats: FFX's drawing of it stops. Weapons
+  and armor hang on its hand points as on any stand-in's, so they follow its pose each frame.
   `IsReplaced` isn't the same as having replacements, as a stand-in can hide FFX's and show nothing.
 - **A room's effect lasts as long as its level**, also while FFX has it stopped, as it can run again.
 - **Things link to things**: `Combatant->GetActor()`, `Battle->GetTurnOrder()` as combatants, `Player->GetActor()`. A link that may

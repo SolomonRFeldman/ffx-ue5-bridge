@@ -30,7 +30,7 @@ UFFXActor* UFFXActor::InSlot(int32 OtherSlot) const
 
 FVector UFFXActor::GetModelPoint(EFFXModelPoint Point) const
 {
-    if (FFFXPointSocket Socket; FFXPointSockets::Find(GetModReplacements(), Point, Socket)) return Socket.GetWorldTransform().GetLocation();
+    if (FFFXPointSocket Socket; FFXPointSockets::Find(GetReplacements(), Point, Socket)) return Socket.GetWorldTransform().GetLocation();
 
     UFFXActorPoses* Poses = GetWorld()->GetSubsystem<UFFXActorPoses>();
     return GetTransform().TransformPosition(Poses->SamplePoint(*this, Point));
@@ -99,7 +99,6 @@ bool UFFXActor::TryGetPlacement(FFFXActorPlacementState& State) const
 
 bool UFFXActor::IsReplaced() const { return IsReplacedByMod() || !GetReplacements().IsEmpty(); }
 bool UFFXActor::IsReplacedByMod() const { return bPresent && GetOuterUFFXActorSubsystem()->IsModelReplaced(ModelId); }
-TArray<AActor*> UFFXActor::GetModReplacements() const { return IsReplacedByMod() ? GetReplacements() : TArray<AActor*>(); }
 TArray<AActor*> UFFXActor::GetReplacements() const { return bPresent ? GetOuterUFFXActorSubsystem()->FindStandIns(*this, EFFXStandInRole::Replaces) : TArray<AActor*>(); }
 TArray<AActor*> UFFXActor::GetAdditions() const { return bPresent ? GetOuterUFFXActorSubsystem()->FindStandIns(*this, EFFXStandInRole::Adds) : TArray<AActor*>(); }
 TArray<AActor*> UFFXActor::GetStandIns() const { return bPresent ? GetOuterUFFXActorSubsystem()->FindStandIns(*this, {}) : TArray<AActor*>(); }

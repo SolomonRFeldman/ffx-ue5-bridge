@@ -54,17 +54,18 @@ void UFFXActorPlacementComponent::Apply(const FFFXActorPlacementState& Placement
 
 bool UFFXActorPlacementComponent::TryAttach(const FFFXActorPlacementState& Placement)
 {
-    if (!bAttachesToStandIns || !Placement.AttachedTo) return false;
+    if (!Placement.AttachedTo) return false;
 
     // Bot: FFX's own holder shows, and FFX draws what it holds there.
-    const TArray<AActor*> Holders = Placement.AttachedTo->GetModReplacements();
+    const TArray<AActor*> Holders = Placement.AttachedTo->GetReplacements();
     if (Holders.IsEmpty()) return false;
 
     const EFFXModelPoint Point = Placement.AttachedToPoint;
     FFFXPointSocket Target;
     if (!FFXPointSockets::Find(Holders, Point, Target))
     {
-        ReportMissingSocket(*Holders[0], FFXPointSockets::ForPoint(Point));
+        // Bot: FFX's own model lit by UE5 has its points only once its mesh is in, and FFX draws it until then.
+        if (Placement.AttachedTo->IsReplacedByMod()) ReportMissingSocket(*Holders[0], FFXPointSockets::ForPoint(Point));
         return false;
     }
 

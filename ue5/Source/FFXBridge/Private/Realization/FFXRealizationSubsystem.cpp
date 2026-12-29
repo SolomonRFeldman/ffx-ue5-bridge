@@ -11,6 +11,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Misc/Parse.h"
+#include "Realization/FFXRealizedHold.h"
 #include "Realization/FFXRealizedMeshBuilder.h"
 #include "Realization/FFXRealizedMeshFactory.h"
 #include "Tasks/Task.h"
@@ -24,6 +25,28 @@ namespace
     // Bot: As the mod's RealizedModelMirror.cs keys its stores.
     FString KeyOf(uint16 ModelId) { return FString::Printf(TEXT("%04X"), ModelId); }
     uint16 ModelOf(const FString& Key) { return static_cast<uint16>(FParse::HexNumber(*Key)); }
+
+    // Bot: None for a point nothing asks a realized model for. Other kinds use the weapon points' numbers for points of their own.
+    FName NameOfPoint(uint16 ModelId, EFFXModelPoint Point)
+    {
+        if (FFXModelPath::KindOf(ModelId) == FFXModelPath::WeaponKind) return FFXPointSockets::ForWeaponPoint(Point);
+
+        switch (Point)
+        {
+            case EFFXModelPoint::LeftHand:
+            case EFFXModelPoint::RightHand:
+            case EFFXModelPoint::WeaponHand:
+            case EFFXModelPoint::Armor:
+                return FFXPointSockets::ForPoint(Point);
+            default:
+                return NAME_None;
+        }
+    }
+
+    FQuat TurnOfPoint(uint16 ModelId, EFFXModelPoint Point)
+    {
+        return FFXModelPath::KindOf(ModelId) == FFXModelPath::WeaponKind ? FQuat::Identity : FFXRealizedHold::StandardOnJoint(Point, ModelId).GetRotation();
+    }
 }
 
 bool UFFXRealizationSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -191,19 +214,17 @@ UFFXRealizationSubsystem::FPrepared UFFXRealizationSubsystem::Prepare(uint16 Mod
         Out.Mesh.Surfaces.Add(FFFXPartSurface::Of(Segment));
     }
 
-    // Bot: Other kinds of model use the weapon points' numbers for points of their own.
-    if (FFXModelPath::KindOf(ModelId) != FFXModelPath::WeaponKind) return Out;
-
     // Bot: The mesh's bones rest at the joints' bind poses (UFFXVanillaSkeletonProfile).
     const TArray<FMatrix> BindWorld = FFFXSkeletonFile::BindWorldPoses(Skeleton.Joints);
     for (const FFFXSkeletonPoint& Point : Skeleton.Points)
     {
-        const FName Name = FFXPointSockets::ForWeaponPoint(Point.Point);
+        const FName Name = NameOfPoint(ModelId, Point.Point);
         if (Name.IsNone()) continue;
 
         const FMatrix& Joint = BindWorld[Point.Joint];
         const FVector OnMesh = FFXModelBasis::PointMatrix().TransformPosition(Joint.TransformPosition(Point.Offset));
-        Out.Mesh.Points.Add({ Name, FName(Skeleton.Joints[Point.Joint].Name), FFXModelBasis::ToUnreal(Joint).InverseTransformPosition(OnMesh) });
+        Out.Mesh.Points.Add({ Name, FName(Skeleton.Joints[Point.Joint].Name), FFXModelBasis::ToUnreal(Joint).InverseTransformPosition(OnMesh),
+                                TurnOfPoint(ModelId, Point.Point) });
     }
     return Out;
 }

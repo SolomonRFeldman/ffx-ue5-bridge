@@ -44,7 +44,7 @@ namespace
         Out.ActorSlot = Participant.ActorSlot;
         Out.Transform = FFXModelBasis::ToWorld(Participant.RenderMatrix);
         for (const FVector& Point : Participant.Points) Out.Points.Add(FFXWorldTransform::PointMatrix().TransformPosition(Point));
-        if (const UFFXActor* Actor = Actors.GetActorInSlot(Participant.ActorSlot)) FFXPointSockets::PlaceAtSockets(Actor->GetModReplacements(), Out.Points);
+        if (const UFFXActor* Actor = Actors.GetActorInSlot(Participant.ActorSlot)) FFXPointSockets::PlaceAtSockets(Actor->GetReplacements(), Out.Points);
         Out.Centre = Out.Points[static_cast<int32>(EFFXModelPoint::BattleEffect)];
         return Out;
     }

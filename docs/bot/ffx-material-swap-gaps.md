@@ -298,8 +298,11 @@ automatic materials, each where FFX has it. A battle map is a room of its own an
 
 - **Leave to FFX** lists the models that keep FFX's own look, e.g. `chr/mon/m009`. An entry that isn't a model logs an error.
 - **To change one actor**, make an ordinary stand-in Blueprint with `FFX Realized Mesh`. Its claim beats the room's default.
-- **They still count as FFX's own.** Hands On Item, weapon trails and effect points treat a default-realized actor as FFX's,
-  and it never attaches to a stand-in, so a held item stays with the effect FFX draws on it.
+- **They are replacements that any mod's stand-in beats.** A realized body has the hand points (4, 5, 14, 15), the last three turned to the
+  standard's axes (`FFXRealizedHold`), and anything realized attaches to whatever body holds it.
+- **FFX's own effect on a held item stays where FFX draws it**, such as the Kilika sphere's glow: a little behind on a realized body, and
+  off the item on a body of other proportions. A bound level effect could follow, as FFX says which actor and bone it is on
+  (`FpBind`), but its draws don't say which effect they are of, and `UFFXEffectPlacementComponent` puts its stand-in at FFX's place too.
 - **FFX draws a model until its mesh and all its materials are ready.** One that can't be realized stays FFX's. Until then it counts as no replacement.
 - **Several mods**: the highest one with the actor in that room decides. Rooms of equal priority join their lists.
 
@@ -309,7 +312,7 @@ Checked live 2026-12-22, beside FFX's window, with ExampleRoomMod:
 |---|---|
 | bsil05 field and bsil05_00 battle, sun and rain | Lit by the room; ExampleRoomMod's own stand-ins keep their models |
 | Dingo in Leave to FFX | Keeps FFX's look, everyone else realized |
-| Kilika sphere, Tidus replaced | Sphere, its glow and the hand stay together |
+| Kilika sphere, Tidus replaced | Sphere, its glow and the hand stay together (before held items attached; not run since) |
 | Kilika sphere, Tidus realized | Same |
 | bsil01 arrival, frame by frame | Nobody missing or doubled |
 | bsil01 treasure chest and save sphere | Match, the save sphere's glow in place |
@@ -323,9 +326,9 @@ Checked live 2026-12-22, beside FFX's window, with ExampleRoomMod:
   on the texture don't show.
 - **Showing which part is which** in the editor. Slots carry numbers only.
 - **Full mip chain** in the texture share.
-- **Weapons.** The turn onto the standard grip lives in `AFFXRealizedWeapon`, so a Blueprint using only the component
+- **Weapons.** The turn onto the standard grip (`FFXRealizedHold`) is done by `AFFXRealizedWeapon` and `AFFXRealizedActor`, so a Blueprint using only the component
   would sit wrong in the hand.
-- **Party members.** Weapons and effects hang on `FFX_` points, which the streamed mesh doesn't place on a character.
+- **Party members.** Effects hang on `FFX_` points, of which the streamed mesh places only the hands' on a character.
 - **Rigid pieces as runtime static meshes**, with box cards from `SetCardsFromBounds`; then the distance-field add-on
   and the engine's card builder.
 

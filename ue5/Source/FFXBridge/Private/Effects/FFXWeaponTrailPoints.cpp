@@ -13,7 +13,7 @@ bool FFXWeaponTrailPoints::Find(const UFFXActorSubsystem& Actors, int32 HolderSl
     {
         if (!Held->IsHeldAt(EFFXModelPoint::WeaponHand)) continue;
 
-        const TArray<AActor*> Weapon = Held->GetModReplacements();
+        const TArray<AActor*> Weapon = Held->GetReplacements();
         FFFXPointSocket Start, End;
         if (!FFXPointSockets::FindPoint(Weapon, FFXPointSockets::TrailStart, Start) || !FFXPointSockets::FindPoint(Weapon, FFXPointSockets::TrailEnd, End)) return false;
 
