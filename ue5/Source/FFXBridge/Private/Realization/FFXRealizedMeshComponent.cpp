@@ -128,6 +128,8 @@ FBoxSphereBounds UFFXRealizedMeshComponent::CalcBounds(const FTransform& LocalTo
 {
     const TArray<FTransform>& Pose = GetComponentSpaceTransforms();
     if (!GetSkeletalMeshAsset() || Pose.IsEmpty()) return Super::CalcBounds(LocalToWorld);
+    // Bot: Hands measure what they hold by its bounds, so a weapon has no room added around it.
+    if (FfxActor.IsSet() && FFXModelPath::KindOf(FfxActor.ModelId) == FFXModelPath::WeaponKind) return Super::CalcBounds(LocalToWorld);
     return FBoxSphereBounds(BoxOfBones(Pose).ExpandBy(SurfaceReach)).TransformBy(LocalToWorld);
 }
 
