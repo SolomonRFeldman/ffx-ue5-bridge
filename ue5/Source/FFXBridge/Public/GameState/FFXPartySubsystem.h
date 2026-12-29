@@ -13,7 +13,7 @@ struct FFFXMemberRecord;
 struct FFFXPartyRecord;
 struct FFFXPartyTold;
 
-// Who travels with the player, the aeons too, and who of them fights. Each member answers for themselves.
+// Who travels with the player, the aeons too, and who of them fights. Each member answers for themselves, and has the events about them.
 UCLASS(MinimalAPI)
 class UFFXPartySubsystem : public UFFXGameStateSubsystem
 {
@@ -45,7 +45,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API TArray<UFFXPartyMember*> GetReserves() const;
 
-    // Someone joined the party, or Yuna got an aeon. None of the other events tells of what they joined with.
+    // Someone joined the party, or Yuna got an aeon. None of their own events tells of what they joined with.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyMemberEvent OnJoined;
 
@@ -56,21 +56,6 @@ public:
     // The front line or the reserves changed, or their order.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyEvent OnFormationChanged;
-
-    // Someone in the party has other HP or MP, in a battle or out of it.
-    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
-    FFFXPartyMemberEvent OnHealthChanged;
-
-    // Someone in the party has another stat, max HP and max MP included.
-    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
-    FFFXPartyMemberEvent OnStatsChanged;
-
-    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
-    FFFXSphereLevelEvent OnLevelGained;
-
-    // Fires once for each ability learned.
-    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
-    FFFXAbilityEvent OnAbilityLearned;
 
 private:
     TArray<UFFXPartyMember*> MembersOf(const TArray<int32>& Ids) const;

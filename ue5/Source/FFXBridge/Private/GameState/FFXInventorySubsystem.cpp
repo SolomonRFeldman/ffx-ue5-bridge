@@ -6,6 +6,7 @@
 #include "GameState/FFXGearList.h"
 #include "GameState/FFXInventoryRecords.h"
 #include "GameState/FFXPartyMember.h"
+#include "GameState/FFXPartySubsystem.h"
 #include "GameState/FFXSameGame.h"
 #include "GameState/FFXStateView.h"
 #include "GameState/FFXTableReader.h"
@@ -139,16 +140,21 @@ void UFFXInventorySubsystem::RaiseGear(const TArray<UFFXGear*>& Had, const FFFXG
 
 void UFFXInventorySubsystem::RaiseWorn(const TArray<UFFXGear*>& Has, const TArray<UFFXGear*>& Had, const FFFXGearRecord& Before, const FFFXGearRecord& Now)
 {
+    const UFFXPartySubsystem& Party = *GetWorld()->GetSubsystem<UFFXPartySubsystem>();
     for (int32 Index = 0; Index < Has.Num(); ++Index)
     {
         const int32 Old = Had.Find(Has[Index]);
         const bool bWore = Old != INDEX_NONE && Before.Pieces[Old].IsWorn();
-        if (Now.Pieces[Index].IsWorn() && !bWore) OnEquipped.Broadcast(Has[Index]);
+        if (!Now.Pieces[Index].IsWorn() || bWore) continue;
+        UFFXPartyMember* Member = Party.GetMember(Now.Pieces[Index].WornBy);
+        Member->OnEquipped.Broadcast(Member, Has[Index]);
     }
     for (int32 Index = 0; Index < Had.Num(); ++Index)
     {
         const FFFXGearPieceRecord& Piece = Before.Pieces[Index];
-        if (Piece.IsWorn() && !Now.WornBy(Piece.WornBy, Piece.bArmor)) OnUnequipped.Broadcast(Had[Index]);
+        if (!Piece.IsWorn() || Now.WornBy(Piece.WornBy, Piece.bArmor)) continue;
+        UFFXPartyMember* Member = Party.GetMember(Piece.WornBy);
+        Member->OnUnequipped.Broadcast(Member, Had[Index]);
     }
 }
 

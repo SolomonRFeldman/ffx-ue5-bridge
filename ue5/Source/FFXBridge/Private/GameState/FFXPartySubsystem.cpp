@@ -105,12 +105,13 @@ void UFFXPartySubsystem::RaiseMembership(const FFFXPartyRecord& Before, const FF
 
 void UFFXPartySubsystem::RaiseCondition(const FFFXMemberRecord& Before, const FFFXMemberRecord& Now)
 {
-    if (Before.Hp != Now.Hp || Before.Mp != Now.Mp) OnHealthChanged.Broadcast(GetMember(Now.Id));
-    if (!(Before.Stats == Now.Stats)) OnStatsChanged.Broadcast(GetMember(Now.Id));
+    UFFXPartyMember* Member = GetMember(Now.Id);
+    if (Before.Hp != Now.Hp || Before.Mp != Now.Mp) Member->OnHealthChanged.Broadcast(Member);
+    if (!(Before.Stats == Now.Stats)) Member->OnStatsChanged.Broadcast(Member);
 
     // Bot: Spending one moves it from the levels left to those spent.
     const int32 LevelsGained = Now.SphereLevels + Now.SphereLevelsSpent - Before.SphereLevels - Before.SphereLevelsSpent;
-    if (LevelsGained > 0) OnLevelGained.Broadcast(GetMember(Now.Id), LevelsGained);
+    if (LevelsGained > 0) Member->OnLevelGained.Broadcast(Member, LevelsGained);
 }
 
 void UFFXPartySubsystem::RaiseLearned(const FFFXAbilitiesRecord& Before, const FFFXAbilitiesRecord& Now, const FFFXPartyRecord& PartyBefore)
@@ -119,10 +120,11 @@ void UFFXPartySubsystem::RaiseLearned(const FFFXAbilitiesRecord& Before, const F
     for (int32 Id = 0; Id < FMath::Min(Before.Characters.Num(), LearnedNow.Num()); ++Id)
     {
         if (!PartyBefore.Characters.IsValidIndex(Id) || !PartyBefore.Characters[Id].bInParty) continue;
+        UFFXPartyMember* Member = GetMember(Id);
         for (const int32 Command : LearnedNow[Id].Commands)
         {
             if (Before.Characters[Id].Commands.Contains(Command)) continue;
-            OnAbilityLearned.Broadcast(GetMember(Id), State->Tables.Commands.Describe(Command));
+            Member->OnAbilityLearned.Broadcast(Member, State->Tables.Commands.Describe(Command));
         }
     }
 }

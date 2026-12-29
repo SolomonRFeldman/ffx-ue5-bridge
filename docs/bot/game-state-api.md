@@ -501,8 +501,13 @@ Settled with the user:
   someone can do or how they are, not for their data.
 - **In a battle Party gives what is true there now**, not what the save still holds. The user is fine with this but has no
   strong wish for it.
+- **An event about one member is that member's**, `Member->OnHealthChanged`. Party keeps those about the group: `OnJoined`, `OnLeft`
+  and `OnFormationChanged`. Each still gives its member, so one handler can serve several.
 
 Chosen while building, not by the user, so open to change:
+- To hear of everyone, a mod binds to `GetMember` 0 to 17 once. Binding to `GetMembers` and then in `OnJoined` misses whoever a
+  loaded save brings, as loading raises no `OnJoined`, and binds twice to someone who left and came back.
+- `OnEquipped` and `OnUnequipped` are the member's too, not Inventory's. They give the piece beside the member.
 - HP and MP have an event of their own, `OnHealthChanged`, so that a handler of `OnStatsChanged` doesn't run on every hit.
 - There is a `UFFXPartyMember` for each of FFX's 18, in the party or not, and it stays the same through loaded saves. So it has
   `IsInParty()` and no `IsPresent()`. `GetMember` is null for any other number, such as a monster's.

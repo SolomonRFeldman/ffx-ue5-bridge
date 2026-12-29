@@ -115,6 +115,29 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API UFFXGear* GetArmor() const;
 
+    // They have other HP or MP, in a battle or out of it. Like the stats, levels and abilities, only told of while they are in the party.
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
+    FFFXPartyMemberEvent OnHealthChanged;
+
+    // They have another stat, max HP and max MP included.
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
+    FFFXPartyMemberEvent OnStatsChanged;
+
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
+    FFFXSphereLevelEvent OnLevelGained;
+
+    // Fires once for each ability learned.
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
+    FFFXAbilityEvent OnAbilityLearned;
+
+    // They put on a weapon or armour, in place of what they wore.
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
+    FFFXMemberGearEvent OnEquipped;
+
+    // They took off a weapon or armour and wear nothing in its place.
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
+    FFFXMemberGearEvent OnUnequipped;
+
 private:
     friend class UFFXPartySubsystem;
 

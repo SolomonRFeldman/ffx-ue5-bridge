@@ -4,6 +4,7 @@
 #include "GameState/FFXTableTypes.h"
 #include "FFXPartyTypes.generated.h"
 
+class UFFXGear;
 class UFFXPartyMember;
 
 // What fills a character's overdrive gauge.
@@ -35,3 +36,4 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FFFXPartyEvent);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXPartyMemberEvent, UFFXPartyMember*, Member);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXSphereLevelEvent, UFFXPartyMember*, Member, int32, LevelsGained);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXAbilityEvent, UFFXPartyMember*, Member, const FFFXCommand&, Ability);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXMemberGearEvent, UFFXPartyMember*, Member, UFFXGear*, Gear);

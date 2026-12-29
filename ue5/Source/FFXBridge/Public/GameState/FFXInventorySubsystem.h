@@ -12,7 +12,7 @@ class UFFXGearList;
 struct FFFXGearRecord;
 struct FFFXInventoryRecord;
 
-// What the party has: gil, items, key items, and its weapons and armour with who wears them.
+// What the party has: gil, items, key items, and its weapons and armour. Who puts them on or takes them off, a member tells.
 UCLASS(MinimalAPI)
 class UFFXInventorySubsystem : public UFFXGameStateSubsystem
 {
@@ -70,14 +70,6 @@ public:
     // A piece got other abilities: the player customized it, or it grew stronger, as the Brotherhood does.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearCustomized;
-
-    // Its owner put it on, in place of what they wore.
-    UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
-    FFFXGearEvent OnEquipped;
-
-    // Its owner took it off and wears nothing in its place.
-    UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
-    FFFXGearEvent OnUnequipped;
 
 private:
     void RaiseCarried(const FFFXInventoryRecord& Before, const FFFXInventoryRecord& Now);
