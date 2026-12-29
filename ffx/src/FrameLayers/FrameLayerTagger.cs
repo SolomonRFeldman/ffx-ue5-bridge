@@ -28,7 +28,7 @@ internal sealed unsafe class FrameLayerTagger
 
     // Bot: The battle swirl (singleton FUN_006d4de0); its glass call FUN_006d5680 first veils the frame in black at the
     // alpha at +8, with an alpha blend ("PaintColor"), then draws the shards.
-    private const nint BrokenScreenPointerRva = 0x8CEC98;
+    private const nint BrokenScreenPointerRva = 0x8DEC98;
     private const int  BrokenScreenVeilAlpha  = 0x08;
 
     // Bot: Blendframe (FUN_006c5410, on the FUN_006c5130 singleton) draws BaseTexture over the frame at the float
