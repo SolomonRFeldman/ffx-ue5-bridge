@@ -4,8 +4,10 @@
 #include "Channels/FFXChannelSubsystem.h"
 #include "Display/FFXScreenAspect.h"
 #include "Effects/FFXEffectStreamSubsystem.h"
+#include "GameState/FFXCameraSubsystem.h"
 #include "GameState/FFXSessionSubsystem.h"
 #include "SceneCapture/FFXCameraPose.h"
+#include "SceneCapture/FFXStreamCamera.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
@@ -79,7 +81,7 @@ void UFFXBridgeComponent::ShowFrame(float DeltaSeconds)
     UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>();
     if (!Effects) return;
 
-    Effects->ShowFrame(SelectedFrameId, GetFrameCamera().GetDepthMapping(), DeltaSeconds);
+    Effects->ShowFrame(SelectedFrameId, GetWorld()->GetSubsystem<UFFXCameraSubsystem>()->GetFrameCamera().GetDepthMapping(), DeltaSeconds);
 }
 
 void UFFXBridgeComponent::UninitializeComponent()
@@ -206,32 +208,28 @@ namespace
     // done; the cap only covers FFX stalling mid-frame.
     constexpr double MirrorWaitCapSeconds = 0.1;
 
-    FFXStreamCamera ReadCamera(const FFFXEarlyFrame& Frame, bool& bOutHasCamera)
+    bool TryReadCamera(const FFFXEarlyFrame& Frame, FFXStreamCamera& Camera)
     {
-        FFXStreamCamera Camera;
-        if (Frame.bHasCamera) Camera.Read(Frame.CameraBlock);
-        bOutHasCamera = Frame.bHasCamera && Camera.HasInverseViewProjection();
-        return Camera;
+        if (!Frame.bHasCamera) return false;
+
+        Camera.Read(Frame.CameraBlock);
+        return Camera.HasInverseViewProjection();
     }
 }
 
 void UFFXBridgeComponent::SelectReleasedFrame(const FFFXEarlyFrame& Frame)
 {
     FreshOnFrame = GFrameCounter;
-    bool bHasCamera = false;
-    const FFXStreamCamera Camera = ReadCamera(Frame, bHasCamera);
-    Select(Frame.FrameId, bHasCamera, Camera);
+    SelectedFrameId = Frame.FrameId;
+    if (FFXStreamCamera Camera; TryReadCamera(Frame, Camera)) ShowCamera(Camera);
     MirrorFence.WaitOnGpu(Frame.FrameId, MirrorWaitCapSeconds);
 }
 
-void UFFXBridgeComponent::Select(uint32 FrameId, bool bHasCamera, const FFXStreamCamera& Camera)
+void UFFXBridgeComponent::ShowCamera(const FFXStreamCamera& Camera)
 {
-    SelectedFrameId = FrameId;
-    if (!bHasCamera) return;
-
-    SelectedCamera = Camera;
-    bHasSelectedCamera = true;
-    if (bDriveCamera && TargetCamera) ApplyCameraSample(FFXCameraPose::From(Camera));
+    UFFXCameraSubsystem& FfxCamera = *GetWorld()->GetSubsystem<UFFXCameraSubsystem>();
+    FfxCamera.Follow(Camera);
+    if (bDriveCamera && TargetCamera) ApplyCameraSample(FfxCamera.GetPose());
 }
 
 void UFFXBridgeComponent::ApplyCameraSample(const FFXCameraPose& Sample)

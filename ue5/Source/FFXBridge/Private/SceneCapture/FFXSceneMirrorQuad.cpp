@@ -5,8 +5,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "Engine/StaticMesh.h"
-#include "FFXBridgeComponent.h"
 #include "FFXMirrorTexture.h"
+#include "GameState/FFXCameraSubsystem.h"
 #include "Lighting/FFXRoomLights.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -129,15 +129,15 @@ void UFFXSceneMirrorQuad::TickComponent(
         return;
     }
 
-    UFFXBridgeComponent* BridgeComponent = Bridge.Get(GetWorld());
+    const UFFXCameraSubsystem* FfxCamera = GetWorld()->GetSubsystem<UFFXCameraSubsystem>();
     const UFFXEffectStreamSubsystem* Effects = GetWorld()->GetSubsystem<UFFXEffectStreamSubsystem>();
-    if (!BridgeComponent || !BridgeComponent->HasFrameCamera() || !Effects)
+    if (!FfxCamera || !Effects)
     {
         Hide();
         return;
     }
 
-    const FFXStreamCamera& Camera = BridgeComponent->GetFrameCamera();
+    const FFXStreamCamera& Camera = FfxCamera->GetFrameCamera();
     const FVector2f DepthMapping = Camera.GetDepthMapping();
     if (DepthMapping.X == 0.0f && DepthMapping.Y == 0.0f)
     {
