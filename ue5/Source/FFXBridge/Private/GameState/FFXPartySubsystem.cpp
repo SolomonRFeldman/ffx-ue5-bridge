@@ -119,8 +119,8 @@ void UFFXPartySubsystem::RaiseLearned(const FFFXAbilitiesRecord& Before, const F
     const TArray<FFFXLearnedRecord> LearnedNow = Now.Characters;
     for (int32 Id = 0; Id < FMath::Min(Before.Characters.Num(), LearnedNow.Num()); ++Id)
     {
-        if (!PartyBefore.Characters.IsValidIndex(Id) || !PartyBefore.Characters[Id].bInParty) continue;
         UFFXPartyMember* Member = GetMember(Id);
+        if (!PartyBefore.Characters.IsValidIndex(Id) || !PartyBefore.Characters[Id].bInParty || !Member->IsInParty()) continue;
         for (const int32 Command : LearnedNow[Id].Commands)
         {
             if (Before.Characters[Id].Commands.Contains(Command)) continue;

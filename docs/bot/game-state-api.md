@@ -48,8 +48,8 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Camera | position, field of view | | | script driving it, shot cuts | shot cut, script took or gave it back |
 | Player | script holds the player, which actor is the player | | | | held by a script or released |
 | Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
-| Party | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive gauge and modes, kills, aeons | | | | joined or left, formation, HP or MP, stats, level gained, ability learned |
-| Inventory | items, key items, gil, weapons, armour, gear abilities, who wears it | | | | item, key item, gear or gil changed, customized, equipped |
+| Party | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive gauge and modes, kills, aeons | | | | joined or left, formation, HP or MP, stats, level gained, ability learned, gear put on or taken off |
+| Inventory | items, key items, gil, weapons, armour, gear abilities, who wears it | | | | item, key item, gear or gil changed, customized |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
 | Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
 | Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
