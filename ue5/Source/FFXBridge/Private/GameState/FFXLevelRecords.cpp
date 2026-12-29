@@ -75,6 +75,14 @@ FFFXLevelLighting FFXLevelRecords::ToLighting(const FFFXLightingRecord& Record)
     return Lighting;
 }
 
+// Bot: Conjugated by the axis map, so its mirror cancels and the effect keeps FFX's own scale.
+FTransform FFXLevelRecords::ToEffectTransform(const FMatrix& FieldMatrix)
+{
+    static const FMatrix FieldToWorld = FFXWorldTransform::FieldPointMatrix();
+    static const FMatrix WorldToField = FieldToWorld.Inverse();
+    return FTransform(WorldToField * FieldMatrix * FieldToWorld);
+}
+
 FFFXWindState FFXLevelRecords::ToWind(const FFFXWindRecord& Record)
 {
     // Bot: As FUN_008450d0 turns the angles into a field-space direction.

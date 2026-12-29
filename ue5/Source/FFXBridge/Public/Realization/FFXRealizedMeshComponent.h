@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "ActorReplacement/FFXActorTypes.h"
 #include "CharacterAnimation/Skeleton/FFXSkeletonFile.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Realization/FFXClothSettings.h"
@@ -9,6 +8,7 @@
 #include "FFXRealizedMeshComponent.generated.h"
 
 class FFFXClothRig;
+class UFFXActor;
 class UFFXMirrorTexture;
 class UFFXRealizationSubsystem;
 class UMaterialInstanceDynamic;
@@ -68,7 +68,8 @@ private:
     bool ApplyLook(UMaterialInstanceDynamic& SectionMaterial, const FFFXRealizedSegmentLook& Look);
     UFFXMirrorTexture* OpenTexture(int32 TextureId);
 
-    FFFXActorHandle FfxActor;
+    UPROPERTY(Transient)
+    TObjectPtr<UFFXActor> FfxActor;
     UFFXRealizationSubsystem* Realization = nullptr;
     int32 TicksWithoutMesh = 0;
 

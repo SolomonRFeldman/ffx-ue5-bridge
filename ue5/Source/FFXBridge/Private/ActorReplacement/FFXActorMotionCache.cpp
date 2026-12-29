@@ -97,5 +97,5 @@ void FFFXActorMotionCache::Fail(const FString& Reason)
 {
     if (ReportedFailures.Contains(Reason)) return;
     ReportedFailures.Add(Reason);
-    UE_LOG(LogTemp, Error, TEXT("[actor-hub] %s"), *Reason);
+    UE_LOG(LogTemp, Error, TEXT("[actor-poses] %s"), *Reason);
 }

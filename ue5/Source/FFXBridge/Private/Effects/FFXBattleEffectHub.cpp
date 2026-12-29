@@ -1,10 +1,10 @@
 #include "Effects/FFXBattleEffectHub.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "Effects/FFXEffectContextBuilder.h"
 #include "Effects/FFXBattleEffectKey.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameState/FFXActorSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
@@ -54,7 +54,7 @@ void UFFXBattleEffectHub::Tick(float DeltaTime)
 void UFFXBattleEffectHub::Follow(UFFXEffectRegistry& Registry, const FFFXBattleEffect& Effect)
 {
     CollectHits(Effect);
-    FFFXEffectState State{ FFXEffectContextBuilder::BattleEffect(Effect, Characters, *GetWorld()->GetSubsystem<UFFXActorHub>()), Hits.Hits(Effect.Instance) };
+    FFFXEffectState State{ FFXEffectContextBuilder::BattleEffect(Effect, Characters, *GetWorld()->GetSubsystem<UFFXActorSubsystem>()), Hits.Hits(Effect.Instance) };
     const FFFXEffectHandle Handle = Live.Publish(Registry, EFFXEffectFamily::BattleEffect, Effect.Instance, MoveTemp(State));
 
     TArray<FFFXWantedStandIn, TInlineAllocator<4>> Wanted;
@@ -101,7 +101,7 @@ void UFFXBattleEffectHub::DescribeOnce(const FFFXBattleEffect& Effect)
 
 void UFFXBattleEffectHub::CollectHits(const FFFXBattleEffect& Effect)
 {
-    const UFFXActorHub& Actors = *GetWorld()->GetSubsystem<UFFXActorHub>();
+    const UFFXActorSubsystem& Actors = *GetWorld()->GetSubsystem<UFFXActorSubsystem>();
     const int32 Before = Hits.Collect(Effect.Instance, Effect.HitCount, Effect.Hits,
                                       [&](const FFFXEffectHitRecord& Record) { return FFXEffectContextBuilder::Hit(Record, Characters, Actors); },
                                       [&Effect] { return FFXBattleEffectKey::Describe(Effect.Source, Effect.Role, Effect.EffNo); });

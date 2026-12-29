@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2 and 3 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3 and 8 are built.
 
 ## Settled with the user
 
@@ -42,12 +42,12 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Subsystem | Today | Harness | Mapped | Research | Events |
 |---|---|---|---|---|---|
 | Session | game started, paused, update number, which save, play time | | | | game loaded, new game, saved, paused |
-| Actor | position, model, visible, animation and frame, attached to, tint, talking, its stand-ins, motion replaced | | speed, look target, which character | | appeared, left, animation started, talking started or stopped, stand-in appeared or left |
+| Actor | position, model, visible, animation and frame, attached to, tint, babbling, speed, swimming, look target, its stand-ins, motion replaced | | | | appeared, left, animation started, swimming started or ended, babbling started or stopped |
 | Room | room number, place name, its level's name, exits, entrance used, previous room, underwater | | | | room left, room entered |
-| Level | level name, which parts are replaced, its effects and their stand-ins, lights, fog, walkable ground and its shade, wind | | | | level loading, level loaded, lighting changed, wind changed, effect stand-in appeared or left |
-| Camera | position, field of view, fade, battle swirl | | | script driving it, shot cuts | shot cut, script took or gave it back, fade started or ended |
-| Player | script holds the player | which actor is the player, ground under them | which character that is | | control gained or lost, character changed |
-| Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards, stand-in appeared or left |
+| Level | level name, which parts are replaced, its effects and their stand-ins, lights, fog, walkable ground and its shade, wind | | | | level loading, level loaded, lighting changed, wind changed |
+| Camera | position, field of view | | | script driving it, shot cuts | shot cut, script took or gave it back |
+| Player | script holds the player, which actor is the player | | | | held by a script or released |
+| Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
 | Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
 | Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
@@ -66,7 +66,8 @@ their own subsystem.
 - **Script holds the player** is one flag in FFX, set for scenes, talks and chests alike. Player has it, and it doesn't mean
   "cutscene".
 - **Wind** is one global value in FFX, but each room's script sets it, so Level has it, with the light and fog.
-- **Talking** is one flag per actor, for the moving mouth. Actor has it. It doesn't tell whose line is showing.
+- **Babbling** is one flag per actor, for the mouth FFX flaps at random as someone speaks. Actor has it. It doesn't tell whose line is
+  showing, and a close-up whose animation acts the line may not have it.
 - **The player** is to actors what a PlayerController is to its Pawn. Player says which actor is the player's now, and Actor
   has its place, model and the rest.
 - **Dialogue choices** are Dialogue's. Menu has every other menu.
@@ -121,14 +122,17 @@ This state starts in UE5, so it doesn't use the channel API.
 
 A subsystem's `GetX` and `GetXs` return objects, and everything about an X is a function of X. No function of a subsystem takes
 an id, number or handle to answer about the thing it names. Finding one is what the subsystem is for: `GetMember(CharacterId)`,
-`GetActorOf(StandIn)`. A question about the area itself stays there, also when it names a row of FFX's
+`GetMemberOf(Actor)`, `GetActorOf(StandIn)`. A question about the area itself stays there, also when it names a row of FFX's
 tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
 
 | Class | Found through | Answers, among the rest |
 |---|---|---|
-| `UFFXPartyMember` | Party, aeons too | HP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's) |
+| `UFFXPartyMember` | Party, aeons too | HP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actor |
 | `UFFXGear` | Inventory | name, abilities, slots, power, its owner as a party member, whether it is equipped |
-| `UFFXActor` | Actor | place, model, animation, look, holder and what it holds, stand-ins, its party member |
+| `UFFXActor` | Actor | place, model, animation, look, look target, where it is held and what it holds, stand-ins. Not who it is: Party tells that, as only its members have an answer |
+| `UFFXActorLook` | an actor | tint and opacity, HSV shift, the colour sweep |
+| `UFFXActorAnimation` | an actor | the motion FFX plays, its frame and length, the animation replacing it |
+| `UFFXActorPoint` | an actor: what it looks at, where it is held | the actor it is on, which point of its model, where that is |
 | `UFFXCombatant` | Battle | HP, statuses, stats; its actor, its party member |
 | `UFFXSpellCast`, `UFFXBattleEffect` | Battle | details, whose it is, stand-ins |
 | `UFFXLevelEffect` | Level | details, whether it is replaced, stand-ins |
@@ -140,19 +144,32 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
   It answers with what is true now, not when it was got. C++ keeps one, or a struct that names one, in a `UPROPERTY`, or Unreal
   may free it.
 - **An object never becomes another thing.** When FFX gives an actor's slot to another model, that is a new `UFFXActor`. One that
-  can go away has `IsPresent()`. Once gone, what it was stays as last known, such as an actor's model, place and character. What
-  it is doing or linked to ends: it isn't visible, talking or replaced, its speed is 0, and it has no stand-ins or holder.
+  can go away has `IsPresent()`. Once gone, what it was stays as last known, such as an actor's model and place. What
+  it is doing or linked to ends: it isn't visible, babbling or replaced, its speed is 0, it isn't held, and it has no stand-ins.
+- **A point is an object too**, agreed with the user: it always is the same point of the same actor, and works out where that is when
+  asked, so it follows the actor. What an actor looks at next is another one. A bare spot is on no actor. A level's effect sits on a
+  bone by its number, which mostly is no named point, so it isn't one of these.
+- **An actor's look and animation are objects too**, agreed with the user. Each actor has one of each, which follows it, so a mod can
+  keep it. `GetAnimation` is null before FFX has played anything. `OnAnimationStarted` gives the actor alone, which is asked for the rest.
+- **Stand-ins are asked for by role**, agreed with the user: `GetReplacements` gives what makes up the winning mod's version, which can be
+  several Blueprints and all go when another mod wins. `GetAdditions` gives what any mod adds, whoever wins, and `GetStandIns` both.
+  FFX's own model lit by UE5 is a replacement too, the one any mod's beats: FFX's drawing of it stops. It is exactly where FFX has it,
+  so the bridge's code for places and points asks `GetModReplacements`, which leaves it out.
+  `IsReplaced` isn't the same as having replacements, as a stand-in can hide FFX's and show nothing.
 - **A room's effect lasts as long as its level**, also while FFX has it stopped, as it can run again.
 - **Things link to things**: `Combatant->GetActor()`, `Battle->GetTurnOrder()` as combatants, `Player->GetActor()`. A link that may
   lead nowhere returns null, such as a monster's party member.
 - **A fact only some of them have** returns a bool beside its value, such as a member's celestial weapon: Seymour and the aeons
   have none, which isn't the same as one not found yet. It is no error to ask.
+- **An event about one actor is that actor's**, asked for by the user: `Actor->OnSwimStarted`, so a stand-in hears its own actor alone.
+  The actor subsystem's are about the set: an actor appeared or left. Whether Battle's events work this way is not decided.
 - **Events hand over the same objects**, so a hit names its combatants, not their numbers. `FFFXEffectContext`, which
   effect stand-ins read, does too: Battle's stage changes its characters, and the actor stage its level effect,
   which answers with the actor it is bound to, as that one may be no combatant.
 - **A combatant's body is its actor's**: place, model points, size and height are asked of `Combatant->GetActor()`. Battle has
   only what a fight adds, such as its home position.
 - **The object is as thin as the subsystem.** What it answers may come from another area, whose code still works it out.
+- **What can change is asked of an object, one thing at a time**, agreed with the user.
 - **A struct is for what doesn't change**: a row of FFX's tables, such as `FFFXCommand`, or a moment, such as a hit. An item
   and how many are held is one too: how many now is Inventory's to answer, `GetItemCount(ItemId)`.
 - FFX's ids stay readable, `Member->GetId()`, for mods that save them or use FFX's tables. `FFFXActorHandle` is no longer public.
@@ -420,7 +437,7 @@ Settled with the user:
 | `ffx.room.next` | the room FFX is on its way to, which becomes the events ending in -ing |
 | `ffx.level` | the level FFX has loaded and the one it is about to load, for the next room or a battle |
 | `ffx.level.ground`, `.lighting`, `.wind` | in FFX's units; `UFFXLevelSubsystem` turns them into the world's when asked |
-| `ffx.player` | whether a script holds the player, for the player subsystem of stage 8 to take over |
+| `ffx.player` | whether a script holds the player; stage 8 added the rest |
 | `ffx.tables.commands`, `.items`, `.gear-abilities`, `.monsters`, `.characters` | FFX's tables |
 
 - A table is a state holding all its rows, not a store: a store keeps a section of shared memory for each key, and there
@@ -451,8 +468,8 @@ An event about one character can be heard for that character alone. `Battle->OnH
 the character it replaces, and `OnAnyHit` gives everyone's. In Blueprint it is one node, `Listen For Hits`, with an output
 that runs on every hit. There is no component to add.
 
-Only for what a stand-in reacts to, not for every event: hit, turn started, HP changed and defeated on Battle, started or
-stopped talking on Actor. The filter is written once, and every subsystem uses it.
+Only for what a stand-in reacts to, not for every event: hit, turn started, HP changed and defeated on Battle.
+The filter is written once, and every subsystem uses it.
 
 A hit carries its own elements, as the command's miss the ones a weapon adds, and there can be several. Not yet found in FFX:
 look for them beside the damage in the hit hook.
@@ -483,13 +500,80 @@ they match the harness across a story scene and a loaded save.
 
 ### 8. add actor, player and camera subsystems
 
-`UFFXActorHub` reads FFX's actors, spawns their stand-ins and builds poses. Split it: the subsystem keeps the state, and
-spawning and poses become classes of their own that use it. `UFFXLevelEffectHub` splits the same way, with the level
-subsystem serving which of the room's effects run. The ActorAnimation and LevelEffects channels move onto the channel API
-here, and their old layouts go, the last ones left.
+Built 2026-12-28, with the ActorAnimation and LevelEffects channels on the channel API and their old layouts gone.
 
-Done when positions match FFX's in the same update, stand-ins still work in the mods here, and frame time matches main in a
-battle and a busy room.
+| What was `UFFXActorHub` | Is |
+|---|---|
+| FFX's actors and what stands in for each | `UFFXActorSubsystem` |
+| spawning and retiring their stand-ins | `UFFXActorStandInSpawner`, which tells the subsystem |
+| their clips, skeletons and poses | `UFFXActorPoses` |
+
+Each actor is a `UFFXActor`, which answers for itself. `FFFXActorRoster` makes one as a slot of FFX's actor array gets another
+model, keeps it to FFX's latest update, and lets it go with the last it knew.
+
+`UFFXLevelEffectHub` split the same way: `UFFXLevelSubsystem` serves the room's effects, each a `UFFXLevelEffect` for as long as
+its level is in, and `UFFXLevelEffectStandInSpawner` spawns at those a stand-in lists. `FFFXEffectContext::LevelEffect` is that
+object, and a level effect has no `DrawnOn`: its stand-ins ask it for the actor it is bound to.
+
+`UFFXCameraSubsystem` owns FFX's camera: `UFFXBridgeComponent` gives it the camera of each frame it puts on screen, and moves UE5's
+camera to its answer. What draws FFX's picture asks it too, for the depth mapping. The user would have photo mode's camera for FFX
+written through it as well.
+
+`UFFXEffectRegistry` links effects and their stand-ins for every family. The two spell and battle effect hubs are stage 4's.
+
+| Channel | Is |
+|---|---|
+| `ffx.actors` | every slot of FFX's actor array: model, place, look, speed, swimming, look target |
+| `ffx.actors.animation` | the clip FFX shows on each, its frame, and whether its mouth moves |
+| `ffx.level.effects` | every fp entry of the room: run state, matrix, the actor and bone it is on |
+| `ffx.player` | whether a script holds the player or a battle is on, their actor's slot |
+
+Found in FFX:
+- **Fades.** The draw filter `FUN_0082c0c0` lays colours over the picture from five 16-byte slots at `0x1300708`, on while their
+  bit is set in the mask at `0x1300704`. A slot's kind says which way it goes, and whether it adds its colour or mixes it in.
+  Other full-screen quads (`FUN_00812fa0`, `FUN_00924c70`) are drawn elsewhere and aren't in it.
+  FFX skips the filter for one update as it loads, which isn't a fade, and for as long as the battle results are up, when nothing
+  covers the picture though a slot still says so.
+- **Speed.** `FUN_00832e10` walks an actor `chr_speed * 0.05` field units each update, checked against how far they went, for the
+  player and villagers. Hidden actors walk on only when `actor+0x181` says so, and otherwise keep a speed that means nothing.
+- **Battle swirl.** Byte 5 of the `BrokenScreenEffect` object, whose pointer is at `0x8DEC98` (RVA), says it shows.
+- **Swimming** is motion type 2 at `actor+0x186`, which a room's script sets (`FUN_00a78ec0`). `FUN_00832e10` then moves the actor by
+  `FUN_00835d30`, with its swimming motions, and no floor shadow is drawn. Type 3 has no floor shadow either, and what it is isn't
+  known. In battle the type comes from the fighter's own data (`FUN_00796f70`): in Besaid's lagoon nobody has 2, the piranhas included.
+  Tidus, Wakka and Rikku weren't in that battle.
+  The field's scripts give 2 to characters mostly (call `0x5013`), and never to a save sphere, though its model has a swimming motion.
+- **The player's actor** is `DAT_01300788`, and `actor+0x824` the ground triangle FFX has it on, or -1.
+  FFX has none in a battle or while a script holds the player, and neither has Player, agreed with the user.
+- **What an actor looks at**: `ffx-character-animation.md`.
+
+Checked 2026-12-28 in Besaid and Guadosalam, with stand-ins on the party, creatures, villagers, chests and weapons: every one
+where FFX has its actor in the same update, over 779 frames. Three room effects' stand-ins were on their effects too. Frame time against main, in UE5 with the dressed party:
+village 10.2 ms on both, battle 11.7 and 12.2 on main.
+
+Left out:
+- Events as a stand-in appears or goes, decided with the user. A stand-in has its own `BeginPlay` and `EndPlay`, and nothing listened.
+- Fades and the battle swirl, decided with the user. The mirror draws both, and replacing them isn't supported. If a mod comes to need
+  fades, they go on Camera, read from the frame layers (`ffx-frame-layers.md`), which have what FFX drew.
+- Which character the player is, and the ground under them, decided with the user. Who an actor is belongs to Party
+  (`GetMemberOf(Actor)`), and `ModelCharacters.cs` at 4a14c1e9 tells it from the actor's model. Footsteps and dust belong to a
+  stand-in, whoever walks, and Level tells the ground at any spot.
+
+Picked while building, and not settled with the user:
+- `OnAnimationStarted` fires once for each motion FFX starts, not for each clip a motion is played as. FFX starts
+  a fighter's idle anew each time it ends, and each fires.
+- An actor that is swimming or babbling as it appears fires no event for it, so a splash doesn't play as a room opens with the player in water.
+- A battle in the middle of a scene fires neither of Player's events, though no script holds the player in it.
+- An actor that is gone also keeps its last look and animation.
+- FFX has another actor array in each room, so a room's actors are new ones, also where slot and model match (`ActorArrayHook.cs`).
+- UE5 works out a model point itself, from the points in the model's skeleton and the pose UE5 gives a model it lights, so it is right on
+  that model's bone. On a model FFX draws itself it is off by some centimetres where FFX moves a bone outside the clips, such as
+  part of a Water Flan's body, and for the few updates a run blends in or out.
+- `GetModelPoint` is at the point of the stand-in that replaces the actor, where that has one. Where FFX's model lacks the point, it
+  is at the model's origin, as for FFX's own effects.
+- An actor walking into a wall has the speed it walks at, not how far it gets.
+- An actor appears when FFX has it, whether or not FFX draws it. `IsVisible` says that.
+- An actor stays the same one while its stand-ins change.
+- A head turned by angles alone looks at nothing.
 
 ### 9. add dialogue, cutscene and menu subsystems
 

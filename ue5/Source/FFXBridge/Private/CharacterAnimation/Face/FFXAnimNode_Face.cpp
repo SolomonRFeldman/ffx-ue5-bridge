@@ -1,6 +1,6 @@
 #include "CharacterAnimation/Face/FFXAnimNode_Face.h"
 
-#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXActorPoses.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "CharacterAnimation/Face/FFXBabbleFlap.h"
@@ -15,6 +15,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXAnimNode_Face)
 
@@ -74,14 +76,15 @@ void FFFXAnimNode_Face::PreUpdate(const UAnimInstance* InAnimInstance)
     Runtime->bTalking = false;
 
     const AActor* StandIn = InAnimInstance->GetOwningActor();
-    UFFXActorHub* Hub = StandIn && StandIn->GetWorld() ? StandIn->GetWorld()->GetSubsystem<UFFXActorHub>() : nullptr;
-    const FFFXActorHandle FfxActor = Hub ? Hub->GetBoundActor(StandIn) : FFFXActorHandle();
-    Runtime->bBound = FfxActor.IsSet();
+    const UWorld* World = StandIn ? StandIn->GetWorld() : nullptr;
+    const UFFXActorSubsystem* Actors = World ? World->GetSubsystem<UFFXActorSubsystem>() : nullptr;
+    const UFFXActor* FfxActor = Actors ? Actors->GetActorOf(StandIn) : nullptr;
+    Runtime->bBound = FfxActor != nullptr;
     if (!Runtime->bBound) return;
-    if (Hub->TryGetClipPose(FfxActor, Runtime->BoundPose)) Runtime->BoundMotion = Hub->GetMotionLibrary(FfxActor.ModelId);
 
-    FFFXActorBabble Babble;
-    Runtime->bTalking = Hub->TryGetBabble(FfxActor, Babble) && Babble.bTalking;
+    UFFXActorPoses& Poses = *World->GetSubsystem<UFFXActorPoses>();
+    if (Poses.TryGetClipPose(*FfxActor, Runtime->BoundPose)) Runtime->BoundMotion = Poses.GetMotionLibrary(FfxActor->GetModelId());
+    Runtime->bTalking = FfxActor->IsBabbling();
 }
 
 void FFFXAnimNode_Face::Update_AnyThread(const FAnimationUpdateContext& Context)

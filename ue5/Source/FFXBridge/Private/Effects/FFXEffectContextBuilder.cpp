@@ -1,11 +1,14 @@
 #include "Effects/FFXEffectContextBuilder.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXPointSockets.h"
+#include "CharacterAnimation/Skeleton/FFXModelBasis.h"
 #include "Effects/FFXBattleEffectKey.h"
 #include "Effects/FFXModelPoint.h"
 #include "Effects/FFXWeaponTrailPoints.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
+#include "GameState/FFXLevelEffect.h"
 #include "SceneCapture/FFXWorldTransform.h"
 
 namespace
@@ -32,24 +35,23 @@ namespace
         return EFFXHitOutcome::Landed;
     }
 
-    FFFXEffectCharacter Model(const FFFXBattleParticipant& Participant, const UFFXActorHub& Actors)
+    FFFXEffectCharacter Model(const FFFXBattleParticipant& Participant, const UFFXActorSubsystem& Actors)
     {
+        if (!Participant.bHasActor) return FFFXEffectCharacter();
+
         FFFXEffectCharacter Out;
-        Out.bHasModel = Participant.bHasActor;
-        if (Out.bHasModel)
-        {
-            Out.ActorSlot = Participant.ActorSlot;
-            Out.Transform = UFFXActorHub::ToUnreal(Participant.RenderMatrix);
-            for (const FVector& Point : Participant.Points) Out.Points.Add(FFXWorldTransform::PointMatrix().TransformPosition(Point));
-            FFXPointSockets::PlaceAtSockets(Actors.GetReplacingActorsInSlot(Participant.ActorSlot), Out.Points);
-            Out.Centre = Out.Points[static_cast<int32>(EFFXModelPoint::BattleEffect)];
-        }
+        Out.bHasModel = true;
+        Out.ActorSlot = Participant.ActorSlot;
+        Out.Transform = FFXModelBasis::ToWorld(Participant.RenderMatrix);
+        for (const FVector& Point : Participant.Points) Out.Points.Add(FFXWorldTransform::PointMatrix().TransformPosition(Point));
+        if (const UFFXActor* Actor = Actors.GetActorInSlot(Participant.ActorSlot)) FFXPointSockets::PlaceAtSockets(Actor->GetModReplacements(), Out.Points);
+        Out.Centre = Out.Points[static_cast<int32>(EFFXModelPoint::BattleEffect)];
         return Out;
     }
 
     // Bot: The channel lists every character a live effect involves; one it does not is an error in the mod,
     // reported once per chr.
-    FFFXEffectCharacter Character(int32 Chr, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorHub& Actors)
+    FFFXEffectCharacter Character(int32 Chr, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorSubsystem& Actors)
     {
         FFFXEffectCharacter Out;
         Out.Chr = Chr;
@@ -90,7 +92,7 @@ namespace
     }
 }
 
-FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorHub& Actors)
+FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorSubsystem& Actors)
 {
     FFFXEffectContext Context;
     Context.Family      = EFFXEffectFamily::BattleEffect;
@@ -119,7 +121,7 @@ FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& 
     return Context;
 }
 
-FFFXEffectHit FFXEffectContextBuilder::Hit(const FFFXEffectHitRecord& Record, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorHub& Actors)
+FFFXEffectHit FFXEffectContextBuilder::Hit(const FFFXEffectHitRecord& Record, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorSubsystem& Actors)
 {
     FFFXEffectHit Hit;
     Hit.Number      = static_cast<int32>(Record.Number);
@@ -137,7 +139,7 @@ FFFXEffectHit FFXEffectContextBuilder::Hit(const FFFXEffectHitRecord& Record, co
     return Hit;
 }
 
-FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorHub& Actors)
+FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorSubsystem& Actors)
 {
     FFFXEffectContext Context;
     Context.Family       = EFFXEffectFamily::Spell;
@@ -152,28 +154,12 @@ FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, cons
     return Context;
 }
 
-FFFXEffectContext FFXEffectContextBuilder::LevelEffect(const FString& LevelName, const FFFXLevelEffectInstance& Instance, const UFFXActorHub& Actors)
+FFFXEffectContext FFXEffectContextBuilder::LevelEffect(UFFXLevelEffect& Effect)
 {
-    static const FMatrix FieldToUnreal = FFXWorldTransform::FieldPointMatrix();
-    static const FMatrix UnrealToField = FieldToUnreal.Inverse();
-
     FFFXEffectContext Context;
-    Context.Family   = EFFXEffectFamily::LevelEffect;
-    Context.Instance = Instance.Entry;
-
-    Context.LevelEffect.Level         = LevelName;
-    Context.LevelEffect.Entry         = Instance.Entry;
-    Context.LevelEffect.RunState      = Instance.RunState;
-    Context.LevelEffect.bHasTransform = Instance.bHasWorldMatrix;
-    // Bot: Conjugated by the axis map, so its mirror cancels and the effect keeps FFX's own scale.
-    if (Instance.bHasWorldMatrix) Context.LevelEffect.Transform = FTransform(UnrealToField * Instance.WorldMatrix * FieldToUnreal);
-
-    Context.bHasDrawnOn = Instance.bBoundToActor;
-    if (Instance.bBoundToActor)
-    {
-        Context.DrawnOn = Model(Instance.BoundActor, Actors);
-        Context.LevelEffect.BoundBone = Instance.BoundBone;
-    }
+    Context.Family      = EFFXEffectFamily::LevelEffect;
+    Context.Instance    = Effect.GetEntry();
+    Context.LevelEffect = &Effect;
     return Context;
 }
 

@@ -3,6 +3,7 @@
 #include "Effects/FFXEffectRegistry.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameState/FFXLevelEffect.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXEffectPlacementComponent)
 
@@ -36,7 +37,7 @@ bool UFFXEffectPlacementComponent::FollowEffect() const
     const FFFXEffectContext& Context = State->Context;
     if (Context.Family == EFFXEffectFamily::LevelEffect)
     {
-        if (Context.LevelEffect.bHasTransform) GetOwner()->SetActorTransform(Context.LevelEffect.Transform, false, nullptr, ETeleportType::TeleportPhysics);
+        if (FTransform Transform; Context.LevelEffect->TryGetTransform(Transform)) GetOwner()->SetActorTransform(Transform, false, nullptr, ETeleportType::TeleportPhysics);
         return true;
     }
     if (Context.bHasDrawnOn && Context.DrawnOn.bHasModel)

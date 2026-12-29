@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "ActorReplacement/FFXActorTypes.h"
 
-class UFFXActorHub;
+class UFFXActorPoses;
 
 // Bot: How FFX's clip holds a weapon this frame: the holder's pose and, in it, the joint FFX holds the weapon rigidly on,
 // which the clips move in the hand. All from the one pose the holder's replacement shows, so nothing here comes from
@@ -13,7 +13,7 @@ class FFFXFfxHold
 {
 public:
     // Bot: False for a gone holder or, logged once, one whose model lacks the joint.
-    bool Sample(UFFXActorHub& Hub, const FFFXActorPlacementState& Weapon, double HolderScale);
+    bool Sample(UFFXActorPoses& Poses, const FFFXActorPlacementState& Weapon, double HolderScale);
 
     // Bot: The standard grip in FFX's weapon space, in world centimetres.
     void SetGrip(const FTransform& GripInFfxWeapon) { Grip = GripInFfxWeapon; }

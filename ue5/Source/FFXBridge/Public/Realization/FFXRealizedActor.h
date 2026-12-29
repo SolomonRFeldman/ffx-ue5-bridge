@@ -7,7 +7,7 @@
 class UFFXActorPlacementComponent;
 class UFFXRealizedMeshComponent;
 
-// Bot: One of FFX's own actors shown lit by UE5, in a room with FFX Realized Actors. The hub spawns it for a model no
+// Bot: One of FFX's own actors shown lit by UE5, in a room with FFX Realized Actors. UFFXActorStandInSpawner spawns it for a model no
 // stand-in replaces. It stays exactly where FFX puts the actor, so FFX's effects on it line up.
 UCLASS(NotBlueprintable, NotPlaceable)
 class FFXBRIDGE_API AFFXRealizedActor : public AActor

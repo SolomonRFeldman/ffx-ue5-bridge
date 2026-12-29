@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Effects/FFXEffectContext.h"
+#include "StandIns/FFXStandInClaims.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXEffectRegistry.generated.h"
 
@@ -30,8 +31,8 @@ struct FFXBRIDGE_API FFFXEffectState
     TArray<FFFXEffectHit> Hits;
 };
 
-// Bot: Every FFX effect the effect hubs follow, replaced or not, and the stand-in actor each spawned for one. The
-// hubs publish each tick, before TG_PostUpdateWork, where the effect components read it.
+// Bot: The FFX effects that stand-ins can be on, and the stand-in actors spawned for each. The spawning classes
+// publish each tick, before TG_PostUpdateWork, where the effect components read it.
 UCLASS()
 class FFXBRIDGE_API UFFXEffectRegistry : public UWorldSubsystem
 {
@@ -39,19 +40,20 @@ class FFXBRIDGE_API UFFXEffectRegistry : public UWorldSubsystem
 
 public:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+    static void AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector);
 
-    // Bot: The effect the hubs spawned Actor for; unset for anything they did not spawn.
+    // Bot: The effect Actor was spawned to stand in for; unset for any other actor.
     FFFXEffectHandle GetBoundEffect(const AActor* Actor) const;
 
     // Bot: The bound effect as its stand-in sees it: a spell stand-in's DrawnOn is the target it sits on. Null for an
-    // actor no hub spawned, or once its effect ended; valid until the hubs next tick.
+    // actor that stands in for no effect, or once its effect ended; valid until the next update.
     const FFFXEffectState* GetBoundState(const AActor* Actor) const;
 
     // Bot: Null once the effect ended.
     const FFFXEffectState* GetState(const FFFXEffectHandle& Effect) const;
 
-    // Bot: Unset when Entry isn't in the loaded room Level, e.g. "map/bsil/bsil05".
-    FFFXEffectHandle FindLevelEffect(const FString& Level, int32 Entry) const;
+    // Bot: Unset when no stand-in's rule lists it.
+    FFFXEffectHandle FindLevelEffect(const UFFXLevelEffect& LevelEffect) const;
 
     // Bot: Every cast of the spell FFX is playing, by its magic id.
     TArray<FFFXEffectHandle> GetSpells(int32 MagicId) const;
@@ -59,12 +61,15 @@ public:
     // Bot: Every battle effect FFX is playing by its number in Source, e.g. "chr/mon/m009" or "battle common".
     TArray<FFFXEffectHandle> GetBattleEffects(const FString& Source, int32 EffNo) const;
 
-    // Bot: For the effect hubs.
+    // Bot: The actors standing in for Effect: those of Role, or all without one.
+    TArray<AActor*> GetStandIns(const FFFXEffectHandle& Effect, TOptional<EFFXStandInRole> Role) const;
+
+    // Bot: For what spawns the stand-ins: the effect hubs and UFFXLevelEffectStandInSpawner.
     FFFXEffectHandle Begin(EFFXEffectFamily Family);
     void Publish(const FFFXEffectHandle& Effect, FFFXEffectState&& State);
     void End(const FFFXEffectHandle& Effect);
     // Bot: PlacedOn is the target chr a spell stand-in sits on, else INDEX_NONE.
-    void Bind(const AActor& Actor, const FFFXEffectHandle& Effect, int32 PlacedOn);
+    void Bind(AActor& Actor, const FFFXEffectHandle& Effect, int32 PlacedOn, bool bReplaces);
     // Bot: Also for an actor already destroyed.
     void Unbind(const TWeakObjectPtr<const AActor>& Actor);
 
@@ -73,6 +78,7 @@ private:
     {
         FFFXEffectHandle Effect;
         int32 PlacedOn = INDEX_NONE;
+        bool bReplaces = true;
         // Bot: The effect's state with DrawnOn set to PlacedOn, copied once per publish rather than per reader.
         mutable FFFXEffectState PlacedState;
         mutable uint32 PlacedRevision = 0;

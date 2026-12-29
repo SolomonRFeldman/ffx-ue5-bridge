@@ -6,7 +6,7 @@
 
 #include "EffectCatalog/FFXEffectSection.h"
 #include "EffectCatalog/FFXLevelEffectCatalog.h"
-#include "Effects/FFXLevelEffectHub.h"
+#include "GameState/FFXLevelSubsystem.h"
 #include "Replacement/FFXReplacementKeys.h"
 
 // Bot: The FFX Effects tab's level effects: the definitions shared by many rooms, then every room and battle map by

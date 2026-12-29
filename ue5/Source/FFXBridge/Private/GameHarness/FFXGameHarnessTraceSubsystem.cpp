@@ -1,10 +1,11 @@
 #include "GameHarness/FFXGameHarnessTraceSubsystem.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 #include "HAL/PlatformFileManager.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 
@@ -33,11 +34,6 @@ namespace
         return Counts;
     }
 
-    bool IsSameActor(const FFFXActorHandle& A, const FFFXActorHandle& B)
-    {
-        return A.Slot == B.Slot && A.Generation == B.Generation && A.ModelId == B.ModelId;
-    }
-
     FString DescribeSpawned(const AActor& Actor)
     {
         const FTransform Transform = Actor.GetActorTransform();
@@ -46,10 +42,10 @@ namespace
             Actor.IsHidden() ? TEXT("true") : TEXT("false"));
     }
 
-    FString DescribePlacement(UFFXActorHub& Hub, const FFFXActorHandle& Handle)
+    FString DescribePlacement(const UFFXActor& FfxActor)
     {
         FFFXActorPlacementState Placement;
-        if (!Hub.TryGetPlacement(Handle, Placement)) return TEXT("{\"result\":\"actor_gone\"}");
+        if (!FfxActor.TryGetPlacement(Placement)) return TEXT("{\"result\":\"actor_gone\"}");
         return FString::Printf(TEXT("{\"result\":\"found\",\"frame\":%u,\"loc\":%s,\"rot\":%s,\"drawn\":%s}"),
             Placement.FrameId, *Vector(Placement.Transform.GetLocation()), *Quat(Placement.Transform.GetRotation()),
             Placement.bDrawn ? TEXT("true") : TEXT("false"));
@@ -70,7 +66,7 @@ bool UFFXGameHarnessTraceSubsystem::DoesSupportWorldType(const EWorldType::Type 
 void UFFXGameHarnessTraceSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    Collection.InitializeDependency<UFFXActorHub>();
+    Collection.InitializeDependency<UFFXActorSubsystem>();
 
     if (!Channel.Open())
     {
@@ -100,11 +96,11 @@ void UFFXGameHarnessTraceSubsystem::OnWorldTickEnd(UWorld* World, ELevelTick Tic
 
     if (!File) return;
 
-    UFFXActorHub& Hub = *World->GetSubsystem<UFFXActorHub>();
-    if (Hub.GetTick() == LastTracedTick) return;
+    const UFFXActorSubsystem& Actors = *World->GetSubsystem<UFFXActorSubsystem>();
+    if (Actors.GetTick() == LastTracedTick) return;
 
-    LastTracedTick = Hub.GetTick();
-    WriteTick(Hub);
+    LastTracedTick = Actors.GetTick();
+    WriteTick(Actors);
 }
 
 bool UFFXGameHarnessTraceSubsystem::Start(const FString& Path)
@@ -124,32 +120,31 @@ void UFFXGameHarnessTraceSubsystem::Stop()
     UE_LOG(LogTemp, Log, TEXT("[game-harness-trace] trace closed"));
 }
 
-void UFFXGameHarnessTraceSubsystem::WriteTick(UFFXActorHub& Hub)
+void UFFXGameHarnessTraceSubsystem::WriteTick(const UFFXActorSubsystem& Actors)
 {
-    TArray<TPair<FFFXActorHandle, const AActor*>> Bound;
+    TArray<TPair<const UFFXActor*, const AActor*>> Bound;
     for (const AActor* Actor : TActorRange<AActor>(GetWorld()))
     {
-        const FFFXActorHandle Handle = Hub.GetBoundActor(Actor);
-        if (Handle.IsSet()) Bound.Emplace(Handle, Actor);
+        if (const UFFXActor* FfxActor = Actors.GetActorOf(Actor)) Bound.Emplace(FfxActor, Actor);
     }
 
     TArray<FString> Listed;
     for (const TPair<FString, int32>& Model : CountReplacedBy())
     {
-        for (const FFFXActorHandle& Handle : Hub.GetActorsWithModel(Model.Key))
+        for (const UFFXActor* FfxActor : Actors.GetActorsWithModel(Model.Key))
         {
             TArray<FString> Spawned;
-            for (const TPair<FFFXActorHandle, const AActor*>& Actor : Bound)
+            for (const TPair<const UFFXActor*, const AActor*>& Actor : Bound)
             {
-                if (IsSameActor(Actor.Key, Handle)) Spawned.Add(DescribeSpawned(*Actor.Value));
+                if (Actor.Key == FfxActor) Spawned.Add(DescribeSpawned(*Actor.Value));
             }
             Listed.Add(FString::Printf(TEXT("{\"slot\":%d,\"model\":%u,\"gen\":%u,\"replaced_by\":%d,\"spawned\":[%s],\"placement\":%s}"),
-                Handle.Slot, Handle.ModelId, Handle.Generation, Model.Value,
-                *FString::Join(Spawned, TEXT(",")), *DescribePlacement(Hub, Handle)));
+                FfxActor->GetSlot(), FfxActor->GetModelId(), FfxActor->GetUniqueID(), Model.Value,
+                *FString::Join(Spawned, TEXT(",")), *DescribePlacement(*FfxActor)));
         }
     }
 
-    const FString Line = FString::Printf(TEXT("{\"tick\":%lld,\"listed\":[%s]}\n"), Hub.GetTick(), *FString::Join(Listed, TEXT(",")));
+    const FString Line = FString::Printf(TEXT("{\"tick\":%u,\"listed\":[%s]}\n"), Actors.GetTick(), *FString::Join(Listed, TEXT(",")));
 
     const FTCHARToUTF8 Utf8(*Line);
     File->Write(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length());

@@ -35,9 +35,9 @@ they are named by FFX's own command names.
 | Data | Source | When | Status |
 |---|---|---|---|
 | Owner of every effect draw (fp entry, magic id, battle effect key) | `EffectOwnership` + `EffectDrawScope`, render thread | live | have (used only for suppression) |
-| Every fp entry of the loaded room: run state, position, rotation, scale | `FpPart[128]` 0xD2C260 | live | published every game update by `FFX_UE5_LevelEffects` |
-| What an fp entry is bound to: character bone, map group or map part | `FpBind[128]` 0xD30260 | live | readable; not published |
-| Bound character → its model → its name (e.g. `chr_savesphere001`) | actor hub + Fahrenheit `ObjectId` names | live | have, both sides |
+| Every fp entry of the loaded room: run state, position, rotation, scale | `FpPart[128]` 0xD2C260 | live | published every game update on `ffx.level.effects` |
+| What an fp entry is bound to: character bone, map group or map part | `FpBind[128]` 0xD30260 | live | a character bone is published on `ffx.level.effects`; a map group or part is readable |
+| Bound character → its model → its name (e.g. `chr_savesphere001`) | `UFFXActorSubsystem` + Fahrenheit `ObjectId` names | live | have, both sides |
 | fp entry authored transform, script ID, group | room file, MAP1 section 10 | static | have (proxy import, catalog key reader) |
 | Definition → kind, rooms, entries per room | `level_effects.json` | static | have |
 | Definition → HD texture paths (`fp/tex`, `et_tex`) | `FpTextureLookup` | static | have in the mod; not written to the catalog |

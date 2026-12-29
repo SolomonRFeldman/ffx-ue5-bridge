@@ -1,8 +1,7 @@
 #include "CharacterAnimation/Pose/FFXAnimNode_Pose.h"
 
-#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXActorPoses.h"
 #include "ActorReplacement/FFXCharacterSource.h"
-#include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXRetargetSourceCheck.h"
 #include "Animation/AnimClassInterface.h"
 #include "Animation/AnimInstance.h"
@@ -12,6 +11,8 @@
 #include "CharacterAnimation/SkeletonProfiles/FFXVanillaSkeletonProfile.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 #include "Retargeter/IKRetargeter.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXAnimNode_Pose)
@@ -86,11 +87,11 @@ void FFFXAnimNode_Pose::FollowMotion(const USkeletalMesh& Mesh, FRuntime& State)
 void FFFXAnimNode_Pose::EnsureSource(const UAnimInstance& AnimInstance, FRuntime& State) const
 {
     const UWorld* World = AnimInstance.GetWorld();
-    UFFXActorHub* Hub = World ? World->GetSubsystem<UFFXActorHub>() : nullptr;
+    const UFFXActorSubsystem* Actors = World ? World->GetSubsystem<UFFXActorSubsystem>() : nullptr;
     const AActor* Owner = AnimInstance.GetOwningActor();
-    const FFFXActorHandle FfxActor = Hub ? Hub->GetBoundActor(Owner) : FFFXActorHandle();
-    // Bot: Previews and actors the hub hasn't spawned (or bound yet) hold the ref pose.
-    if (!FfxActor.IsSet()) return;
+    const UFFXActor* FfxActor = Actors ? Actors->GetActorOf(Owner) : nullptr;
+    // Bot: Previews and actors that stand in for none of FFX's hold the ref pose.
+    if (!FfxActor) return;
 
     const auto Fail = [&](const FString& Reason)
     {
@@ -105,19 +106,20 @@ void FFFXAnimNode_Pose::EnsureSource(const UAnimInstance& AnimInstance, FRuntime
     }
 
     const UFFXSkeletonProfile& Profile = *SourceSkeleton.GetDefaultObject();
-    // Bot: The hub logs why; asked again each frame, as FFX may yet send the model's skeleton.
-    const TSharedPtr<const FFFXCharacterSource> CharacterSource = Hub->GetCharacterSource(FfxActor.ModelId, Profile, ReferenceStance);
+    // Bot: UFFXActorPoses logs why; asked again each frame, as FFX may yet send the model's skeleton.
+    UFFXActorPoses& Poses = *World->GetSubsystem<UFFXActorPoses>();
+    const TSharedPtr<const FFFXCharacterSource> CharacterSource = Poses.GetCharacterSource(FfxActor->GetModelId(), Profile, ReferenceStance);
     if (!CharacterSource) return;
 
     const TArray<FString> Problems = Retargeter ? FFXRetargetSourceCheck::FindProblems(*Retargeter, CharacterSource->Skeleton) : TArray<FString>();
     if (!Problems.IsEmpty())
     {
         Fail(FString::Printf(TEXT("Retargeter %s doesn't fit %s's %s skeleton: %s"), *Retargeter->GetName(),
-                             *FFXModelPath::Describe(FfxActor.ModelId), *Profile.GetProfileName(), *FString::Join(Problems, TEXT("; "))));
+                             *FfxActor->GetModel(), *Profile.GetProfileName(), *FString::Join(Problems, TEXT("; "))));
         return;
     }
 
-    State.Source = Hub->MakePoseSource(FfxActor, Profile, ReferenceStance);
+    State.Source = Poses.MakePoseSource(*FfxActor, Profile, ReferenceStance);
     State.SourceRetargeter = Retargeter;
     State.CharacterSource = CharacterSource;
     State.WeaponBone = MakeShared<FFFXWeaponBoneWriter>();

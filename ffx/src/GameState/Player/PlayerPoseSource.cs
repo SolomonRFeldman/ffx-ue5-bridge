@@ -40,13 +40,24 @@ internal static unsafe class PlayerPoseSource
 
     public static PlayerPose? Read()
     {
+        // Bot: FFX unsets the pointer as it frees that actor (FUN_008266f0), so a set one is in the array.
         Actor* player = (Actor*)FhUtil.get_at<nint>(OffsetPlayerActor);
-        if (player == null) return null;
+        if (!ActorArray.Holds((nint)player)) return null;
 
         return new PlayerPose(
             new Vector3(player->chr_pos_vec.X, player->chr_pos_vec.Y, player->chr_pos_vec.Z),
             player->chr_rotation_rad,
             *(short*)((byte*)player + OffsetTriangle));
+    }
+
+    // Bot: Its slot in FFX's actor array, while it is in use.
+    public static int? ReadSlot()
+    {
+        nint player = FhUtil.get_at<nint>(OffsetPlayerActor);
+        if (!ActorArray.Holds(player)) return null;
+
+        int slot = ActorArray.SlotOf(player);
+        return ActorArray.IsEnabled(slot) ? slot : null;
     }
 
     public static StickAxes ReadStickAxes()

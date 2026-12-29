@@ -28,7 +28,7 @@ FFXEffectStandIn FFXEffectStandIn::Spawn(UWorld& World, const FFFXEffectStandInS
 
     StandIn.Actor = Spawned;
     StandIn.Registry = World.GetSubsystem<UFFXEffectRegistry>();
-    StandIn.Registry->Bind(*Spawned, Effect, PlacedOn);
+    StandIn.Registry->Bind(*Spawned, Effect, PlacedOn, Source.bHides);
     Spawned->FinishSpawning(FTransform::Identity);
     return StandIn;
 }

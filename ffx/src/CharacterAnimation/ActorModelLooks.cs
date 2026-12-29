@@ -20,7 +20,7 @@ internal struct LinearColour(float r, float g, float b, float a)
 }
 
 // Bot: A character model's look as FFX last wrote it into the model's material constants, which UE5 reads as
-// FFFXActorLook. Colour is MaterialColour: the colour and alpha ChrLit multiplies the model by. HsvScale
+// FFFXActorLookRecord. Colour is MaterialColour: the colour and alpha ChrLit multiplies the model by. HsvScale
 // is hsv_scale (petrify). The vertex colour sweep (Threaten) tints each vertex by its render-space height y:
 // lerp(Origin, Modify, saturate((y - HeightNow) / HeightGradient)), multiplied in like MaterialColour.
 internal struct ActorModelLook

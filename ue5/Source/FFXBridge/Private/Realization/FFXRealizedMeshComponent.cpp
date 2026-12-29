@@ -1,6 +1,6 @@
 #include "Realization/FFXRealizedMeshComponent.h"
 
-#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXActorPoses.h"
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXPointSockets.h"
 #include "AnimationRuntime.h"
@@ -10,6 +10,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "FFXMirrorTexture.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Realization/Cloth/FFXClothRig.h"
 #include "Realization/FFXRealizationSubsystem.h"
@@ -64,9 +66,9 @@ void UFFXRealizedMeshComponent::BeginPlay()
 {
     Super::BeginPlay();
 
-    UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
-    FfxActor = Hub ? Hub->GetBoundActor(GetOwner()) : FFFXActorHandle();
-    if (!FfxActor.IsSet())
+    const UFFXActorSubsystem* Actors = GetWorld()->GetSubsystem<UFFXActorSubsystem>();
+    FfxActor = Actors ? Actors->GetActorOf(GetOwner()) : nullptr;
+    if (!FfxActor)
     {
         UE_LOG(LogTemp, Error, TEXT("[realized] %s: not standing in for an FFX actor; place it through an FFX Stand-In"), *GetNameSafe(GetOwner()));
         return;
@@ -81,13 +83,13 @@ void UFFXRealizedMeshComponent::BeginPlay()
     }
 
     Realization = GetWorld()->GetSubsystem<UFFXRealizationSubsystem>();
-    Realization->Realize(FfxActor.ModelId);
+    Realization->Realize(FfxActor->GetModelId());
     SetComponentTickEnabled(true);
 }
 
 void UFFXRealizedMeshComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
-    if (Realization) Realization->Unrealize(FfxActor.ModelId);
+    if (Realization) Realization->Unrealize(FfxActor->GetModelId());
     Realization = nullptr;
     Super::EndPlay(Reason);
 }
@@ -97,30 +99,29 @@ void UFFXRealizedMeshComponent::TickComponent(float DeltaTime, ELevelTick TickTy
     if (ClothRig)
     {
         FFFXActorPlacementState Placement;
-        const UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
-        if (Hub) Hub->TryGetPlacement(FfxActor, Placement);
-        ClothRig->SetScene(Hub ? Hub->GetTick() : 0, Placement.Cloth, Placement.AttachedTo.IsSet());
+        FfxActor->TryGetPlacement(Placement);
+        ClothRig->SetScene(GetWorld()->GetSubsystem<UFFXActorSubsystem>()->GetTick(), Placement.Cloth, Placement.AttachedTo != nullptr);
     }
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
     // Bot: USkeletalMeshComponent turns ticking on by itself, even when BeginPlay refused to realize.
     if (!Realization) return;
 
-    const FFFXRealizedMesh* Realized = Realization->FindMesh(FfxActor.ModelId);
+    const FFFXRealizedMesh* Realized = Realization->FindMesh(FfxActor->GetModelId());
     if (!Realized)
     {
         // Bot: A mesh already shown goes at a room's end, a few seconds before the actors do.
         if (!GetSkeletalMeshAsset() && ++TicksWithoutMesh == MeshWaitWarningTicks)
         {
-            UE_LOG(LogTemp, Warning, TEXT("[realized] %s: no mesh for %s after %d ticks; earlier [realized] or [actor-hub] errors say why"),
-                   *GetNameSafe(GetOwner()), *FFXModelPath::Describe(FfxActor.ModelId), TicksWithoutMesh);
+            UE_LOG(LogTemp, Warning, TEXT("[realized] %s: no mesh for %s after %d ticks; earlier [realized] or [actor-poses] errors say why"),
+                   *GetNameSafe(GetOwner()), *FfxActor->GetModel(), TicksWithoutMesh);
         }
         return;
     }
 
     if (Realized->Mesh != GetSkeletalMeshAsset()) Show(*Realized);
 
-    const FFFXRealizedModelLooks* Looks = Realization->FindLooks(FfxActor.ModelId);
+    const FFFXRealizedModelLooks* Looks = Realization->FindLooks(FfxActor->GetModelId());
     if (Looks && AppliedLooksRevision != Looks->Revision) ApplyLooks(*Looks);
 }
 
@@ -129,7 +130,7 @@ FBoxSphereBounds UFFXRealizedMeshComponent::CalcBounds(const FTransform& LocalTo
     const TArray<FTransform>& Pose = GetComponentSpaceTransforms();
     if (!GetSkeletalMeshAsset() || Pose.IsEmpty()) return Super::CalcBounds(LocalToWorld);
     // Bot: Hands measure what they hold by its bounds, so a weapon has no room added around it.
-    if (FfxActor.IsSet() && FFXModelPath::KindOf(FfxActor.ModelId) == FFXModelPath::WeaponKind) return Super::CalcBounds(LocalToWorld);
+    if (FfxActor && FFXModelPath::KindOf(FfxActor->GetModelId()) == FFXModelPath::WeaponKind) return Super::CalcBounds(LocalToWorld);
     return FBoxSphereBounds(BoxOfBones(Pose).ExpandBy(SurfaceReach)).TransformBy(LocalToWorld);
 }
 
@@ -154,7 +155,7 @@ TArray<TObjectPtr<UMaterialInterface>> UFFXRealizedMeshComponent::PickedMaterial
     TArray<TObjectPtr<UMaterialInterface>> Materials;
     Materials.Init(Material, Sections.Num());
 
-    const FString Model = FFXModelPath::Describe(FfxActor.ModelId);
+    const FString Model = FfxActor->GetModel();
     for (const FFFXMaterialSlot& Slot : Slots)
     {
         if (Slot.Model != Model || !Slot.Material) continue;
@@ -171,7 +172,7 @@ UMaterialInterface* UFFXRealizedMeshComponent::MaterialOf(int32 Section, const F
     if (SectionPicks[Section]) return SectionPicks[Section];
     if (!Look.Paint.bBlends) return SolidMaterial;
 
-    const TOptional<bool> bSheer = Realization->IsSheer(FfxActor.ModelId, Sections[Section]);
+    const TOptional<bool> bSheer = Realization->IsSheer(FfxActor->GetModelId(), Sections[Section]);
     if (!bSheer) return nullptr;
     return *bSheer ? SeeThroughMaterial : SolidMaterial;
 }
@@ -194,7 +195,7 @@ void UFFXRealizedMeshComponent::PlacePoints(const FFFXRealizedMesh& Realized)
         if (!DoesSocketExist(Point.Bone))
         {
             UE_LOG(LogTemp, Error, TEXT("[realized] %s: %s's %s is on %s, which its mesh lacks; it has no %s"), *GetNameSafe(GetOwner()),
-                   *FFXModelPath::Describe(FfxActor.ModelId), *Point.Name.ToString(), *Point.Bone.ToString(), *Point.Name.ToString());
+                   *FfxActor->GetModel(), *Point.Name.ToString(), *Point.Bone.ToString(), *Point.Name.ToString());
             continue;
         }
 
@@ -216,8 +217,7 @@ void UFFXRealizedMeshComponent::PlacePoints(const FFFXRealizedMesh& Realized)
 
 void UFFXRealizedMeshComponent::PlayFfxAnimations(const FFFXRealizedMesh& Realized)
 {
-    UFFXActorHub* Hub = GetWorld()->GetSubsystem<UFFXActorHub>();
-    const TSharedPtr<FFFXActorPoseSource> PoseSource = Hub->MakePoseSource(FfxActor, *GetDefault<UFFXVanillaSkeletonProfile>());
+    const TSharedPtr<FFFXActorPoseSource> PoseSource = GetWorld()->GetSubsystem<UFFXActorPoses>()->MakePoseSource(*FfxActor, *GetDefault<UFFXVanillaSkeletonProfile>());
     if (!PoseSource) return;
 
     SetAnimInstanceClass(UFFXClipAnimInstance::StaticClass());

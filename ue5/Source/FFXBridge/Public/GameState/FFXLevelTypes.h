@@ -3,6 +3,16 @@
 #include "CoreMinimal.h"
 #include "FFXLevelTypes.generated.h"
 
+// Where FFX is in its run of a level's effect. Bot: The values are the mod's LevelEffectRunState.
+UENUM(BlueprintType)
+enum class EFFXLevelEffectRunState : uint8
+{
+    Stopped = 0,
+    Waiting = 1,
+    Running = 2,
+    Hidden  = 3,
+};
+
 // One triangle of the ground FFX's characters stand on, with how lit FFX finds a character at each corner: 0.15 in the
 // darkest shade, 1 fully lit.
 USTRUCT(BlueprintType)

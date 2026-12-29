@@ -11,7 +11,7 @@ internal sealed class ActorPlacementPublisher
     private readonly ActorModelLooks _looks;
     private readonly ActorClothRuns _cloth;
 
-    private (nint Base, int Count) _actorArray;
+    private (nint Base, int Count, int Number) _actorArray;
     private ActorPlacement[] _placements = [];
     private nint[] _models = [];
 
@@ -36,7 +36,7 @@ internal sealed class ActorPlacementPublisher
             ForgetReplacedModel(slot);
             _placements[slot] = ActorPlacementReader.Read(slot, _looks, _cloth);
         }
-        _channel.Set(new ActorPlacements(_placements));
+        _channel.Set(new ActorPlacements(_actorArray.Number, _placements));
         _cloth.NextPublish();
     }
 
@@ -51,7 +51,7 @@ internal sealed class ActorPlacementPublisher
 
     private void FollowActorArray()
     {
-        (nint Base, int Count) actorArray = ActorArray.Shape;
+        (nint Base, int Count, int Number) actorArray = ActorArray.Allocation;
         if (actorArray == _actorArray) return;
 
         _actorArray = actorArray;

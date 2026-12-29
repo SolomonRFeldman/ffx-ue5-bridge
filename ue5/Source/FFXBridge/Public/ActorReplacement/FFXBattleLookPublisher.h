@@ -5,7 +5,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXBattleLookPublisher.generated.h"
 
-// Bot: Hands FFX's look for each FFX actor (FFFXActorLook) to every mesh of its stand-ins, as the Custom Primitive Data that
+// Bot: Hands FFX's look for each FFX actor (FFFXActorLookRecord) to every mesh of its stand-ins, as the Custom Primitive Data that
 // MF_FFXBattleState reads. A material without the battle look nodes ignores it.
 UCLASS()
 class FFXBRIDGE_API UFFXBattleLookPublisher : public UWorldSubsystem
@@ -26,9 +26,9 @@ public:
     virtual void Deinitialize() override;
 
 private:
-    void OnFrameStart(bool bNewUpdate);
-    void Apply(AActor& StandIn, const FFFXActorLook& Look);
+    void Publish();
+    void Apply(AActor& StandIn, const FFFXActorLookRecord& Look);
 
-    FDelegateHandle FrameStartHandle;
-    TMap<TWeakObjectPtr<AActor>, FFFXActorLook> Applied;
+    FDelegateHandle StandInsReadyHandle;
+    TMap<TWeakObjectPtr<AActor>, FFFXActorLookRecord> Applied;
 };

@@ -1,6 +1,6 @@
 #include "ActorReplacement/FFXHandsOnBodies.h"
 
-#include "ActorReplacement/FFXActorHub.h"
+#include "ActorReplacement/FFXActorPoses.h"
 #include "ActorReplacement/FFXPalmFit.h"
 #include "ActorReplacement/FFXPartyHolds.h"
 #include "Animation/AnimInstance.h"
@@ -13,7 +13,9 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "Levels/FFXLevelDirectorSubsystem.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
+#include "GameState/FFXPlayerSubsystem.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/SkeletalBodySetup.h"
 #include "UObject/ObjectKey.h"
@@ -198,7 +200,7 @@ namespace
     // Bot: A drawn FFX actor and, once sampled, its joints in the world; only a humanoid samples.
     struct FBody
     {
-        FFFXActorHandle FfxActor;
+        const UFFXActor* FfxActor = nullptr;
         // Bot: Its stand-in's; none where FFX draws the body itself, or the stand-in lacks Epic's limbs.
         const USkeletalMeshComponent* Mesh = nullptr;
         FHandTouches Hands;
@@ -274,10 +276,10 @@ namespace
     class FBodiesThisFrame
     {
     public:
-        static FBodiesThisFrame& Get(UFFXActorHub& Hub)
+        static FBodiesThisFrame& Get(const UFFXActorSubsystem& Actors, UFFXActorPoses& Poses)
         {
             static FBodiesThisFrame Shared;
-            if (Shared.Frame != GFrameCounter || Shared.Hub != &Hub) Shared.Refresh(Hub);
+            if (Shared.Frame != GFrameCounter || Shared.Actors != &Actors) Shared.Refresh(Actors, Poses);
             return Shared;
         }
 
@@ -294,7 +296,7 @@ namespace
                 return true;
             }
 
-            const TSharedPtr<const FBodyJoints> Names = HumanoidJoints(Body.FfxActor.ModelId);
+            const TSharedPtr<const FBodyJoints> Names = HumanoidJoints(Body.FfxActor->GetModelId());
             if (!Names || !SamplePose(Body, Names->ToPelvis)) return false;
             Body.Middle = Body.Placement.TransformPosition(Pose[Names->Pelvis]);
             return true;
@@ -304,7 +306,7 @@ namespace
         {
             if (Body.bSampled) return Body.Names.IsValid();
             Body.bSampled = true;
-            Body.Names = HumanoidJoints(Body.FfxActor.ModelId);
+            Body.Names = HumanoidJoints(Body.FfxActor->GetModelId());
 
             if (Body.Names && !SamplePose(Body, Body.Names->ToLimbs)) Body.Names.Reset();
             if (!Body.Names) return false;
@@ -318,54 +320,54 @@ namespace
         bool SamplePose(const FBody& Body, const TArray<int32>& Joints)
         {
             FFFXActorClipPose Playing;
-            if (!Hub->TryGetClipPose(Body.FfxActor, Playing)) return false;
+            if (!Poses->TryGetClipPose(*Body.FfxActor, Playing)) return false;
             Playing.SampleJointPositions(Pose, Joints);
             return true;
         }
 
         TSharedPtr<const FBodyJoints> HumanoidJoints(uint16 ModelId)
         {
-            const TSharedPtr<FFFXMotionClipLibrary> Library = Hub->GetMotionLibrary(ModelId);
+            const TSharedPtr<FFFXMotionClipLibrary> Library = Poses->GetMotionLibrary(ModelId);
             if (!Library) return nullptr;
             TSharedPtr<const FBodyJoints>& Names = NamesByModel.FindOrAdd(ModelId);
             if (!Names || Names->Source.Pin() != Library) Names = MakeShared<FBodyJoints>(Library.ToSharedRef());
             return Names->bHumanoid ? Names : nullptr;
         }
 
-        void Refresh(UFFXActorHub& InHub)
+        void Refresh(const UFFXActorSubsystem& InActors, UFFXActorPoses& InPoses)
         {
             Frame = GFrameCounter;
-            Hub = &InHub;
+            Actors = &InActors;
+            Poses = &InPoses;
             Bodies.Reset();
             for (auto Hands = HandsByMesh.CreateIterator(); Hands; ++Hands)
             {
                 if (Hands->Value.Frame + 1 < Frame) Hands.RemoveCurrent();
             }
 
-            TSet<int32> OnStandIns;
-            for (const AActor* Actor : Hub->GetStandIns())
+            TSet<const UFFXActor*> OnStandIns;
+            for (const AActor* Actor : Actors->GetAllStandIns())
             {
-                const FFFXActorHandle FfxActor = Hub->GetBoundActor(Actor);
-                const USkeletalMeshComponent* Mesh = OnStandIns.Contains(FfxActor.Slot) ? nullptr : MeshWithLimbs(*Actor);
-                if (!Mesh || !AddDrawn(FfxActor, Mesh)) continue;
-                OnStandIns.Add(FfxActor.Slot);
+                const UFFXActor* FfxActor = Actors->GetActorOf(Actor);
+                const USkeletalMeshComponent* Mesh = OnStandIns.Contains(FfxActor) ? nullptr : MeshWithLimbs(*Actor);
+                if (!Mesh || !AddDrawn(*FfxActor, Mesh)) continue;
+                OnStandIns.Add(FfxActor);
                 Bodies.Last().MeshLimbs = LimbsOf(*Mesh->GetSkeletalMeshAsset());
                 if (const FHandTouches* Hands = HandsByMesh.Find(Mesh)) Bodies.Last().Hands = *Hands;
             }
-            for (const FFFXActorHandle& FfxActor : Hub->GetActors())
+            for (const UFFXActor* FfxActor : Actors->GetActors())
             {
-                if (!OnStandIns.Contains(FfxActor.Slot)) AddDrawn(FfxActor, nullptr);
+                if (!OnStandIns.Contains(FfxActor)) AddDrawn(*FfxActor, nullptr);
             }
         }
 
-        bool AddDrawn(const FFFXActorHandle& FfxActor, const USkeletalMeshComponent* Mesh)
+        bool AddDrawn(const UFFXActor& FfxActor, const USkeletalMeshComponent* Mesh)
         {
-            FFFXActorPlacementState Placement;
-            if (!Hub->TryGetPlacement(FfxActor, Placement) || !Placement.bDrawn) return false;
+            if (!FfxActor.IsVisible()) return false;
             FBody& Body = Bodies.AddDefaulted_GetRef();
-            Body.FfxActor  = FfxActor;
+            Body.FfxActor  = &FfxActor;
             Body.Mesh      = Mesh;
-            Body.Placement = Placement.Transform;
+            Body.Placement = FfxActor.GetTransform();
             return true;
         }
 
@@ -394,7 +396,8 @@ namespace
         }
 
         uint64 Frame = 0;
-        UFFXActorHub* Hub = nullptr;
+        const UFFXActorSubsystem* Actors = nullptr;
+        UFFXActorPoses* Poses = nullptr;
         TArray<FBody> Bodies;
         TArray<FVector> Pose;
         TMap<uint16, TSharedPtr<const FBodyJoints>> NamesByModel;
@@ -559,16 +562,11 @@ namespace
     };
 
     // Bot: Whether FFX puts a weapon in the actor's weapon hand that the hand holds, rather than wears.
-    bool HoldsWeapon(UFFXActorHub& Hub, const FFFXActorHandle& Holder)
+    bool HoldsWeapon(const UFFXActor& Holder)
     {
-        const FFFXPartyHold* Hold = FFXPartyHolds::Find(Holder.ModelId);
+        const FFFXPartyHold* Hold = FFXPartyHolds::Find(Holder.GetModelId());
         if (!Hold || Hold->Style == EFFXHoldStyle::Worn) return false;
-        for (const FFFXActorHandle& Attached : Hub.GetAttachedActors(Holder))
-        {
-            FFFXActorPlacementState Placement;
-            if (Hub.TryGetPlacement(Attached, Placement) && Placement.AttachedToPoint == EFFXModelPoint::WeaponHand) return true;
-        }
-        return false;
+        return Holder.GetHeldActors().ContainsByPredicate([](const UFFXActor* Held) { return Held->IsHeldAt(EFFXModelPoint::WeaponHand); });
     }
 
     // Bot: How much of the pose a mesh last showed is FFX's, from 0 to 1, rather than an animation a mod plays in its place.
@@ -603,26 +601,26 @@ void FFFXHandsOnBodies::FindTouches(const USkeletalMeshComponent& Mesh, const FF
     Targets.Left.Alpha = Targets.Right.Alpha = 0.0f;
 
     const UWorld* World = Mesh.GetWorld();
-    const UFFXLevelDirectorSubsystem* Director = World ? World->GetSubsystem<UFFXLevelDirectorSubsystem>() : nullptr;
-    if (!Director || !Director->IsScriptTakeover()) return;
+    const UFFXActorSubsystem* Actors = World ? World->GetSubsystem<UFFXActorSubsystem>() : nullptr;
+    const UFFXActor* FfxActor = Actors ? Actors->GetActorOf(Mesh.GetOwner()) : nullptr;
+    if (!FfxActor || !World->GetSubsystem<UFFXPlayerSubsystem>()->IsHeldByScript()) return;
 
-    UFFXActorHub* Hub = World->GetSubsystem<UFFXActorHub>();
+    UFFXActorPoses* Poses = World->GetSubsystem<UFFXActorPoses>();
     const USkeletalMesh* Asset = Mesh.GetSkeletalMeshAsset();
-    if (!Hub || !Asset) return;
+    if (!Poses || !Asset) return;
 
-    const FFFXActorHandle FfxActor = Hub->GetBoundActor(Mesh.GetOwner());
     FFFXActorClipPose Playing;
-    if (!Hub->TryGetClipPose(FfxActor, Playing)) return;
+    if (!Poses->TryGetClipPose(*FfxActor, Playing)) return;
 
     // Bot: A mod's own animation places its hands itself.
     const float Strength = Playing.RoomMotionWeight * FfxShareOf(Mesh);
     if (Strength <= 0.0f || !MeasurePalms(*Asset)) return;
 
-    FBodiesThisFrame& Frame = FBodiesThisFrame::Get(*Hub);
-    FBody* Self = Frame.GetBodies().FindByPredicate([&FfxActor](const FBody& Body) { return Body.FfxActor.Slot == FfxActor.Slot; });
+    FBodiesThisFrame& Frame = FBodiesThisFrame::Get(*Actors, *Poses);
+    FBody* Self = Frame.GetBodies().FindByPredicate([FfxActor](const FBody& Body) { return Body.FfxActor == FfxActor; });
     if (!Self) return;
 
-    FReach LeftReach{ FfxActor.Slot, &FFXGripBones::OffArm() }, RightReach{ FfxActor.Slot, &FFXGripBones::WeaponArm() };
+    FReach LeftReach{ FfxActor->GetSlot(), &FFXGripBones::OffArm() }, RightReach{ FfxActor->GetSlot(), &FFXGripBones::WeaponArm() };
     FHandTouches Hands{ GFrameCounter, { Untouched.Left }, { Untouched.Right } };
     const auto ShownPalm = [&Mesh](const FFXGripBones::FArm& Arm, const FFFXTouchTarget& Target)
     {
@@ -631,14 +629,14 @@ void FFFXHandsOnBodies::FindTouches(const USkeletalMeshComponent& Mesh, const FF
     const FVector LeftShown = ShownPalm(FFXGripBones::OffArm(), Targets.Left), RightShown = ShownPalm(FFXGripBones::WeaponArm(), Targets.Right);
     for (FBody& Other : Frame.GetBodies())
     {
-        if (Other.FfxActor.Slot == FfxActor.Slot || !Frame.FindMiddle(Other)) continue;
+        if (Other.FfxActor == FfxActor || !Frame.FindMiddle(Other)) continue;
         const bool bLeftNear = Other.IsNear(LeftShown), bRightNear = Other.IsNear(RightShown);
         if ((!bLeftNear && !bRightNear) || !Frame.Sample(*Self) || !Frame.Sample(Other)) continue;
 
         FPalm Palm;
         if (bLeftNear && Self->FindPalm(Self->Names->Left, false, Palm)) LeftReach.Add(Palm, Other);
         // Bot: A hand on a weapon stays on it.
-        if (bRightNear && Self->FindPalm(Self->Names->Right, true, Palm) && !HoldsWeapon(*Hub, FfxActor)) RightReach.Add(Palm, Other);
+        if (bRightNear && Self->FindPalm(Self->Names->Right, true, Palm) && !HoldsWeapon(*FfxActor)) RightReach.Add(Palm, Other);
     }
 
     const auto Aim = [&](const FReach& Reach, const FQuat& Facing, const FVector& Shown, FHandTouch& Touch, FFFXTouchTarget& Target)
@@ -646,7 +644,7 @@ void FFFXHandsOnBodies::FindTouches(const USkeletalMeshComponent& Mesh, const FF
         if (Reach.Weight <= 0.0) return;
         Target.Alpha  = Reach.Alpha() * Strength;
         Target.Share  = float(Reach.Share());
-        Touch.OnSlot  = Reach.NearestBody->FfxActor.Slot;
+        Touch.OnSlot  = Reach.NearestBody->FfxActor->GetSlot();
         Touch.DrawnBy = { Target.Alpha * Reach.NearestArms.Left / Reach.Weight, Target.Alpha * Reach.NearestArms.Right / Reach.Weight };
 
         const FQuat Rotation = Reach.PalmFacing * Facing.Inverse();

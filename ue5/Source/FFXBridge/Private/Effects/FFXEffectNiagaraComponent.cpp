@@ -1,22 +1,25 @@
 #include "Effects/FFXEffectNiagaraComponent.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "Effects/FFXEffectPlacementComponent.h"
 #include "Effects/FFXEffectRegistry.h"
 #include "Effects/FFXWeaponTrailPoints.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
+#include "GameState/FFXLevelEffect.h"
 #include "NiagaraComponent.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXEffectNiagaraComponent)
 
 namespace
 {
-    void SetParameters(UNiagaraComponent& Niagara, const FFFXEffectState& State, const UFFXActorHub& Actors, bool bNewHit)
+    void SetParameters(UNiagaraComponent& Niagara, const FFFXEffectState& State, const UFFXActorSubsystem& Actors, bool bNewHit)
     {
         const FFFXEffectContext& Context = State.Context;
         const FVector Own = Niagara.GetComponentLocation();
-        const FVector Fallback = Context.bHasDrawnOn ? Context.DrawnOn.Centre : Own;
+        const UFFXActor* BoundTo = Context.LevelEffect ? Context.LevelEffect->GetBoundActor() : nullptr;
+        const FVector Fallback = BoundTo ? BoundTo->GetModelPoint(EFFXModelPoint::BattleEffect) : Context.bHasDrawnOn ? Context.DrawnOn.Centre : Own;
         // Bot: Some battle effects list a target once per hit; centre and count go by distinct characters.
         TArray<int32, TInlineAllocator<8>> Distinct;
         FVector TargetCentre = FVector::ZeroVector;
@@ -120,7 +123,7 @@ void UFFXEffectNiagaraComponent::TickComponent(float DeltaTime, ELevelTick TickT
     const FFFXEffectState* State = GetWorld()->GetSubsystem<UFFXEffectRegistry>()->GetBoundState(GetOwner());
     if (!State) return;
 
-    const UFFXActorHub& Actors = *GetWorld()->GetSubsystem<UFFXActorHub>();
+    const UFFXActorSubsystem& Actors = *GetWorld()->GetSubsystem<UFFXActorSubsystem>();
     const bool bNewHit = State->Hits.Num() > HitsShown;
     HitsShown = State->Hits.Num();
     for (const TWeakObjectPtr<UNiagaraComponent>& Niagara : Systems)

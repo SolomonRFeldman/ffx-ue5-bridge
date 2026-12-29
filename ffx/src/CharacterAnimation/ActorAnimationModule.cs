@@ -11,7 +11,7 @@ namespace FfxUe5;
 [FhLoad(FhGameId.FFX)]
 public sealed class ActorAnimationModule : FhModule
 {
-    private readonly ActorAnimationChannel _channel = new();
+    private readonly ActorAnimationPublisher _publisher = new();
 
     private MotionBankMirror?    _banks;
     private ActorSkeletonMirror? _skeletons;
@@ -24,25 +24,19 @@ public sealed class ActorAnimationModule : FhModule
         _banks     = new MotionBankMirror(_logger);
         _skeletons = new ActorSkeletonMirror(_logger);
 
-        _channel.Open(_logger);
-        if (!_channel.IsOpen) return false;
-
         FhApi.Events.Common.GameLoop.PreUpdate.subscribe(on_pre_update);
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
-        return new MotionBankRegistrationHook(_logger).Install(this)
+        GameUpdate.Ended += Publish;
+        return new ActorArrayHook(_logger).Install(this)
+            && new MotionBankRegistrationHook(_logger).Install(this)
             && new ClipStartHook(_logger, on_clip_start).Install(this)
             && new ClipClockHooks(_logger, on_clip_frame).Install(this)
             && new BabbleStartHooks(_logger, on_babble_start).Install(this);
     }
 
-    private void on_pre_update(UpdateLoopEventArgs e) => _channel.AdvanceTick();
+    private void on_pre_update(UpdateLoopEventArgs e) => _publisher.AdvanceTick();
 
-    private void on_post_update(UpdateLoopEventArgs e)
-    {
-        SyncMirrors();
-        _channel.FollowActorArray();
-        PublishBabbles();
-    }
+    private void on_post_update(UpdateLoopEventArgs e) => SyncMirrors();
 
     private void SyncMirrors()
     {
@@ -60,17 +54,17 @@ public sealed class ActorAnimationModule : FhModule
         }
     }
 
-    private void PublishBabbles()
+    private void Publish()
     {
         if (_failed) return;
 
         try
         {
-            _channel.PublishBabbles();
+            _publisher.Publish();
         }
         catch (Exception ex)
         {
-            _logger.Error($"[actor-animation] talking publish failed; channel stopped: {ex.Message}");
+            _logger.Error($"[actor-animation] publish failed; UE5 gets no more animation: {ex.Message}");
             _failed = true;
         }
     }
@@ -81,14 +75,14 @@ public sealed class ActorAnimationModule : FhModule
 
         try
         {
-            _channel.PublishBabbleStart(start);
+            _publisher.StartBabble(start);
             ActorArray.TryReadEnabledModel(start.Slot, out ushort modelId);
             ModelPath.ToPath(modelId, out string model);
             _logger.Info($"[babble] {model} babbles at {start.Site.Script}/{start.Site.Offset}");
         }
         catch (Exception ex)
         {
-            _logger.Error($"[actor-animation] babble publish failed; channel stopped: {ex.Message}");
+            _logger.Error($"[actor-animation] babble failed; UE5 gets no more animation: {ex.Message}");
             _failed = true;
         }
     }
@@ -101,11 +95,11 @@ public sealed class ActorAnimationModule : FhModule
 
         try
         {
-            _channel.QueueClipStart(start);
+            _publisher.QueueClipStart(start);
         }
         catch (Exception ex)
         {
-            _logger.Error($"[actor-animation] publish failed; channel stopped: {ex.Message}");
+            _logger.Error($"[actor-animation] clip start failed; UE5 gets no more animation: {ex.Message}");
             _failed = true;
         }
     }
@@ -116,11 +110,11 @@ public sealed class ActorAnimationModule : FhModule
 
         try
         {
-            _channel.PublishClipFrame(frame);
+            _publisher.ShowClipFrame(frame);
         }
         catch (Exception ex)
         {
-            _logger.Error($"[actor-animation] clip frame publish failed; channel stopped: {ex.Message}");
+            _logger.Error($"[actor-animation] clip frame failed; UE5 gets no more animation: {ex.Message}");
             _failed = true;
         }
     }

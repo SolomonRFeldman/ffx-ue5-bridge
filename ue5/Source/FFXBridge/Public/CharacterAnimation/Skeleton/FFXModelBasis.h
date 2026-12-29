@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "SceneCapture/FFXWorldTransform.h"
 
 // Bot: FFX character model space -> Unreal component space: Unreal (X, Y, Z) = FFX (X, -Z, -Y), x10.
 namespace FFXModelBasis
@@ -41,6 +42,13 @@ namespace FFXModelBasis
         }
 
         return FTransform(Result);
+    }
+
+    // Bot: Component-to-world for a root whose space this is, from the matrix FFX draws the model with in its render space:
+    // component point -> FFX model point -> FFX render world -> Unreal world.
+    inline FTransform ToWorld(const FMatrix& RenderMatrix)
+    {
+        return FTransform(PointMatrix().Inverse() * RenderMatrix * FFXWorldTransform::PointMatrix());
     }
 
     // Bot: ToUnreal undone: a component-space transform as an FFX model-space matrix.

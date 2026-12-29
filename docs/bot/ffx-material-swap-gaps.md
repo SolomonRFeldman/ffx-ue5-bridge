@@ -300,7 +300,7 @@ automatic materials, each where FFX has it. A battle map is a room of its own an
 - **To change one actor**, make an ordinary stand-in Blueprint with `FFX Realized Mesh`. Its claim beats the room's default.
 - **They still count as FFX's own.** Hands On Item, weapon trails and effect points treat a default-realized actor as FFX's,
   and it never attaches to a stand-in, so a held item stays with the effect FFX draws on it.
-- **FFX draws a model until its mesh and all its materials are ready.** One that can't be realized stays FFX's.
+- **FFX draws a model until its mesh and all its materials are ready.** One that can't be realized stays FFX's. Until then it counts as no replacement.
 - **Several mods**: the highest one with the actor in that room decides. Rooms of equal priority join their lists.
 
 Checked live 2026-12-22, beside FFX's window, with ExampleRoomMod:

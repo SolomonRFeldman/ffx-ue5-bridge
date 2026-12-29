@@ -1,10 +1,11 @@
 #include "Realization/FFXRealizedWeapon.h"
 
-#include "ActorReplacement/FFXActorHub.h"
 #include "ActorReplacement/FFXActorPlacementComponent.h"
 #include "ActorReplacement/FFXPartyArmor.h"
 #include "ActorReplacement/FFXPartyHolds.h"
 #include "Engine/World.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 #include "Materials/MaterialInterface.h"
 #include "Realization/FFXRealizedMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -54,10 +55,10 @@ FTransform AFFXRealizedWeapon::MeshInGrip() const
     if (!Grip->GetAttachParent()) return FTransform::Identity;
 
     UWorld* World = GetWorld();
-    const UFFXActorHub* Hub = World->GetSubsystem<UFFXActorHub>();
-    const FFFXActorHandle FfxActor = Hub ? Hub->GetBoundActor(this) : FFFXActorHandle();
+    const UFFXActorSubsystem* Actors = World->GetSubsystem<UFFXActorSubsystem>();
+    const UFFXActor* FfxActor = Actors ? Actors->GetActorOf(this) : nullptr;
     FFFXActorPlacementState FfxPlacement;
-    if (!FfxActor.IsSet() || !Hub->TryGetPlacement(FfxActor, FfxPlacement)) return FTransform::Identity;
+    if (!FfxActor || !FfxActor->TryGetPlacement(FfxPlacement) || !FfxPlacement.AttachedTo) return FTransform::Identity;
 
-    return StandardOnModel(FfxPlacement.AttachedToPoint, FfxPlacement.AttachedTo.ModelId).Inverse();
+    return StandardOnModel(FfxPlacement.AttachedToPoint, FfxPlacement.AttachedTo->GetModelId()).Inverse();
 }

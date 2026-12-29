@@ -11,8 +11,7 @@ T FFXReadUnaligned(const uint8* Bytes, int32 Offset)
     return Value;
 }
 
-// Bot: Reads one of the mod's effect channels (BattleEffectChannel.cs, LevelEffectInstanceChannel.cs,
-// SpellCastChannel.cs) in place. They start with layout version u32 and record count u32, and are only read while FFX
+// Bot: Reads one of the mod's effect channels (BattleEffectChannel.cs, SpellCastChannel.cs) in place. They start with layout version u32 and record count u32, and are only read while FFX
 // waits at the frame gate (UFFXBridgeComponent::IsFrameFresh), which FFXFrameClock's heartbeat holds it at through any
 // UE5 hitch, so nothing writes them during a read.
 class FFXBRIDGE_API FFXEffectChannelReader
