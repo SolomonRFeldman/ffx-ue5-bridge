@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Components/StaticMeshComponent.h"
-#include "FFXBridgeLink.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXSceneMirrorQuad.generated.h"
 
@@ -38,8 +37,6 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> MirrorMaterial;
-
-    FFXBridgeLink Bridge;
 
     bool bWarnedMaterialMissing = false;
 };

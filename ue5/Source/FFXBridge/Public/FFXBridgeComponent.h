@@ -8,11 +8,11 @@
 #include "Input/FFXRumble.h"
 #include "Pause/FFXPauseKey.h"
 #include "SceneCapture/FFXMirrorFence.h"
-#include "SceneCapture/FFXStreamCamera.h"
 #include "Sync/FFXFrameClock.h"
 #include "Sync/FFXEarlyFrameChannel.h"
 #include "FFXBridgeComponent.generated.h"
 
+class FFXStreamCamera;
 struct FFXCameraPose;
 
 UCLASS(ClassGroup=(FFX), meta=(BlueprintSpawnableComponent))
@@ -41,10 +41,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX Bridge|Input")
     bool IsInputConnected() const { return InputForwarder.IsConnected(); }
 
-    // Bot: The FFX frame UE5 shows this frame: its frameId keys actor placements, and its camera is the one the
-    // mirror's pixels were drawn with.
-    bool HasFrameCamera() const { return bHasSelectedCamera; }
-    const FFXStreamCamera& GetFrameCamera() const { return SelectedCamera; }
+    // Bot: The FFX frame UE5 shows this frame, which keys actor placements.
     uint32 GetFrameId() const { return SelectedFrameId; }
 
     // Bot: True on the UE5 frame that selected a new FFX update: FFX waits at the gate for the rest of it, so its
@@ -73,8 +70,8 @@ private:
 
     // Bot: The released update, whose pixels the GPU waits for.
     void SelectReleasedFrame(const FFFXEarlyFrame& Frame);
-    void Select(uint32 FrameId, bool bHasCamera, const FFXStreamCamera& Camera);
 
+    void ShowCamera(const FFXStreamCamera& Camera);
     void ApplyCameraSample(const FFXCameraPose& Sample);
 
     void ShowFrame(float DeltaSeconds);
@@ -83,9 +80,7 @@ private:
     FFXEarlyFrameChannel EarlyFrames;
     FFXMirrorFence MirrorFence;
 
-    FFXStreamCamera SelectedCamera;
     uint32 SelectedFrameId = 0;
     // Bot: No frame yet: a packaged game's first frame is number 0.
     uint64 FreshOnFrame = MAX_uint64;
-    bool bHasSelectedCamera = false;
 };

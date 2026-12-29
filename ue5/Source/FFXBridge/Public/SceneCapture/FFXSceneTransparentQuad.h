@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Components/StaticMeshComponent.h"
-#include "FFXBridgeLink.h"
 #include "FFXSceneTransparentQuad.generated.h"
 
 class UMaterialInstanceDynamic;
@@ -32,8 +31,6 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> LayerMaterial;
-
-    FFXBridgeLink Bridge;
 
     bool bWarnedMaterialMissing = false;
 };
