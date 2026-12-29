@@ -327,7 +327,8 @@ internal sealed unsafe class SceneDrawCapture
             FfxD3D11Calls.D3D11_ID3D11DeviceContext_SOSetTargets(deviceContext)
                 .fnptr!(deviceContext, 1, &soTarget, &soOffset);
 
-            _effects.Add(_recordBuilder.Build(device, deviceContext, state, effect, vertexCount, appendAt));
+            _effects.Add(_recordBuilder.Build(
+                device, deviceContext, state, effect, _effectReplacement.CurrentEntryOnBone, vertexCount, appendAt));
 
             return true;
         }

@@ -43,12 +43,18 @@ public:
     TSharedRef<const FFXShownScene> GetShownScene() const { return ShownScene; }
 
 private:
+    // Bot: Once everything has ticked, so the bodies UE5 shows are where this frame draws them.
+    void KeepEffectsOnBodies(UWorld* World, ELevelTick TickType, float DeltaSeconds);
+
     bool bInterfaceShown = true;
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<UFFXMirrorTexture>> SceneTextures;
 
     TSharedRef<FFXShownScene> ShownScene = MakeShared<FFXShownScene>();
+
+    FDelegateHandle PostActorTickHandle;
+    bool bShiftsEffects = false;
 
     // Bot: Registered once; the compositor lives on the engine's view-extension list, not here.
     TSharedPtr<FFXLayerCompositor, ESPMode::ThreadSafe> Compositor;

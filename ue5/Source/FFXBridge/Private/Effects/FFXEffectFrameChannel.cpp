@@ -14,10 +14,11 @@ namespace
         int32  TextureId;
         uint32 Effect;
         uint32 LayerRun;
+        int32  EntryOnBone;
         float  SoftParticle[3];
         FLinearColor EffectConstants[FFXEffectDraw::EffectConstantBlocks];
     };
-    static_assert(sizeof(FFFXEffectDrawWire) == 80);
+    static_assert(sizeof(FFFXEffectDrawWire) == 84);
 
     constexpr int32 OffsetWriteCount = 0;
     constexpr int32 OffsetRecords    = 16;
@@ -64,6 +65,7 @@ void FFXEffectFrameChannel::ReadRecord(int32 At, FFXEffectFrame& Out) const
         Draw.TextureId   = Wire.TextureId;
         Draw.Effect      = FFXEffectDraw::FromWireBits(Wire.Effect, Wire.SoftParticle, Wire.EffectConstants);
         Draw.LayerRun    = static_cast<uint8>(Wire.LayerRun);
+        Draw.EntryOnBone = Wire.EntryOnBone;
     }
 }
 

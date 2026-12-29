@@ -17,6 +17,7 @@ namespace
             && Last.bFrozenFrame         == Next.bFrozenFrame
             && Last.FrameCopySource      == Next.FrameCopySource
             && Last.LayerRun             == Next.LayerRun
+            && Last.EntryOnBone          == Next.EntryOnBone
             && Last.Texture              == Next.Texture
             && Last.bSoftParticleEnabled == Next.bSoftParticleEnabled
             && Last.SoftParticleScale    == Next.SoftParticleScale
@@ -96,6 +97,7 @@ FFXEffectRenderer::FFrameData FFXEffectDrawCollector::Collect(
         Batch.bFrozenFrame         = Effect.bFrozenFrame;
         Batch.FrameCopySource      = Effect.FrameCopySource;
         Batch.LayerRun             = Draw.LayerRun;
+        Batch.EntryOnBone          = Draw.EntryOnBone;
         FMemory::Memcpy(Batch.EffectConstants, Effect.EffectConstants, sizeof(Batch.EffectConstants));
         Batch.Texture              = Effect.bFrozenFrame || Batch.SamplesHeldFrame()
                                    ? FTextureRHIRef()

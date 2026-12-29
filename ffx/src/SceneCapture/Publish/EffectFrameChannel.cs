@@ -42,6 +42,7 @@ internal sealed unsafe class EffectFrameChannel
         public int  TextureId;
         public uint Effect;
         public uint LayerRun;
+        public int  EntryOnBone; // Bot: -1 for none
         public fixed float SoftParticle[SoftParticleFloats];
         public fixed float EffectConstants[EffectConstantFloats];
     }
@@ -92,6 +93,7 @@ internal sealed unsafe class EffectFrameChannel
             TextureId   = record.TextureId,
             Effect      = EffectBits(record),
             LayerRun    = record.LayerRun,
+            EntryOnBone = record.EntryOnBone ?? -1,
         };
         record.SoftParticle?.AsSpan(0, SoftParticleFloats).CopyTo(new Span<float>(draw.SoftParticle, SoftParticleFloats));
         record.EffectConstants?.CopyTo(new Span<float>(draw.EffectConstants, EffectConstantFloats));

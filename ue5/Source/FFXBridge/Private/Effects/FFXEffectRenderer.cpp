@@ -195,15 +195,22 @@ void FFXEffectRenderer::DrawBatches(
     const FSceneView& View = Target.View;
     const FIntRect TargetRect = Target.Output.ViewRect;
 
+    // Bot: Zero without FFX's camera, which leaves the world's triangles without area.
+    const auto ClipToViewClip = [this, &View](const FMatrix& Shift)
+    {
+        return Data.FfxClipToWorld.IsSet()
+            ? FMatrix44f(Data.FfxClipToWorld.GetValue() * Shift * FTranslationMatrix(View.ViewMatrices.GetPreViewTranslation())
+                         * View.ViewMatrices.GetTranslatedViewMatrix() * View.ViewMatrices.GetViewToClipNoAA())
+            : FMatrix44f(ForceInit);
+    };
+    TMap<int32, FMatrix44f> ShiftedClipToViewClip;
+    for (const TPair<int32, FMatrix>& Shift : Shifts) ShiftedClipToViewClip.Add(Shift.Key, ClipToViewClip(Shift.Value));
+
     FFFXEffectParameters* Parameters = GraphBuilder.AllocParameters<FFFXEffectParameters>();
     Parameters->FFXEffectVertices       = Data.Vertices;
     Parameters->FFXFirstVertex          = 0;
     Parameters->FFXScreenSpace          = 0.0f;
-    // Bot: Zero without FFX's camera, which leaves the world's triangles without area.
-    Parameters->FFXClipToViewClip       = Data.FfxClipToWorld.IsSet()
-        ? FMatrix44f(Data.FfxClipToWorld.GetValue() * FTranslationMatrix(View.ViewMatrices.GetPreViewTranslation())
-                     * View.ViewMatrices.GetTranslatedViewMatrix() * View.ViewMatrices.GetViewToClipNoAA())
-        : FMatrix44f(ForceInit);
+    Parameters->FFXClipToViewClip       = ClipToViewClip(FMatrix::Identity);
     Parameters->FFXSoftParticleScale    = 0.0f;
     Parameters->FFXSoftParticleContrast = 1.0f;
     Parameters->FFXSoftParticleEnabled  = 0.0f;
@@ -231,7 +238,7 @@ void FFXEffectRenderer::DrawBatches(
         Parameters,
         ERDGPassFlags::Raster,
         [Batches = TArray<FBatch>(Batches), Vertices = Data.Vertices, Parameters, FeatureLevel, TargetRect, bHasHeldFrame,
-         bHasSceneBeforeEffects]
+         bHasSceneBeforeEffects, ShiftedClipToViewClip = MoveTemp(ShiftedClipToViewClip)]
         (FRHICommandList& RHICmdList)
         {
             RHICmdList.SetViewport(
@@ -263,6 +270,8 @@ void FFXEffectRenderer::DrawBatches(
                     CurrentBlend = Blend;
                 }
 
+                const FMatrix44f* Shifted = ShiftedClipToViewClip.Find(Batch.EntryOnBone);
+                BatchParameters.FFXClipToViewClip = Shifted ? *Shifted : Parameters->FFXClipToViewClip;
                 DrawEffectBatch(RHICmdList, VertexShader, PixelShader, BatchParameters, Batch);
             }
         });

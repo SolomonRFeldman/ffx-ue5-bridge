@@ -17,6 +17,9 @@ struct FFXEffectFrameDraw
 
     // Bot: Which run of its layer kind's draws this frame; matches FFXFrameLayer::Run.
     uint8 LayerRun = 0;
+
+    // Bot: The level effect it belongs to, by its entry, where FFX has that one on an actor's bone; else INDEX_NONE.
+    int32 EntryOnBone = INDEX_NONE;
 };
 
 // Bot: An FFX frame's effect draws, the session and pool entry naming its vertex texture (negative when it has no

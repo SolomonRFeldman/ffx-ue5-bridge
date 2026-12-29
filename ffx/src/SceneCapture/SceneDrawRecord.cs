@@ -34,6 +34,9 @@ internal sealed record SceneDrawRecord
     // Bot: The shading model's own cb0 blocks (EffectShadingConstants), or null when it needs none.
     public required float[]?         EffectConstants { get; init; }
 
+    // Bot: The fp entry it belongs to, where FFX has that one on an actor's bone, so UE5 can keep it on the body it shows.
+    public required int?             EntryOnBone { get; init; }
+
     public required nint             RenderTarget { get; init; } // pointer identity only
 
     public uint FirstVertex => ByteOffset / CanonicalVertex.StrideBytes;

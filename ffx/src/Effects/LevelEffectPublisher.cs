@@ -28,13 +28,16 @@ internal sealed class LevelEffectPublisher
     private LevelEffectRecord Read(int entry, LevelEffectPlacement placement)
     {
         bool hasMatrix = placement.TryGetMatrix(entry, out Matrix4x4 matrix);
+        bool onBone = placement.TryGetBone(entry, out Matrix4x4 boneMatrix);
         bool bound = LevelEffectPlacement.TryReadBoundActor(entry, out nint actor, out int bone) && IsInActorArray(actor, entry);
         return new LevelEffectRecord(
             RunState:       LevelEffectPlacement.ReadRunState(entry),
             HasWorldMatrix: hasMatrix,
             WorldMatrix:    RowMatrix.From(hasMatrix ? matrix : Matrix4x4.Identity),
             BoundToSlot:    bound ? ActorArray.SlotOf(actor) : -1,
-            BoundBone:      bound ? bone : -1);
+            BoundBone:      bound ? bone : -1,
+            HasBoneMatrix:  bound && onBone,
+            BoneMatrix:     RowMatrix.From(bound && onBone ? boneMatrix : Matrix4x4.Identity));
     }
 
     private bool IsInActorArray(nint actor, int entry)

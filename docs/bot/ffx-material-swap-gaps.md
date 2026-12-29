@@ -300,9 +300,9 @@ automatic materials, each where FFX has it. A battle map is a room of its own an
 - **To change one actor**, make an ordinary stand-in Blueprint with `FFX Realized Mesh`. Its claim beats the room's default.
 - **They are replacements that any mod's stand-in beats.** A realized body has the hand points (4, 5, 14, 15), the last three turned to the
   standard's axes (`FFXRealizedHold`), and anything realized attaches to whatever body holds it.
-- **FFX's own effect on a held item stays where FFX draws it**, such as the Kilika sphere's glow: a little behind on a realized body, and
-  off the item on a body of other proportions. A bound level effect could follow, as FFX says which actor and bone it is on
-  (`FpBind`), but its draws don't say which effect they are of, and `UFFXEffectPlacementComponent` puts its stand-in at FFX's place too.
+- **A level effect on an actor's bone follows what replaces that actor**, FFX's own drawing of it and a mod's stand-in for it alike
+  (`FFXShownBone`, ffx-effect-replacement.md). Spells and battle effects stay where FFX has its own models, except that
+  their hand, armor and weapon trail points come from a lit model.
 - **FFX draws a model until its mesh and all its materials are ready.** One that can't be realized stays FFX's. Until then it counts as no replacement.
 - **Several mods**: the highest one with the actor in that room decides. Rooms of equal priority join their lists.
 
