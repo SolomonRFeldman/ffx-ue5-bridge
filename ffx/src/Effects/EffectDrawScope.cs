@@ -27,18 +27,18 @@ internal sealed unsafe class EffectDrawScope
 
     private readonly FhLogger _logger;
     private readonly EffectOwnership _ownership;
-    private readonly FieldEffectSuppression _fieldEffects;
+    private readonly LevelEffectSuppression _levelEffects;
     private readonly SpellSuppression _spells;
     private readonly BattleEffectSuppression _battleEffects;
 
     private nint _imageBase;
 
-    public EffectDrawScope(FhLogger logger, EffectOwnership ownership, FieldEffectSuppression fieldEffects, SpellSuppression spells,
+    public EffectDrawScope(FhLogger logger, EffectOwnership ownership, LevelEffectSuppression levelEffects, SpellSuppression spells,
                            BattleEffectSuppression battleEffects)
     {
         _logger        = logger;
         _ownership     = ownership;
-        _fieldEffects  = fieldEffects;
+        _levelEffects  = levelEffects;
         _spells        = spells;
         _battleEffects = battleEffects;
     }
@@ -56,7 +56,7 @@ internal sealed unsafe class EffectDrawScope
     private void h_render_segment(
         nint self, nint context, nint meshInstance, nint segment, nint streams, nint indexBlock, uint flag)
     {
-        _drawSuppressed = (_fieldEffects.HasSuppressedEntries || _spells.HasRules || _battleEffects.HasRules)
+        _drawSuppressed = (_levelEffects.HasSuppressedEntries || _spells.HasRules || _battleEffects.HasRules)
                        && BelongsToSuppressedEffect(meshInstance);
         _renderSegment.Next(self, context, meshInstance, segment, streams, indexBlock, flag);
         _drawSuppressed = false;
@@ -74,7 +74,7 @@ internal sealed unsafe class EffectDrawScope
         {
             EffectOwnerKind.Spell        => _spells.IsSuppressed(owner.Id),
             EffectOwnerKind.BattleEffect => _battleEffects.IsSuppressed(owner.Id),
-            _                            => _fieldEffects.IsSuppressed(owner.Id),
+            _                            => _levelEffects.IsSuppressed(owner.Id),
         };
     }
 }

@@ -22,7 +22,7 @@ public sealed class DevDumpModule : FhModule
     private MotionBankDump?    _motionDump;
     private ModelSkeletonDump? _skeletonDump;
     private string             _effectCatalogPath = "";
-    private string             _fieldEffectCatalogPath = "";
+    private string             _levelEffectCatalogPath = "";
     private string             _spellCatalogPath = "";
 
     public DevDumpModule()
@@ -36,7 +36,7 @@ public sealed class DevDumpModule : FhModule
         _motionDump   = new MotionBankDump(_logger, Path.Join(extract, "motion"));
         _skeletonDump = new ModelSkeletonDump(_logger, _capture, _readback, Path.Join(extract, "skeletons"));
         _effectCatalogPath = Path.Join(extract, "effects", "battle_effects.json");
-        _fieldEffectCatalogPath = Path.Join(extract, "effects", "field_effects.json");
+        _levelEffectCatalogPath = Path.Join(extract, "effects", "level_effects.json");
         _spellCatalogPath = Path.Join(extract, "effects", "spells.json");
         _channel.Open(_logger);
 
@@ -80,7 +80,7 @@ public sealed class DevDumpModule : FhModule
             if (!finished) return;
 
             WriteEffectCatalog();
-            WriteFieldEffectCatalog();
+            WriteLevelEffectCatalog();
             WriteSpellCatalog();
             _channel.Respond(DevDumpChannel.ResponseCode.Success);
         }
@@ -117,13 +117,13 @@ public sealed class DevDumpModule : FhModule
         foreach (string unresolved in catalog.Unresolved) _logger.Warning($"[dev-dump] battle effect catalog: {unresolved}");
     }
 
-    private void WriteFieldEffectCatalog()
+    private void WriteLevelEffectCatalog()
     {
         var timer = Stopwatch.StartNew();
-        FieldEffectCatalog catalog = FieldEffectCatalogReader.Read(new FieldEffectKeyReader());
-        FieldEffectCatalogWriter.Write(_fieldEffectCatalogPath, catalog);
-        _logger.Info($"[dev-dump] field effect catalog: {catalog.Levels.Count} levels, {catalog.Definitions.Count} definitions, {catalog.Unresolved.Count} unresolved, in {timer.ElapsedMilliseconds} ms");
-        foreach (string unresolved in catalog.Unresolved) _logger.Error($"[dev-dump] field effect catalog: {unresolved}");
+        LevelEffectCatalog catalog = LevelEffectCatalogReader.Read(new LevelEffectKeyReader());
+        LevelEffectCatalogWriter.Write(_levelEffectCatalogPath, catalog);
+        _logger.Info($"[dev-dump] level effect catalog: {catalog.Levels.Count} levels, {catalog.Definitions.Count} definitions, {catalog.Unresolved.Count} unresolved, in {timer.ElapsedMilliseconds} ms");
+        foreach (string unresolved in catalog.Unresolved) _logger.Error($"[dev-dump] level effect catalog: {unresolved}");
     }
 
     private void WriteSpellCatalog()

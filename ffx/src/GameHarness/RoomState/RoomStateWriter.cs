@@ -18,7 +18,7 @@ internal sealed unsafe class RoomStateWriter(string modDir)
 
     public bool TryWrite(string room, FhLogger log)
     {
-        _eventFilesByRoom ??= FieldEffectAttachmentReader.EventFilesByRoom(CdFileNames.All());
+        _eventFilesByRoom ??= LevelEffectAttachmentReader.EventFilesByRoom(CdFileNames.All());
         if (!_eventFilesByRoom.TryGetValue(room, out List<string>? eventFiles))
         {
             log.Warning($"[game-harness] room state: no event files for room '{room}'");

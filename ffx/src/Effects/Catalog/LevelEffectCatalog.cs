@@ -7,45 +7,45 @@ using System.Text.RegularExpressions;
 
 namespace FfxUe5;
 
-// Bot: A field effect definition across every level: its kind label, the levels it appears in, and the levels where
+// Bot: A level effect definition across every level: its kind label, the levels it appears in, and the levels where
 // an event script attaches it to each model.
-internal sealed record CatalogFieldEffect(ulong Definition, string Kind, SortedSet<string> Levels)
+internal sealed record CatalogLevelEffect(ulong Definition, string Kind, SortedSet<string> Levels)
 {
     public int Reach => Levels.Count;
 
     public Dictionary<string, SortedSet<string>> LevelsByModel { get; } = new(StringComparer.Ordinal);
 }
 
-// Bot: Every room's and battle map's field effects: each level's entries by definition, and each definition with
+// Bot: Every room's and battle map's level effects: each level's entries by definition, and each definition with
 // its kind and reach. Unresolved lists the levels whose fp data could not be read.
-internal sealed record FieldEffectCatalog(
-    IReadOnlyList<LevelFieldEffects> Levels,
-    IReadOnlyDictionary<ulong, CatalogFieldEffect> Definitions,
+internal sealed record LevelEffectCatalog(
+    IReadOnlyList<LevelEffects> Levels,
+    IReadOnlyDictionary<ulong, CatalogLevelEffect> Definitions,
     IReadOnlyList<string> Unresolved)
 {
     public int ReachOf(ulong definition) => Definitions[definition].Reach;
 
-    public LevelFieldEffects? LevelOf(string level) => Levels.FirstOrDefault(effects => string.Equals(effects.Level, level, StringComparison.OrdinalIgnoreCase));
+    public LevelEffects? LevelOf(string level) => Levels.FirstOrDefault(effects => string.Equals(effects.Level, level, StringComparison.OrdinalIgnoreCase));
 }
 
 // Bot: Reads the catalog from every map file in FFX's CD file name table (rooms under map/, battle maps under
 // btlmap/, both MAP1). Game thread.
-internal static partial class FieldEffectCatalogReader
+internal static partial class LevelEffectCatalogReader
 {
     [GeneratedRegex(@"^host0:/ffx/master/jppc/((?:map|btlmap)/[^/]+/[^/]+)/bin/mapout\.vpa$", RegexOptions.IgnoreCase)]
     private static partial Regex MapFile();
 
-    public static FieldEffectCatalog Read(FieldEffectKeyReader reader)
+    public static LevelEffectCatalog Read(LevelEffectKeyReader reader)
     {
-        var levels = new List<LevelFieldEffects>();
-        var definitions = new Dictionary<ulong, CatalogFieldEffect>();
+        var levels = new List<LevelEffects>();
+        var definitions = new Dictionary<ulong, CatalogLevelEffect>();
         var unresolved = new List<string>();
         List<string> cdFileNames = CdFileNames.All();
-        Dictionary<string, List<string>> eventFilesByRoom = FieldEffectAttachmentReader.EventFilesByRoom(cdFileNames);
+        Dictionary<string, List<string>> eventFilesByRoom = LevelEffectAttachmentReader.EventFilesByRoom(cdFileNames);
 
         foreach (string level in Levels(cdFileNames))
         {
-            LevelFieldEffects? effects;
+            LevelEffects? effects;
             try
             {
                 effects = reader.Read(level);
@@ -73,13 +73,13 @@ internal static partial class FieldEffectCatalogReader
             levels.Add(effects);
             foreach ((ulong definition, string kind) in effects.KindByDefinition)
             {
-                if (!definitions.TryGetValue(definition, out CatalogFieldEffect? effect))
-                    definitions[definition] = effect = new CatalogFieldEffect(definition, kind, new SortedSet<string>(StringComparer.Ordinal));
+                if (!definitions.TryGetValue(definition, out CatalogLevelEffect? effect))
+                    definitions[definition] = effect = new CatalogLevelEffect(definition, kind, new SortedSet<string>(StringComparer.Ordinal));
                 effect.Levels.Add(level);
             }
             for (int entry = 0; entry < effects.DefinitionByEntry.Length; entry++)
             {
-                CatalogFieldEffect effect = definitions[effects.DefinitionByEntry[entry]];
+                CatalogLevelEffect effect = definitions[effects.DefinitionByEntry[entry]];
                 foreach (string model in effects.ModelsByEntry[entry])
                 {
                     if (!effect.LevelsByModel.TryGetValue(model, out SortedSet<string>? modelLevels))
@@ -88,7 +88,7 @@ internal static partial class FieldEffectCatalogReader
                 }
             }
         }
-        return new FieldEffectCatalog(levels, definitions, unresolved);
+        return new LevelEffectCatalog(levels, definitions, unresolved);
     }
 
     // Bot: For each entry, the models the event files attach it to: an attachment names an fp id, and FFX attaches
@@ -98,7 +98,7 @@ internal static partial class FieldEffectCatalogReader
         var models = placements.Select(_ => new SortedSet<string>(StringComparer.Ordinal)).ToArray();
         foreach (string eventFile in eventFiles)
         {
-            foreach (FieldEffectAttachment attachment in FieldEffectAttachmentReader.Read(eventFile) ?? [])
+            foreach (LevelEffectAttachment attachment in LevelEffectAttachmentReader.Read(eventFile) ?? [])
             {
                 int entry = Array.FindIndex(placements, placement => placement.ScriptId == (ushort)attachment.FpId);
                 if (entry >= 0) models[entry].Add(ModelNames.Of(attachment.ModelId));
@@ -118,14 +118,14 @@ internal static partial class FieldEffectCatalogReader
         .Order(StringComparer.Ordinal);
 }
 
-// Bot: Writes the field effect catalog as JSON: levels with their entries' definitions (16 hex digits, as rules
+// Bot: Writes the level effect catalog as JSON: levels with their entries' definitions (16 hex digits, as rules
 // name them) and the models each entry is attached to, and definitions with kind, reach, levels and the number of
 // levels attaching them to each model.
-internal static class FieldEffectCatalogWriter
+internal static class LevelEffectCatalogWriter
 {
     public const int Version = 2;
 
-    public static void Write(string path, FieldEffectCatalog catalog)
+    public static void Write(string path, LevelEffectCatalog catalog)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using FileStream stream = File.Create(path);
@@ -135,7 +135,7 @@ internal static class FieldEffectCatalogWriter
         json.WriteNumber("version", Version);
 
         json.WriteStartArray("levels");
-        foreach (LevelFieldEffects level in catalog.Levels)
+        foreach (LevelEffects level in catalog.Levels)
         {
             json.WriteStartObject();
             json.WriteString("level", level.Level);
@@ -155,7 +155,7 @@ internal static class FieldEffectCatalogWriter
         json.WriteEndArray();
 
         json.WriteStartArray("definitions");
-        foreach (CatalogFieldEffect effect in catalog.Definitions.Values.OrderBy(e => e.Definition))
+        foreach (CatalogLevelEffect effect in catalog.Definitions.Values.OrderBy(e => e.Definition))
         {
             json.WriteStartObject();
             json.WriteString("definition", Hex(effect.Definition));

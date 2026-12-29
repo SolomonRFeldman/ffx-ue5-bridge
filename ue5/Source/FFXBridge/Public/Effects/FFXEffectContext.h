@@ -10,14 +10,14 @@
 UENUM(BlueprintType)
 enum class EFFXEffectFamily : uint8
 {
-    FieldEffect,
+    LevelEffect,
     Spell,
     BattleEffect,
 };
 
-// Bot: Where an fp entry is in FFX's run of it (the values are the mod's FieldEffectRunState).
+// Bot: Where an fp entry is in FFX's run of it (the values are the mod's LevelEffectRunState).
 UENUM(BlueprintType)
-enum class EFFXFieldEffectRunState : uint8
+enum class EFFXLevelEffectRunState : uint8
 {
     Stopped = 0,
     Waiting = 1,
@@ -46,7 +46,7 @@ enum class EFFXHitOutcome : uint8
     Immune = 2,
 };
 
-// Bot: A character an FFX effect involves, where FFX shows it this tick: a battle character, or for a field effect
+// Bot: A character an FFX effect involves, where FFX shows it this tick: a battle character, or for a level effect
 // the actor FFX binds it to.
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXEffectCharacter
@@ -186,7 +186,7 @@ struct FFXBRIDGE_API FFFXEffectHit
 
 // Bot: One fp entry of the loaded room, as FFX runs it.
 USTRUCT(BlueprintType)
-struct FFXBRIDGE_API FFFXFieldEffectDetails
+struct FFXBRIDGE_API FFFXLevelEffectDetails
 {
     GENERATED_BODY()
 
@@ -199,7 +199,7 @@ struct FFXBRIDGE_API FFFXFieldEffectDetails
     int32 Entry = 0;
 
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    EFFXFieldEffectRunState RunState = EFFXFieldEffectRunState::Stopped;
+    EFFXLevelEffectRunState RunState = EFFXLevelEffectRunState::Stopped;
 
     // Bot: False until FFX has placed it; then Transform is its world matrix, at FFX's own scale.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
@@ -266,7 +266,7 @@ struct FFXBRIDGE_API FFFXBattleEffectDetails
 };
 
 // Bot: What FFX's effect knows, for the stand-in replacing it, whichever kind of effect it is. Family says which of
-// FieldEffect, Spell and BattleEffect is filled. Targets are in FFX's order (front line first; a multi-hit attack
+// LevelEffect, Spell and BattleEffect is filled. Targets are in FFX's order (front line first; a multi-hit attack
 // lists a target once per hit).
 USTRUCT(BlueprintType)
 struct FFXBRIDGE_API FFFXEffectContext
@@ -277,12 +277,12 @@ struct FFXBRIDGE_API FFFXEffectContext
     EFFXEffectFamily Family = EFFXEffectFamily::BattleEffect;
 
     // Bot: Numbers this play of the effect among its family's, for as long as it plays: a battle effect's instance, a
-    // spell's cast counter, a field effect's fp entry.
+    // spell's cast counter, a level effect's fp entry.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 Instance = 0;
 
     // Bot: The character it is on: the one FFX draws a battle effect on; for a spell stand-in, the target it sits on
-    // (a spell itself is on no one); for a field effect, the actor FFX binds it to a bone of (FieldEffect.BoundBone),
+    // (a spell itself is on no one); for a level effect, the actor FFX binds it to a bone of (LevelEffect.BoundBone),
     // with no body. False when it is on no one; then DrawnOn says nothing.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     bool bHasDrawnOn = false;
@@ -302,12 +302,12 @@ struct FFXBRIDGE_API FFFXEffectContext
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     TArray<FFFXEffectCharacter> Targets;
 
-    // Bot: How many hits FFX has applied while it played; a field effect applies none.
+    // Bot: How many hits FFX has applied while it played; a level effect applies none.
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     int32 HitCount = 0;
 
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
-    FFFXFieldEffectDetails FieldEffect;
+    FFFXLevelEffectDetails LevelEffect;
 
     UPROPERTY(BlueprintReadOnly, Category = "FFX")
     FFFXSpellDetails Spell;

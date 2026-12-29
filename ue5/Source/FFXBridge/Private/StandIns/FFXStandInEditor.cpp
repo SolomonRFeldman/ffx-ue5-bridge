@@ -26,11 +26,11 @@ namespace
         static const TArray<FKey>& Keys(const FFFXStandInClaims& Claims) { return Claims.Models; }
     };
 
-    struct FFieldEffectFamily
+    struct FLevelEffectFamily
     {
-        using FKey = FFFXFieldEffectEntry;
-        static TArray<FKey>& Keys(FFFXStandInClaims& Claims) { return Claims.FieldEffectEntries; }
-        static const TArray<FKey>& Keys(const FFFXStandInClaims& Claims) { return Claims.FieldEffectEntries; }
+        using FKey = FFFXLevelEffectEntry;
+        static TArray<FKey>& Keys(FFFXStandInClaims& Claims) { return Claims.LevelEffectEntries; }
+        static const TArray<FKey>& Keys(const FFFXStandInClaims& Claims) { return Claims.LevelEffectEntries; }
     };
 
     struct FSpellFamily
@@ -174,9 +174,9 @@ void FFXStandInEditor::SetModelStandIn(const FString& Model, const TSoftClassPtr
     SetStandIn<FModelFamily>({ Model }, Class, bStandsIn);
 }
 
-void FFXStandInEditor::SetFieldEffectStandIn(const TArray<FFFXFieldEffectEntry>& Entries, const TSoftClassPtr<AActor>& Class, bool bStandsIn)
+void FFXStandInEditor::SetLevelEffectStandIn(const TArray<FFFXLevelEffectEntry>& Entries, const TSoftClassPtr<AActor>& Class, bool bStandsIn)
 {
-    SetStandIn<FFieldEffectFamily>(Entries, Class, bStandsIn);
+    SetStandIn<FLevelEffectFamily>(Entries, Class, bStandsIn);
 }
 
 void FFXStandInEditor::SetSpellStandIn(int32 MagicId, const TSoftClassPtr<AActor>& Class, bool bStandsIn)

@@ -9,12 +9,12 @@ using Fahrenheit.Atel;
 namespace FfxUe5;
 
 // Bot: A room's event script attaches the fp entries with FpId to a joint of the model ModelId.
-internal readonly record struct FieldEffectAttachment(short FpId, int ModelId);
+internal readonly record struct LevelEffectAttachment(short FpId, int ModelId);
 
 // Bot: Reads which models a room's event scripts attach its fp entries to. A worker loads its model (atel call 0x0001
 // or 0x0134, the model id last) and attaches fp ids to its joints (0x8009 [fp id, joint]). FFX attaches the first
 // entry whose id (entry +0x44) matches (FUN_0072a530). Calls whose arguments the script computes are not read.
-internal static unsafe partial class FieldEffectAttachmentReader
+internal static unsafe partial class LevelEffectAttachmentReader
 {
     private const ushort CallLoadModel      = 0x0001;
     private const ushort CallLoadModelAlt   = 0x0134;
@@ -40,7 +40,7 @@ internal static unsafe partial class FieldEffectAttachmentReader
     }
 
     // Bot: Null when the room has no such event file. Game thread (CdFiles).
-    public static List<FieldEffectAttachment>? Read(string eventFile)
+    public static List<LevelEffectAttachment>? Read(string eventFile)
     {
         byte* file = CdFiles.Read(eventFile, out int length);
         if (file == null) return null;
@@ -54,7 +54,7 @@ internal static unsafe partial class FieldEffectAttachmentReader
         }
     }
 
-    private static List<FieldEffectAttachment>? Read(byte* file, int length)
+    private static List<LevelEffectAttachment>? Read(byte* file, int length)
     {
         if (length < EventChunkSlot + sizeof(int) || !new ReadOnlySpan<byte>(file, 4).SequenceEqual("EV01"u8)) return null;
         int chunkOffset = *(int*)(file + EventChunkSlot);
@@ -76,7 +76,7 @@ internal static unsafe partial class FieldEffectAttachmentReader
 
         return fpIdsByWorker
             .Where(worker => modelsByWorker.ContainsKey(worker.Key))
-            .SelectMany(worker => worker.Value.SelectMany(fpId => modelsByWorker[worker.Key].Select(model => new FieldEffectAttachment(fpId, model))))
+            .SelectMany(worker => worker.Value.SelectMany(fpId => modelsByWorker[worker.Key].Select(model => new LevelEffectAttachment(fpId, model))))
             .ToList();
     }
 

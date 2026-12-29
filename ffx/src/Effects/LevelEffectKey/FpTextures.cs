@@ -96,7 +96,7 @@ internal sealed class FpTextureDigests
     }
 }
 
-// Bot: Resolves a TEX0 against the room's fp textures, then the resident field effect set (et_tex).
+// Bot: Resolves a TEX0 against the room's fp textures, then the resident level effect set (et_tex).
 internal sealed class FpTextureLookup
 {
     private readonly FpTextureFolder _room;

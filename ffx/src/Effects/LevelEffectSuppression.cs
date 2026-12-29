@@ -7,7 +7,7 @@ namespace FfxUe5;
 
 // Bot: The loaded room's fp entries UE5 replaces: its rules list (room, entry) pairs for every room they cover. Level
 // names match ignoring case, as UE5 matches them.
-internal sealed class FieldEffectSuppression
+internal sealed class LevelEffectSuppression
 {
     private FrozenDictionary<string, FrozenSet<int>> _entriesByLevel = FrozenDictionary<string, FrozenSet<int>>.Empty;
     private string _level = "";
@@ -22,7 +22,7 @@ internal sealed class FieldEffectSuppression
     // Bot: Render thread.
     public bool IsSuppressed(int entry) => Volatile.Read(ref _suppressedEntries).Contains(entry);
 
-    public void Set(IReadOnlyList<SuppressedFieldEffects> rooms)
+    public void Set(IReadOnlyList<SuppressedLevelEffects> rooms)
     {
         var merged = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
         foreach ((string level, ushort[] entries) in rooms)

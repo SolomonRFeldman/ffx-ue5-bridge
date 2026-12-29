@@ -3,14 +3,14 @@ using Fahrenheit;
 namespace FfxUe5;
 
 // Bot: The loaded room's level name and how many fp entries FFX holds for it.
-internal sealed class FieldEffectRoom
+internal sealed class LevelEffectRoom
 {
     private readonly FhLogger _logger;
 
     private int _heldEntryCount = -1;
     private string _reportedPendingPath = "";
 
-    public FieldEffectRoom(FhLogger logger)
+    public LevelEffectRoom(FhLogger logger)
     {
         _logger = logger;
     }
@@ -32,9 +32,9 @@ internal sealed class FieldEffectRoom
         Level = level;
         _heldEntryCount = heldEntryCount;
         EntryCount = heldEntryCount;
-        if (heldEntryCount > FieldEffectPlacement.Capacity)
+        if (heldEntryCount > LevelEffectPlacement.Capacity)
         {
-            _logger.Error($"[field-effects] {level} holds {heldEntryCount} field effects, more than FFX's {FieldEffectPlacement.Capacity}; none published.");
+            _logger.Error($"[level-effects] {level} holds {heldEntryCount} level effects, more than FFX's {LevelEffectPlacement.Capacity}; none published.");
             EntryCount = 0;
         }
         return true;
@@ -49,7 +49,7 @@ internal sealed class FieldEffectRoom
         if (level == null && path != _reportedPendingPath)
         {
             _reportedPendingPath = path;
-            _logger.Error($"[field-effects] FFX is loading '{path}', not a map file; field effects stay named by the level name meanwhile.");
+            _logger.Error($"[level-effects] FFX is loading '{path}', not a map file; level effects stay named by the level name meanwhile.");
         }
         return level;
     }

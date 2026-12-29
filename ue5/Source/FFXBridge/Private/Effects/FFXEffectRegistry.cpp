@@ -49,11 +49,11 @@ const FFFXEffectState* UFFXEffectRegistry::GetState(const FFFXEffectHandle& Effe
     return Live ? &Live->State : nullptr;
 }
 
-FFFXEffectHandle UFFXEffectRegistry::FindFieldEffect(const FString& Level, int32 Entry) const
+FFFXEffectHandle UFFXEffectRegistry::FindLevelEffect(const FString& Level, int32 Entry) const
 {
     const TArray<FFFXEffectHandle> Found = Matching([&Level, Entry](const FFFXEffectHandle& Effect, const FFFXEffectContext& Context)
     {
-        return Effect.Family == EFFXEffectFamily::FieldEffect && Context.FieldEffect.Entry == Entry && Context.FieldEffect.Level.Equals(Level, ESearchCase::IgnoreCase);
+        return Effect.Family == EFFXEffectFamily::LevelEffect && Context.LevelEffect.Entry == Entry && Context.LevelEffect.Level.Equals(Level, ESearchCase::IgnoreCase);
     });
     return Found.IsEmpty() ? FFFXEffectHandle() : Found[0];
 }

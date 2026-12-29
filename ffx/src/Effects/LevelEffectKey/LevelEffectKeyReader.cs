@@ -5,19 +5,19 @@ using System.Runtime.InteropServices;
 
 namespace FfxUe5;
 
-// Bot: A level's field effects: each fp entry's definition key and placement, and each definition's kind label.
+// Bot: A level's effects: each fp entry's definition key and placement, and each definition's kind label.
 // ModelsByEntry names the models the level's event scripts attach each entry to, empty for most.
-internal sealed record LevelFieldEffects(string Level, ulong[] DefinitionByEntry, FpEntryPlacement[] PlacementByEntry,
+internal sealed record LevelEffects(string Level, ulong[] DefinitionByEntry, FpEntryPlacement[] PlacementByEntry,
                                          IReadOnlyDictionary<ulong, string> KindByDefinition)
 {
     public string[][] ModelsByEntry { get; init; } = PlacementByEntry.Select(_ => Array.Empty<string>()).ToArray();
 }
 
-// Bot: Computes the field effect definition key of every fp entry in a level from FFX's own files: the level's map
+// Bot: Computes the level effect definition key of every fp entry in a level from FFX's own files: the level's map
 // file (through sceOpen) and its HD fp textures (through the VBF). The key is the program's bytes with every
 // room-local reference replaced by a digest of what it points to and authoring noise removed, so equal keys mean
 // the same effect in any room.
-internal sealed unsafe class FieldEffectKeyReader
+internal sealed unsafe class LevelEffectKeyReader
 {
     private const string CdRoot = "host0:/ffx/master/jppc/";
     private const string MapFile = "/bin/mapout.vpa";
@@ -32,7 +32,7 @@ internal sealed unsafe class FieldEffectKeyReader
     public int BehaviourCount => _behaviours.Count;
 
     // Bot: Null when the level has no map file. Game thread (CdFiles).
-    public LevelFieldEffects? Read(string level)
+    public LevelEffects? Read(string level)
     {
         byte* file = CdFiles.Read(CdRoot + level + MapFile, out int length);
         if (file == null) return null;
@@ -46,7 +46,7 @@ internal sealed unsafe class FieldEffectKeyReader
         {
             NativeMemory.AlignedFree(file);
         }
-        if (section == null) return new LevelFieldEffects(level, [], [], new Dictionary<ulong, string>());
+        if (section == null) return new LevelEffects(level, [], [], new Dictionary<ulong, string>());
 
         _resident ??= new FpTextureFolder(ResidentTextures);
         var textures = new FpTextureLookup(new FpTextureFolder(HdRoot + level + RoomTextures), _resident, _digests);
@@ -57,9 +57,9 @@ internal sealed unsafe class FieldEffectKeyReader
             ? keyByProgram[program]
             : throw new InvalidOperationException($"{level}: an fp entry runs program {program} of {keyByProgram.Length}")).ToArray();
         var kinds = new Dictionary<ulong, string>();
-        foreach (uint program in section.EntryPrograms) kinds.TryAdd(keyByProgram[program], FieldEffectKindLabel.Of(section.Programs[program].BehaviourChain()));
+        foreach (uint program in section.EntryPrograms) kinds.TryAdd(keyByProgram[program], LevelEffectKindLabel.Of(section.Programs[program].BehaviourChain()));
         FpEntryPlacement[] placementByEntry = Enumerable.Range(0, section.EntryCount).Select(section.PlacementOf).ToArray();
-        return new LevelFieldEffects(level, definitionByEntry, placementByEntry, kinds);
+        return new LevelEffects(level, definitionByEntry, placementByEntry, kinds);
     }
 
     private static ulong KeyOf(FpProgram program, FpResourceDigester digester)
@@ -89,7 +89,7 @@ internal sealed unsafe class FieldEffectKeyReader
 }
 
 // Bot: A short label for what a program draws, from its behaviour chain.
-internal static class FieldEffectKindLabel
+internal static class LevelEffectKindLabel
 {
     private static readonly (string Kind, Func<string, bool> Matches)[] Kinds =
     [

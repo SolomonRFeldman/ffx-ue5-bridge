@@ -11,7 +11,7 @@ This is an early release of this project.
 - Mirrors the vanilla ffx display onto unreal and hides the original. It is depth tested against the UE5 scene. This powers gradual asset replacement
 - Modding system that handles load order and replacement conflicts, and supports C++ modding
 - Replace the lighting and static meshes of level
-- Replace effects, such as spells, hit effects, or field effects like waterfalls and rainbows
+- Replace effects, such as spells, hit effects, or level effects like waterfalls and rainbows
 - Replace actors, such as characters or treasure chests, with their position tracked, and their animations played natively in ue5 on the replacement's skeleton
 - Comes with a built in retargeter that retargets "humanoid" ffx animations against Metahuman skeletons
 - Comes with an Anim BP node that translates FFX facial expressions and generic babble to Metahuman expressions

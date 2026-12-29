@@ -36,7 +36,7 @@ namespace FFXEffectRule
     }
 }
 
-// Bot: The rules one FFX Effects row reads and writes: a battle effect rule key, a spell's magic id or a field effect's
+// Bot: The rules one FFX Effects row reads and writes: a battle effect rule key, a spell's magic id or a level effect's
 // entries. As an actor's Replaced By, a row's stand-ins add up, each spawning its own; dropping the last brings FFX's
 // effect back.
 class IFFXStandInTarget

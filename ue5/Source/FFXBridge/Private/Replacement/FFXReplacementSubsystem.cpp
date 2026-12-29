@@ -60,7 +60,7 @@ void UFFXReplacementSubsystem::PublishClaiming()
     Effective = FFXEffectiveReplacements::Merge(
         StandIns.FilterByPredicate([this](const FFXStandInAsset& StandIn) { return IsClaiming(StandIn.Class.ToSoftObjectPath(), StandIn.Summary); }), RoomLevels);
 
-    TArray<FSoftObjectPath> StandInClasses = Effective.FieldEffectRules.SpawnedClasses();
+    TArray<FSoftObjectPath> StandInClasses = Effective.LevelEffectRules.SpawnedClasses();
     for (const FSoftObjectPath& Class : Effective.SpellRules.SpawnedClasses()) StandInClasses.AddUnique(Class);
     for (const FSoftObjectPath& Class : Effective.BattleEffectRules.SpawnedClasses()) StandInClasses.AddUnique(Class);
     StandInPreloader.Preload(StandInClasses);
@@ -79,10 +79,10 @@ FFFXSuppression UFFXReplacementSubsystem::GetSuppression() const
     for (const TPair<FString, FString>& Claimed : Effective.Suppression) Suppression.Shapes.Add({ Claimed.Key, Claimed.Value });
     for (const FString& Model : ShownRealizedModels) Suppression.Shapes.Add({ Model, FString() });
 
-    for (const FFFXFieldEffectEntry& Entry : Effective.FieldEffectRules.HiddenKeys())
+    for (const FFFXLevelEffectEntry& Entry : Effective.LevelEffectRules.HiddenKeys())
     {
-        FFFXSuppressedFieldEffects* Room = Suppression.FieldEffects.FindByPredicate([&Entry](const FFFXSuppressedFieldEffects& Each) { return Each.Level == Entry.LevelName; });
-        if (!Room) Room = &Suppression.FieldEffects.Add_GetRef({ Entry.LevelName });
+        FFFXSuppressedLevelEffects* Room = Suppression.LevelEffects.FindByPredicate([&Entry](const FFFXSuppressedLevelEffects& Each) { return Each.Level == Entry.LevelName; });
+        if (!Room) Room = &Suppression.LevelEffects.Add_GetRef({ Entry.LevelName });
         Room->Entries.Add(static_cast<uint16>(Entry.Entry));
     }
     Suppression.Spells = Effective.SpellRules.HiddenKeys();
@@ -191,12 +191,12 @@ bool UFFXReplacementSubsystem::IsInAuthoringRoot(const FSoftObjectPath& Path) co
 void UFFXReplacementSubsystem::GatherAuthoring()
 {
     AuthoringStandIns = StandIns.FilterByPredicate([this](const FFXStandInAsset& StandIn) { return IsInAuthoringRoot(StandIn.Class.ToSoftObjectPath()); });
-    AuthoringFieldEffectRules  = {};
+    AuthoringLevelEffectRules  = {};
     AuthoringSpellRules        = {};
     AuthoringBattleEffectRules = {};
     for (int32 Index = 0; Index < AuthoringStandIns.Num(); ++Index)
     {
-        FFXEffectRules::AddFieldEffects(AuthoringFieldEffectRules, AuthoringStandIns[Index], Index);
+        FFXEffectRules::AddLevelEffects(AuthoringLevelEffectRules, AuthoringStandIns[Index], Index);
         FFXEffectRules::AddSpells(AuthoringSpellRules, AuthoringStandIns[Index], Index);
         FFXEffectRules::AddBattleEffects(AuthoringBattleEffectRules, AuthoringStandIns[Index], Index);
     }

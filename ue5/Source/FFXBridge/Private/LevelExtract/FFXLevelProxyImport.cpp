@@ -44,9 +44,9 @@ void FFXLevelProxyImport::RequestAndImport(FFXLevelExtractClient& Client, const 
             UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
             const FFXLevelProxyImporter::FSpawnCounts Spawned = FFXLevelProxyImporter::Spawn(World, Payload);
 
-            FFXEditorNotify::Show(FString::Printf(TEXT("%s: imported %d proxy actor(s), %d field effect(s)"),
-                                                  *Room, Spawned.Shapes, Spawned.FieldEffects),
-                                  Spawned.Shapes + Spawned.FieldEffects > 0);
+            FFXEditorNotify::Show(FString::Printf(TEXT("%s: imported %d proxy actor(s), %d level effect(s)"),
+                                                  *Room, Spawned.Shapes, Spawned.LevelEffects),
+                                  Spawned.Shapes + Spawned.LevelEffects > 0);
         });
 }
 

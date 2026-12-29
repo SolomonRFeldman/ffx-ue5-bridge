@@ -102,7 +102,7 @@ namespace FFXEffectRules
 {
     FFXBRIDGE_API TArray<FString> ProblemsOf(const FFFXStandInClaims& Claims);
 
-    FFXBRIDGE_API void AddFieldEffects(TFFXEffectRules<FFFXFieldEffectEntry>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex);
+    FFXBRIDGE_API void AddLevelEffects(TFFXEffectRules<FFFXLevelEffectEntry>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex);
 
     // Bot: By magic id.
     FFXBRIDGE_API void AddSpells(TFFXEffectRules<int32>& Rules, const FFXStandInAsset& StandIn, int32 RuleIndex);

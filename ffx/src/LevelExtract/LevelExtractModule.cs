@@ -15,12 +15,12 @@ public sealed class LevelExtractModule : FhModule
     private readonly LevelExtractChannel _channel = new();
 
     private ClusterGeometryExtractor? _extractor;
-    private FieldEffectExtractor? _fieldEffects;
+    private LevelEffectExtractor? _levelEffects;
 
     public override bool init(FhModContext mod_context, FileStream global_state_file)
     {
         _extractor = new ClusterGeometryExtractor(_logger);
-        _fieldEffects = new FieldEffectExtractor(_logger);
+        _levelEffects = new LevelEffectExtractor(_logger);
         _channel.Open(_logger);
 
         RenderingEvents.PlatformBound.Subscribe(on_platform_bound);
@@ -53,7 +53,7 @@ public sealed class LevelExtractModule : FhModule
         switch (_extractor!.Extract(clusterPath, out List<ExtractedObject> objects))
         {
             case LevelExtractResult.Success:
-                LevelPayloadWriter.Write(outputPath, clusterPath, objects, _fieldEffects!.Extract(clusterPath));
+                LevelPayloadWriter.Write(outputPath, clusterPath, objects, _levelEffects!.Extract(clusterPath));
                 return LevelExtractChannel.ResponseCode.Success;
 
             case LevelExtractResult.NoData:

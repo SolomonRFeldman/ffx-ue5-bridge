@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Effects/FFXBattleEffectChannel.h"
 #include "Effects/FFXEffectContext.h"
-#include "Effects/FFXFieldEffectInstanceChannel.h"
+#include "Effects/FFXLevelEffectInstanceChannel.h"
 #include "Effects/FFXSpellCastChannel.h"
 
 class UFFXActorHub;
@@ -17,7 +17,7 @@ namespace FFXEffectContextBuilder
     FFFXEffectContext Spell(const FFFXSpellCast& Cast, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorHub& Actors);
     // Bot: Characters are the channel's the hit came on.
     FFFXEffectHit Hit(const FFFXEffectHitRecord& Record, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorHub& Actors);
-    FFFXEffectContext FieldEffect(const FString& LevelName, const FFFXFieldEffectInstance& Instance, const UFFXActorHub& Actors);
+    FFFXEffectContext LevelEffect(const FString& LevelName, const FFFXLevelEffectInstance& Instance, const UFFXActorHub& Actors);
 
     // Bot: For the hubs' hit logs, e.g. "on chr 20: critical, hp 812, mp 0 (unset), ctb 0 (unset)".
     FString DescribeHit(const FFFXEffectHit& Hit);

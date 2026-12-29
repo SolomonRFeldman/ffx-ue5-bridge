@@ -134,14 +134,14 @@ bool FFXLevelPayload::Load(const FString& FilePath, FFXLevelPayload& Out, FStrin
         }
     }
 
-    const int32 FieldEffectEntryCount = Reader.Read<int32>();
-    if (Reader.HasFailed() || FieldEffectEntryCount < 0 || FieldEffectEntryCount > Reader.Remaining()) { Error = TEXT("bad field effect entry count"); return false; }
+    const int32 LevelEffectEntryCount = Reader.Read<int32>();
+    if (Reader.HasFailed() || LevelEffectEntryCount < 0 || LevelEffectEntryCount > Reader.Remaining()) { Error = TEXT("bad level effect entry count"); return false; }
 
-    Out.FieldEffectEntries.Reserve(FieldEffectEntryCount);
+    Out.LevelEffectEntries.Reserve(LevelEffectEntryCount);
 
-    for (int32 e = 0; e < FieldEffectEntryCount; ++e)
+    for (int32 e = 0; e < LevelEffectEntryCount; ++e)
     {
-        FFXLevelFieldEffectEntry& Entry = Out.FieldEffectEntries.AddDefaulted_GetRef();
+        FFXLevelPayloadEffect& Entry = Out.LevelEffectEntries.AddDefaulted_GetRef();
         Entry.EntryIndex = Reader.Read<uint16>();
         Entry.Definition = Reader.Read<uint64>();
         Entry.Reach      = Reader.Read<uint16>();
@@ -156,14 +156,14 @@ bool FFXLevelPayload::Load(const FString& FilePath, FFXLevelPayload& Out, FStrin
 
         if (Reader.HasFailed())
         {
-            Error = FString::Printf(TEXT("truncated field effect entry %d"), e);
+            Error = FString::Printf(TEXT("truncated level effect entry %d"), e);
             return false;
         }
     }
 
     if (!Reader.AtEnd())
     {
-        Error = TEXT("trailing bytes after last field effect entry");
+        Error = TEXT("trailing bytes after last level effect entry");
         return false;
     }
 

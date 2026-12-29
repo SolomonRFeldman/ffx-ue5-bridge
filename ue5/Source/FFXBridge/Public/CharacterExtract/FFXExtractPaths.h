@@ -34,10 +34,10 @@ namespace FFXExtractPaths
         return FPaths::Combine(Directory(), TEXT("effects"), TEXT("battle_effects.json"));
     }
 
-    // Bot: The field effect catalog Dump FFX writes (FieldEffectCatalogWriter.cs).
-    inline FString FieldEffectCatalog()
+    // Bot: The level effect catalog Dump FFX writes (LevelEffectCatalogWriter.cs).
+    inline FString LevelEffectCatalog()
     {
-        return FPaths::Combine(Directory(), TEXT("effects"), TEXT("field_effects.json"));
+        return FPaths::Combine(Directory(), TEXT("effects"), TEXT("level_effects.json"));
     }
 
     // Bot: The spell catalog Dump FFX writes (SpellCatalog.cs).

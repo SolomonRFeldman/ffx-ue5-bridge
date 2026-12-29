@@ -1,11 +1,11 @@
-#include "EffectCatalog/FFXFieldEffectSection.h"
+#include "EffectCatalog/FFXLevelEffectSection.h"
 
 #if WITH_EDITOR
 
 #include "EffectCatalog/FFXModelLabel.h"
 #include "Engine/Engine.h"
-#include "LevelExtract/FFXFieldEffectProxyTags.h"
-#include "Replacement/FFXFieldEffectDefinition.h"
+#include "LevelExtract/FFXLevelEffectProxyTags.h"
+#include "Replacement/FFXLevelEffectDefinition.h"
 #include "Replacement/FFXReplacementSubsystem.h"
 #include "StandIns/FFXStandInEditor.h"
 
@@ -22,22 +22,22 @@ namespace
 
     FString EntryCount(int32 Count) { return FString::Printf(TEXT("%d %s"), Count, Count == 1 ? TEXT("entry") : TEXT("entries")); }
 
-    // Bot: A field effect row's entries: in every room for a shared row, in its room for a room row. A stand-in ticked
+    // Bot: A level effect row's entries: in every room for a shared row, in its room for a room row. A stand-in ticked
     // lists them; removing takes them out of every stand-in.
-    class FFieldEffectStandIn : public TFFXKeyedStandInTarget<FFFXFieldEffectEntry>
+    class FLevelEffectStandIn : public TFFXKeyedStandInTarget<FFFXLevelEffectEntry>
     {
     public:
-        explicit FFieldEffectStandIn(TArray<FFFXFieldEffectEntry> InEntries)
+        explicit FLevelEffectStandIn(TArray<FFFXLevelEffectEntry> InEntries)
             : TFFXKeyedStandInTarget(MoveTemp(InEntries), TEXT("entry"), TEXT("entries")) {}
 
         virtual void SetStandIn(const TSoftClassPtr<AActor>& Class, bool bStandsIn) override
         {
-            FFXStandInEditor::EditAuthoring([&](FFXStandInEditor& Editor) { Editor.SetFieldEffectStandIn(Keys, Class, bStandsIn); });
+            FFXStandInEditor::EditAuthoring([&](FFXStandInEditor& Editor) { Editor.SetLevelEffectStandIn(Keys, Class, bStandsIn); });
         }
 
     protected:
-        virtual const TFFXEffectRules<FFFXFieldEffectEntry>& Rules() const override { return UFFXReplacementSubsystem::Get().GetAuthoringFieldEffectRules(); }
-        virtual const TFFXEffectRules<FFFXFieldEffectEntry>& PlayingRules() const override { return UFFXReplacementSubsystem::Get().GetFieldEffectRules(); }
+        virtual const TFFXEffectRules<FFFXLevelEffectEntry>& Rules() const override { return UFFXReplacementSubsystem::Get().GetAuthoringLevelEffectRules(); }
+        virtual const TFFXEffectRules<FFFXLevelEffectEntry>& PlayingRules() const override { return UFFXReplacementSubsystem::Get().GetLevelEffectRules(); }
     };
 
     // Bot: Where a level's rows sit: "map/bsil/bsil05" is Rooms > bsil > bsil05, "btlmap/bsil/bsil05_a" Battle maps > bsil > bsil05_a.
@@ -81,7 +81,7 @@ namespace
 
     // Bot: The model a definition's row is named by: one its entries in this room are attached to, else the one most
     // levels attach it to. Empty when no event script attaches it.
-    FString ModelOf(const FFFXCatalogFieldEffect& Effect, const FFFXCatalogFieldLevel* Level, const TArray<int32>& Entries)
+    FString ModelOf(const FFFXCatalogLevelEffect& Effect, const FFFXCatalogFieldLevel* Level, const TArray<int32>& Entries)
     {
         if (Level != nullptr)
         {
@@ -93,7 +93,7 @@ namespace
         return Effect.Models.IsEmpty() ? FString() : Effect.Models[0].Key;
     }
 
-    FString AttachedTo(const FFFXCatalogFieldEffect& Effect)
+    FString AttachedTo(const FFFXCatalogLevelEffect& Effect)
     {
         TArray<FString> Lines;
         for (const TPair<FString, int32>& Model : Effect.Models)
@@ -105,9 +105,9 @@ namespace
 
     // Bot: A definition's row; Entries are its fp entry indices in Level, the room the row is under; Level is null for
     // the definition's shared row. RowEntries are the (room, entry) pairs the row sets.
-    FFFXEffectItemPtr MakeFieldEffectItem(const FString& ParentId, const FFFXCatalogFieldEffect& Effect, const FFFXCatalogFieldLevel* Level, const TArray<int32>& Entries, TArray<FFFXFieldEffectEntry> RowEntries)
+    FFFXEffectItemPtr MakeLevelEffectItem(const FString& ParentId, const FFFXCatalogLevelEffect& Effect, const FFFXCatalogFieldLevel* Level, const TArray<int32>& Entries, TArray<FFFXLevelEffectEntry> RowEntries)
     {
-        const FString DefinitionText = FFXFieldEffectDefinition::ToText(Effect.Definition);
+        const FString DefinitionText = FFXLevelEffectDefinition::ToText(Effect.Definition);
         const int32 Reach = Effect.Levels.Num();
 
         TArray<FString> Parts;
@@ -128,83 +128,83 @@ namespace
         Row->Tooltip = Effect.Models.IsEmpty()
             ? FString::Printf(TEXT("%s\n%s"), *Row->Detail, *RoomList(Effect.Levels))
             : FString::Printf(TEXT("%s\n%s\n%s"), *Row->Detail, *AttachedTo(Effect), *RoomList(Effect.Levels));
-        Row->StandIn = MakeShared<FFieldEffectStandIn>(MoveTemp(RowEntries));
+        Row->StandIn = MakeShared<FLevelEffectStandIn>(MoveTemp(RowEntries));
         return Row;
     }
 
     // Bot: Why the tree can't be built from the catalog: a level that isn't a path, or an entry whose definition it doesn't list.
-    FString Inconsistency(const FFFXFieldEffectCatalog& Catalog)
+    FString Inconsistency(const FFFXLevelEffectCatalog& Catalog)
     {
         for (const FFFXCatalogFieldLevel& Level : Catalog.Levels)
         {
-            if (Level.Level.IsEmpty()) return TEXT("The field effect catalog has a level with no name; run Dump FFX again.");
+            if (Level.Level.IsEmpty()) return TEXT("The level effect catalog has a level with no name; run Dump FFX again.");
             for (const uint64 Definition : Level.Entries)
             {
                 if (!Catalog.Definitions.Contains(Definition))
-                    return FString::Printf(TEXT("The field effect catalog lists %s in %s but not among its definitions; run Dump FFX again."),
-                                           *FFXFieldEffectDefinition::ToText(Definition), *Level.Level);
+                    return FString::Printf(TEXT("The level effect catalog lists %s in %s but not among its definitions; run Dump FFX again."),
+                                           *FFXLevelEffectDefinition::ToText(Definition), *Level.Level);
             }
         }
         return FString();
     }
 }
 
-FText FFFXFieldEffectSection::SearchHint() const
+FText FFFXLevelEffectSection::SearchHint() const
 {
     return INVTEXT("Search rooms, models, kinds or definitions, e.g. bsil05, save sphere, lens flare, 1b6a630d696d1193");
 }
 
-FText FFFXFieldEffectSection::DetailHeader() const
+FText FFFXLevelEffectSection::DetailHeader() const
 {
     return INVTEXT("Entries · definition · reach");
 }
 
-TArray<FString> FFFXFieldEffectSection::ExpandedAtStart() const
+TArray<FString> FFFXLevelEffectSection::ExpandedAtStart() const
 {
     return { SharedGroup };
 }
 
-FString FFFXFieldEffectSection::RowIdOf(const AActor& Actor) const
+FString FFFXLevelEffectSection::RowIdOf(const AActor& Actor) const
 {
-    FFXFieldEffectProxyTags::FIdentity Marker;
-    if (!FFXFieldEffectProxyTags::TryRead(Actor, Marker)) return FString();
+    FFXLevelEffectProxyTags::FIdentity Marker;
+    if (!FFXLevelEffectProxyTags::TryRead(Actor, Marker)) return FString();
     return RoomRowId(Marker.LevelName, Marker.Definition);
 }
 
-TArray<FFFXFieldEffectEntry> FFFXFieldEffectSection::EntriesNoRowShows(const TArray<FFFXFieldEffectEntry>& Entries) const
+TArray<FFFXLevelEffectEntry> FFFXLevelEffectSection::EntriesNoRowShows(const TArray<FFFXLevelEffectEntry>& Entries) const
 {
-    return Entries.FilterByPredicate([this](const FFFXFieldEffectEntry& Entry)
+    return Entries.FilterByPredicate([this](const FFFXLevelEffectEntry& Entry)
     {
         const int32* LevelIndex = LevelIndexByName.Find(Entry.LevelName);
         return !LevelIndex || !Catalog.Levels[*LevelIndex].Entries.IsValidIndex(Entry.Entry);
     });
 }
 
-TArray<FString> FFFXFieldEffectSection::RowIdsOf(const FString& Level, uint64 Definition) const
+TArray<FString> FFFXLevelEffectSection::RowIdsOf(const FString& Level, uint64 Definition) const
 {
-    const FString DefinitionText = FFXFieldEffectDefinition::ToText(Definition);
+    const FString DefinitionText = FFXLevelEffectDefinition::ToText(Definition);
     TArray<FString> Ids = { RoomRowId(Level, DefinitionText) };
-    const FFFXCatalogFieldEffect* Effect = Catalog.Definitions.Find(Definition);
+    const FFFXCatalogLevelEffect* Effect = Catalog.Definitions.Find(Definition);
     if (Effect && Effect->Levels.Num() >= SharedReach) Ids.Add(SharedGroup + TEXT("/") + DefinitionText);
     return Ids;
 }
 
-FFFXEffectLiveChange FFFXFieldEffectSection::ReadLive()
+FFFXEffectLiveChange FFFXLevelEffectSection::ReadLive()
 {
     PlayingById.Reset();
 
     FFFXEffectLiveChange Change;
-    const UFFXFieldEffectHub* Hub = FindPlaySubsystem<UFFXFieldEffectHub>();
+    const UFFXLevelEffectHub* Hub = FindPlaySubsystem<UFFXLevelEffectHub>();
     if (!Hub) return Change;
-    const FFFXFieldEffectSnapshot& Live = Hub->GetSnapshot();
+    const FFFXLevelEffectSnapshot& Live = Hub->GetSnapshot();
 
     const int32* LevelIndex = LevelIndexByName.Find(Live.LevelName);
     if (!LevelIndex) return Change;
 
     const TArray<uint64>& DefinitionByEntry = Catalog.Levels[*LevelIndex].Entries;
-    for (const FFFXFieldEffectInstance& Instance : Live.Instances)
+    for (const FFFXLevelEffectInstance& Instance : Live.Instances)
     {
-        if (Instance.RunState != EFFXFieldEffectRunState::Running || !DefinitionByEntry.IsValidIndex(Instance.Entry)) continue;
+        if (Instance.RunState != EFFXLevelEffectRunState::Running || !DefinitionByEntry.IsValidIndex(Instance.Entry)) continue;
         for (const FString& Id : RowIdsOf(Live.LevelName, DefinitionByEntry[Instance.Entry]))
         {
             ++PlayingById.FindOrAdd(Id);
@@ -216,12 +216,12 @@ FFFXEffectLiveChange FFFXFieldEffectSection::ReadLive()
     return Change;
 }
 
-void FFFXFieldEffectSection::Reload()
+void FFFXLevelEffectSection::Reload()
 {
     CatalogProblem.Reset();
     LevelIndexByName.Reset();
     EntriesByDefinition.Reset();
-    if (FFFXFieldEffectCatalog::Load(Catalog, CatalogProblem))
+    if (FFFXLevelEffectCatalog::Load(Catalog, CatalogProblem))
     {
         CatalogProblem = Inconsistency(Catalog);
         if (CatalogProblem.IsEmpty())
@@ -237,24 +237,24 @@ void FFFXFieldEffectSection::Reload()
             }
             return;
         }
-        Catalog = FFFXFieldEffectCatalog();
+        Catalog = FFFXLevelEffectCatalog();
     }
     UE_LOG(LogTemp, Warning, TEXT("[effect-catalog] %s"), *CatalogProblem);
 }
 
-TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
+TArray<FFFXEffectItemPtr> FFFXLevelEffectSection::Build() const
 {
     const FFFXEffectItemPtr Shared = MakeEffectHeading(SharedGroup);
-    TArray<const FFFXCatalogFieldEffect*> Widespread;
-    for (const TPair<uint64, FFFXCatalogFieldEffect>& Effect : Catalog.Definitions)
+    TArray<const FFFXCatalogLevelEffect*> Widespread;
+    for (const TPair<uint64, FFFXCatalogLevelEffect>& Effect : Catalog.Definitions)
     {
         if (Effect.Value.Levels.Num() >= SharedReach) Widespread.Add(&Effect.Value);
     }
-    Widespread.Sort([](const FFFXCatalogFieldEffect& A, const FFFXCatalogFieldEffect& B) { return A.Levels.Num() > B.Levels.Num(); });
-    for (const FFFXCatalogFieldEffect* Effect : Widespread)
+    Widespread.Sort([](const FFFXCatalogLevelEffect& A, const FFFXCatalogLevelEffect& B) { return A.Levels.Num() > B.Levels.Num(); });
+    for (const FFFXCatalogLevelEffect* Effect : Widespread)
     {
-        const TArray<FFFXFieldEffectEntry>& Entries = EntriesByDefinition.FindChecked(Effect->Definition);
-        Shared->Children.Add(MakeFieldEffectItem(Shared->Id, *Effect, nullptr, {}, Entries));
+        const TArray<FFFXLevelEffectEntry>& Entries = EntriesByDefinition.FindChecked(Effect->Definition);
+        Shared->Children.Add(MakeLevelEffectItem(Shared->Id, *Effect, nullptr, {}, Entries));
     }
 
     const FFFXEffectItemPtr Rooms = MakeEffectHeading(RoomsGroup);
@@ -275,9 +275,9 @@ TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
         Room->Tooltip = Level.Level;
         for (const TPair<uint64, TArray<int32>>& Effect : RoomEntriesByDefinition)
         {
-            TArray<FFFXFieldEffectEntry> RowEntries;
+            TArray<FFFXLevelEffectEntry> RowEntries;
             for (const int32 Entry : Effect.Value) RowEntries.Add({ Level.Level, Entry });
-            Room->Children.Add(MakeFieldEffectItem(Room->Id, Catalog.Definitions.FindChecked(Effect.Key), &Level, Effect.Value, MoveTemp(RowEntries)));
+            Room->Children.Add(MakeLevelEffectItem(Room->Id, Catalog.Definitions.FindChecked(Effect.Key), &Level, Effect.Value, MoveTemp(RowEntries)));
         }
     }
     for (const TPair<FString, FFFXEffectItemPtr>& Area : Areas)
@@ -294,12 +294,12 @@ TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
         const FFFXEffectItemPtr Unlisted = MakeEffectHeading(UnlistedGroup);
         for (const FFXStandInAsset& StandIn : UFFXReplacementSubsystem::Get().GetAuthoringStandIns())
         {
-            TArray<FFFXFieldEffectEntry> Unshown = EntriesNoRowShows(StandIn.Summary.Claims.FieldEffectEntries);
+            TArray<FFFXLevelEffectEntry> Unshown = EntriesNoRowShows(StandIn.Summary.Claims.LevelEffectEntries);
             if (Unshown.IsEmpty()) continue;
 
             FFFXEffectItemPtr Row = MakeRow(Unlisted->Id, StandIn.Name, FString::Printf(TEXT("%s in no room of the catalog"), *EntryCount(Unshown.Num())));
-            Row->Tooltip = FString::JoinBy(Unshown, TEXT("\n"), [](const FFFXFieldEffectEntry& Entry) { return FString::Printf(TEXT("%s entry %d"), *Entry.LevelName, Entry.Entry); });
-            Row->StandIn = MakeShared<FFieldEffectStandIn>(MoveTemp(Unshown));
+            Row->Tooltip = FString::JoinBy(Unshown, TEXT("\n"), [](const FFFXLevelEffectEntry& Entry) { return FString::Printf(TEXT("%s entry %d"), *Entry.LevelName, Entry.Entry); });
+            Row->StandIn = MakeShared<FLevelEffectStandIn>(MoveTemp(Unshown));
             Unlisted->Children.Add(Row);
         }
         Headings.Add(Unlisted);
@@ -309,14 +309,14 @@ TArray<FFFXEffectItemPtr> FFFXFieldEffectSection::Build() const
     return Headings;
 }
 
-FText FFFXFieldEffectSection::Summary() const
+FText FFFXLevelEffectSection::Summary() const
 {
     if (!CatalogProblem.IsEmpty()) return FText::FromString(CatalogProblem);
     return FText::FromString(FString::Printf(TEXT("%d rooms and battle maps · %d definitions%s"), Catalog.Levels.Num(), Catalog.Definitions.Num(),
                                              Catalog.Unresolved.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" · %d unresolved"), Catalog.Unresolved.Num())));
 }
 
-FText FFFXFieldEffectSection::SummaryTooltip() const
+FText FFFXLevelEffectSection::SummaryTooltip() const
 {
     if (Catalog.Unresolved.IsEmpty()) return INVTEXT("A shared row sets its effect's entries in every room at once; a room row sets that room's. Each stand-in ticked spawns at them.");
     return FText::FromString(TEXT("What the catalog scan could not read:\n") + FString::Join(Catalog.Unresolved, TEXT("\n")));

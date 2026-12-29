@@ -15,7 +15,7 @@ namespace
     const FName EffectCatalogTabName(TEXT("FFXEffectCatalog"));
     const FName EffectCatalogMenuOwner(TEXT("FFXEffectCatalog"));
     const FText EffectCatalogTabLabel = INVTEXT("FFX Effects");
-    const FText EffectCatalogTabTooltip = INVTEXT("FFX's battle effects, spells and field effects: pick what UE5 shows in place of each one.");
+    const FText EffectCatalogTabTooltip = INVTEXT("FFX's battle effects, spells and level effects: pick what UE5 shows in place of each one.");
 
     FDelegateHandle EffectCatalogTabStartupHandle;
     TUniquePtr<FAutoConsoleCommand> OpenEffectCatalogCommand;

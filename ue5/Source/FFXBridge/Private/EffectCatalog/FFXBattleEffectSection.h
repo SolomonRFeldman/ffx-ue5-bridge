@@ -10,7 +10,7 @@
 
 // Bot: The FFX Effects tab's battle effects: every one the mod's catalog knows and every one seen playing, grouped as
 // every model, each party member's weapon looks, aeons, monsters and battle common. An every-model row sets that role or
-// number on every model with a row for it, as a field effect's shared row sets every room's entries.
+// number on every model with a row for it, as a level effect's shared row sets every room's entries.
 class FFFXBattleEffectSection : public IFFXEffectSection
 {
 public:

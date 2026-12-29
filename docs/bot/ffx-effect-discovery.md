@@ -7,7 +7,7 @@ stand-in menu, [ffx-effect-replacement.md](ffx-effect-replacement.md)); finding 
 
 Two tasks the tab can't do today without reading the design doc:
 
-- **The save sphere glow.** It is one of the top three rows of Field effects › "In 5 or more rooms",
+- **The save sphere glow.** It is one of the top three rows of Level effects › "In 5 or more rooms",
   labelled "sprite field" (87 rooms), "mesh + sprites" (85) and "mesh + sprites + light" (82). Nothing says
   "save sphere", or which of the three is the glow.
 - **The Besaid waterfall.** You need to know the room is `bsil05`. It has 16 rows, all labelled by
@@ -35,17 +35,17 @@ they are named by FFX's own command names.
 | Data | Source | When | Status |
 |---|---|---|---|
 | Owner of every effect draw (fp entry, magic id, battle effect key) | `EffectOwnership` + `EffectDrawScope`, render thread | live | have (used only for suppression) |
-| Every fp entry of the loaded room: run state, position, rotation, scale | `FpPart[128]` 0xD2C260 | live | published every game update by `FFX_UE5_FieldEffects` |
+| Every fp entry of the loaded room: run state, position, rotation, scale | `FpPart[128]` 0xD2C260 | live | published every game update by `FFX_UE5_LevelEffects` |
 | What an fp entry is bound to: character bone, map group or map part | `FpBind[128]` 0xD30260 | live | readable; not published |
 | Bound character → its model → its name (e.g. `chr_savesphere001`) | actor hub + Fahrenheit `ObjectId` names | live | have, both sides |
 | fp entry authored transform, script ID, group | room file, MAP1 section 10 | static | have (proxy import, catalog key reader) |
-| Definition → kind, rooms, entries per room | `field_effects.json` | static | have |
+| Definition → kind, rooms, entries per room | `level_effects.json` | static | have |
 | Definition → HD texture paths (`fp/tex`, `et_tex`) | `FpTextureLookup` | static | have in the mod; not written to the catalog |
 | Spell names, groups, who casts them | `spells.json` | static | have |
 | Battle effect names (status auras, element auras, death, hit result), owners | `battle_effects.json` | static | have |
 | Room's human name | `AtelGetSaveDicName(save_dic_index)` | live, save-point granularity | readable; `ffx.room` carries it as `PlaceName` |
 | Room → human name for every room | none found | static | gap: curated area table (about 40 area prefixes) |
-| Semantic names for single-room field effects ("left waterfall sheet") | none | — | gap: comes from picking and the modder's rule name |
+| Semantic names for single-room level effects ("left waterfall sheet") | none | — | gap: comes from picking and the modder's rule name |
 | Static binding of fp entries to actors | field event scripts (fp bind calls by script ID) | static | gap: needs a field script scan like `AtelEffectCallScanner` |
 
 Only the last three are true gaps. None blocks the design: picking covers them in play.
@@ -57,8 +57,8 @@ Only the last three are true gaps. None blocks the design: picking covers them i
 A fourth segment at the start of the FFX Effects tab, shown while FFX runs:
 
 ```
-[ Here now | Battle effects | Spells | Field effects ]
-Besaid · map/bsil/bsil05 · 16 field effects running
+[ Here now | Battle effects | Spells | Level effects ]
+Besaid · map/bsil/bsil05 · 16 level effects running
 
 ▸ Save sphere              3 parts · in 80 rooms   bound to chr_savesphere001   FFX's effect
     shell                  mesh + sprites · 85 rooms                             FFX's effect
@@ -76,7 +76,7 @@ Spells: Fira (82) playing ×1 · Battle effects: 2 playing, 14 seen this battle
   That is 128 entries at most, already read each tick for the replaced ones.
 - **Battle.** What's playing and what was seen this battle: the "Seen in battle" and playing data the
   battle and spell sections already have, flattened into one list.
-- Rows are the same rows the other sections show, with the same stand-in menu. "Show in Field effects"
+- Rows are the same rows the other sections show, with the same stand-in menu. "Show in Level effects"
   jumps to the row in its catalog section.
 
 ### 2. Hover hides: identify by absence
@@ -93,7 +93,7 @@ families, because suppression already does.
 
 ### 3. Labels in the viewport
 
-A toggle in the tab ("Label effects") draws a small label at each running field entry, at its live
+A toggle in the tab ("Label effects") draws a small label at each running level effect, at its live
 position: the look's name or the part's kind, plus "FFX's effect", the stand-in name or "Hidden".
 Spells and battle effects get a label on their owner actor while they play.
 
@@ -115,7 +115,7 @@ A look is a set of definitions whose entries sit together.
   Identical room sets don't find it, since the three reach 87, 85 and 82 rooms; position and co-occurrence do.
 - A look row's stand-in menu sets every part: one stand-in on the part chosen as the anchor, the rest
   hidden, or each part's own rule. Parts can still be set one by one.
-- Looks are computed in the mod's Dump FFX from the room files, written into `field_effects.json`, and are
+- Looks are computed in the mod's Dump FFX from the room files, written into `level_effects.json`, and are
   not part of any key: a rule still names a definition.
 - **Measure first:** cluster radius against bsil05 (three falls, mist around each, save sphere) and a few
   save-sphere rooms, before trusting it everywhere.
@@ -137,10 +137,10 @@ the room is loaded, then the level path.
 
 ### 6. Play: not done
 
-Having FFX play an effect on request needs FFX in a particular place: a field effect only in its own room (FFX
+Having FFX play an effect on request needs FFX in a particular place: a level effect only in its own room (FFX
 holds the loaded room's fp table, and finds its textures by room-local VRAM address), battle effects and spells only
 in a battle (magic files are battle code). The tab offers only what works with FFX booted, so it has no play
-button. The calls are known if that changes: field entries restart through FpPart's run state as FUN_00729810
+button. The calls are known if that changes: level effects restart through FpPart's run state as FUN_00729810
 does, battle effects through FUN_0079ECA0 / FUN_0079EBA0, and spells through FFX's commandless magic slot
 (FUN_00788c60 load, FUN_00788d60 run; no damage).
 

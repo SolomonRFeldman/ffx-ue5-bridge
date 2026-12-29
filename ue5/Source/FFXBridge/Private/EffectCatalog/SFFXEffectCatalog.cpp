@@ -3,7 +3,7 @@
 #if WITH_EDITOR
 
 #include "EffectCatalog/FFXBattleEffectSection.h"
-#include "EffectCatalog/FFXFieldEffectSection.h"
+#include "EffectCatalog/FFXLevelEffectSection.h"
 #include "EffectCatalog/FFXSpellSection.h"
 #include "EffectCatalog/SFFXEffectTree.h"
 #include "Editor.h"
@@ -18,7 +18,7 @@ void SFFXEffectCatalog::Construct(const FArguments& InArgs)
     const TPair<FText, TSharedRef<IFFXEffectSection>> Families[] = {
         { INVTEXT("Battle effects"), MakeShared<FFFXBattleEffectSection>() },
         { INVTEXT("Spells"),         MakeShared<FFFXSpellSection>() },
-        { INVTEXT("Field effects"),  MakeShared<FFFXFieldEffectSection>() },
+        { INVTEXT("Level effects"),  MakeShared<FFFXLevelEffectSection>() },
     };
 
     TSharedRef<SSegmentedControl<int32>> Picker = SNew(SSegmentedControl<int32>)

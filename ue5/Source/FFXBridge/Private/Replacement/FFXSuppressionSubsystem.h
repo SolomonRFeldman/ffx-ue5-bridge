@@ -15,9 +15,9 @@ struct FFFXSuppressedShape
     UPROPERTY() FString Shape;
 };
 
-// Bot: Field effects of one room, by their fp entries.
+// Bot: Level effects of one room, by their fp entries.
 USTRUCT()
-struct FFFXSuppressedFieldEffects
+struct FFFXSuppressedLevelEffects
 {
     GENERATED_BODY()
 
@@ -33,7 +33,7 @@ struct FFFXSuppression
     GENERATED_BODY()
 
     UPROPERTY() TArray<FFFXSuppressedShape> Shapes;
-    UPROPERTY() TArray<FFFXSuppressedFieldEffects> FieldEffects;
+    UPROPERTY() TArray<FFFXSuppressedLevelEffects> LevelEffects;
     UPROPERTY() TArray<int32> Spells;
     UPROPERTY() TArray<int32> BattleEffects;
 };

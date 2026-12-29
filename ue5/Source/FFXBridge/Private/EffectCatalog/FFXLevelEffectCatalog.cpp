@@ -1,35 +1,35 @@
-#include "EffectCatalog/FFXFieldEffectCatalog.h"
+#include "EffectCatalog/FFXLevelEffectCatalog.h"
 
 #if WITH_EDITOR
 
 #include "CharacterExtract/FFXExtractPaths.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
-#include "Replacement/FFXFieldEffectDefinition.h"
+#include "Replacement/FFXLevelEffectDefinition.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
 namespace
 {
-    constexpr int32 FieldEffectCatalogVersion = 2;
+    constexpr int32 LevelEffectCatalogVersion = 2;
 
     bool ReadDefinition(const FString& Path, const FString& Text, uint64& OutDefinition, FString& OutProblem)
     {
-        if (FFXFieldEffectDefinition::TryParse(Text, OutDefinition)) return true;
+        if (FFXLevelEffectDefinition::TryParse(Text, OutDefinition)) return true;
         OutProblem = FString::Printf(TEXT("%s lists definition '%s', not 16 hex digits; run Dump FFX again"), *Path, *Text);
         return false;
     }
 }
 
-bool FFFXFieldEffectCatalog::Load(FFFXFieldEffectCatalog& Out, FString& OutProblem)
+bool FFFXLevelEffectCatalog::Load(FFFXLevelEffectCatalog& Out, FString& OutProblem)
 {
-    Out = FFFXFieldEffectCatalog();
+    Out = FFFXLevelEffectCatalog();
 
-    const FString Path = FFXExtractPaths::FieldEffectCatalog();
+    const FString Path = FFXExtractPaths::LevelEffectCatalog();
     FString Text;
     if (!FFileHelper::LoadFileToString(Text, *Path))
     {
-        OutProblem = FString::Printf(TEXT("no field effect catalog yet: run Dump FFX with the game open (%s)"), *Path);
+        OutProblem = FString::Printf(TEXT("no level effect catalog yet: run Dump FFX with the game open (%s)"), *Path);
         return false;
     }
 
@@ -39,10 +39,10 @@ bool FFFXFieldEffectCatalog::Load(FFFXFieldEffectCatalog& Out, FString& OutProbl
         OutProblem = FString::Printf(TEXT("%s is not JSON; run Dump FFX again"), *Path);
         return false;
     }
-    if (Root->GetIntegerField(TEXT("version")) != FieldEffectCatalogVersion)
+    if (Root->GetIntegerField(TEXT("version")) != LevelEffectCatalogVersion)
     {
         OutProblem = FString::Printf(TEXT("%s is catalog version %d, this editor reads %d; run Dump FFX with this mod build"),
-                                     *Path, Root->GetIntegerField(TEXT("version")), FieldEffectCatalogVersion);
+                                     *Path, Root->GetIntegerField(TEXT("version")), LevelEffectCatalogVersion);
         return false;
     }
 
@@ -71,7 +71,7 @@ bool FFFXFieldEffectCatalog::Load(FFFXFieldEffectCatalog& Out, FString& OutProbl
     for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("definitions")))
     {
         const TSharedPtr<FJsonObject> Effect = Value->AsObject();
-        FFFXCatalogFieldEffect Entry;
+        FFFXCatalogLevelEffect Entry;
         if (!ReadDefinition(Path, Effect->GetStringField(TEXT("definition")), Entry.Definition, OutProblem)) return false;
         Entry.Kind = Effect->GetStringField(TEXT("kind"));
         Effect->TryGetStringArrayField(TEXT("levels"), Entry.Levels);

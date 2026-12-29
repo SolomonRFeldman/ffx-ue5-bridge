@@ -5,15 +5,15 @@
 #if WITH_EDITOR
 
 #include "EffectCatalog/FFXEffectSection.h"
-#include "EffectCatalog/FFXFieldEffectCatalog.h"
-#include "Effects/FFXFieldEffectHub.h"
+#include "EffectCatalog/FFXLevelEffectCatalog.h"
+#include "Effects/FFXLevelEffectHub.h"
 #include "Replacement/FFXReplacementKeys.h"
 
-// Bot: The FFX Effects tab's field effects: the definitions shared by many rooms, then every room and battle map by
+// Bot: The FFX Effects tab's level effects: the definitions shared by many rooms, then every room and battle map by
 // area, each with its definitions and the fp entries using them. A shared row sets the definition's entries in every
 // room at once, a room row that room's. Rows play by Id: the loaded room's row of a running entry's definition, and
 // that definition's shared row.
-class FFFXFieldEffectSection : public IFFXEffectSection
+class FFFXLevelEffectSection : public IFFXEffectSection
 {
 public:
     virtual FText SearchHint() const override;
@@ -35,15 +35,15 @@ public:
 
 private:
     // Bot: Those of Entries in no room or battle map of the catalog, so no room row shows them.
-    TArray<FFFXFieldEffectEntry> EntriesNoRowShows(const TArray<FFFXFieldEffectEntry>& Entries) const;
+    TArray<FFFXLevelEffectEntry> EntriesNoRowShows(const TArray<FFFXLevelEffectEntry>& Entries) const;
 
     // Bot: The rows a running entry of Definition in Level lights.
     TArray<FString> RowIdsOf(const FString& Level, uint64 Definition) const;
 
-    FFFXFieldEffectCatalog Catalog;
+    FFFXLevelEffectCatalog Catalog;
     FString CatalogProblem;
     TMap<FString, int32> LevelIndexByName;
-    TMap<uint64, TArray<FFFXFieldEffectEntry>> EntriesByDefinition;
+    TMap<uint64, TArray<FFFXLevelEffectEntry>> EntriesByDefinition;
 
     TMap<FString, int32> PlayingById;
     TSet<FString> PlayedIds;

@@ -7,11 +7,11 @@
 
 class AActor;
 
-// Bot: Names one live FFX effect for as long as FFX plays it: a field effect's fp entry in the loaded room, a spell
+// Bot: Names one live FFX effect for as long as FFX plays it: a level effect's fp entry in the loaded room, a spell
 // cast, a battle effect instance. Once it ends the handle stops resolving, so it never reads a later effect.
 struct FFXBRIDGE_API FFFXEffectHandle
 {
-    EFFXEffectFamily Family = EFFXEffectFamily::FieldEffect;
+    EFFXEffectFamily Family = EFFXEffectFamily::LevelEffect;
     int32 Id = INDEX_NONE;
 
     bool IsSet() const { return Id != INDEX_NONE; }
@@ -51,7 +51,7 @@ public:
     const FFFXEffectState* GetState(const FFFXEffectHandle& Effect) const;
 
     // Bot: Unset when Entry isn't in the loaded room Level, e.g. "map/bsil/bsil05".
-    FFFXEffectHandle FindFieldEffect(const FString& Level, int32 Entry) const;
+    FFFXEffectHandle FindLevelEffect(const FString& Level, int32 Entry) const;
 
     // Bot: Every cast of the spell FFX is playing, by its magic id.
     TArray<FFFXEffectHandle> GetSpells(int32 MagicId) const;

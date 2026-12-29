@@ -34,9 +34,9 @@ bool UFFXEffectPlacementComponent::FollowEffect() const
     if (!State) return false;
 
     const FFFXEffectContext& Context = State->Context;
-    if (Context.Family == EFFXEffectFamily::FieldEffect)
+    if (Context.Family == EFFXEffectFamily::LevelEffect)
     {
-        if (Context.FieldEffect.bHasTransform) GetOwner()->SetActorTransform(Context.FieldEffect.Transform, false, nullptr, ETeleportType::TeleportPhysics);
+        if (Context.LevelEffect.bHasTransform) GetOwner()->SetActorTransform(Context.LevelEffect.Transform, false, nullptr, ETeleportType::TeleportPhysics);
         return true;
     }
     if (Context.bHasDrawnOn && Context.DrawnOn.bHasModel)

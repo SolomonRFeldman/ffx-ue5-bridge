@@ -4,16 +4,16 @@ using Fahrenheit;
 
 namespace FfxUe5;
 
-// Bot: Effects UE5 replaces: replaced field effects, spells and battle effects stop being captured. Every field effect
+// Bot: Effects UE5 replaces: replaced level effects, spells and battle effects stop being captured. Every level effect
 // of the loaded room, every spell playing and every live battle effect (battle common and model-owned alike) go to
 // UE5, which spawns the stand-ins; spells and battle effects with the hits FFX applied for them.
 internal sealed class EffectReplacement
 {
     private readonly EffectOwnership _ownership;
-    private readonly FieldEffectRoom _fieldEffectRoom;
-    private readonly FieldEffectSuppression _fieldEffects;
-    private readonly FieldEffectPlacement _fieldEffectPlacement;
-    private readonly FieldEffectInstanceChannel _fieldEffectInstances;
+    private readonly LevelEffectRoom _levelEffectRoom;
+    private readonly LevelEffectSuppression _levelEffects;
+    private readonly LevelEffectPlacement _levelEffectPlacement;
+    private readonly LevelEffectInstanceChannel _levelEffectInstances;
     private readonly SpellSuppression _spells;
     private readonly SpellCastChannel _spellCasts;
     private readonly SpellCastHits _spellHits;
@@ -33,19 +33,19 @@ internal sealed class EffectReplacement
         _logger               = logger;
         _battleEffectTracker  = new BattleEffectTracker(logger);
         _ownership            = new EffectOwnership(logger, _battleEffectTracker);
-        _fieldEffectRoom      = new FieldEffectRoom(logger);
-        _fieldEffects         = new FieldEffectSuppression();
-        _fieldEffectPlacement = new FieldEffectPlacement(logger);
-        _fieldEffectInstances = new FieldEffectInstanceChannel(logger);
+        _levelEffectRoom      = new LevelEffectRoom(logger);
+        _levelEffects         = new LevelEffectSuppression();
+        _levelEffectPlacement = new LevelEffectPlacement(logger);
+        _levelEffectInstances = new LevelEffectInstanceChannel(logger);
         _spells               = new SpellSuppression();
         _spellCasts           = new SpellCastChannel(logger);
         _spellHits            = new SpellCastHits();
         _battleEffects        = new BattleEffectSuppression();
         _battleEffectChannel  = new BattleEffectChannel(logger);
         _hits                 = new EffectHitAttribution(_battleEffectTracker.Roots, _spellHits);
-        _drawScope            = new EffectDrawScope(logger, _ownership, _fieldEffects, _spells, _battleEffects);
+        _drawScope            = new EffectDrawScope(logger, _ownership, _levelEffects, _spells, _battleEffects);
 
-        _fieldEffectInstances.Open();
+        _levelEffectInstances.Open();
         _spellCasts.Open();
         _battleEffectChannel.Open();
     }
@@ -58,13 +58,13 @@ internal sealed class EffectReplacement
         _ownership.Install(owner);
         _battleEffectTracker.Install(owner);
         if (!_hits.Install(owner)) _logger.Error("[effects] hit hook failed; stand-ins hear no hits.");
-        _fieldEffectPlacement.Install(owner);
+        _levelEffectPlacement.Install(owner);
         _drawScope.Install(owner);
     }
 
     public void ApplySuppression(Suppression suppression)
     {
-        _fieldEffects.Set(suppression.FieldEffects);
+        _levelEffects.Set(suppression.LevelEffects);
         _spells.Set(suppression.Spells);
         _battleEffects.Set(suppression.BattleEffects);
     }
@@ -72,15 +72,15 @@ internal sealed class EffectReplacement
     // Bot: Game thread.
     public void OnGameUpdate(string level)
     {
-        _ownership.TrackUpdates = _fieldEffects.HasRules || _spells.HasRules || _battleEffects.HasRules;
+        _ownership.TrackUpdates = _levelEffects.HasRules || _spells.HasRules || _battleEffects.HasRules;
         _ownership.PublishIfChanged();
 
-        if (_fieldEffectRoom.OnGameUpdate(level))
+        if (_levelEffectRoom.OnGameUpdate(level))
         {
-            _fieldEffects.SetRoom(_fieldEffectRoom.Level);
-            _fieldEffectPlacement.Clear();
+            _levelEffects.SetRoom(_levelEffectRoom.Level);
+            _levelEffectPlacement.Clear();
         }
-        _fieldEffectInstances.Publish(_fieldEffectRoom.Level, _fieldEffectRoom.EntryCount, _fieldEffectPlacement);
+        _levelEffectInstances.Publish(_levelEffectRoom.Level, _levelEffectRoom.EntryCount, _levelEffectPlacement);
 
         SpellCastReader.ReadPlaying(_playing, _spellHits, _spellCharacters);
         _spellCasts.Publish(_playing, _spellCharacters.ByChr);

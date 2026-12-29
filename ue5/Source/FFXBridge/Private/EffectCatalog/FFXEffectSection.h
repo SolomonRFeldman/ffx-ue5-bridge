@@ -52,7 +52,7 @@ const T* FindPlaySubsystem()
     return World ? World->GetSubsystem<T>() : nullptr;
 }
 
-// Bot: One family of the FFX Effects tab (battle effects, spells, field effects): its rows from Dump FFX's catalog
+// Bot: One family of the FFX Effects tab (battle effects, spells, level effects): its rows from Dump FFX's catalog
 // and, while a play session follows FFX, which are playing.
 class IFFXEffectSection
 {
