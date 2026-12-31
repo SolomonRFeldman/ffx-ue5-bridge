@@ -20,6 +20,8 @@ internal readonly record struct CommandRow(int Id, string Name, string Descripti
 
 internal readonly record struct ItemRow(int Id, string Name, string Description, bool UsableInBattle, bool UsableOutsideBattle, ActionEffect Effect);
 
+internal readonly record struct KeyItemRow(int Id, string Name, string Description);
+
 // Bot: SOS: it works only while its wearer's HP is low. StatIncrease is what each of IncreasedStats gains, in percent.
 internal readonly record struct GearAbilityRow(
     int    Id,

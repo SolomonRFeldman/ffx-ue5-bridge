@@ -29,6 +29,14 @@ public:
     UFUNCTION(BlueprintCallable, Category = "FFX|Tables", meta = (WorldContext = "WorldContextObject", DisplayName = "Get All FFX Items"))
     static FFXBRIDGE_API TArray<FFFXItem> GetAllFFXItems(const UObject* WorldContextObject);
 
+    // Looks up a key item by its id.
+    UFUNCTION(BlueprintPure, Category = "FFX|Tables", meta = (WorldContext = "WorldContextObject", DisplayName = "Get FFX Key Item"))
+    static FFXBRIDGE_API bool GetFFXKeyItem(const UObject* WorldContextObject, int32 Id, FFFXKeyItem& KeyItem);
+
+    // Lists every key item.
+    UFUNCTION(BlueprintCallable, Category = "FFX|Tables", meta = (WorldContext = "WorldContextObject", DisplayName = "Get All FFX Key Items"))
+    static FFXBRIDGE_API TArray<FFFXKeyItem> GetAllFFXKeyItems(const UObject* WorldContextObject);
+
     // Looks up an ability of weapons or armour by its id.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables", meta = (WorldContext = "WorldContextObject", DisplayName = "Get FFX Gear Ability"))
     static FFXBRIDGE_API bool GetFFXGearAbility(const UObject* WorldContextObject, int32 Id, FFFXGearAbility& GearAbility);

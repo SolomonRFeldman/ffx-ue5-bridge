@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3 and 8 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3, 6 and 8 are built.
 
 ## Settled with the user
 
@@ -13,8 +13,9 @@ is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e.
 - **Everything is exposed**, also what the player can't see, such as an unscanned enemy's HP.
 - **One subsystem per area.** No object gathers or re-exports them.
 - **A thing answers for itself.** Where an area has many of something, its subsystem returns the things, and each one answers
-  what it is asked: `Member->GetStrength()`, never `Party->GetStrength(Id)`. A list of what is there, such as the actors, isn't
-  arbitrary nesting. Grouping some of a thing's attributes under a name FFX doesn't have for them is.
+  what it is asked: `Member->GetHp()`, never `Party->GetHp(Id)`. A list of what is there, such as the actors, isn't
+  arbitrary nesting. Grouping some of a thing's attributes under a name FFX doesn't have for them is. A member's stats and overdrive are
+  objects of their own all the same, agreed with the user, as each is several facts that are used together.
 - **Details, not bare ids.** "Yuna cast command 57" arrives with the command's name, description, cost, power and element.
 - **Subsystems for what's true now, tables for what's always true.** The subsystems fill in details from FFX's fixed tables,
   and mods can look things up in the same tables. There is no data subsystem.
@@ -48,8 +49,8 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Camera | position, field of view | | | script driving it, shot cuts | shot cut, script took or gave it back |
 | Player | script holds the player, which actor is the player | | | | held by a script or released |
 | Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
-| Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
-| Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
+| Party | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive gauge and modes, kills, aeons | | | | joined or left, formation, HP or MP, stats, level gained, ability learned, gear put on or taken off |
+| Inventory | items, key items, gil, weapons, armour, gear abilities, who wears it | | | | item, key item, gear or gil changed, customized |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
 | Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
 | Cutscene | | event number | movie playing, movie frame | scene or short talk | scene or movie started, ended |
@@ -75,8 +76,9 @@ their own subsystem.
 These look the same and aren't:
 - **Aeons:** Party has each one's stats and joined flag (`PlySave`). Story has the save's separate unlock flags for Anima,
   Yojimbo and the Magus Sisters.
-- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. When FFX copies one to the other isn't
-  known, so Party and Battle both have it.
+- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. The save's doesn't follow a fight: FFX
+  copies it into the battle as one starts and back only as it ends (stage 6). So in a fight Party reads the battle's, as
+  Battle does, and both give the same HP. Battle has the monsters' too.
 
 ### Replacements
 
@@ -122,14 +124,16 @@ This state starts in UE5, so it doesn't use the channel API.
 
 A subsystem's `GetX` and `GetXs` return objects, and everything about an X is a function of X. No function of a subsystem takes
 an id, number or handle to answer about the thing it names. Finding one is what the subsystem is for: `GetMember(CharacterId)`,
-`GetMemberOf(Actor)`, `GetActorOf(StandIn)`. A question about the area itself stays there, also when it names a row of FFX's
+`GetActorOf(StandIn)`. A question about the area itself stays there, also when it names a row of FFX's
 tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
 
 | Class | Found through | Answers, among the rest |
 |---|---|---|
-| `UFFXPartyMember` | Party, aeons too | HP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actor |
+| `UFFXPartyMember` | Party, aeons too | HP, MP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
+| `UFFXStats` | a party member; a combatant too once Battle's work uses it | strength, defense, magic, magic defense, agility, luck, evasion, accuracy |
+| `UFFXOverdrive` | a party member | how full the gauge is, whether it is ready, its mode, the modes learned |
 | `UFFXGear` | Inventory | name, abilities, slots, power, its owner as a party member, whether it is equipped |
-| `UFFXActor` | Actor | place, model, animation, look, look target, where it is held and what it holds, stand-ins. Not who it is: Party tells that, as only its members have an answer |
+| `UFFXActor` | Actor | place, model, animation, look, look target, where it is held and what it holds, stand-ins, the party member it is |
 | `UFFXActorLook` | an actor | tint and opacity, HSV shift, the colour sweep |
 | `UFFXActorAnimation` | an actor | the motion FFX plays, its frame and length, the animation replacing it |
 | `UFFXActorPoint` | an actor: what it looks at, where it is held | the actor it is on, which point of its model, where that is |
@@ -158,7 +162,8 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
   `IsReplaced` isn't the same as having replacements, as a stand-in can hide FFX's and show nothing.
 - **A room's effect lasts as long as its level**, also while FFX has it stopped, as it can run again.
 - **Things link to things**: `Combatant->GetActor()`, `Battle->GetTurnOrder()` as combatants, `Player->GetActor()`. A link that may
-  lead nowhere returns null, such as a monster's party member.
+  lead nowhere returns null, such as a monster's party member. There is no empty object in its place, agreed with the user: it would
+  hide the mistake.
 - **A fact only some of them have** returns a bool beside its value, such as a member's celestial weapon: Seymour and the aeons
   have none, which isn't the same as one not found yet. It is no error to ask.
 - **An event about one actor is that actor's**, asked for by the user: `Actor->OnSwimStarted`, so a stand-in hears its own actor alone.
@@ -196,6 +201,7 @@ it's a table. A room's exits never change, but which room you're in does, so Roo
 |---|---|---|
 | Commands | name, description, cost, power, element | |
 | Items | name, description, effects | price |
+| Key items | name, description | |
 | Gear abilities | name, description, effects | price |
 | Monsters | name, base stats | |
 | Characters | name | |
@@ -208,6 +214,7 @@ For what no subsystem is showing: a bestiary, or a mod that names an item itself
 |---|---|---|
 | `FFFXCommand` | `Get FFX Command` | `Get All FFX Commands` |
 | `FFFXItem` | `Get FFX Item` | `Get All FFX Items` |
+| `FFFXKeyItem` | `Get FFX Key Item` | `Get All FFX Key Items` |
 | `FFFXGearAbility` | `Get FFX Gear Ability` | `Get All FFX Gear Abilities` |
 | `FFFXMonster` | `Get FFX Monster` | `Get All FFX Monsters` |
 | `FFFXCharacter` | `Get FFX Character` | `Get All FFX Characters` |
@@ -438,7 +445,7 @@ Settled with the user:
 | `ffx.level` | the level FFX has loaded and the one it is about to load, for the next room or a battle |
 | `ffx.level.ground`, `.lighting`, `.wind` | in FFX's units; `UFFXLevelSubsystem` turns them into the world's when asked |
 | `ffx.player` | whether a script holds the player; stage 8 added the rest |
-| `ffx.tables.commands`, `.items`, `.gear-abilities`, `.monsters`, `.characters` | FFX's tables |
+| `ffx.tables.commands`, `.items`, `.key-items`, `.gear-abilities`, `.monsters`, `.characters` | FFX's tables |
 
 - A table is a state holding all its rows, not a store: a store keeps a section of shared memory for each key, and there
   are hundreds of rows.
@@ -478,7 +485,7 @@ Done when the subsystem matches the harness in the same update through a whole b
 one update and from poison, regen and counters. Hits come from a hook, as comparing HP would merge two in one update. Today's
 hook keeps only the effects and spells it follows, so it has to widen.
 
-`battle_state` is 0 with no battle, 4 to 9 and then 0x22 from when one is queued until its level is in (`LevelSource`), 1 fighting,
+`battle_state` is 0 with no battle, 4 to 9 and then 0x22 from when one is queued until its level is in (`FfxBattle`), 1 fighting,
 then 2 and 25-31 while ending, then 0 (`ffx-battle-state.md`). The results screen comes after that, so results is a state of its
 own.
 
@@ -490,8 +497,67 @@ matches by its shown names in a packaged game.
 
 ### 6. add party and inventory subsystems
 
-Fahrenheit maps the save data. Settle first whether the save's HP follows a fight or only its end. Done when both subsystems
-are right after a battle, a shop, a chest and a loaded save.
+Built 2026-12-28, in `ffx/src/GameState/Party` and `Inventory` and FFXBridge's `GameState` folders. Fahrenheit maps the save
+data. Done when both subsystems are right after a battle, a shop, a chest and a loaded save.
+
+Settled with the user:
+- **A member is asked by a function for each thing**, `Member->GetHp()`, not handed over as one struct: the API is asked for what
+  someone can do or how they are, not for their data.
+- **In a battle Party gives what is true there now**, not what the save still holds. The user is fine with this but has no
+  strong wish for it.
+- **An event about one member is that member's**, `Member->OnHealthChanged`. Party keeps those about the group: `OnJoined`, `OnLeft`
+  and `OnFormationChanged`. Each still gives its member, so one handler can serve several.
+- **Stats and overdrive are objects of their own**, `Member->GetStats()->GetStrength()` and `Member->GetOverdrive()->GetGauge()`, each one for as
+  long as the member. HP, MP and their maximums stay the member's: they are what someone has left, not what they are capable of, and a
+  health bar needs both. So `OnHealthChanged` tells of the maximums too, and `OnStatsChanged` doesn't.
+- **An actor tells which member it is**, `Actor->GetMember()`, null for anyone else, and a member gives all of its actors,
+  `Member->GetActors()`. FFX can have several for one member, and which one is meant depends on what a mod is doing.
+
+Chosen while building, not by the user, so open to change:
+- To hear of everyone, a mod binds to `GetMember` 0 to 17 once. Binding to `GetMembers` and then in `OnJoined` misses whoever a
+  loaded save brings, as loading raises no `OnJoined`, and binds twice to someone who left and came back.
+- `OnEquipped` and `OnUnequipped` are the member's too, not Inventory's. They give the piece beside the member.
+- HP and MP have an event of their own, `OnHealthChanged`, so that a handler of `OnStatsChanged` doesn't run on every hit.
+- There is a `UFFXPartyMember` for each of FFX's 18, in the party or not, and it stays the same through loaded saves. So it has
+  `IsInParty()` and no `IsPresent()`. `GetMember` is null for any other number, such as a monster's.
+- A piece of gear is a new `UFFXGear` for each save loaded, also when the same save is loaded again. Once gone, it keeps what it
+  was but for its owner, so a handler of `OnGearLost` can't tell whose it was.
+- c901 to c922 count as whoever's close-up they are numbered after, so c905 is Wakka. FFX has the files, but none was seen in the game.
+- Key items are a table with lookups like the others. FFX numbers them from 0xA000, the Al Bhed primers among them.
+
+Whether the save's HP follows a fight: **only its end.**
+- `FUN_0079b4f0` fills each fighter from the save as a battle starts. `FUN_00785fc0` copies them back in the update the battle
+  ends, just before the fighters are freed. In between the fight's damage and healing never reach the save; a change of gear
+  only cuts its HP and MP to a lower maximum. The results screen comes after the copy.
+- Copied back with them: the front line and reserves, and the overdrive gauge and mode. Someone knocked out is saved with 1 HP.
+- Written to the save at once, in a fight too: items, gil, gear and who wears it, abilities learned, kills. A change of gear
+  also works out the save's stats anew.
+- FFX's own `FUN_00787230` answers from the battle while there is one and else from the save, for HP, MP and stats.
+  `PartySource` does the same, from when the battle's level is in (`FfxBattle.HasFighters`).
+- As it copies them back, `FUN_007860f0` works out the aeons' stats anew from Yuna's and the number of battles, so their stats
+  can change after any fight. `OnStatsChanged` tells of it.
+- In a fight a heal can leave HP above the maximum: an X-Potion on someone with 1 of 2780 gave 2781. The copy cuts it back.
+- While Yuna has an aeon out, that aeon alone is the front line, and Yuna is in neither line.
+- The battle's line-up is at `Btl` + 0x1FC5 (front) and + 0x1FD3 (reserves), one byte for each character's id, 0xFF for none.
+
+| Channel | Is |
+|---|---|
+| `ffx.party` | the front line and reserves, and for each of the 18 whether they are in the party, HP, MP, stats, overdrive gauge and mode, AP, sphere levels and kills |
+| `ffx.party.abilities` | the commands and overdrive modes each has learned |
+| `ffx.party.models` | the models each of the 18 can have, which is how an actor's member is told (`MemberModels.cs`) |
+| `ffx.inventory` | gil, items with their counts, key items |
+| `ffx.inventory.gear` | every weapon and piece of armour, with its name, abilities, owner and who wears it |
+
+- How many actors a member has, seen 2026-12-31: one in a room, in a battle and in two scenes on Lake Macalania, where a close-up's
+  model takes the usual one's place. As the Magus Sisters are summoned each has two, shown in turn or not at all, and Anima up to
+  four, several shown at once. Which of them fights is the battle's to say, `Combatant->GetActor()`.
+- FFX keeps the overdrives learned in one map for everyone; the command's own data says whose each is.
+- FFX looks for items in the first 112 places of the save's 256 only.
+- A piece of gear keeps its slot in FFX's list for as long as the party has it: a new one takes the first free slot
+  (`FUN_007ab910`) and nothing sorts them. So gained, lost, customized and worn are told by comparing slots, and `UFFXGearList` keeps a
+  slot's object only while it holds the same piece.
+- On the results screen FFX counts gil up by one an update, so `OnGilChanged` fires for each step. AP counts up too, so
+  `OnLevelGained` fires as each level is reached.
 
 ### 7. add a story subsystem
 
@@ -554,8 +620,8 @@ Left out:
 - Events as a stand-in appears or goes, decided with the user. A stand-in has its own `BeginPlay` and `EndPlay`, and nothing listened.
 - Fades and the battle swirl, decided with the user. The mirror draws both, and replacing them isn't supported. If a mod comes to need
   fades, they go on Camera, read from the frame layers (`ffx-frame-layers.md`), which have what FFX drew.
-- Which character the player is, and the ground under them, decided with the user. Who an actor is belongs to Party
-  (`GetMemberOf(Actor)`), and `ModelCharacters.cs` at 4a14c1e9 tells it from the actor's model. Footsteps and dust belong to a
+- Which character the player is, and the ground under them, decided with the user. Which party member an
+  actor is, `Actor->GetMember()` tells, the player's too. Footsteps and dust belong to a
   stand-in, whoever walks, and Level tells the ground at any spot.
 
 Picked while building, and not settled with the user:

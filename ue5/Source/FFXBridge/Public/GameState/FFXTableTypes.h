@@ -212,6 +212,23 @@ struct FFFXItem
     FFFXActionEffect Effect;
 };
 
+// A thing the party has or hasn't, such as an Al Bhed primer.
+USTRUCT(BlueprintType)
+struct FFFXKeyItem
+{
+    GENERATED_BODY()
+
+    // FFX's own number for it.
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    int32 Id = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    FString Name;
+
+    UPROPERTY(BlueprintReadOnly, Category = "FFX")
+    FString Description;
+};
+
 // An ability a weapon or a piece of armour can have.
 USTRUCT(BlueprintType)
 struct FFFXGearAbility
