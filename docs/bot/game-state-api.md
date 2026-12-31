@@ -519,8 +519,9 @@ Settled with the user:
   `Member->GetActors()`. FFX can have several for one member, and which one is meant depends on what a mod is doing.
 
 Chosen while building, not by the user, so open to change:
-- To hear of everyone, a mod binds to `GetMember` 0 to 17 once. Binding to `GetMembers` and then in `OnJoined` misses whoever a
-  loaded save brings, as loading raises no `OnJoined`, and binds twice to someone who left and came back.
+- To hear of everyone in the party, a mod binds to `GetMembers`, then in `OnJoined`, and unbinds in `OnLeft`. Loading a save or
+  starting a new game raises neither, so it starts over in `OnGameLoaded` and `OnNewGameStarted`. What is only shown for a moment,
+  such as a menu, needs none of it: it asks as it opens.
 - `OnEquipped` and `OnUnequipped` are the member's too, not Inventory's. They give the piece beside the member.
 - HP and MP have an event of their own, `OnHealthChanged`, so that a handler of `OnStatsChanged` doesn't run on every hit.
 - There is a `UFFXPartyMember` for each of FFX's 18, in the party or not, and it stays the same through loaded saves. So it has

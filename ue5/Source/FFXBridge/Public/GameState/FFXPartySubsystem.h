@@ -46,6 +46,7 @@ public:
     FFXBRIDGE_API TArray<UFFXPartyMember*> GetReserves() const;
 
     // Someone joined the party, or Yuna got an aeon. Their HP, stat, level and ability events don't tell of what they joined with.
+    // Not for the party a loaded save or a new game brings: Session's OnGameLoaded and OnNewGameStarted tell of that.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyMemberEvent OnJoined;
 
