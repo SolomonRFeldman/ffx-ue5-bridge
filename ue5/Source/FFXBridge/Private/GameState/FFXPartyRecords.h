@@ -4,7 +4,7 @@
 #include "GameState/FFXPartyTypes.h"
 #include "FFXPartyRecords.generated.h"
 
-// Bot: The channels ffx.party and ffx.party.abilities, from the mod's PartyRecord.cs.
+// Bot: The channels ffx.party, ffx.party.abilities and ffx.party.models, from the mod's PartyRecord.cs.
 
 USTRUCT()
 struct FFFXStatsRecord
@@ -72,4 +72,21 @@ struct FFFXAbilitiesRecord
 
     // Bot: By their ids.
     UPROPERTY() TArray<FFFXLearnedRecord> Characters;
+};
+
+USTRUCT()
+struct FFFXMemberModelsRecord
+{
+    GENERATED_BODY()
+
+    UPROPERTY() int32 Id = INDEX_NONE;
+    UPROPERTY() TArray<int32> Models;
+};
+
+USTRUCT()
+struct FFFXModelsRecord
+{
+    GENERATED_BODY()
+
+    UPROPERTY() TArray<FFFXMemberModelsRecord> Characters;
 };

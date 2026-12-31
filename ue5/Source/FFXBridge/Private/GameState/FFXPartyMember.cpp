@@ -1,6 +1,8 @@
 #include "GameState/FFXPartyMember.h"
 
 #include "Engine/World.h"
+#include "GameState/FFXActor.h"
+#include "GameState/FFXActorSubsystem.h"
 #include "GameState/FFXGear.h"
 #include "GameState/FFXInventorySubsystem.h"
 #include "GameState/FFXPartyState.h"
@@ -55,6 +57,11 @@ int32 UFFXPartyMember::GetKills() const { return Now().Kills; }
 
 UFFXGear* UFFXPartyMember::GetWeapon() const { return FindWorn(false); }
 UFFXGear* UFFXPartyMember::GetArmor() const { return FindWorn(true); }
+
+TArray<UFFXActor*> UFFXPartyMember::GetActors() const
+{
+    return GetWorld()->GetSubsystem<UFFXActorSubsystem>()->GetActors().FilterByPredicate([this](const UFFXActor* Actor) { return Actor->GetMember() == this; });
+}
 
 UFFXGear* UFFXPartyMember::FindWorn(bool bArmor) const
 {

@@ -12,6 +12,7 @@ class UFFXActorAnimation;
 class UFFXActorLook;
 class UFFXActorPoint;
 class UFFXActorSubsystem;
+class UFFXPartyMember;
 struct FFFXActorClipRecord;
 struct FFFXActorPlacement;
 
@@ -38,6 +39,11 @@ public:
     // Its model's path, e.g. "chr/pc/c001" for Tidus.
     UFUNCTION(BlueprintPure, Category = "FFX|Actor")
     FFXBRIDGE_API FString GetModel() const;
+
+    // The party member it is, Seymour and the aeons too, whatever they wear. None for anyone else, such as a monster or a villager.
+    // It stays the same for as long as the actor is kept, also once FFX took it away.
+    UFUNCTION(BlueprintPure, Category = "FFX|Actor", meta = (DisplayName = "Get Party Member"))
+    FFXBRIDGE_API UFFXPartyMember* GetMember() const;
 
     // Where it is. Its origin is on the ground between a character's feet, or in a weapon's grip.
     UFUNCTION(BlueprintPure, Category = "FFX|Actor")

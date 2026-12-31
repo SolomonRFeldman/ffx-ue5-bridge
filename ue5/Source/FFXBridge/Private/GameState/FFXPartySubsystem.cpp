@@ -44,6 +44,8 @@ UFFXPartyMember* UFFXPartySubsystem::GetMember(int32 CharacterId) const
     return Characters.IsValidIndex(CharacterId) ? Characters[CharacterId].Get() : nullptr;
 }
 
+UFFXPartyMember* UFFXPartySubsystem::FindMemberWithModel(uint16 ModelId) const { return GetMember(State->WhoHasModel(ModelId)); }
+
 TArray<UFFXPartyMember*> UFFXPartySubsystem::GetMembers() const { return InParty(false); }
 TArray<UFFXPartyMember*> UFFXPartySubsystem::GetAeons() const { return InParty(true); }
 TArray<UFFXPartyMember*> UFFXPartySubsystem::GetFrontLine() const { return MembersOf(State->Party.Get().FrontLine); }

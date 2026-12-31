@@ -24,8 +24,8 @@ public:
     virtual void RaiseEvents() override;
     virtual FString Describe() const override;
 
-    // One of FFX's own, in the party or not, by FFX's number for them: 0-6 the party, 7 Seymour, 8-17 the aeons. None for any other
-    // number, such as a monster's.
+    // Anyone who can be in the party, there now or not, by FFX's number for them: 0-6 the party, 7 Seymour, 8-17 the aeons. None for
+    // any other number, such as a monster's.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API UFFXPartyMember* GetMember(int32 CharacterId) const;
 
@@ -57,6 +57,9 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyEvent OnFormationChanged;
 
+    // Bot: An actor's own, for who it is.
+    UFFXPartyMember* FindMemberWithModel(uint16 ModelId) const;
+
 private:
     TArray<UFFXPartyMember*> MembersOf(const TArray<int32>& Ids) const;
     TArray<UFFXPartyMember*> InParty(bool bAeons) const;
@@ -64,7 +67,7 @@ private:
     void RaiseCondition(const FFFXMemberRecord& Before, const FFFXMemberRecord& Now);
     void RaiseLearned(const FFFXAbilitiesRecord& Before, const FFFXAbilitiesRecord& Now, const FFFXPartyRecord& PartyBefore);
 
-    // Bot: All of FFX's own, by their ids.
+    // Bot: All 18, by their ids.
     UPROPERTY(Transient)
     TArray<TObjectPtr<UFFXPartyMember>> Characters;
 

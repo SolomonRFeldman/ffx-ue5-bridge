@@ -6,12 +6,13 @@
 #include "FFXPartyMember.generated.h"
 
 class FFFXPartyState;
+class UFFXActor;
 class UFFXGear;
 struct FFFXLearnedRecord;
 struct FFFXMemberRecord;
 
-// One of FFX's own characters or aeons, in the party or not. Each is the same object for as long as the game runs, through loaded saves
-// too, and answers with what is true now. In a battle that is how they are there.
+// One of the party, Seymour or an aeon, in the party now or not. Each is the same object for as long as the game runs, through loaded
+// saves too, and answers with what is true now. In a battle that is how they are there.
 UCLASS(BlueprintType, NotBlueprintable, MinimalAPI)
 class UFFXPartyMember : public UObject
 {
@@ -114,6 +115,11 @@ public:
     // The armour they wear, or none.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API UFFXGear* GetArmor() const;
+
+    // The actors that are them in the room or battle, also those FFX doesn't draw. Mostly one. As an aeon is summoned it can have
+    // several, one for each model in the scene. Empty while FFX has none.
+    UFUNCTION(BlueprintPure, Category = "FFX|Party", meta = (DisplayName = "Get FFX Actors"))
+    FFXBRIDGE_API TArray<UFFXActor*> GetActors() const;
 
     // They have other HP or MP, in a battle or out of it. Like the stats, levels and abilities, only told of while they are in the party.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")

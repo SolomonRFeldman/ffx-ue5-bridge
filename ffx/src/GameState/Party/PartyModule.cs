@@ -10,6 +10,7 @@ public sealed class PartyModule : FhModule
 {
     private readonly StateSender<PartyRecord>     _partyChannel     = Ue5Channels.SendState<PartyRecord>("ffx.party");
     private readonly StateSender<AbilitiesRecord> _abilitiesChannel = Ue5Channels.SendState<AbilitiesRecord>("ffx.party.abilities");
+    private readonly StateSender<ModelsRecord>    _modelsChannel    = Ue5Channels.SendState<ModelsRecord>("ffx.party.models");
 
     private readonly AbilitySource _abilities = new();
 
@@ -21,6 +22,8 @@ public sealed class PartyModule : FhModule
 
     private void Send()
     {
+        _modelsChannel.Set(MemberModels.All);
+
         // Bot: Whose an overdrive is comes from FFX's commands.
         if (!FfxTables.AreLoaded) return;
 

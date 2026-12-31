@@ -39,6 +39,11 @@ internal readonly record struct AbilitiesRecord(LearnedRecord[] Characters);
 
 internal readonly record struct LearnedRecord(int Id, List<int> Commands, FfxOverdriveMode[] OverdriveModes);
 
+// Bot: The channel ffx.party.models: the models each can have, by FFX's ids for both.
+internal readonly record struct ModelsRecord(MemberModelsRecord[] Characters);
+
+internal readonly record struct MemberModelsRecord(int Id, int[] Models);
+
 // Bot: Each is its bit in FFX's OverdriveModeFlags.
 internal enum FfxOverdriveMode : byte
 {

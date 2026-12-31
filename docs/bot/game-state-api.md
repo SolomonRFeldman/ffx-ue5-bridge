@@ -123,14 +123,14 @@ This state starts in UE5, so it doesn't use the channel API.
 
 A subsystem's `GetX` and `GetXs` return objects, and everything about an X is a function of X. No function of a subsystem takes
 an id, number or handle to answer about the thing it names. Finding one is what the subsystem is for: `GetMember(CharacterId)`,
-`GetMemberOf(Actor)`, `GetActorOf(StandIn)`. A question about the area itself stays there, also when it names a row of FFX's
+`GetActorOf(StandIn)`. A question about the area itself stays there, also when it names a row of FFX's
 tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
 
 | Class | Found through | Answers, among the rest |
 |---|---|---|
-| `UFFXPartyMember` | Party, aeons too | HP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actor |
+| `UFFXPartyMember` | Party, aeons too | HP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
 | `UFFXGear` | Inventory | name, abilities, slots, power, its owner as a party member, whether it is equipped |
-| `UFFXActor` | Actor | place, model, animation, look, look target, where it is held and what it holds, stand-ins. Not who it is: Party tells that, as only its members have an answer |
+| `UFFXActor` | Actor | place, model, animation, look, look target, where it is held and what it holds, stand-ins, the party member it is |
 | `UFFXActorLook` | an actor | tint and opacity, HSV shift, the colour sweep |
 | `UFFXActorAnimation` | an actor | the motion FFX plays, its frame and length, the animation replacing it |
 | `UFFXActorPoint` | an actor: what it looks at, where it is held | the actor it is on, which point of its model, where that is |
@@ -159,7 +159,8 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
   `IsReplaced` isn't the same as having replacements, as a stand-in can hide FFX's and show nothing.
 - **A room's effect lasts as long as its level**, also while FFX has it stopped, as it can run again.
 - **Things link to things**: `Combatant->GetActor()`, `Battle->GetTurnOrder()` as combatants, `Player->GetActor()`. A link that may
-  lead nowhere returns null, such as a monster's party member.
+  lead nowhere returns null, such as a monster's party member. There is no empty object in its place, agreed with the user: it would
+  hide the mistake.
 - **A fact only some of them have** returns a bool beside its value, such as a member's celestial weapon: Seymour and the aeons
   have none, which isn't the same as one not found yet. It is no error to ask.
 - **An event about one actor is that actor's**, asked for by the user: `Actor->OnSwimStarted`, so a stand-in hears its own actor alone.
@@ -503,6 +504,8 @@ Settled with the user:
   strong wish for it.
 - **An event about one member is that member's**, `Member->OnHealthChanged`. Party keeps those about the group: `OnJoined`, `OnLeft`
   and `OnFormationChanged`. Each still gives its member, so one handler can serve several.
+- **An actor tells which member it is**, `Actor->GetMember()`, null for anyone else, and a member gives all of its actors,
+  `Member->GetActors()`. FFX can have several for one member, and which one is meant depends on what a mod is doing.
 
 Chosen while building, not by the user, so open to change:
 - To hear of everyone, a mod binds to `GetMember` 0 to 17 once. Binding to `GetMembers` and then in `OnJoined` misses whoever a
@@ -534,9 +537,13 @@ Whether the save's HP follows a fight: **only its end.**
 |---|---|
 | `ffx.party` | the front line and reserves, and for each of the 18 whether they are in the party, HP, MP, stats, overdrive gauge and mode, AP, sphere levels and kills |
 | `ffx.party.abilities` | the commands and overdrive modes each has learned |
+| `ffx.party.models` | the models each of the 18 can have, which is how an actor's member is told (`MemberModels.cs`) |
 | `ffx.inventory` | gil, items with their counts, key items |
 | `ffx.inventory.gear` | every weapon and piece of armour, with its name, abilities, owner and who wears it |
 
+- How many actors a member has, seen 2026-12-31: one in a room, in a battle and in two scenes on Lake Macalania, where a close-up's
+  model takes the usual one's place. As the Magus Sisters are summoned each has two, shown in turn or not at all, and Anima up to
+  four, several shown at once. Which of them fights is the battle's to say, `Combatant->GetActor()`.
 - FFX keeps the overdrives learned in one map for everyone; the command's own data says whose each is.
 - FFX looks for items in the first 112 places of the save's 256 only.
 - A piece of gear keeps its slot in FFX's list for as long as the party has it: a new one takes the first free slot
@@ -606,8 +613,8 @@ Left out:
 - Events as a stand-in appears or goes, decided with the user. A stand-in has its own `BeginPlay` and `EndPlay`, and nothing listened.
 - Fades and the battle swirl, decided with the user. The mirror draws both, and replacing them isn't supported. If a mod comes to need
   fades, they go on Camera, read from the frame layers (`ffx-frame-layers.md`), which have what FFX drew.
-- Which character the player is, and the ground under them, decided with the user. Who an actor is belongs to Party
-  (`GetMemberOf(Actor)`), and `ModelCharacters.cs` at 4a14c1e9 tells it from the actor's model. Footsteps and dust belong to a
+- Which character the player is, and the ground under them, decided with the user. Which party member an
+  actor is, `Actor->GetMember()` tells, the player's too. Footsteps and dust belong to a
   stand-in, whoever walks, and Level tells the ground at any spot.
 
 Picked while building, and not settled with the user:
