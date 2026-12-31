@@ -128,7 +128,9 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
 
 | Class | Found through | Answers, among the rest |
 |---|---|---|
-| `UFFXPartyMember` | Party, aeons too | HP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
+| `UFFXPartyMember` | Party, aeons too | HP, MP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
+| `UFFXStats` | a party member; a combatant too once Battle's work uses it | strength, defense, magic, magic defense, agility, luck, evasion, accuracy |
+| `UFFXOverdrive` | a party member | how full the gauge is, whether it is ready, its mode, the modes learned |
 | `UFFXGear` | Inventory | name, abilities, slots, power, its owner as a party member, whether it is equipped |
 | `UFFXActor` | Actor | place, model, animation, look, look target, where it is held and what it holds, stand-ins, the party member it is |
 | `UFFXActorLook` | an actor | tint and opacity, HSV shift, the colour sweep |
@@ -504,6 +506,9 @@ Settled with the user:
   strong wish for it.
 - **An event about one member is that member's**, `Member->OnHealthChanged`. Party keeps those about the group: `OnJoined`, `OnLeft`
   and `OnFormationChanged`. Each still gives its member, so one handler can serve several.
+- **Stats and overdrive are objects of their own**, `Member->GetStats()->GetStrength()` and `Member->GetOverdrive()->GetGauge()`, each one for as
+  long as the member. HP, MP and their maximums stay the member's: they are what someone has left, not what they are capable of, and a
+  health bar needs both. So `OnHealthChanged` tells of the maximums too, and `OnStatsChanged` doesn't.
 - **An actor tells which member it is**, `Actor->GetMember()`, null for anyone else, and a member gives all of its actors,
   `Member->GetActors()`. FFX can have several for one member, and which one is meant depends on what a mod is doing.
 

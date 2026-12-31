@@ -8,7 +8,9 @@
 class FFFXPartyState;
 class UFFXActor;
 class UFFXGear;
+class UFFXOverdrive;
 class UFFXPartySubsystem;
+class UFFXStats;
 struct FFFXLearnedRecord;
 struct FFFXMemberRecord;
 
@@ -49,45 +51,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party", meta = (DisplayName = "Get Max MP"))
     FFXBRIDGE_API int32 GetMaxMp() const;
 
-    // Like every stat here, with what their gear adds.
+    // Their strength, defense and so on.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetStrength() const;
+    FFXBRIDGE_API UFFXStats* GetStats() const;
 
+    // Their overdrive gauge and modes. The overdrives themselves are among their abilities.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetDefense() const;
-
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetMagic() const;
-
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetMagicDefense() const;
-
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetAgility() const;
-
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetLuck() const;
-
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetEvasion() const;
-
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetAccuracy() const;
-
-    // How full their overdrive gauge is, from 0 to 1.
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API float GetOverdriveGauge() const;
-
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API bool IsOverdriveReady() const;
-
-    // The mode that fills their gauge now.
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API EFFXOverdriveMode GetOverdriveMode() const;
-
-    // The modes they can choose from.
-    UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API TArray<EFFXOverdriveMode> GetLearnedOverdriveModes() const;
+    FFXBRIDGE_API UFFXOverdrive* GetOverdrive() const;
 
     // Everything they can do in battle: FFX's basic commands such as Attack, their skills and spells, and their overdrives.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
@@ -122,11 +92,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party", meta = (DisplayName = "Get FFX Actors"))
     FFXBRIDGE_API TArray<UFFXActor*> GetActors() const;
 
-    // They have other HP or MP, in a battle or out of it. Like the stats, levels and abilities, only told of while they are in the party.
+    // They have other HP or MP, or another maximum of either, in a battle or out of it. Like the stats, levels and abilities, only told of while they are in the party.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyMemberEvent OnHealthChanged;
 
-    // They have another stat, max HP and max MP included.
+    // They have another stat, such as strength.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyMemberEvent OnStatsChanged;
 
@@ -146,6 +116,7 @@ public:
     FFFXMemberGearEvent OnUnequipped;
 
 private:
+    friend class UFFXOverdrive;
     friend class UFFXPartySubsystem;
 
     static UFFXPartyMember* Make(UFFXPartySubsystem& Party, const FFFXPartyState& State, int32 Id);
@@ -157,4 +128,10 @@ private:
     // Bot: Its outer's, the party subsystem.
     const FFFXPartyState* State = nullptr;
     int32 Id = INDEX_NONE;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UFFXStats> Stats;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UFFXOverdrive> Overdrive;
 };

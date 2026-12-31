@@ -11,7 +11,9 @@ internal readonly record struct MemberRecord(
     int  Id,
     bool InParty,
     int  Hp,
+    int  MaxHp,
     int  Mp,
+    int  MaxMp,
     StatsRecord Stats,
     int  OverdriveCharge,
     int  FullOverdriveCharge,
@@ -23,8 +25,6 @@ internal readonly record struct MemberRecord(
 
 // Bot: With gear and, in a battle, with what it has done to them.
 internal readonly record struct StatsRecord(
-    int MaxHp,
-    int MaxMp,
     int Strength,
     int Defense,
     int Magic,

@@ -2,28 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "GameState/FFXPartyTypes.h"
+#include "GameState/FFXStatsRecord.h"
 #include "FFXPartyRecords.generated.h"
 
 // Bot: The channels ffx.party, ffx.party.abilities and ffx.party.models, from the mod's PartyRecord.cs.
-
-USTRUCT()
-struct FFFXStatsRecord
-{
-    GENERATED_BODY()
-
-    UPROPERTY() int32 MaxHp = 0;
-    UPROPERTY() int32 MaxMp = 0;
-    UPROPERTY() int32 Strength = 0;
-    UPROPERTY() int32 Defense = 0;
-    UPROPERTY() int32 Magic = 0;
-    UPROPERTY() int32 MagicDefense = 0;
-    UPROPERTY() int32 Agility = 0;
-    UPROPERTY() int32 Luck = 0;
-    UPROPERTY() int32 Evasion = 0;
-    UPROPERTY() int32 Accuracy = 0;
-
-    bool operator==(const FFFXStatsRecord&) const = default;
-};
 
 USTRUCT()
 struct FFFXMemberRecord
@@ -33,7 +15,9 @@ struct FFFXMemberRecord
     UPROPERTY() int32 Id = INDEX_NONE;
     UPROPERTY() bool bInParty = false;
     UPROPERTY() int32 Hp = 0;
+    UPROPERTY() int32 MaxHp = 0;
     UPROPERTY() int32 Mp = 0;
+    UPROPERTY() int32 MaxMp = 0;
     UPROPERTY() FFFXStatsRecord Stats;
     UPROPERTY() int32 OverdriveCharge = 0;
     UPROPERTY() int32 FullOverdriveCharge = 0;

@@ -5,8 +5,10 @@
 #include "GameState/FFXActorSubsystem.h"
 #include "GameState/FFXGear.h"
 #include "GameState/FFXInventorySubsystem.h"
+#include "GameState/FFXOverdrive.h"
 #include "GameState/FFXPartyState.h"
 #include "GameState/FFXPartySubsystem.h"
+#include "GameState/FFXStats.h"
 #include "GameState/FFXTableReader.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXPartyMember)
@@ -16,6 +18,8 @@ UFFXPartyMember* UFFXPartyMember::Make(UFFXPartySubsystem& Party, const FFFXPart
     UFFXPartyMember* Member = NewObject<UFFXPartyMember>(&Party);
     Member->State = &State;
     Member->Id = Id;
+    Member->Stats = UFFXStats::Make(*Member, [Member]() -> const FFFXStatsRecord& { return Member->Now().Stats; });
+    Member->Overdrive = NewObject<UFFXOverdrive>(Member);
     return Member;
 }
 
@@ -28,27 +32,11 @@ bool UFFXPartyMember::IsInParty() const { return Now().bInParty; }
 bool UFFXPartyMember::IsInFrontLine() const { return State->Party.Get().FrontLine.Contains(Id); }
 
 int32 UFFXPartyMember::GetHp() const { return Now().Hp; }
-int32 UFFXPartyMember::GetMaxHp() const { return Now().Stats.MaxHp; }
+int32 UFFXPartyMember::GetMaxHp() const { return Now().MaxHp; }
 int32 UFFXPartyMember::GetMp() const { return Now().Mp; }
-int32 UFFXPartyMember::GetMaxMp() const { return Now().Stats.MaxMp; }
-int32 UFFXPartyMember::GetStrength() const { return Now().Stats.Strength; }
-int32 UFFXPartyMember::GetDefense() const { return Now().Stats.Defense; }
-int32 UFFXPartyMember::GetMagic() const { return Now().Stats.Magic; }
-int32 UFFXPartyMember::GetMagicDefense() const { return Now().Stats.MagicDefense; }
-int32 UFFXPartyMember::GetAgility() const { return Now().Stats.Agility; }
-int32 UFFXPartyMember::GetLuck() const { return Now().Stats.Luck; }
-int32 UFFXPartyMember::GetEvasion() const { return Now().Stats.Evasion; }
-int32 UFFXPartyMember::GetAccuracy() const { return Now().Stats.Accuracy; }
-
-float UFFXPartyMember::GetOverdriveGauge() const
-{
-    const FFFXMemberRecord& Character = Now();
-    return Character.FullOverdriveCharge > 0 ? static_cast<float>(Character.OverdriveCharge) / Character.FullOverdriveCharge : 0.0f;
-}
-
-bool UFFXPartyMember::IsOverdriveReady() const { return GetOverdriveGauge() >= 1.0f; }
-EFFXOverdriveMode UFFXPartyMember::GetOverdriveMode() const { return Now().OverdriveMode; }
-TArray<EFFXOverdriveMode> UFFXPartyMember::GetLearnedOverdriveModes() const { return Learned().OverdriveModes; }
+int32 UFFXPartyMember::GetMaxMp() const { return Now().MaxMp; }
+UFFXStats* UFFXPartyMember::GetStats() const { return Stats; }
+UFFXOverdrive* UFFXPartyMember::GetOverdrive() const { return Overdrive; }
 TArray<FFFXCommand> UFFXPartyMember::GetAbilities() const { return State->Tables.Commands.Describe(Learned().Commands); }
 bool UFFXPartyMember::HasAbility(int32 CommandId) const { return Learned().Commands.Contains(CommandId); }
 int32 UFFXPartyMember::GetAp() const { return Now().Ap; }

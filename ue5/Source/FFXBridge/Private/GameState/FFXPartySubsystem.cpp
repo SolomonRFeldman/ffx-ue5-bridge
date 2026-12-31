@@ -108,7 +108,8 @@ void UFFXPartySubsystem::RaiseMembership(const FFFXPartyRecord& Before, const FF
 void UFFXPartySubsystem::RaiseCondition(const FFFXMemberRecord& Before, const FFFXMemberRecord& Now)
 {
     UFFXPartyMember* Member = GetMember(Now.Id);
-    if (Before.Hp != Now.Hp || Before.Mp != Now.Mp) Member->OnHealthChanged.Broadcast(Member);
+    const bool bOtherMaximum = Before.MaxHp != Now.MaxHp || Before.MaxMp != Now.MaxMp;
+    if (Before.Hp != Now.Hp || Before.Mp != Now.Mp || bOtherMaximum) Member->OnHealthChanged.Broadcast(Member);
     if (!(Before.Stats == Now.Stats)) Member->OnStatsChanged.Broadcast(Member);
 
     // Bot: Spending one moves it from the levels left to those spent.
