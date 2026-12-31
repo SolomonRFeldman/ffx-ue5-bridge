@@ -41,7 +41,7 @@ internal sealed class ViewerFeed(GameHarnessClient driver, WalkmeshReader walkme
         Fighters  = battle.Party.Concat(enemies).Select(f => new
         {
             f.Chr, Enemy = f.Chr >= GameHarnessLayout.FirstMonsterChr, f.Name, f.Hp, f.MaxHp, f.Mp, f.MaxMp, f.Status,
-            Place = Place(snapshot.BattlePlaces[f.Chr!.Value]),
+            Place = Place(snapshot.BattlePlaces[f.Chr]),
         }),
     };
 

@@ -36,7 +36,7 @@ const PANE_EDGE = 6;
 const MIN_SPAN = 40;
 const SLIDES = [0, 30, -30, 60, -60, 90, -90, 130, -130, 180, -180];
 
-// Bot: A fighter is down by its death status: FFX takes the HP off when an attack is confirmed, before the hit shows.
+// Bot: A fighter is down by its death status.
 export const isDown = (fighter: Fighter) => fighter.status.includes("death");
 
 export const shownStatuses = (fighter: Fighter) => fighter.status.filter(status => status !== "death");

@@ -15,12 +15,12 @@ internal sealed class EffectReplacement
     private readonly LevelEffectPlacement _levelEffectPlacement;
     private readonly LevelEffectPublisher _levelEffectPublisher;
     private readonly SpellSuppression _spells;
-    private readonly SpellCastChannel _spellCasts;
+    private readonly StateSender<SpellCastsRecord> _spellCasts = Ue5Channels.SendState<SpellCastsRecord>("ffx.battle.spells");
     private readonly SpellCastHits _spellHits;
     private readonly InvolvedCharacters _spellCharacters = new();
     private readonly BattleEffectTracker _battleEffectTracker;
     private readonly BattleEffectSuppression _battleEffects;
-    private readonly BattleEffectChannel _battleEffectChannel;
+    private readonly StateSender<BattleEffectsRecord> _battleEffectChannel = Ue5Channels.SendState<BattleEffectsRecord>("ffx.battle.effects");
     private readonly EffectHitAttribution _hits;
     private readonly EffectDrawScope _drawScope;
     private readonly FhLogger _logger;
@@ -38,15 +38,11 @@ internal sealed class EffectReplacement
         _levelEffectPlacement = new LevelEffectPlacement(logger);
         _levelEffectPublisher = new LevelEffectPublisher(logger);
         _spells               = new SpellSuppression();
-        _spellCasts           = new SpellCastChannel(logger);
         _spellHits            = new SpellCastHits();
         _battleEffects        = new BattleEffectSuppression();
-        _battleEffectChannel  = new BattleEffectChannel(logger);
         _hits                 = new EffectHitAttribution(_battleEffectTracker.Roots, _spellHits);
         _drawScope            = new EffectDrawScope(logger, _ownership, _levelEffectPlacement, _levelEffects, _spells, _battleEffects);
 
-        _spellCasts.Open();
-        _battleEffectChannel.Open();
     }
 
     // Bot: Render thread, inside a draw.
@@ -57,7 +53,7 @@ internal sealed class EffectReplacement
     {
         _ownership.Install(owner);
         _battleEffectTracker.Install(owner);
-        if (!_hits.Install(owner)) _logger.Error("[effects] hit hook failed; stand-ins hear no hits.");
+        _hits.Listen();
         _levelEffectPlacement.Install(owner);
         _drawScope.Install(owner);
     }
@@ -83,9 +79,9 @@ internal sealed class EffectReplacement
         _levelEffectPublisher.Publish(_levelEffectRoom.Level, _levelEffectRoom.EntryCount, _levelEffectPlacement);
 
         SpellCastReader.ReadPlaying(_playing, _spellHits, _spellCharacters);
-        _spellCasts.Publish(_playing, _spellCharacters.ByChr);
+        _spellCasts.Set(SpellCastsRecord.Of(_playing, _spellCharacters));
 
         _battleEffectTracker.ReadLive(_liveBattleEffects);
-        _battleEffectChannel.Publish(_liveBattleEffects, _battleEffectTracker.Characters);
+        _battleEffectChannel.Set(BattleEffectsRecord.Of(_liveBattleEffects, _battleEffectTracker.Characters));
     }
 }

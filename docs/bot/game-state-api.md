@@ -1,7 +1,7 @@
 # Game state API
 
 The design for serving FFX's game state to UE5 mods, in C++ and Blueprint. The GitHub tickets are only titles: each one
-is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1, 2, 3 and 8 are built.
+is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e. Stages 1 to 4 and 8 are built.
 
 ## Settled with the user
 
@@ -47,7 +47,7 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Level | level name, which parts are replaced, its effects and their stand-ins, lights, fog, walkable ground and its shade, wind | | | | level loading, level loaded, lighting changed, wind changed |
 | Camera | position, field of view | | | script driving it, shot cuts | shot cut, script took or gave it back |
 | Player | script holds the player, which actor is the player | | | | held by a script or released |
-| Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
+| Battle | spells being cast, every hit, stand-ins of spells and effects, HP, MP, statuses, status turns, turn order, who acts, targets, command list, stats, elements, overdrive, encounter, ambush, underwater, drops, rewards | | | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards, stand-in appeared or left |
 | Party | | | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive modes, kills, aeons | | joined or left, formation, stats, level gained, ability learned |
 | Inventory | | | items, key items, gil, weapons, armour, gear abilities, who wears it | | item, gear or gil changed, equipped |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
@@ -75,7 +75,7 @@ their own subsystem.
 These look the same and aren't:
 - **Aeons:** Party has each one's stats and joined flag (`PlySave`). Story has the save's separate unlock flags for Anima,
   Yojimbo and the Magus Sisters.
-- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. When FFX copies one to the other isn't
+- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.hp`) each store it. When FFX copies one to the other isn't
   known, so Party and Battle both have it.
 
 ### Replacements
@@ -458,11 +458,12 @@ Fahrenheit maps `Command`, `AutoAbility`, `KeyItem`, `Shop`, `Treasure` and `Mon
 
 ### 4. add a battle subsystem and per-actor events
 
-`BattleReportSource` already reads the battle, for the harness only. `Chr` and `ChrRam` in Fahrenheit map nearly every stat.
+Built 2026-12-28, in `ffx/src/GameState/Battle` and FFXBridge's `GameState` folders. Below the plan is how it was built and
+what was found.
 
-`UFFXSpellHub` and `UFFXBattleEffectHub` read casts and effects, and also spawn their stand-ins. The battle subsystem takes
-over the reading. The spawning becomes classes of its own that listen to it. The Spells and BattleEffects channels move onto
-the channel API here, and their old layouts go.
+The battle subsystem takes over reading casts and effects from `UFFXSpellHub` and `UFFXBattleEffectHub`, which also spawned
+their stand-ins. The spawning becomes classes of its own that ask it. The Spells and BattleEffects channels move onto the
+channel API here, and their old layouts go.
 
 An event about one character can be heard for that character alone. `Battle->OnHit(this)` gives a stand-in only the hits on
 the character it replaces, and `OnAnyHit` gives everyone's. In Blueprint it is one node, `Listen For Hits`, with an output
@@ -471,16 +472,48 @@ that runs on every hit. There is no component to add.
 Only for what a stand-in reacts to, not for every event: hit, turn started, HP changed and defeated on Battle.
 The filter is written once, and every subsystem uses it.
 
-A hit carries its own elements, as the command's miss the ones a weapon adds, and there can be several. Not yet found in FFX:
-look for them beside the damage in the hit hook.
+Done when the subsystem matches FFX in the same update through a whole battle, and every hit fires, also several in one update
+and from poison, regen and counters.
 
-Done when the subsystem matches the harness in the same update through a whole battle, and every hit fires, also several in
-one update and from poison, regen and counters. Hits come from a hook, as comparing HP would merge two in one update. Today's
-hook keeps only the effects and spells it follows, so it has to widen.
+How it was built. These were the builder's choices, not ones the user has settled:
+- **The filter** is `TFFXActorEvent` (`FFXActorEvent.h`): `For(StandIn)` is the event a stand-in binds to, and `Broadcast` takes
+  the actor slot an event is about. `UFFXActorListener` is the base of the Blueprint nodes, one small class for each event.
+- **A weapon stand-in hears its wielder's events.** Only FFX's weapon models do so, not everything attached to someone.
+- **A miss is a hit**, with `Outcome` Missed or Immune, and so is a command that does no damage, such as Haste.
+- **`OnEnded` fires as the fight is decided**, with the result. `IsInBattle` stays true through the victory poses and is false
+  once the results screen opens, which is a phase of its own and fires `OnRewards`.
+- **Who chooses, their commands and whom they aim at are Battle's.** Which window is open and its cursor are for the menu
+  subsystem.
+- **`FFFXHit` is Battle's, and `FFFXEffectHit` stays** on the effect stand-ins' own state, so their Blueprints keep working.
+- **`OnMemberSwapped` is for party members only**, not for an aeon taking their place.
+- **`UFFXBattleObjects` makes the combatants, spells and effects.** Each keeps FFX's latest record of itself, brought up to date when
+  it or the subsystem is asked, so one a mod kept is never behind.
+- **Combatants are new in each battle**, from when it sets off, and the same through it: for a member swapped out and back, and for
+  an enemy a script takes out and brings back, as FFX never gives an enemy's number to another within a battle.
+- **An enemy's row of FFX's table** is `GetMonster`, false for anyone else.
+- Turns, actions and hits are a channel each, so within one update turns fire first, then actions, then hits.
+- `UFFXSpellSpawner` and `UFFXBattleEffectSpawner` keep only the stand-ins. `UFFXEffectRegistry` tells of each one that appears or
+  leaves.
+- The harness reads the battle from these channels, and only what a player's menus show stays in its snapshot.
 
-`battle_state` is 0 with no battle, 4 to 9 and then 0x22 from when one is queued until its level is in (`LevelSource`), 1 fighting,
-then 2 and 25-31 while ending, then 0 (`ffx-battle-state.md`). The results screen comes after that, so results is a state of its
-own.
+| Channel | Is |
+|---|---|
+| `ffx.battle` | phase, result, encounter, ambush, underwater, whose turn it is, the turn order, the front line |
+| `ffx.battle.combatants` | everyone who can take part, and whether they are in the fight: HP, MP, overdrive, stats, elements, statuses and turns left |
+| `ffx.battle.choice` | who is choosing, their commands, whom they aim at |
+| `ffx.battle.rewards` | what the last battle gave, sent as the results screen opens |
+| `ffx.battle.turns`, `.actions`, `.hits` | events: a turn given, a command begun, a hit applied |
+| `ffx.battle.spells`, `.effects` | the casts and battle effects playing, with their hits and the characters they involve, in FFX's units |
+
+- A hit's elements are worked out beside its damage (`FUN_0078e630`): the command's, and the weapon's where the command takes
+  them on. The mod notes them there and sends them when the hit lands.
+- Poison and regen never pass the hook of a command's hits, so the function that takes HP is hooked too. They name no attacker.
+- The HP the harness used to show, Fahrenheit's `current_hp`, is FFX's forecast, which drops as a command is worked out, up to two
+  seconds before it lands. `ram.hp` is the real one.
+- An action can name an aeon an update before she is in the fight, so the reserves and aeons are sent too. While members swap or an aeon
+  comes in, FFX leaves the turn with who left; `GetTurnOf` is nobody then.
+- FFX fills everyone in as the battle sets off, so changes are told of only once `OnStarted` has fired.
+- `battle_state` and the rest of what FFX keeps are in `ffx-battle-state.md`.
 
 ### 5. add a guide and example mod for the channel API
 

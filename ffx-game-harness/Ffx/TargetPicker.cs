@@ -38,8 +38,6 @@ internal sealed class TargetPicker(FfxCommands ffx)
     private static TargetPick RequirePick(FfxSnapshot now)
     {
         if (now.Battle?.Report is { Pick: { } pick }) return pick;
-        if (now.Battle is { Report: null } or { Report.Targets: not null })
-            throw new HarnessException("this FFX's mod doesn't publish what can be targeted; merge main into the checkout it was built in and rebuild it");
         throw new HarnessException("no target is being picked; choose a command that needs one first (pick_menu)");
     }
 

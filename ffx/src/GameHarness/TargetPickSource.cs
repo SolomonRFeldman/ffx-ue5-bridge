@@ -28,8 +28,11 @@ internal static unsafe class TargetPickSource
         ("DPadLeft",  "DPadRight", "DPadUp"),
     ];
 
-    public static TargetPick Read()
+    // Bot: Null while none is picked.
+    public static TargetPick? Read()
     {
+        if (BattleCommandWindow.PickingTarget() == null) return null;
+
         (string previous, string next, string switchSide) = PadLayouts[FhUtil.get_at<byte>(OffsetPadLayout)];
         return new TargetPick(
             Entries(OffsetParty, OffsetPartyCount),

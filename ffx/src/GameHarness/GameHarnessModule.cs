@@ -23,6 +23,7 @@ public sealed class GameHarnessModule : FhModule
     private const int PadPriority = int.MaxValue;
 
     private bool _ticked;
+    private bool _unpublished;
 
     public GameHarnessModule() => _steering = new PlayerSteering(_pad);
 
@@ -41,6 +42,8 @@ public sealed class GameHarnessModule : FhModule
         _menuChoices.Install(this, _logger);
 
         FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
+        GameUpdate.Ended += BeginPublish;
+        GameUpdate.Sent  += _ => Publish();
         RenderingEvents.PresentCalled.Subscribe(on_present_called);
         return true;
     }
@@ -61,6 +64,19 @@ public sealed class GameHarnessModule : FhModule
         if (_channel.TakeRequest() is GameHarnessRequest request)
             _channel.Respond(Execute(request));
 
+        _unpublished = true;
+    }
+
+    // Bot: The snapshot spans the update's channels crossing, as they hold the battle the harness shows with it.
+    private void BeginPublish()
+    {
+        if (_unpublished) _channel.BeginPublish();
+    }
+
+    private void Publish()
+    {
+        if (!_unpublished) return;
+        _unpublished = false;
         _channel.Publish(GameStateSource.Read(_pad, _steering.State, _menuChoices.Read(), _presents.Current()));
     }
 

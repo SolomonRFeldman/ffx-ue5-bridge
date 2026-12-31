@@ -6,7 +6,6 @@
 
 #include "EffectCatalog/FFXEffectSection.h"
 #include "EffectCatalog/FFXSpellCatalog.h"
-#include "Effects/FFXSpellHub.h"
 
 // Bot: The FFX Effects tab's spells: every magic id FFX's commands play, named by those commands and grouped by
 // who uses them (party and aeon commands, items, monsters), then magic files no command plays. A row's rule

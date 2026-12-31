@@ -28,7 +28,8 @@ internal static unsafe class GameStateSource
             Globals.Battle.btl->battle_state,
             steer,
             (byte)FhUtil.get_at<int>(OffsetEncounterRate),
-            BattleReportSource.Read(),
+            BattlePlaceSource.Read(),
+            TargetPickSource.Read(),
             ResultsScreenSource.Read(),
             frames);
     }

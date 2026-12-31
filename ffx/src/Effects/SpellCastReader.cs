@@ -16,7 +16,7 @@ internal enum SpellPhase : byte
 
 // Bot: One cast in progress: the caster's Counter numbers its casts, so (Caster, Counter) is the instance. Targets are
 // chr ids in FFX's order; Hits every hit FFX applied for the cast so far, oldest first.
-internal sealed record SpellCast(int MagicId, SpellPhase Phase, int Counter, byte Caster, List<byte> Targets, IReadOnlyList<BattleEffectHit> Hits);
+internal sealed record SpellCast(int MagicId, SpellPhase Phase, int Counter, byte Caster, List<byte> Targets, IReadOnlyList<HitRecord> Hits);
 
 // Bot: Reads FFX's battle characters for casts the magic DLL is playing. Per character (stride 0xF90 from
 // the battle chr base): +0xDFB the effect state (request 16, cast motion 2, waiting on load 3, then
@@ -53,7 +53,7 @@ internal static unsafe class SpellCastReader
 
             characters.Involve(cast.Caster);
             foreach (byte target in cast.Targets) characters.Involve(target);
-            foreach (BattleEffectHit hit in cast.Hits) characters.Involve(hit.Target);
+            foreach (HitRecord hit in cast.Hits) characters.Involve((byte)hit.Target);
         }
         hits.KeepOnly(casts);
     }

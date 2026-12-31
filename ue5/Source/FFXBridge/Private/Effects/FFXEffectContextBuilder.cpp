@@ -3,38 +3,19 @@
 #include "ActorReplacement/FFXModelPath.h"
 #include "ActorReplacement/FFXPointSockets.h"
 #include "CharacterAnimation/Skeleton/FFXModelBasis.h"
-#include "Effects/FFXBattleEffectKey.h"
 #include "Effects/FFXModelPoint.h"
 #include "Effects/FFXWeaponTrailPoints.h"
+#include "Engine/World.h"
 #include "GameState/FFXActor.h"
 #include "GameState/FFXActorSubsystem.h"
+#include "GameState/FFXBattleEffect.h"
+#include "GameState/FFXBattleRecords.h"
+#include "GameState/FFXBattleSubsystem.h"
 #include "GameState/FFXLevelEffect.h"
 #include "SceneCapture/FFXWorldTransform.h"
 
 namespace
 {
-    constexpr uint16 NoWeapon         = 0xFFFF;
-    constexpr uint8  NoKiller         = 0xFF;
-    constexpr uint16 DamagesHp        = 1 << 0;
-    constexpr uint16 DamagesMp        = 1 << 1;
-    constexpr uint16 DamagesCtb       = 1 << 2;
-    constexpr uint16 HalvedByShell    = 1 << 5;
-    constexpr uint16 HalvedByProtect  = 1 << 6;
-    constexpr uint16 Critical         = 1 << 8;
-
-    EFFXHitOutcome Outcome(int8 Value)
-    {
-        if (Value >= static_cast<int8>(EFFXHitOutcome::Landed) && Value <= static_cast<int8>(EFFXHitOutcome::Immune)) return static_cast<EFFXHitOutcome>(Value);
-
-        static bool bReported = false;
-        if (!bReported)
-        {
-            bReported = true;
-            UE_LOG(LogTemp, Error, TEXT("[effects] a hit record holds outcome %d, which FFX never writes; such hits read as landed."), Value);
-        }
-        return EFFXHitOutcome::Landed;
-    }
-
     FFFXEffectCharacter Model(const FFFXBattleParticipant& Participant, const UFFXActorSubsystem& Actors)
     {
         if (!Participant.bHasActor) return FFFXEffectCharacter();
@@ -49,105 +30,103 @@ namespace
         return Out;
     }
 
-    // Bot: The channel lists every character a live effect involves; one it does not is an error in the mod,
-    // reported once per chr.
-    FFFXEffectCharacter Character(int32 Chr, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorSubsystem& Actors)
+    // Bot: The mod sends every character a live effect involves; one it does not is an error in the mod, reported once each.
+    FFFXEffectCharacter Involved(int32 Number, const UFFXBattleSubsystem& Battle)
     {
         FFFXEffectCharacter Out;
-        Out.Chr = Chr;
-        if (!Characters.IsValidIndex(Chr) || !Characters[Chr].bInvolved)
-        {
-            static TSet<int32> Reported;
-            if (!Reported.Contains(Chr))
-            {
-                Reported.Add(Chr);
-                UE_LOG(LogTemp, Error, TEXT("[effects] the mod published an effect involving chr %d without that character; it has no model here."), Chr);
-            }
-            return Out;
-        }
+        if (Battle.TryGetEffectCharacter(Number, Out)) return Out;
 
-        const FFFXBattleCharacterRecord& Record = Characters[Chr];
-        Out = Model(Record.Participant, Actors);
-        Out.Chr = Chr;
-        Out.bHasBody = true;
-        if (Record.WeaponModel != NoWeapon)
+        static TSet<int32> Reported;
+        if (!Reported.Contains(Number))
         {
-            Out.WeaponModel = Record.WeaponModel;
-            Out.WeaponModelPath = FFXModelPath::Describe(Record.WeaponModel);
+            Reported.Add(Number);
+            UE_LOG(LogTemp, Error, TEXT("[effects] the mod sent an effect involving chr %d without that character; it has no model here."), Number);
         }
-        Out.WeaponElements = Record.WeaponElements;
-
-        const float Length = FMath::Abs(FFXWorldTransform::PositionScale);
-        Out.Height      = Record.Height * Length;
-        Out.Width       = Record.Width * Length;
-        Out.SizeScale   = Record.SizeScale;
-        Out.bFlying     = Record.bFlying;
-        Out.HoverHeight = static_cast<float>(FFXWorldTransform::FieldPointMatrix().TransformVector(FVector(0.0, Record.HoverHeight, 0.0)).Z);
-        Out.Ground      = Record.Ground;
-        Out.bHasHome    = Record.bHasHome;
-        if (Record.bHasHome) Out.HomePosition = FFXWorldTransform::PointMatrix().TransformPosition(Record.Home);
-        Out.KilledBy    = Record.KilledBy == NoKiller ? INDEX_NONE : Record.KilledBy;
-        Out.bOverkilled = Record.bOverkilled;
+        Out.Chr = Number;
         return Out;
     }
 }
 
-FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const FFFXBattleEffect& Effect, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorSubsystem& Actors)
+FFFXEffectCharacter FFXEffectContextBuilder::Character(const FFFXEffectCharacterRecord& Record, const UFFXActorSubsystem& Actors)
 {
+    FFFXEffectCharacter Out = Model(Record.Participant, Actors);
+    Out.Chr = Record.Participant.Chr;
+    Out.bHasBody = true;
+    if (Record.WeaponModel != INDEX_NONE)
+    {
+        Out.WeaponModel = Record.WeaponModel;
+        Out.WeaponModelPath = FFXModelPath::Describe(static_cast<uint16>(Record.WeaponModel));
+    }
+    Out.WeaponElements = Record.WeaponElements;
+
+    const float Length = FMath::Abs(FFXWorldTransform::PositionScale);
+    Out.Height      = Record.Height * Length;
+    Out.Width       = Record.Width * Length;
+    Out.SizeScale   = Record.SizeScale;
+    Out.bFlying     = Record.bFlying;
+    Out.HoverHeight = static_cast<float>(FFXWorldTransform::FieldPointMatrix().TransformVector(FVector(0.0, Record.HoverHeight, 0.0)).Z);
+    Out.Ground      = Record.Ground;
+    Out.bHasHome    = Record.bHasHome;
+    if (Record.bHasHome) Out.HomePosition = FFXWorldTransform::PointMatrix().TransformPosition(Record.Home);
+    Out.KilledBy    = Record.KilledBy;
+    Out.bOverkilled = Record.bOverkilled;
+    return Out;
+}
+
+FFFXEffectContext FFXEffectContextBuilder::BattleEffect(const UFFXBattleEffect& Playing, const UFFXBattleSubsystem& Battle)
+{
+    const FFFXBattleEffectRecord& Effect = Playing.GetRecord();
     FFFXEffectContext Context;
     Context.Family      = EFFXEffectFamily::BattleEffect;
     Context.Instance    = Effect.Instance;
     Context.bHasDrawnOn = true;
-    Context.DrawnOn     = Character(Effect.DrawnOn, Characters, Actors);
+    Context.DrawnOn     = Involved(Effect.DrawnOn, Battle);
     Context.bHasAttacker = Effect.Attacker != INDEX_NONE;
-    if (Context.bHasAttacker) Context.Attacker = Character(Effect.Attacker, Characters, Actors);
-    for (const uint8 Target : Effect.Targets) Context.Targets.Add(Character(Target, Characters, Actors));
-    Context.HitCount = static_cast<int32>(Effect.HitCount);
+    if (Context.bHasAttacker) Context.Attacker = Involved(Effect.Attacker, Battle);
+    for (const int32 Target : Effect.Targets) Context.Targets.Add(Involved(Target, Battle));
+    Context.HitCount = Effect.Hits.Num();
 
-    Context.BattleEffect.Source    = FFXBattleEffectKey::DescribeSource(Effect.Source);
+    Context.BattleEffect.Source    = Playing.GetSource();
     Context.BattleEffect.Role      = Effect.Role;
     Context.BattleEffect.EffNo     = Effect.EffNo;
     Context.BattleEffect.Copy      = Effect.Copy;
     Context.BattleEffect.CopyCount = Effect.CopyCount;
 
-    Context.BattleEffect.bHasTrail = Effect.bHasTrail;
-    if (Effect.bHasTrail)
+    Context.BattleEffect.bHasTrail = Playing.GetTrail(Context.BattleEffect.TrailStart, Context.BattleEffect.TrailEnd, Context.BattleEffect.TrailColour);
+    if (Context.BattleEffect.bHasTrail && Context.DrawnOn.bHasModel)
     {
-        Context.BattleEffect.TrailStart  = FFXWorldTransform::PointMatrix().TransformPosition(Effect.TrailStart);
-        Context.BattleEffect.TrailEnd    = FFXWorldTransform::PointMatrix().TransformPosition(Effect.TrailEnd);
-        if (Context.DrawnOn.bHasModel) FFXWeaponTrailPoints::Find(Actors, Context.DrawnOn.ActorSlot, Context.BattleEffect.TrailStart, Context.BattleEffect.TrailEnd);
-        Context.BattleEffect.TrailColour = FLinearColor(Effect.TrailColour.R / 128.f, Effect.TrailColour.G / 128.f, Effect.TrailColour.B / 128.f, Effect.TrailColour.A / 128.f);
+        const UFFXActorSubsystem& Actors = *Battle.GetWorld()->GetSubsystem<UFFXActorSubsystem>();
+        FFXWeaponTrailPoints::Find(Actors, Context.DrawnOn.ActorSlot, Context.BattleEffect.TrailStart, Context.BattleEffect.TrailEnd);
     }
     return Context;
 }
 
-FFFXEffectHit FFXEffectContextBuilder::Hit(const FFFXEffectHitRecord& Record, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorSubsystem& Actors)
+FFFXEffectHit FFXEffectContextBuilder::Hit(const FFFXHitRecord& Hit, const UFFXBattleSubsystem& Battle)
 {
-    FFFXEffectHit Hit;
-    Hit.Number      = static_cast<int32>(Record.Number);
-    Hit.Target      = Character(Record.Target, Characters, Actors);
-    Hit.Outcome          = Outcome(Record.Outcome);
-    Hit.bCritical        = (Record.DamageMask & Critical) != 0;
-    Hit.bHalvedByProtect = (Record.DamageMask & HalvedByProtect) != 0;
-    Hit.bHalvedByShell   = (Record.DamageMask & HalvedByShell) != 0;
-    Hit.bDamagesHp  = (Record.DamageMask & DamagesHp) != 0;
-    Hit.bDamagesMp  = (Record.DamageMask & DamagesMp) != 0;
-    Hit.bDamagesCtb = (Record.DamageMask & DamagesCtb) != 0;
-    Hit.HpDamage    = Record.Hp;
-    Hit.MpDamage    = Record.Mp;
-    Hit.CtbDamage   = Record.Ctb;
-    return Hit;
+    FFFXEffectHit Out;
+    Out.Target           = Involved(Hit.Target, Battle);
+    Out.Outcome          = Hit.Outcome;
+    Out.bCritical        = Hit.bCritical;
+    Out.bHalvedByProtect = Hit.bHalvedByProtect;
+    Out.bHalvedByShell   = Hit.bHalvedByShell;
+    Out.bDamagesHp       = Hit.bDamagesHp;
+    Out.bDamagesMp       = Hit.bDamagesMp;
+    Out.bDamagesCtb      = Hit.bDamagesCtb;
+    Out.HpDamage         = Hit.HpDamage;
+    Out.MpDamage         = Hit.MpDamage;
+    Out.CtbDamage        = Hit.CtbDamage;
+    return Out;
 }
 
-FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCast& Cast, const TArray<FFFXBattleCharacterRecord>& Characters, const UFFXActorSubsystem& Actors)
+FFFXEffectContext FFXEffectContextBuilder::Spell(const FFFXSpellCastRecord& Cast, const UFFXBattleSubsystem& Battle)
 {
     FFFXEffectContext Context;
     Context.Family       = EFFXEffectFamily::Spell;
     Context.Instance     = Cast.Counter;
     Context.bHasAttacker = true;
-    Context.Attacker     = Character(Cast.Caster, Characters, Actors);
-    for (const uint8 Target : Cast.Targets) Context.Targets.Add(Character(Target, Characters, Actors));
-    Context.HitCount = static_cast<int32>(Cast.HitCount);
+    Context.Attacker     = Involved(Cast.Caster, Battle);
+    for (const int32 Target : Cast.Targets) Context.Targets.Add(Involved(Target, Battle));
+    Context.HitCount = Cast.Hits.Num();
 
     Context.Spell.MagicId = Cast.MagicId;
     Context.Spell.Phase   = Cast.Phase;

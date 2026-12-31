@@ -51,4 +51,4 @@ internal sealed record HarnessCatalog(string Version, IReadOnlyList<CatalogMetho
 internal sealed record CatalogMethod(string Name, string Description, JsonObject InputSchema, bool ReadOnly, bool Destructive);
 
 // Bot: A failure the agent or user can act on; its message is the whole report.
-public sealed class HarnessException(string message) : Exception(message);
+public class HarnessException(string message) : Exception(message);
