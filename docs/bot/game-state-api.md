@@ -482,7 +482,7 @@ Done when the subsystem matches the harness in the same update through a whole b
 one update and from poison, regen and counters. Hits come from a hook, as comparing HP would merge two in one update. Today's
 hook keeps only the effects and spells it follows, so it has to widen.
 
-`battle_state` is 0 with no battle, 4 to 9 and then 0x22 from when one is queued until its level is in (`LevelSource`), 1 fighting,
+`battle_state` is 0 with no battle, 4 to 9 and then 0x22 from when one is queued until its level is in (`FfxBattle`), 1 fighting,
 then 2 and 25-31 while ending, then 0 (`ffx-battle-state.md`). The results screen comes after that, so results is a state of its
 own.
 
@@ -516,6 +516,7 @@ Chosen while building, not by the user, so open to change:
   `IsInParty()` and no `IsPresent()`. `GetMember` is null for any other number, such as a monster's.
 - A piece of gear is a new `UFFXGear` for each save loaded, also when the same save is loaded again. Once gone, it keeps what it
   was but for its owner, so a handler of `OnGearLost` can't tell whose it was.
+- c901 to c922 count as whoever's close-up they are numbered after, so c905 is Wakka. FFX has the files, but none was seen in the game.
 - Key items are a table with lookups like the others. FFX numbers them from 0xA000, the Al Bhed primers among them.
 
 Whether the save's HP follows a fight: **only its end.**
