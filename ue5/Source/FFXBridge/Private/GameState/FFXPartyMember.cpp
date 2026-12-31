@@ -55,7 +55,7 @@ UFFXGear* UFFXPartyMember::GetArmor() const { return FindWorn(true); }
 
 TArray<UFFXActor*> UFFXPartyMember::GetActors() const
 {
-    return GetWorld()->GetSubsystem<UFFXActorSubsystem>()->GetActors().FilterByPredicate([this](const UFFXActor* Actor) { return Actor->GetMember() == this; });
+    return GetWorld()->GetSubsystem<UFFXActorSubsystem>()->GetActors().FilterByPredicate([this](const UFFXActor* Actor) { return Actor->GetPartyMember() == this; });
 }
 
 UFFXGear* UFFXPartyMember::FindWorn(bool bArmor) const
@@ -63,7 +63,7 @@ UFFXGear* UFFXPartyMember::FindWorn(bool bArmor) const
     const TArray<UFFXGear*> Gear = GetWorld()->GetSubsystem<UFFXInventorySubsystem>()->GetGear();
     UFFXGear* const* Worn = Gear.FindByPredicate([this, bArmor](const UFFXGear* Piece)
     {
-        return Piece->IsEquipped() && Piece->IsArmor() == bArmor && Piece->GetOwner() == this;
+        return Piece->IsEquipped() && Piece->IsArmor() == bArmor && Piece->GetPartyMember() == this;
     });
     return Worn ? *Worn : nullptr;
 }

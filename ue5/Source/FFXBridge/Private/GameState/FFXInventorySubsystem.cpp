@@ -155,8 +155,8 @@ FString UFFXInventorySubsystem::Describe() const
     for (const UFFXGear* Piece : GetGear())
     {
         const FString Abilities = FString::JoinBy(Piece->GetAbilities(), TEXT(", "), [](const UFFXGearAbility* Ability) { return Ability->GetName(); });
-        const UFFXPartyMember* Owner = Piece->GetOwner();
-        Lines.Add(FString::Printf(TEXT("%s, %s's %s%s%s, power %d, critical +%d%%, %d slots: %s"), *Piece->GetName(), Owner ? *Owner->GetName() : TEXT("no one"),
+        const UFFXPartyMember* Member = Piece->GetPartyMember();
+        Lines.Add(FString::Printf(TEXT("%s, %s's %s%s%s, power %d, critical +%d%%, %d slots: %s"), *Piece->GetName(), Member ? *Member->GetName() : TEXT("no one"),
             Piece->IsArmor() ? TEXT("armour") : TEXT("weapon"), Piece->IsEquipped() ? TEXT(", worn") : TEXT(""), Piece->IsHidden() ? TEXT(", hidden") : TEXT(""),
             Piece->GetPower(), Piece->GetCriticalBonus(), Piece->GetAbilitySlots(), *Abilities));
     }

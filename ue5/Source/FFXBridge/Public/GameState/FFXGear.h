@@ -29,11 +29,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API bool IsArmor() const;
 
-    // The one who can wear it, also once the party does not have it any more.
+    // Who it is for, the only one who can wear it. Still told once the party does not have it any more.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API UFFXPartyMember* GetOwner() const;
+    FFXBRIDGE_API UFFXPartyMember* GetPartyMember() const;
 
-    // Whether its owner wears it now.
+    // Whether they wear it now.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API bool IsEquipped() const;
 

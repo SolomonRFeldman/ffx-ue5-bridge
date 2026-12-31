@@ -132,7 +132,7 @@ adds it, `Monster->GetCaptureCount()`.
 | `UFFXPartyMember` | Party, aeons too | HP, MP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
 | `UFFXStats` | a party member; a monster of FFX's table; a combatant too once Battle's work uses it | strength, defense, magic, magic defense, agility, luck, evasion, accuracy |
 | `UFFXOverdrive` | a party member | how full the gauge is, whether it is ready, its mode, the modes learned |
-| `UFFXGear` | Inventory | name, abilities, slots, power, its owner as a party member, whether it is equipped |
+| `UFFXGear` | Inventory | name, abilities, slots, power, the party member it is for, whether it is equipped |
 | `UFFXItem`, `UFFXKeyItem` | Inventory, the tables | name, description, what using it does; how many the party has, or whether it has it |
 | `UFFXCommand`, `UFFXGearAbility`, `UFFXMonster` | the tables, and whatever they belong to | what FFX's table says of it, below |
 | `UFFXActor` | Actor | place, model, animation, look, look target, where it is held and what it holds, stand-ins, the party member it is |
@@ -515,8 +515,10 @@ Settled with the user:
 - **Stats and overdrive are objects of their own**, `Member->GetStats()->GetStrength()` and `Member->GetOverdrive()->GetGauge()`, each one for as
   long as the member. HP, MP and their maximums stay the member's: they are what someone has left, not what they are capable of, and a
   health bar needs both. So `OnHealthChanged` tells of the maximums too, and `OnStatsChanged` doesn't.
-- **An actor tells which member it is**, `Actor->GetMember()`, null for anyone else, and a member gives all of its actors,
+- **An actor tells which member it is**, `Actor->GetPartyMember()`, null for anyone else, and a member gives all of its actors,
   `Member->GetActors()`. FFX can have several for one member, and which one is meant depends on what a mod is doing.
+- **A piece of gear tells who it is for**, `Gear->GetPartyMember()`, whoever has it on and also once it is gone. Fahrenheit calls it the
+  owner, which sounds like having it. Outside Party a call says `PartyMember` in full, as a bare member doesn't say of what.
 
 Chosen while building, not by the user, so open to change:
 - To hear of everyone in the party, a mod binds to `GetMembers`, then in `OnJoined`, and unbinds in `OnLeft`. Loading a save or
@@ -527,7 +529,7 @@ Chosen while building, not by the user, so open to change:
 - There is a `UFFXPartyMember` for each of FFX's 18, in the party or not, and it stays the same through loaded saves. So it has
   `IsInParty()` and no `IsPresent()`. `GetMember` is null for any other number, such as a monster's.
 - A piece of gear is a new `UFFXGear` for each save loaded, also when the same save is loaded again. Once gone, it keeps what it
-  was, its owner too, and is no longer equipped.
+  was, who it is for too, and is no longer equipped.
 - c901 to c922 count as whoever's close-up they are numbered after, so c905 is Wakka. FFX has the files, but none was seen in the game.
 - Whether the party has a key item is the key item's to say, `KeyItem->IsOwned()`, as how many of an item is the item's.
 - Key items are a table with lookups like the others. FFX numbers them from 0xA000, the Al Bhed primers among them.
@@ -554,7 +556,7 @@ Whether the save's HP follows a fight: **only its end.**
 | `ffx.party.abilities` | the commands and overdrive modes each has learned |
 | `ffx.party.models` | the models each of the 18 can have, which is how an actor's member is told (`MemberModels.cs`) |
 | `ffx.inventory` | gil, items with their counts, key items |
-| `ffx.inventory.gear` | every weapon and piece of armour, with its name, abilities, owner and who wears it |
+| `ffx.inventory.gear` | every weapon and piece of armour, with its name, abilities, who it is for and who wears it |
 
 - How many actors a member has, seen 2026-12-31: one in a room, in a battle and in two scenes on Lake Macalania, where a close-up's
   model takes the usual one's place. As the Magus Sisters are summoned each has two, shown in turn or not at all, and Anima up to
@@ -629,7 +631,7 @@ Left out:
 - Fades and the battle swirl, decided with the user. The mirror draws both, and replacing them isn't supported. If a mod comes to need
   fades, they go on Camera, read from the frame layers (`ffx-frame-layers.md`), which have what FFX drew.
 - Which character the player is, and the ground under them, decided with the user. Which party member an
-  actor is, `Actor->GetMember()` tells, the player's too. Footsteps and dust belong to a
+  actor is, `Actor->GetPartyMember()` tells, the player's too. Footsteps and dust belong to a
   stand-in, whoever walks, and Level tells the ground at any spot.
 
 Picked while building, and not settled with the user:

@@ -17,7 +17,7 @@
 bool UFFXActor::IsPresent() const { return bPresent; }
 bool UFFXActor::IsVisible() const { return bPresent && Placement->bDrawn; }
 FString UFFXActor::GetModel() const { return FFXModelPath::Describe(ModelId); }
-UFFXPartyMember* UFFXActor::GetMember() const { return GetWorld()->GetSubsystem<UFFXPartySubsystem>()->FindMemberWithModel(ModelId); }
+UFFXPartyMember* UFFXActor::GetPartyMember() const { return GetWorld()->GetSubsystem<UFFXPartySubsystem>()->FindMemberWithModel(ModelId); }
 FTransform UFFXActor::GetTransform() const { return FFXActorRecords::ToState(*Placement).Transform; }
 float UFFXActor::GetSpeed() const { return bPresent ? FFXActorRecords::ToSpeed(Placement->Speed) : 0.0f; }
 bool UFFXActor::IsSwimming() const { return bPresent && Placement->bSwims; }

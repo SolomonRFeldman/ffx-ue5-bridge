@@ -41,7 +41,7 @@ bool UFFXGear::IsPresent() const
 
 FString UFFXGear::GetName() const { return Now().Name; }
 bool UFFXGear::IsArmor() const { return Now().bArmor; }
-UFFXPartyMember* UFFXGear::GetOwner() const { return GetWorld()->GetSubsystem<UFFXPartySubsystem>()->GetMember(Now().Owner); }
+UFFXPartyMember* UFFXGear::GetPartyMember() const { return GetWorld()->GetSubsystem<UFFXPartySubsystem>()->GetMember(Now().Owner); }
 bool UFFXGear::IsEquipped() const { return Now().IsWorn(); }
 int32 UFFXGear::GetPower() const { return Now().Power; }
 int32 UFFXGear::GetCriticalBonus() const { return Now().CriticalBonus; }
