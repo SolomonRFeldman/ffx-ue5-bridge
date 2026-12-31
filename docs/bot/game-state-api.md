@@ -13,8 +13,9 @@ is a stage below, under the same name. Written 2026-12-24 against main e5f74b8e.
 - **Everything is exposed**, also what the player can't see, such as an unscanned enemy's HP.
 - **One subsystem per area.** No object gathers or re-exports them.
 - **A thing answers for itself.** Where an area has many of something, its subsystem returns the things, and each one answers
-  what it is asked: `Member->GetStrength()`, never `Party->GetStrength(Id)`. A list of what is there, such as the actors, isn't
-  arbitrary nesting. Grouping some of a thing's attributes under a name FFX doesn't have for them is.
+  what it is asked: `Member->GetHp()`, never `Party->GetHp(Id)`. A list of what is there, such as the actors, isn't
+  arbitrary nesting. Grouping some of a thing's attributes under a name FFX doesn't have for them is. A member's stats and overdrive are
+  objects of their own all the same, agreed with the user, as each is several facts that are used together.
 - **Details, not bare ids.** "Yuna cast command 57" arrives with the command's name, description, cost, power and element.
 - **Subsystems for what's true now, tables for what's always true.** The subsystems fill in details from FFX's fixed tables,
   and mods can look things up in the same tables. There is no data subsystem.
