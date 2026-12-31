@@ -22,10 +22,6 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API bool IsPresent() const;
 
-    // Its place among the party's gear, which FFX gives to another piece once this one is gone.
-    UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API int32 GetSlot() const;
-
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API FString GetName() const;
 

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameState/FFXGameStateSubsystem.h"
-#include "GameState/FFXInventoryTypes.h"
+#include "GameState/FFXTableTypes.h"
 #include "Templates/PimplPtr.h"
 #include "FFXInventorySubsystem.generated.h"
 
@@ -11,6 +11,11 @@ class UFFXGear;
 class UFFXGearList;
 struct FFFXGearRecord;
 struct FFFXInventoryRecord;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FFFXItemCountEvent, const FFFXItem&, Item, int32, Count, int32, PreviousCount);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXKeyItemEvent, const FFFXKeyItem&, KeyItem);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXGilEvent, int32, Gil, int32, PreviousGil);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXGearEvent, UFFXGear*, Gear);
 
 // What the party has: gil, items, key items, and its weapons and armour. Who puts them on or takes them off, a member tells.
 UCLASS(MinimalAPI)
@@ -26,9 +31,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API int32 GetGil() const;
 
-    // The items the party carries, in the order of FFX's own list.
+    // The items the party carries, in the order of FFX's own list. GetItemCount says how many of each.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API const TArray<FFFXHeldItem>& GetItems() const;
+    FFXBRIDGE_API const TArray<FFFXItem>& GetItems() const;
 
     // How many of an item the party carries, by the item's id.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")

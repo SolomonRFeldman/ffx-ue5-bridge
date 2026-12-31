@@ -39,7 +39,6 @@ bool UFFXGear::IsPresent() const
     return bPresent;
 }
 
-int32 UFFXGear::GetSlot() const { return Now().Slot; }
 FString UFFXGear::GetName() const { return Now().Name; }
 bool UFFXGear::IsArmor() const { return Now().bArmor; }
 UFFXPartyMember* UFFXGear::GetOwner() const { return GetWorld()->GetSubsystem<UFFXPartySubsystem>()->GetMember(Now().Owner); }

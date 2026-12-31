@@ -175,8 +175,8 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
   only what a fight adds, such as its home position.
 - **The object is as thin as the subsystem.** What it answers may come from another area, whose code still works it out.
 - **What can change is asked of an object, one thing at a time**, agreed with the user.
-- **A struct is for what doesn't change**: a row of FFX's tables, such as `FFFXCommand`, or a moment, such as a hit. An item
-  and how many are held is one too: how many now is Inventory's to answer, `GetItemCount(ItemId)`.
+- **A struct is for what doesn't change**: a row of FFX's tables, such as `FFFXCommand`, or a moment, such as a hit. So the
+  items the party has are rows, and how many of one is asked of Inventory, `GetItemCount(ItemId)`.
 - FFX's ids stay readable, `Member->GetId()`, for mods that save them or use FFX's tables. `FFFXActorHandle` is no longer public.
 - Each class comes with its own subsystem's stage. A link between two stages is added by whichever lands second, so none
   makes a placeholder for a class that isn't on main yet.

@@ -12,7 +12,6 @@
 #include "GameState/FFXTableReader.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXInventorySubsystem)
-#include UE_INLINE_GENERATED_CPP_BY_NAME(FFXInventoryTypes)
 
 class FFFXInventoryState
 {
@@ -22,12 +21,12 @@ public:
         Carried.Open(TEXT("inventory"), Channels.ReceiveState<FFFXInventoryRecord>(TEXT("ffx.inventory")), [](const FFFXInventoryRecord& Sent) { return Sent; });
     }
 
-    const TArray<FFFXHeldItem>& GetItems() const
+    const TArray<FFFXItem>& GetItems() const
     {
         return Items.Get(Carried.GetRevision() + Tables.Items.GetRevision(), [this]
         {
-            TArray<FFFXHeldItem> Described;
-            for (const FFFXHeldItemRecord& Held : Carried.Get().Items) Described.Add({ Tables.Items.Describe(Held.Id), Held.Count });
+            TArray<FFFXItem> Described;
+            for (const FFFXHeldItemRecord& Held : Carried.Get().Items) Described.Add(Tables.Items.Describe(Held.Id));
             return Described;
         });
     }
@@ -51,7 +50,7 @@ public:
     uint32 ToldGearRevision = 0;
 
 private:
-    TFFXFilledIn<TArray<FFFXHeldItem>> Items;
+    TFFXFilledIn<TArray<FFFXItem>> Items;
     TFFXFilledIn<TArray<FFFXKeyItem>> KeyItems;
 };
 
@@ -66,7 +65,7 @@ void UFFXInventorySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 }
 
 int32 UFFXInventorySubsystem::GetGil() const { return State->Carried.Get().Gil; }
-const TArray<FFFXHeldItem>& UFFXInventorySubsystem::GetItems() const { return State->GetItems(); }
+const TArray<FFFXItem>& UFFXInventorySubsystem::GetItems() const { return State->GetItems(); }
 int32 UFFXInventorySubsystem::GetItemCount(int32 ItemId) const { return State->Carried.Get().CountOf(ItemId); }
 const TArray<FFFXKeyItem>& UFFXInventorySubsystem::GetKeyItems() const { return State->GetKeyItems(); }
 bool UFFXInventorySubsystem::HasKeyItem(int32 KeyItemId) const { return State->Carried.Get().KeyItems.Contains(KeyItemId); }
@@ -161,13 +160,13 @@ void UFFXInventorySubsystem::RaiseWorn(const TArray<UFFXGear*>& Has, const TArra
 FString UFFXInventorySubsystem::Describe() const
 {
     TArray<FString> Lines = { FString::Printf(TEXT("%d gil"), GetGil()) };
-    Lines.Add(TEXT("items: ") + FString::JoinBy(GetItems(), TEXT(", "), [](const FFFXHeldItem& Held) { return FString::Printf(TEXT("%s x%d"), *Held.Item.Name, Held.Count); }));
+    Lines.Add(TEXT("items: ") + FString::JoinBy(GetItems(), TEXT(", "), [this](const FFFXItem& Item) { return FString::Printf(TEXT("%s x%d"), *Item.Name, GetItemCount(Item.Id)); }));
     Lines.Add(TEXT("key items: ") + FString::JoinBy(GetKeyItems(), TEXT(", "), [](const FFFXKeyItem& KeyItem) { return KeyItem.Name; }));
     for (const UFFXGear* Piece : GetGear())
     {
         const FString Abilities = FString::JoinBy(Piece->GetAbilities(), TEXT(", "), [](const FFFXGearAbility& Ability) { return Ability.Name; });
         const UFFXPartyMember* Owner = Piece->GetOwner();
-        Lines.Add(FString::Printf(TEXT("%d %s, %s's %s%s%s, power %d, critical +%d%%, %d slots: %s"), Piece->GetSlot(), *Piece->GetName(), Owner ? *Owner->GetName() : TEXT("no one"),
+        Lines.Add(FString::Printf(TEXT("%s, %s's %s%s%s, power %d, critical +%d%%, %d slots: %s"), *Piece->GetName(), Owner ? *Owner->GetName() : TEXT("no one"),
             Piece->IsArmor() ? TEXT("armour") : TEXT("weapon"), Piece->IsEquipped() ? TEXT(", worn") : TEXT(""), Piece->IsHidden() ? TEXT(", hidden") : TEXT(""),
             Piece->GetPower(), Piece->GetCriticalBonus(), Piece->GetAbilitySlots(), *Abilities));
     }
