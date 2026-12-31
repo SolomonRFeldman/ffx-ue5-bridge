@@ -1,6 +1,7 @@
 #include "GameState/FFXPartySubsystem.h"
 
 #include "Channels/FFXChannelSubsystem.h"
+#include "GameState/FFXCommand.h"
 #include "GameState/FFXPartyMember.h"
 #include "GameState/FFXPartyState.h"
 #include "GameState/FFXSameGame.h"
@@ -127,7 +128,7 @@ void UFFXPartySubsystem::RaiseLearned(const FFFXAbilitiesRecord& Before, const F
         for (const int32 Command : LearnedNow[Id].Commands)
         {
             if (Before.Characters[Id].Commands.Contains(Command)) continue;
-            Member->OnAbilityLearned.Broadcast(Member, State->Tables.Commands.Describe(Command));
+            Member->OnAbilityLearned.Broadcast(Member, State->Tables.Commands.Get(Command));
         }
     }
 }
@@ -142,7 +143,7 @@ FString UFFXPartySubsystem::Describe() const
     for (const UFFXPartyMember* Member : Characters)
     {
         if (!Member->IsInParty()) continue;
-        const FString Abilities = FString::JoinBy(Member->GetAbilities(), TEXT(", "), [](const FFFXCommand& Ability) { return Ability.Name; });
+        const FString Abilities = FString::JoinBy(Member->GetAbilities(), TEXT(", "), [](const UFFXCommand* Ability) { return Ability->GetName(); });
         Lines.Add(FString::Printf(TEXT("%s %s\n    %s"), *Member->GetName(), *FFXStateText::Of(State->Of(Member->GetId())), *Abilities));
     }
     return FString::Join(Lines, TEXT("\n"));

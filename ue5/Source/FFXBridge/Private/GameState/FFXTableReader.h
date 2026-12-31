@@ -2,57 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "GameState/FFXStateView.h"
-#include "GameState/FFXTableTypes.h"
+#include "GameState/FFXTableRecords.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FFXTableReader.generated.h"
 
-USTRUCT()
-struct FFFXCommandTable
-{
-    GENERATED_BODY()
-
-    UPROPERTY() TArray<FFFXCommand> Rows;
-};
-
-USTRUCT()
-struct FFFXItemTable
-{
-    GENERATED_BODY()
-
-    UPROPERTY() TArray<FFFXItem> Rows;
-};
-
-USTRUCT()
-struct FFFXKeyItemTable
-{
-    GENERATED_BODY()
-
-    UPROPERTY() TArray<FFFXKeyItem> Rows;
-};
-
-USTRUCT()
-struct FFFXGearAbilityTable
-{
-    GENERATED_BODY()
-
-    UPROPERTY() TArray<FFFXGearAbility> Rows;
-};
-
-USTRUCT()
-struct FFFXMonsterTable
-{
-    GENERATED_BODY()
-
-    UPROPERTY() TArray<FFFXMonster> Rows;
-};
-
-USTRUCT()
-struct FFFXCharacterTable
-{
-    GENERATED_BODY()
-
-    UPROPERTY() TArray<FFFXCharacter> Rows;
-};
+class UFFXCommand;
+class UFFXGearAbility;
+class UFFXItem;
+class UFFXKeyItem;
+class UFFXMonster;
 
 // Bot: One of FFX's tables, with where each id is in it.
 template <typename TRow, typename TRecord>
@@ -68,24 +26,7 @@ public:
         return Row ? &Table.Rows[*Row] : nullptr;
     }
 
-    // Bot: Its details, or its id alone when FFX has none.
-    TRow Describe(int32 Id) const
-    {
-        if (const TRow* Row = Find(Id)) return *Row;
-        TRow Unknown;
-        Unknown.Id = Id;
-        return Unknown;
-    }
-
-    TArray<TRow> Describe(const TArray<int32>& Ids) const
-    {
-        TArray<TRow> Described;
-        for (const int32 Id : Ids) Described.Add(Describe(Id));
-        return Described;
-    }
-
     const TArray<TRow>& GetAll() const { return View.Get().Rows; }
-    uint32 GetRevision() const { return View.GetRevision(); }
 
 private:
     struct FIndexed
@@ -105,6 +46,55 @@ private:
     TFFXStateView<TRecord, FIndexed> View;
 };
 
+// Bot: The objects mods get for a table's rows. Each is made as it is first asked for and kept, so an id's is always the same one.
+template <typename TObject, typename TRow, typename TRecord>
+class TFFXTableObjects
+{
+public:
+    // Bot: Kept holds the objects for as long as Keeper.
+    void Open(const TCHAR* What, const TFFXStateReceiver<TRecord>& Channel, UObject& InKeeper, TArray<TObjectPtr<UObject>>& InKept)
+    {
+        Table.Open(What, Channel);
+        Keeper = &InKeeper;
+        Kept = &InKept;
+    }
+
+    // Bot: Null for an id FFX doesn't have.
+    TObject* Find(int32 Id) const { return Table.Find(Id) ? Get(Id) : nullptr; }
+
+    // Bot: For an id FFX sent. One it has no row for has its id alone.
+    TObject* Get(int32 Id) const
+    {
+        if (TObject* const* Made = Objects.Find(Id)) return *Made;
+        TRow Unknown;
+        Unknown.Id = Id;
+        const TRow* Row = Table.Find(Id);
+        TObject* Object = TObject::Make(*Keeper, Row ? *Row : Unknown);
+        Kept->Add(Object);
+        return Objects.Add(Id, Object);
+    }
+
+    TArray<TObject*> Get(const TArray<int32>& Ids) const
+    {
+        TArray<TObject*> Found;
+        for (const int32 Id : Ids) Found.Add(Get(Id));
+        return Found;
+    }
+
+    TArray<TObject*> GetAll() const
+    {
+        TArray<TObject*> All;
+        for (const TRow& Row : Table.GetAll()) All.Add(Get(Row.Id));
+        return All;
+    }
+
+private:
+    TFFXTable<TRow, TRecord> Table;
+    UObject* Keeper = nullptr;
+    TArray<TObjectPtr<UObject>>* Kept = nullptr;
+    mutable TMap<int32, TObject*> Objects;
+};
+
 // Bot: Keeps FFX's tables, the channels ffx.tables.*, for UFFXTableLibrary and the game state subsystems.
 UCLASS()
 class UFFXTableReader : public UWorldSubsystem
@@ -115,10 +105,15 @@ public:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
-    TFFXTable<FFFXCommand, FFFXCommandTable> Commands;
-    TFFXTable<FFFXItem, FFFXItemTable> Items;
-    TFFXTable<FFFXKeyItem, FFFXKeyItemTable> KeyItems;
-    TFFXTable<FFFXGearAbility, FFFXGearAbilityTable> GearAbilities;
-    TFFXTable<FFFXMonster, FFFXMonsterTable> Monsters;
-    TFFXTable<FFFXCharacter, FFFXCharacterTable> Characters;
+    TFFXTableObjects<UFFXCommand, FFFXCommandRecord, FFFXCommandTable> Commands;
+    TFFXTableObjects<UFFXItem, FFFXItemRecord, FFFXItemTable> Items;
+    TFFXTableObjects<UFFXKeyItem, FFFXKeyItemRecord, FFFXKeyItemTable> KeyItems;
+    TFFXTableObjects<UFFXGearAbility, FFFXGearAbilityRecord, FFFXGearAbilityTable> GearAbilities;
+    TFFXTableObjects<UFFXMonster, FFFXMonsterRecord, FFFXMonsterTable> Monsters;
+    // Bot: The names of the 18, which their party members answer with.
+    TFFXTable<FFFXCharacterRecord, FFFXCharacterTable> Characters;
+
+private:
+    UPROPERTY()
+    TArray<TObjectPtr<UObject>> Kept;
 };

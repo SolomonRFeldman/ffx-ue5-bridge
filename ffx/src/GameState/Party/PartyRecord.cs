@@ -6,7 +6,7 @@ namespace FfxUe5;
 // its own values, as the save gets them only as it ends.
 internal readonly record struct PartyRecord(List<int> FrontLine, List<int> Reserves, MemberRecord[] Characters);
 
-// Bot: Ap counts towards the next sphere level.
+// Bot: Stats are with gear and, in a battle, with what it has done to them. Ap counts towards the next sphere level.
 internal readonly record struct MemberRecord(
     int  Id,
     bool InParty,
@@ -22,17 +22,6 @@ internal readonly record struct MemberRecord(
     int  SphereLevels,
     int  SphereLevelsSpent,
     int  Kills);
-
-// Bot: With gear and, in a battle, with what it has done to them.
-internal readonly record struct StatsRecord(
-    int Strength,
-    int Defense,
-    int Magic,
-    int MagicDefense,
-    int Agility,
-    int Luck,
-    int Evasion,
-    int Accuracy);
 
 // Bot: The channel ffx.party.abilities.
 internal readonly record struct AbilitiesRecord(LearnedRecord[] Characters);

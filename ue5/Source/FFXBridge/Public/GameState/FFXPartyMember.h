@@ -7,6 +7,7 @@
 
 class FFFXPartyState;
 class UFFXActor;
+class UFFXCommand;
 class UFFXGear;
 class UFFXOverdrive;
 class UFFXPartySubsystem;
@@ -61,7 +62,7 @@ public:
 
     // Everything they can do in battle: FFX's basic commands such as Attack, their skills and spells, and their overdrives.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API TArray<FFFXCommand> GetAbilities() const;
+    FFXBRIDGE_API TArray<UFFXCommand*> GetAbilities() const;
 
     // Whether they have learned a command, by its id.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")

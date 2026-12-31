@@ -1,11 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameState/FFXTableTypes.h"
 #include "Templates/PimplPtr.h"
 #include "UObject/Object.h"
 #include "FFXGear.generated.h"
 
+class UFFXGearAbility;
 class UFFXGearList;
 class UFFXPartyMember;
 struct FFFXGearPieceRecord;
@@ -46,7 +46,7 @@ public:
     FFXBRIDGE_API int32 GetCriticalBonus() const;
 
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API TArray<FFFXGearAbility> GetAbilities() const;
+    FFXBRIDGE_API TArray<UFFXGearAbility*> GetAbilities() const;
 
     // How many abilities it has room for, those it has included.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")

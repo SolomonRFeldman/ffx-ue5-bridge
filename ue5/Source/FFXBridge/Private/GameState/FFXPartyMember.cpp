@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "GameState/FFXActor.h"
 #include "GameState/FFXActorSubsystem.h"
+#include "GameState/FFXCommand.h"
 #include "GameState/FFXGear.h"
 #include "GameState/FFXInventorySubsystem.h"
 #include "GameState/FFXOverdrive.h"
@@ -27,7 +28,13 @@ const FFFXMemberRecord& UFFXPartyMember::Now() const { return State->Of(Id); }
 const FFFXLearnedRecord& UFFXPartyMember::Learned() const { return State->LearnedBy(Id); }
 
 int32 UFFXPartyMember::GetId() const { return Id; }
-FString UFFXPartyMember::GetName() const { return State->Tables.Characters.Describe(Id).Name; }
+
+FString UFFXPartyMember::GetName() const
+{
+    const FFFXCharacterRecord* Character = State->Tables.Characters.Find(Id);
+    return Character ? Character->Name : FString();
+}
+
 bool UFFXPartyMember::IsInParty() const { return Now().bInParty; }
 bool UFFXPartyMember::IsInFrontLine() const { return State->Party.Get().FrontLine.Contains(Id); }
 
@@ -37,7 +44,7 @@ int32 UFFXPartyMember::GetMp() const { return Now().Mp; }
 int32 UFFXPartyMember::GetMaxMp() const { return Now().MaxMp; }
 UFFXStats* UFFXPartyMember::GetStats() const { return Stats; }
 UFFXOverdrive* UFFXPartyMember::GetOverdrive() const { return Overdrive; }
-TArray<FFFXCommand> UFFXPartyMember::GetAbilities() const { return State->Tables.Commands.Describe(Learned().Commands); }
+TArray<UFFXCommand*> UFFXPartyMember::GetAbilities() const { return State->Tables.Commands.Get(Learned().Commands); }
 bool UFFXPartyMember::HasAbility(int32 CommandId) const { return Learned().Commands.Contains(CommandId); }
 int32 UFFXPartyMember::GetAp() const { return Now().Ap; }
 int32 UFFXPartyMember::GetSphereLevels() const { return Now().SphereLevels; }

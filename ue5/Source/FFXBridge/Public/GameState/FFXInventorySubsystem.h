@@ -2,18 +2,19 @@
 
 #include "CoreMinimal.h"
 #include "GameState/FFXGameStateSubsystem.h"
-#include "GameState/FFXTableTypes.h"
 #include "Templates/PimplPtr.h"
 #include "FFXInventorySubsystem.generated.h"
 
 class FFFXInventoryState;
 class UFFXGear;
 class UFFXGearList;
+class UFFXItem;
+class UFFXKeyItem;
 struct FFFXGearRecord;
 struct FFFXInventoryRecord;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FFFXItemCountEvent, const FFFXItem&, Item, int32, Count, int32, PreviousCount);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXKeyItemEvent, const FFFXKeyItem&, KeyItem);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FFFXItemCountEvent, UFFXItem*, Item, int32, Count, int32, PreviousCount);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXKeyItemEvent, UFFXKeyItem*, KeyItem);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXGilEvent, int32, Gil, int32, PreviousGil);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXGearEvent, UFFXGear*, Gear);
 
@@ -31,21 +32,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API int32 GetGil() const;
 
-    // The items the party carries, in the order of FFX's own list. GetItemCount says how many of each.
+    // The items the party carries, in the order of FFX's own list. Each says how many.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API const TArray<FFFXItem>& GetItems() const;
-
-    // How many of an item the party carries, by the item's id.
-    UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API int32 GetItemCount(int32 ItemId) const;
+    FFXBRIDGE_API TArray<UFFXItem*> GetItems() const;
 
     // The key items the party has, Al Bhed primers included.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API const TArray<FFFXKeyItem>& GetKeyItems() const;
-
-    // Whether the party has a key item, by its id.
-    UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
-    FFXBRIDGE_API bool HasKeyItem(int32 KeyItemId) const;
+    FFXBRIDGE_API TArray<UFFXKeyItem*> GetKeyItems() const;
 
     // Every weapon and piece of armour the party has, worn or not.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
@@ -75,6 +68,10 @@ public:
     // A piece got other abilities: the player customized it, or it grew stronger, as the Brotherhood does.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearCustomized;
+
+    // Bot: The bridge's: what an item and a key item answer from.
+    int32 CountOf(int32 ItemId) const;
+    bool Owns(int32 KeyItemId) const;
 
 private:
     void RaiseCarried(const FFFXInventoryRecord& Before, const FFFXInventoryRecord& Now);

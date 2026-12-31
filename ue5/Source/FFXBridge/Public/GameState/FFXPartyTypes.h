@@ -1,9 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameState/FFXTableTypes.h"
 #include "FFXPartyTypes.generated.h"
 
+class UFFXCommand;
 class UFFXGear;
 class UFFXPartyMember;
 
@@ -35,5 +35,5 @@ enum class EFFXOverdriveMode : uint8
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FFFXPartyEvent);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFFXPartyMemberEvent, UFFXPartyMember*, Member);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXSphereLevelEvent, UFFXPartyMember*, Member, int32, LevelsGained);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXAbilityEvent, UFFXPartyMember*, Member, const FFFXCommand&, Ability);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXAbilityEvent, UFFXPartyMember*, Member, UFFXCommand*, Ability);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFFXMemberGearEvent, UFFXPartyMember*, Member, UFFXGear*, Gear);

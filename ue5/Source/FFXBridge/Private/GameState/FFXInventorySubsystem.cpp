@@ -1,10 +1,12 @@
 #include "GameState/FFXInventorySubsystem.h"
 
 #include "Channels/FFXChannelSubsystem.h"
-#include "GameState/FFXFilledIn.h"
 #include "GameState/FFXGear.h"
+#include "GameState/FFXGearAbility.h"
 #include "GameState/FFXGearList.h"
 #include "GameState/FFXInventoryRecords.h"
+#include "GameState/FFXItem.h"
+#include "GameState/FFXKeyItem.h"
 #include "GameState/FFXPartyMember.h"
 #include "GameState/FFXPartySubsystem.h"
 #include "GameState/FFXSameGame.h"
@@ -21,21 +23,6 @@ public:
         Carried.Open(TEXT("inventory"), Channels.ReceiveState<FFFXInventoryRecord>(TEXT("ffx.inventory")), [](const FFFXInventoryRecord& Sent) { return Sent; });
     }
 
-    const TArray<FFFXItem>& GetItems() const
-    {
-        return Items.Get(Carried.GetRevision() + Tables.Items.GetRevision(), [this]
-        {
-            TArray<FFFXItem> Described;
-            for (const FFFXHeldItemRecord& Held : Carried.Get().Items) Described.Add(Tables.Items.Describe(Held.Id));
-            return Described;
-        });
-    }
-
-    const TArray<FFFXKeyItem>& GetKeyItems() const
-    {
-        return KeyItems.Get(Carried.GetRevision() + Tables.KeyItems.GetRevision(), [this] { return Tables.KeyItems.Describe(Carried.Get().KeyItems); });
-    }
-
     // Bot: The subsystems the collection keeps for as long as this one.
     const UFFXSessionSubsystem& Session;
     const UFFXTableReader& Tables;
@@ -48,10 +35,6 @@ public:
     FFFXGearRecord ToldPieces;
     uint32 ToldCarriedRevision = 0;
     uint32 ToldGearRevision = 0;
-
-private:
-    TFFXFilledIn<TArray<FFFXItem>> Items;
-    TFFXFilledIn<TArray<FFFXKeyItem>> KeyItems;
 };
 
 void UFFXInventorySubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -65,11 +48,18 @@ void UFFXInventorySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 }
 
 int32 UFFXInventorySubsystem::GetGil() const { return State->Carried.Get().Gil; }
-const TArray<FFFXItem>& UFFXInventorySubsystem::GetItems() const { return State->GetItems(); }
-int32 UFFXInventorySubsystem::GetItemCount(int32 ItemId) const { return State->Carried.Get().CountOf(ItemId); }
-const TArray<FFFXKeyItem>& UFFXInventorySubsystem::GetKeyItems() const { return State->GetKeyItems(); }
-bool UFFXInventorySubsystem::HasKeyItem(int32 KeyItemId) const { return State->Carried.Get().KeyItems.Contains(KeyItemId); }
+
+TArray<UFFXItem*> UFFXInventorySubsystem::GetItems() const
+{
+    TArray<UFFXItem*> Items;
+    for (const FFFXHeldItemRecord& Held : State->Carried.Get().Items) Items.Add(State->Tables.Items.Get(Held.Id));
+    return Items;
+}
+
+TArray<UFFXKeyItem*> UFFXInventorySubsystem::GetKeyItems() const { return State->Tables.KeyItems.Get(State->Carried.Get().KeyItems); }
 TArray<UFFXGear*> UFFXInventorySubsystem::GetGear() const { return ObjectPtrDecay(Gear->Get()); }
+int32 UFFXInventorySubsystem::CountOf(int32 ItemId) const { return State->Carried.Get().CountOf(ItemId); }
+bool UFFXInventorySubsystem::Owns(int32 KeyItemId) const { return State->Carried.Get().KeyItems.Contains(KeyItemId); }
 
 void UFFXInventorySubsystem::RaiseEvents()
 {
@@ -104,20 +94,20 @@ void UFFXInventorySubsystem::RaiseCarried(const FFFXInventoryRecord& Before, con
     for (const FFFXHeldItemRecord& Held : Now.Items)
     {
         const int32 Previous = Before.CountOf(Held.Id);
-        if (Held.Count != Previous) OnItemCountChanged.Broadcast(State->Tables.Items.Describe(Held.Id), Held.Count, Previous);
+        if (Held.Count != Previous) OnItemCountChanged.Broadcast(State->Tables.Items.Get(Held.Id), Held.Count, Previous);
     }
     for (const FFFXHeldItemRecord& Held : Before.Items)
     {
-        if (Now.CountOf(Held.Id) == 0) OnItemCountChanged.Broadcast(State->Tables.Items.Describe(Held.Id), 0, Held.Count);
+        if (Now.CountOf(Held.Id) == 0) OnItemCountChanged.Broadcast(State->Tables.Items.Get(Held.Id), 0, Held.Count);
     }
 
     for (const int32 Id : Now.KeyItems)
     {
-        if (!Before.KeyItems.Contains(Id)) OnKeyItemGained.Broadcast(State->Tables.KeyItems.Describe(Id));
+        if (!Before.KeyItems.Contains(Id)) OnKeyItemGained.Broadcast(State->Tables.KeyItems.Get(Id));
     }
     for (const int32 Id : Before.KeyItems)
     {
-        if (!Now.KeyItems.Contains(Id)) OnKeyItemLost.Broadcast(State->Tables.KeyItems.Describe(Id));
+        if (!Now.KeyItems.Contains(Id)) OnKeyItemLost.Broadcast(State->Tables.KeyItems.Get(Id));
     }
 }
 
@@ -160,11 +150,11 @@ void UFFXInventorySubsystem::RaiseWorn(const TArray<UFFXGear*>& Has, const TArra
 FString UFFXInventorySubsystem::Describe() const
 {
     TArray<FString> Lines = { FString::Printf(TEXT("%d gil"), GetGil()) };
-    Lines.Add(TEXT("items: ") + FString::JoinBy(GetItems(), TEXT(", "), [this](const FFFXItem& Item) { return FString::Printf(TEXT("%s x%d"), *Item.Name, GetItemCount(Item.Id)); }));
-    Lines.Add(TEXT("key items: ") + FString::JoinBy(GetKeyItems(), TEXT(", "), [](const FFFXKeyItem& KeyItem) { return KeyItem.Name; }));
+    Lines.Add(TEXT("items: ") + FString::JoinBy(GetItems(), TEXT(", "), [](const UFFXItem* Item) { return FString::Printf(TEXT("%s x%d"), *Item->GetName(), Item->GetCount()); }));
+    Lines.Add(TEXT("key items: ") + FString::JoinBy(GetKeyItems(), TEXT(", "), [](const UFFXKeyItem* KeyItem) { return KeyItem->GetName(); }));
     for (const UFFXGear* Piece : GetGear())
     {
-        const FString Abilities = FString::JoinBy(Piece->GetAbilities(), TEXT(", "), [](const FFFXGearAbility& Ability) { return Ability.Name; });
+        const FString Abilities = FString::JoinBy(Piece->GetAbilities(), TEXT(", "), [](const UFFXGearAbility* Ability) { return Ability->GetName(); });
         const UFFXPartyMember* Owner = Piece->GetOwner();
         Lines.Add(FString::Printf(TEXT("%s, %s's %s%s%s, power %d, critical +%d%%, %d slots: %s"), *Piece->GetName(), Owner ? *Owner->GetName() : TEXT("no one"),
             Piece->IsArmor() ? TEXT("armour") : TEXT("weapon"), Piece->IsEquipped() ? TEXT(", worn") : TEXT(""), Piece->IsHidden() ? TEXT(", hidden") : TEXT(""),

@@ -124,15 +124,17 @@ This state starts in UE5, so it doesn't use the channel API.
 
 A subsystem's `GetX` and `GetXs` return objects, and everything about an X is a function of X. No function of a subsystem takes
 an id, number or handle to answer about the thing it names. Finding one is what the subsystem is for: `GetMember(CharacterId)`,
-`GetActorOf(StandIn)`. A question about the area itself stays there, also when it names a row of FFX's
-tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
+`GetActorOf(StandIn)`. That goes for the rows of FFX's tables too: `Item->GetCount()`, `KeyItem->IsOwned()`, and once Story's work
+adds it, `Monster->GetCaptureCount()`.
 
 | Class | Found through | Answers, among the rest |
 |---|---|---|
 | `UFFXPartyMember` | Party, aeons too | HP, MP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
-| `UFFXStats` | a party member; a combatant too once Battle's work uses it | strength, defense, magic, magic defense, agility, luck, evasion, accuracy |
+| `UFFXStats` | a party member; a monster of FFX's table; a combatant too once Battle's work uses it | strength, defense, magic, magic defense, agility, luck, evasion, accuracy |
 | `UFFXOverdrive` | a party member | how full the gauge is, whether it is ready, its mode, the modes learned |
 | `UFFXGear` | Inventory | name, abilities, slots, power, its owner as a party member, whether it is equipped |
+| `UFFXItem`, `UFFXKeyItem` | Inventory, the tables | name, description, what using it does; how many the party has, or whether it has it |
+| `UFFXCommand`, `UFFXGearAbility`, `UFFXMonster` | the tables, and whatever they belong to | what FFX's table says of it, below |
 | `UFFXActor` | Actor | place, model, animation, look, look target, where it is held and what it holds, stand-ins, the party member it is |
 | `UFFXActorLook` | an actor | tint and opacity, HSV shift, the colour sweep |
 | `UFFXActorAnimation` | an actor | the motion FFX plays, its frame and length, the animation replacing it |
@@ -174,9 +176,10 @@ tables: `Inventory->HasKeyItem(Id)`, `Story->GetCaptureCount(MonsterId)`.
 - **A combatant's body is its actor's**: place, model points, size and height are asked of `Combatant->GetActor()`. Battle has
   only what a fight adds, such as its home position.
 - **The object is as thin as the subsystem.** What it answers may come from another area, whose code still works it out.
-- **What can change is asked of an object, one thing at a time**, agreed with the user.
-- **A struct is for what doesn't change**: a row of FFX's tables, such as `FFFXCommand`, or a moment, such as a hit. So the
-  items the party has are rows, and how many of one is asked of Inventory, `GetItemCount(ItemId)`.
+- **Mods depend on behaviour, not data**, asked for by the user: everything is asked of an object, one thing at a time, also what never
+  changes, such as a command's name. A struct ties mods to how the bridge keeps a thing, and a copy of it goes out of date. Numbers,
+  text and enums are plain values, and an event may give those of its moment, such as how many of an item there were before.
+  Level's lighting, wind and ground and Room's exits are still structs, and Battle's hits are its own work's to settle.
 - FFX's ids stay readable, `Member->GetId()`, for mods that save them or use FFX's tables. `FFFXActorHandle` is no longer public.
 - Each class comes with its own subsystem's stage. A link between two stages is added by whichever lands second, so none
   makes a placeholder for a class that isn't on main yet.
@@ -210,17 +213,19 @@ it's a table. A room's exits never change, but which room you're in does, so Roo
 
 For what no subsystem is showing: a bestiary, or a mod that names an item itself.
 
-| Struct | One by id | All of them |
+| Object | One by id | All of them |
 |---|---|---|
-| `FFFXCommand` | `Get FFX Command` | `Get All FFX Commands` |
-| `FFFXItem` | `Get FFX Item` | `Get All FFX Items` |
-| `FFFXKeyItem` | `Get FFX Key Item` | `Get All FFX Key Items` |
-| `FFFXGearAbility` | `Get FFX Gear Ability` | `Get All FFX Gear Abilities` |
-| `FFFXMonster` | `Get FFX Monster` | `Get All FFX Monsters` |
-| `FFFXCharacter` | `Get FFX Character` | `Get All FFX Characters` |
+| `UFFXCommand` | `Get FFX Command` | `Get All FFX Commands` |
+| `UFFXItem` | `Get FFX Item` | `Get All FFX Items` |
+| `UFFXKeyItem` | `Get FFX Key Item` | `Get All FFX Key Items` |
+| `UFFXGearAbility` | `Get FFX Gear Ability` | `Get All FFX Gear Abilities` |
+| `UFFXMonster` | `Get FFX Monster` | `Get All FFX Monsters` |
 
-- The subsystems use the same structs: the command in "Yuna cast Fire" is the `FFFXCommand` that `Get FFX Command` returns.
-- One by id returns false when FFX has no such id.
+- The subsystems hand out the same objects: the command in "Yuna cast Fire" is the `UFFXCommand` that `Get FFX Command` returns. Each is made
+  as it is first asked for (`TFFXTableObjects`) and lasts as long as the world.
+- There is one for each row, had or not, so an item the party has none of answers 0.
+- One by id returns none when FFX has no such id.
+- Characters have no lookup, as each is Party's `GetMember(Id)`. The table is where the members' names come from.
 - A new lookup needs a fixed FFX table behind it.
 - No search by name, as names change with the game's language.
 
@@ -523,6 +528,7 @@ Chosen while building, not by the user, so open to change:
 - A piece of gear is a new `UFFXGear` for each save loaded, also when the same save is loaded again. Once gone, it keeps what it
   was but for its owner, so a handler of `OnGearLost` can't tell whose it was.
 - c901 to c922 count as whoever's close-up they are numbered after, so c905 is Wakka. FFX has the files, but none was seen in the game.
+- Whether the party has a key item is the key item's to say, `KeyItem->IsOwned()`, as how many of an item is the item's.
 - Key items are a table with lookups like the others. FFX numbers them from 0xA000, the Al Bhed primers among them.
 
 Whether the save's HP follows a fight: **only its end.**

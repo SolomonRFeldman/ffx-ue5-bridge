@@ -1,6 +1,7 @@
 #include "GameState/FFXGear.h"
 
 #include "Engine/World.h"
+#include "GameState/FFXGearAbility.h"
 #include "GameState/FFXGearList.h"
 #include "GameState/FFXInventoryRecords.h"
 #include "GameState/FFXPartySubsystem.h"
@@ -45,7 +46,7 @@ UFFXPartyMember* UFFXGear::GetOwner() const { return GetWorld()->GetSubsystem<UF
 bool UFFXGear::IsEquipped() const { return Now().IsWorn(); }
 int32 UFFXGear::GetPower() const { return Now().Power; }
 int32 UFFXGear::GetCriticalBonus() const { return Now().CriticalBonus; }
-TArray<FFFXGearAbility> UFFXGear::GetAbilities() const { return GetWorld()->GetSubsystem<UFFXTableReader>()->GearAbilities.Describe(Now().Abilities); }
+TArray<UFFXGearAbility*> UFFXGear::GetAbilities() const { return GetWorld()->GetSubsystem<UFFXTableReader>()->GearAbilities.Get(Now().Abilities); }
 int32 UFFXGear::GetAbilitySlots() const { return Now().AbilitySlots; }
 bool UFFXGear::IsCelestial() const { return Now().bCelestial; }
 bool UFFXGear::IsBrotherhood() const { return Now().bBrotherhood; }
