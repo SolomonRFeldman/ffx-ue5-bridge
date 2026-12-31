@@ -12,7 +12,7 @@ struct FFFXGearPieceRecord;
 
 // A weapon or a piece of armour the party has. It is the same object for as long as they have it in this game, and answers with what is
 // true now. Loading a save makes new ones.
-UCLASS(BlueprintType, NotBlueprintable, MinimalAPI)
+UCLASS(MinimalAPI, BlueprintType, NotBlueprintable, meta = (DontUseGenericSpawnObject = "true"))
 class UFFXGear : public UObject
 {
     GENERATED_BODY()

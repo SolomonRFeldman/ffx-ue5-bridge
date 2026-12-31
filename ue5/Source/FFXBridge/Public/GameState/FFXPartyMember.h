@@ -8,12 +8,13 @@
 class FFFXPartyState;
 class UFFXActor;
 class UFFXGear;
+class UFFXPartySubsystem;
 struct FFFXLearnedRecord;
 struct FFFXMemberRecord;
 
 // One of the party, Seymour or an aeon, in the party now or not. Each is the same object for as long as the game runs, through loaded
 // saves too, and answers with what is true now. In a battle that is how they are there.
-UCLASS(BlueprintType, NotBlueprintable, MinimalAPI)
+UCLASS(MinimalAPI, BlueprintType, NotBlueprintable, Within = FFXPartySubsystem, meta = (DontUseGenericSpawnObject = "true"))
 class UFFXPartyMember : public UObject
 {
     GENERATED_BODY()
