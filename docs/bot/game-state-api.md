@@ -76,7 +76,7 @@ their own subsystem.
 These look the same and aren't:
 - **Aeons:** Party has each one's stats and joined flag (`PlySave`). Story has the save's separate unlock flags for Anima,
   Yojimbo and the Magus Sisters.
-- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.current_hp`) each store it. The save's doesn't follow a fight: FFX
+- **HP:** the save (`PlySave.hp`) and the battle (`ChrRam.hp`) each store it. The save's doesn't follow a fight: FFX
   copies it into the battle as one starts and back only as it ends (stage 6). So in a fight Party reads the battle's, as
   Battle does, and both give the same HP. Battle has the monsters' too.
 
@@ -542,7 +542,8 @@ Whether the save's HP follows a fight: **only its end.**
   `PartySource` does the same, from when the battle's level is in (`FfxBattle.HasFighters`).
 - As it copies them back, `FUN_007860f0` works out the aeons' stats anew from Yuna's and the number of battles, so their stats
   can change after any fight. `OnStatsChanged` tells of it.
-- In a fight a heal can leave HP above the maximum: an X-Potion on someone with 1 of 2780 gave 2781. The copy cuts it back.
+- A fighter's HP and MP are `ChrRam.hp` and `mp`, which a hit, a heal or a spell's cost changes as it lands. `current_hp` and `current_mp` are
+  a copy FFX works out each hit on beforehand (`FUN_00789740`), which runs ahead, can go over the maximum and misses what a caster spends.
 - While Yuna has an aeon out, that aeon alone is the front line, and Yuna is in neither line.
 - The battle's line-up is at `Btl` + 0x1FC5 (front) and + 0x1FD3 (reserves), one byte for each character's id, 0xFF for none.
 

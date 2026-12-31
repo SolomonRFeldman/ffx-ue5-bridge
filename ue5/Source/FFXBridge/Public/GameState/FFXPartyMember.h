@@ -39,7 +39,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API bool IsInFrontLine() const;
 
-    // 0 while knocked out. FFX brings the fallen back with 1 as a battle ends, and in a battle a heal can leave it above the maximum.
+    // 0 while knocked out. FFX brings the fallen back with 1 as a battle ends.
     UFUNCTION(BlueprintPure, Category = "FFX|Party", meta = (DisplayName = "Get HP"))
     FFXBRIDGE_API int32 GetHp() const;
 

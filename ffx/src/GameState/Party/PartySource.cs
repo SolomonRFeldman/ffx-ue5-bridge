@@ -64,11 +64,12 @@ internal static unsafe class PartySource
         saved.slv_spent,
         (int)saved.enemies_defeated);
 
+    // Bot: Not current_hp and current_mp, a copy FFX works out a hit on before it lands (FUN_00789740).
     private static MemberRecord InBattle(int id, in PlySave saved, ref ChrRam fighter) => Saved(id, saved) with
     {
-        Hp                  = fighter.current_hp,
+        Hp                  = fighter.hp,
         MaxHp               = fighter.max_hp,
-        Mp                  = fighter.current_mp,
+        Mp                  = fighter.mp,
         MaxMp               = fighter.max_mp,
         Stats               = new StatsRecord(fighter.strength, fighter.defense, fighter.magic, fighter.magic_defense,
                                               fighter.agility, fighter.luck, fighter.evasion, fighter.accuracy),
