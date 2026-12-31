@@ -18,7 +18,7 @@ class UFFXGear : public UObject
     GENERATED_BODY()
 
 public:
-    // Whether the party still has it. Once they do not, it has no owner and is not equipped, and the rest stays as it last was.
+    // Whether the party still has it. Once they do not, it is not equipped, and the rest stays as it last was.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API bool IsPresent() const;
 
@@ -29,7 +29,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API bool IsArmor() const;
 
-    // The one who can wear it.
+    // The one who can wear it, also once the party does not have it any more.
     UFUNCTION(BlueprintPure, Category = "FFX|Inventory")
     FFXBRIDGE_API UFFXPartyMember* GetOwner() const;
 

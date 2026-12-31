@@ -61,7 +61,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearGained;
 
-    // They sold it, or the story took it. It answers with what it last was, but has no owner any more.
+    // They sold it, or the story took it. It answers with what it last was, and is no longer equipped.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearLost;
 

@@ -24,7 +24,6 @@ void UFFXGear::Follow(const FFFXGearPieceRecord& Piece)
 void UFFXGear::Lose()
 {
     bPresent = false;
-    Record->Owner = INDEX_NONE;
     Record->WornBy = INDEX_NONE;
 }
 

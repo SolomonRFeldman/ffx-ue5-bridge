@@ -527,7 +527,7 @@ Chosen while building, not by the user, so open to change:
 - There is a `UFFXPartyMember` for each of FFX's 18, in the party or not, and it stays the same through loaded saves. So it has
   `IsInParty()` and no `IsPresent()`. `GetMember` is null for any other number, such as a monster's.
 - A piece of gear is a new `UFFXGear` for each save loaded, also when the same save is loaded again. Once gone, it keeps what it
-  was but for its owner, so a handler of `OnGearLost` can't tell whose it was.
+  was, its owner too, and is no longer equipped.
 - c901 to c922 count as whoever's close-up they are numbered after, so c905 is Wakka. FFX has the files, but none was seen in the game.
 - Whether the party has a key item is the key item's to say, `KeyItem->IsOwned()`, as how many of an item is the item's.
 - Key items are a table with lookups like the others. FFX numbers them from 0xA000, the Al Bhed primers among them.
