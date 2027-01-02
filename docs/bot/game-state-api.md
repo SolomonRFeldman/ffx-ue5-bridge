@@ -202,7 +202,7 @@ it's a table. A room's exits never change, but which room you're in does, so Roo
 
 | Table | Today | Research |
 |---|---|---|
-| Commands | name, description, kind, cost, power, element | |
+| Commands | name, description, category, cost, power, element | |
 | Items | name, description, effects | price |
 | Key items | name, description | |
 | Gear abilities | name, description, effects | price |
@@ -520,8 +520,8 @@ Settled with the user:
 - **A piece of gear tells who it is for**, `Gear->GetPartyMember()`, whoever has it on and also once it is gone. Fahrenheit calls it the
   owner, which sounds like having it. Outside Party a call says `PartyMember` in full, as a bare member doesn't say of what.
 - **FFX's menus guide how things are modelled.** `Member->GetAbilities()` is what its menus list of what someone has learned, the
-  overdrives and the aeons' special attacks included, and `Command->GetKind()` says which list. Attack, Item and the buttons that
-  open a menu are no abilities, and their kind is `None`. What a fighter can choose in a battle, those included, is Battle's to tell.
+  overdrives and the aeons' special attacks included, and `Command->GetCategory()` says which list. Attack, Item and the buttons that
+  open a menu are no abilities, and their category is `None`. What a fighter can choose in a battle, those included, is Battle's to tell.
 - **An overdrive is a thing with many commands**, as on FFX's Overdrive screen: `Member->GetOverdrive()->GetName()` is Bushido and its
   `GetCommands()` Dragon Fang and the rest, which are abilities too. Yuna's has none, and an aeon's has no name.
 

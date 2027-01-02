@@ -28,14 +28,10 @@ public:
 
     // None for a command that is no ability, such as Attack.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
-    FFXBRIDGE_API EFFXCommandKind GetKind() const;
+    FFXBRIDGE_API EFFXCommandCategory GetCategory() const;
 
     UFUNCTION(BlueprintPure, Category = "FFX|Tables", meta = (DisplayName = "Get MP Cost"))
     FFXBRIDGE_API int32 GetMpCost() const;
-
-    // How much of the overdrive gauge it takes.
-    UFUNCTION(BlueprintPure, Category = "FFX|Tables")
-    FFXBRIDGE_API int32 GetOverdriveCost() const;
 
     // What using it does.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")

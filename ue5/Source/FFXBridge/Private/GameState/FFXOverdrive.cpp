@@ -16,7 +16,7 @@ FString UFFXOverdrive::GetName() const
 
 TArray<UFFXCommand*> UFFXOverdrive::GetCommands() const
 {
-    return GetOuterUFFXPartyMember()->GetAbilities().FilterByPredicate([](const UFFXCommand* Ability) { return Ability->GetKind() == EFFXCommandKind::Overdrive; });
+    return GetOuterUFFXPartyMember()->GetAbilities().FilterByPredicate([](const UFFXCommand* Ability) { return Ability->GetCategory() == EFFXCommandCategory::Overdrive; });
 }
 
 float UFFXOverdrive::GetGauge() const

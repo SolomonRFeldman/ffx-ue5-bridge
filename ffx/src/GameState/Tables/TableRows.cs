@@ -17,7 +17,7 @@ internal readonly record struct ActionEffect(
     List<StatusEffect> Statuses);
 
 internal readonly record struct CommandRow(
-    int Id, string Name, string Description, FfxCommandKind Kind, int MpCost, int OverdriveCost, ActionEffect Effect);
+    int Id, string Name, string Description, FfxCommandCategory Category, int MpCost, ActionEffect Effect);
 
 internal readonly record struct ItemRow(int Id, string Name, string Description, bool UsableInBattle, bool UsableOutsideBattle, ActionEffect Effect);
 
@@ -62,7 +62,7 @@ internal readonly record struct MonsterRow(
 internal readonly record struct CharacterRow(int Id, string Name, string OverdriveName);
 
 // Bot: What FFX's menus list an ability under. None: a command they don't, such as Attack.
-internal enum FfxCommandKind : byte { None, Skill, Special, WhiteMagic, BlackMagic, SpecialAttack, Overdrive }
+internal enum FfxCommandCategory : byte { None, Skill, Special, WhiteMagic, BlackMagic, SpecialAttack, Overdrive }
 
 // Bot: StatIncreaseFlags's bits.
 internal enum FfxStat : byte

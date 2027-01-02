@@ -9,12 +9,12 @@ using FfxCall = Fahrenheit.FFX.FhCall;
 namespace FfxUe5;
 
 // Bot: A command FFX's menus list as an ability of these characters, once they have learned it.
-internal readonly record struct ListedAbility(int Command, FfxCommandKind Kind, int FirstCharacter, int LastCharacter)
+internal readonly record struct ListedAbility(int Command, FfxCommandCategory Category, int FirstCharacter, int LastCharacter)
 {
     public bool IsFor(int character) => character >= FirstCharacter && character <= LastCharacter;
 }
 
-// Bot: Reads what FFX's menus list as abilities, in their order (kernel st_number), as FUN_00790200 does. A row's category is a list
+// Bot: Reads what FFX's menus list as abilities, in their order (kernel st_number), as FUN_00790200 does. A row's own category is a list
 // the party or the aeons share, or the id of the one character whose own it is.
 internal static unsafe class AbilityTable
 {
@@ -39,21 +39,21 @@ internal static unsafe class AbilityTable
 
     private static ListedAbility? Listed(StNumber row) => row.category switch
     {
-        0x40 => OfParty(row, FfxCommandKind.Skill),
-        0x41 => OfParty(row, FfxCommandKind.Special),
-        0x44 => OfParty(row, FfxCommandKind.BlackMagic),
-        0x45 => OfParty(row, FfxCommandKind.WhiteMagic),
-        0x42 => OfAeons(row, FfxCommandKind.Skill),
-        0x43 => OfAeons(row, FfxCommandKind.Special),
-        0x46 => OfAeons(row, FfxCommandKind.BlackMagic),
-        0x47 => OfAeons(row, FfxCommandKind.WhiteMagic),
+        0x40 => OfParty(row, FfxCommandCategory.Skill),
+        0x41 => OfParty(row, FfxCommandCategory.Special),
+        0x44 => OfParty(row, FfxCommandCategory.BlackMagic),
+        0x45 => OfParty(row, FfxCommandCategory.WhiteMagic),
+        0x42 => OfAeons(row, FfxCommandCategory.Skill),
+        0x43 => OfAeons(row, FfxCommandCategory.Special),
+        0x46 => OfAeons(row, FfxCommandCategory.BlackMagic),
+        0x47 => OfAeons(row, FfxCommandCategory.WhiteMagic),
         // Bot: The aeons' overdrives are type 2. Their other types are what FFX's status screen calls a special attack.
-        <= LastAeon => new(row.command_id, row.type is 0 or 2 ? FfxCommandKind.Overdrive : FfxCommandKind.SpecialAttack, row.category, row.category),
+        <= LastAeon => new(row.command_id, row.type is 0 or 2 ? FfxCommandCategory.Overdrive : FfxCommandCategory.SpecialAttack, row.category, row.category),
         _ => null,
     };
 
-    private static ListedAbility OfParty(StNumber row, FfxCommandKind kind) => new(row.command_id, kind, 0, LastOfParty);
-    private static ListedAbility OfAeons(StNumber row, FfxCommandKind kind) => new(row.command_id, kind, FirstAeon, LastAeon);
+    private static ListedAbility OfParty(StNumber row, FfxCommandCategory category) => new(row.command_id, category, 0, LastOfParty);
+    private static ListedAbility OfAeons(StNumber row, FfxCommandCategory category) => new(row.command_id, category, FirstAeon, LastAeon);
 
     private static List<StNumber> Rows()
     {

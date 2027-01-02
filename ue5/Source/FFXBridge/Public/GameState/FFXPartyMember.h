@@ -60,8 +60,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API UFFXOverdrive* GetOverdrive() const;
 
-    // The skills, spells, overdrives and so on they have learned, as FFX's menus list them. The kind of each tells which, and is
-    // never None.
+    // The skills, spells, overdrives and so on they have learned, as FFX's menus list them. The category of each tells which, and
+    // is never None.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API TArray<UFFXCommand*> GetAbilities() const;
 

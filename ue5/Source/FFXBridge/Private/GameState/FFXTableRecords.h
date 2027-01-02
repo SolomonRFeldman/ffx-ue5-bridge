@@ -40,9 +40,8 @@ struct FFFXCommandRecord
     UPROPERTY() int32 Id = 0;
     UPROPERTY() FString Name;
     UPROPERTY() FString Description;
-    UPROPERTY() EFFXCommandKind Kind = EFFXCommandKind::None;
+    UPROPERTY() EFFXCommandCategory Category = EFFXCommandCategory::None;
     UPROPERTY() int32 MpCost = 0;
-    UPROPERTY() int32 OverdriveCost = 0;
     UPROPERTY() FFFXActionEffectRecord Effect;
 };
 
