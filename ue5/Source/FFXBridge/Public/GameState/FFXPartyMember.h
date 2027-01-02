@@ -73,6 +73,10 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party", meta = (DisplayName = "Get AP"))
     FFXBRIDGE_API int32 GetAp() const;
 
+    // The AP their next sphere level takes in all, those they have included. 0 for an aeon, which gains none.
+    UFUNCTION(BlueprintPure, Category = "FFX|Party", meta = (DisplayName = "Get AP For Next Sphere Level"))
+    FFXBRIDGE_API int32 GetApForNextSphereLevel() const;
+
     // The sphere levels they have left to move with on the Sphere Grid.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API int32 GetSphereLevels() const;

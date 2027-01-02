@@ -547,7 +547,7 @@ Whether the save's HP follows a fight: **only its end.**
   ends, just before the fighters are freed. In between the fight's damage and healing never reach the save; a change of gear
   only cuts its HP and MP to a lower maximum. The results screen comes after the copy.
 - Copied back with them: the frontline and backline, and the overdrive gauge and mode. Someone knocked out is saved with 1 HP.
-- Written to the save at once, in a fight too: items, gil, gear and who wears it, abilities learned, kills. A change of gear
+- Written to the save at once, in a fight too: items, gil, gear and who wears it, abilities learned, enemies defeated. A change of gear
   also works out the save's stats anew.
 - FFX's own `FUN_00787230` answers from the battle while there is one and else from the save, for HP, MP and stats.
   `PartySource` does the same, from when the battle's level is in (`FfxBattle.HasFighters`).
@@ -560,7 +560,7 @@ Whether the save's HP follows a fight: **only its end.**
 
 | Channel | Is |
 |---|---|
-| `ffx.party` | the frontline and backline, and for each of the 18 whether they are in the party, HP, MP, stats, overdrive gauge and mode, AP, sphere levels and enemies defeated |
+| `ffx.party` | the frontline and backline, and for each of the 18 whether they are in the party, HP, MP, stats, overdrive gauge and mode, AP, the AP the next sphere level takes, sphere levels and enemies defeated |
 | `ffx.party.abilities` | the abilities and overdrive modes each has learned |
 | `ffx.party.models` | the models each of the 18 can have, which is how an actor's member is told (`MemberModels.cs`) |
 | `ffx.inventory` | gil, items with their counts, key items |

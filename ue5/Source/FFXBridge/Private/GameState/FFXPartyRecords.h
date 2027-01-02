@@ -23,6 +23,7 @@ struct FFFXMemberRecord
     UPROPERTY() int32 FullOverdriveCharge = 0;
     UPROPERTY() EFFXOverdriveMode OverdriveMode = EFFXOverdriveMode::Stoic;
     UPROPERTY() int32 Ap = 0;
+    UPROPERTY() int32 ApForNextSphereLevel = 0;
     UPROPERTY() int32 SphereLevels = 0;
     UPROPERTY() int32 SphereLevelsSpent = 0;
     UPROPERTY() int32 EnemiesDefeated = 0;

@@ -47,6 +47,7 @@ UFFXOverdrive* UFFXPartyMember::GetOverdrive() const { return Overdrive; }
 TArray<UFFXCommand*> UFFXPartyMember::GetAbilities() const { return State->Tables.Commands.Get(Learned().Commands); }
 bool UFFXPartyMember::HasAbility(int32 CommandId) const { return Learned().Commands.Contains(CommandId); }
 int32 UFFXPartyMember::GetAp() const { return Now().Ap; }
+int32 UFFXPartyMember::GetApForNextSphereLevel() const { return Now().ApForNextSphereLevel; }
 int32 UFFXPartyMember::GetSphereLevels() const { return Now().SphereLevels; }
 int32 UFFXPartyMember::GetEnemiesDefeated() const { return Now().EnemiesDefeated; }
 

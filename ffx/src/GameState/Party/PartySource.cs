@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Fahrenheit.FFX;
 using Fahrenheit.FFX.Battle;
 
+using FfxCall  = Fahrenheit.FFX.FhCall;
 using SaveData = Fahrenheit.FFX.SaveData;
 
 namespace FfxUe5;
@@ -60,6 +61,7 @@ internal static unsafe class PartySource
         saved.limit_charge_max,
         (FfxOverdriveMode)saved.limit_mode_index,
         (int)saved.ap,
+        FfxCall.MsGetNextAP.fnptr!(id),
         saved.slv_available,
         saved.slv_spent,
         (int)saved.enemies_defeated);

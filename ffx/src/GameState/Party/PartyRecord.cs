@@ -19,6 +19,7 @@ internal readonly record struct MemberRecord(
     int  FullOverdriveCharge,
     FfxOverdriveMode OverdriveMode,
     int  Ap,
+    int  ApForNextSphereLevel,
     int  SphereLevels,
     int  SphereLevelsSpent,
     int  EnemiesDefeated);
