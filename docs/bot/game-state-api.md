@@ -510,11 +510,12 @@ Settled with the user:
   someone can do or how they are, not for their data.
 - **In a battle Party gives what is true there now**, not what the save still holds. The user is fine with this but has no
   strong wish for it.
-- **An event about one member is that member's**, `Member->OnHealthChanged`. Party keeps those about the group: `OnJoined`, `OnLeft`
+- **An event about one member is that member's**, `Member->OnHpChanged`. Party keeps those about the group: `OnJoined`, `OnLeft`
   and `OnFormationChanged`. Each still gives its member, so one handler can serve several.
 - **Stats and overdrive are objects of their own**, `Member->GetStats()->GetStrength()` and `Member->GetOverdrive()->GetGauge()`, each one for as
   long as the member. HP, MP and their maximums stay the member's: they are what someone has left, not what they are capable of, and a
-  health bar needs both. So `OnHealthChanged` tells of the maximums too, and `OnStatsChanged` doesn't.
+  health bar needs both. Each of the four has its own event, `OnHpChanged`, `OnMaxHpChanged`, `OnMpChanged` and `OnMaxMpChanged`, and
+  `OnStatsChanged` tells of none of them.
 - **An actor tells which member it is**, `Actor->GetPartyMember()`, null for anyone else, and a member gives all of its actors,
   `Member->GetActors()`. FFX can have several for one member, and which one is meant depends on what a mod is doing.
 - **A piece of gear tells who it is for**, `Gear->GetPartyMember()`, whoever has it on and also once it is gone. Fahrenheit calls it the
@@ -527,19 +528,18 @@ Settled with the user:
   open a menu are no abilities, and their category is `None`. What a fighter can choose in a battle, those included, is Battle's to tell.
 - **An overdrive is a thing with many commands**, as on FFX's Overdrive screen: `Member->GetOverdrive()->GetName()` is Bushido and its
   `GetCommands()` Dragon Fang and the rest, which are abilities too. Yuna's has none, and an aeon's has no name.
-
-Chosen while building, not by the user, so open to change:
 - To hear of everyone in the party, a mod binds to `GetMembers`, then in `OnJoined`, and unbinds in `OnLeft`. Loading a save or
   starting a new game raises neither, so it starts over in `OnGameLoaded` and `OnNewGameStarted`. What is only shown for a moment,
   such as a menu, needs none of it: it asks as it opens.
-- `OnEquipped` and `OnUnequipped` are the member's too, not Inventory's. They give the piece beside the member.
-- HP and MP have an event of their own, `OnHealthChanged`, so that a handler of `OnStatsChanged` doesn't run on every hit.
 - There is a `UFFXPartyMember` for each of FFX's 18, in the party or not, and it stays the same through loaded saves. So it has
   `IsInParty()` and no `IsPresent()`. `GetMember` is null for any other number, such as a monster's.
 - A piece of gear is a new `UFFXGear` for each save loaded, also when the same save is loaded again. Once gone, it keeps what it
   was, who it is for too, and is no longer equipped.
-- c901 to c922 count as whoever's close-up they are numbered after, so c905 is Wakka. FFX has the files, but none was seen in the game.
 - Whether the party has a key item is the key item's to say, `KeyItem->IsOwned()`, as how many of an item is the item's.
+- Customizing gear has no event: a mod asks the piece, which has its new abilities.
+
+Chosen while building, not by the user, so open to change:
+- `OnEquipped` and `OnUnequipped` are the member's too, not Inventory's. They give the piece beside the member.
 - Key items are a table with lookups like the others. FFX numbers them from 0xA000, the Al Bhed primers among them.
 
 Whether the save's HP follows a fight: **only its end.**

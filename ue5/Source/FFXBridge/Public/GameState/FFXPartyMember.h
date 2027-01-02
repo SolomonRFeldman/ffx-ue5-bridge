@@ -98,9 +98,19 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party", meta = (DisplayName = "Get FFX Actors"))
     FFXBRIDGE_API TArray<UFFXActor*> GetActors() const;
 
-    // They have other HP or MP, or another maximum of either, in a battle or out of it. Like the stats, levels and abilities, only told of while they are in the party.
-    UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
-    FFFXPartyMemberEvent OnHealthChanged;
+    // They have more or less HP, in a battle or out of it. Like the maximum, MP, stats, levels and abilities, only told of while they
+    // are in the party.
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party", meta = (DisplayName = "On HP Changed"))
+    FFFXPartyMemberEvent OnHpChanged;
+
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party", meta = (DisplayName = "On Max HP Changed"))
+    FFFXPartyMemberEvent OnMaxHpChanged;
+
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party", meta = (DisplayName = "On MP Changed"))
+    FFFXPartyMemberEvent OnMpChanged;
+
+    UPROPERTY(BlueprintAssignable, Category = "FFX|Party", meta = (DisplayName = "On Max MP Changed"))
+    FFFXPartyMemberEvent OnMaxMpChanged;
 
     // They have another stat, such as strength.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
