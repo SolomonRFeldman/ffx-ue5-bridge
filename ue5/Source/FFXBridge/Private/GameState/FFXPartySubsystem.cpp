@@ -49,8 +49,8 @@ UFFXPartyMember* UFFXPartySubsystem::FindMemberWithModel(uint16 ModelId) const {
 
 TArray<UFFXPartyMember*> UFFXPartySubsystem::GetMembers() const { return InParty(false); }
 TArray<UFFXPartyMember*> UFFXPartySubsystem::GetAeons() const { return InParty(true); }
-TArray<UFFXPartyMember*> UFFXPartySubsystem::GetFrontLine() const { return MembersOf(State->Party.Get().FrontLine); }
-TArray<UFFXPartyMember*> UFFXPartySubsystem::GetReserves() const { return MembersOf(State->Party.Get().Reserves); }
+TArray<UFFXPartyMember*> UFFXPartySubsystem::GetFrontline() const { return MembersOf(State->Party.Get().Frontline); }
+TArray<UFFXPartyMember*> UFFXPartySubsystem::GetBackline() const { return MembersOf(State->Party.Get().Backline); }
 
 TArray<UFFXPartyMember*> UFFXPartySubsystem::MembersOf(const TArray<int32>& Ids) const
 {
@@ -98,7 +98,7 @@ void UFFXPartySubsystem::RaiseMembership(const FFFXPartyRecord& Before, const FF
         if (Before.Characters[Id].bInParty == Now.Characters[Id].bInParty) continue;
         (Now.Characters[Id].bInParty ? OnJoined : OnLeft).Broadcast(GetMember(Id));
     }
-    if (Before.FrontLine != Now.FrontLine || Before.Reserves != Now.Reserves) OnFormationChanged.Broadcast();
+    if (Before.Frontline != Now.Frontline || Before.Backline != Now.Backline) OnFormationChanged.Broadcast();
 
     for (int32 Id = 0; Id < Count; ++Id)
     {
@@ -115,7 +115,7 @@ void UFFXPartySubsystem::RaiseCondition(const FFFXMemberRecord& Before, const FF
 
     // Bot: Spending one moves it from the levels left to those spent.
     const int32 LevelsGained = Now.SphereLevels + Now.SphereLevelsSpent - Before.SphereLevels - Before.SphereLevelsSpent;
-    if (LevelsGained > 0) Member->OnLevelGained.Broadcast(Member, LevelsGained);
+    if (LevelsGained > 0) Member->OnSphereLevelGained.Broadcast(Member, LevelsGained);
 }
 
 void UFFXPartySubsystem::RaiseLearned(const FFFXAbilitiesRecord& Before, const FFFXAbilitiesRecord& Now, const FFFXPartyRecord& PartyBefore)
@@ -139,7 +139,7 @@ FString UFFXPartySubsystem::Describe() const
     {
         return FString::JoinBy(Members, TEXT(", "), [](const UFFXPartyMember* Member) { return Member->GetName(); });
     };
-    TArray<FString> Lines = { TEXT("front line: ") + Names(GetFrontLine()), TEXT("reserves: ") + Names(GetReserves()) };
+    TArray<FString> Lines = { TEXT("frontline: ") + Names(GetFrontline()), TEXT("backline: ") + Names(GetBackline()) };
     for (const UFFXPartyMember* Member : Characters)
     {
         if (!Member->IsInParty()) continue;

@@ -36,7 +36,7 @@ FString UFFXPartyMember::GetName() const
 }
 
 bool UFFXPartyMember::IsInParty() const { return Now().bInParty; }
-bool UFFXPartyMember::IsInFrontLine() const { return State->Party.Get().FrontLine.Contains(Id); }
+bool UFFXPartyMember::IsInFrontline() const { return State->Party.Get().Frontline.Contains(Id); }
 
 int32 UFFXPartyMember::GetHp() const { return Now().Hp; }
 int32 UFFXPartyMember::GetMaxHp() const { return Now().MaxHp; }
@@ -48,7 +48,7 @@ TArray<UFFXCommand*> UFFXPartyMember::GetAbilities() const { return State->Table
 bool UFFXPartyMember::HasAbility(int32 CommandId) const { return Learned().Commands.Contains(CommandId); }
 int32 UFFXPartyMember::GetAp() const { return Now().Ap; }
 int32 UFFXPartyMember::GetSphereLevels() const { return Now().SphereLevels; }
-int32 UFFXPartyMember::GetKills() const { return Now().Kills; }
+int32 UFFXPartyMember::GetEnemiesDefeated() const { return Now().EnemiesDefeated; }
 
 UFFXGear* UFFXPartyMember::GetWeapon() const { return FindWorn(false); }
 UFFXGear* UFFXPartyMember::GetArmor() const { return FindWorn(true); }

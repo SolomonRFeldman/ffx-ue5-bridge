@@ -86,9 +86,9 @@ enum class EFFXStat : uint8
     MagicDefenseBonus
 };
 
-// Bot: What a gear ability does besides elements, statuses and stats. Numbered as the mod's FfxGearTrait.
+// Bot: What a gear ability does besides elements, statuses and stats. Numbered as the mod's FfxGearAbilityEffect.
 UENUM(BlueprintType)
-enum class EFFXGearTrait : uint8
+enum class EFFXGearAbilityEffect : uint8
 {
     Sensor,
     FirstStrike,

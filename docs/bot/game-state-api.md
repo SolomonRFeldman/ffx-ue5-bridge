@@ -49,7 +49,7 @@ address or field is known, not read. *Research*: needs Ghidra.
 | Camera | position, field of view | | | script driving it, shot cuts | shot cut, script took or gave it back |
 | Player | script holds the player, which actor is the player | | | | held by a script or released |
 | Battle | spells being cast, hits of followed effects, stand-ins of spells and effects | HP, MP, statuses, turn order, who acts, targets, command list | stats, elements, overdrive, status turns, encounter, ambush, every hit, drops, rewards | | started, turn, action, hit, combatant changed, defeated, member swapped, ended, rewards |
-| Party | joined, front line and reserves, HP, MP, stats, AP, sphere levels, abilities, overdrive gauge and modes, kills, aeons | | | | joined or left, formation, HP or MP, stats, level gained, ability learned, gear put on or taken off |
+| Party | joined, frontline and backline, HP, MP, stats, AP, sphere levels, abilities, overdrive gauge and modes, enemies defeated, aeons | | | | joined or left, formation, HP or MP, stats, sphere level gained, ability learned, gear put on or taken off |
 | Inventory | items, key items, gil, weapons, armour, gear abilities, who wears it | | | | item, key item, gear or gil changed, customized |
 | Story | | story progress | primers, Jecht spheres, celestials, optional aeons unlocked, airship places, affection, captures, any script variable | | progressed, watched variable changed |
 | Dialogue | | its choices, cursor | text of each window, voice line | who is speaking | line shown or closed, choice offered or made, voice started |
@@ -129,7 +129,7 @@ adds it, `Monster->GetCaptureCount()`.
 
 | Class | Found through | Answers, among the rest |
 |---|---|---|
-| `UFFXPartyMember` | Party, aeons too | HP, MP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
+| `UFFXPartyMember` | Party, aeons too | HP, MP, stats, abilities, overdrive, whether it is in the frontline; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
 | `UFFXStats` | a party member; a monster of FFX's table; a combatant too once Battle's work uses it | strength, defense, magic, magic defense, agility, luck, evasion, accuracy |
 | `UFFXOverdrive` | a party member | its name, the overdrives in it, how full the gauge is, whether it is ready, its mode, the modes learned |
 | `UFFXGear` | Inventory | name, abilities, slots, power, the party member it is for, whether it is equipped |
@@ -519,6 +519,9 @@ Settled with the user:
   `Member->GetActors()`. FFX can have several for one member, and which one is meant depends on what a mod is doing.
 - **A piece of gear tells who it is for**, `Gear->GetPartyMember()`, whoever has it on and also once it is gone. Fahrenheit calls it the
   owner, which sounds like having it. Outside Party a call says `PartyMember` in full, as a bare member doesn't say of what.
+- **Names are FFX's own words first, then Fahrenheit's**, unless Fahrenheit's would mislead. Gear abilities are what FFX's results
+  screen calls Equipment Abilities. Sphere levels are the ones left to spend, as FFX speaks of them. A call that answers yes or no
+  starts with `Is` or `Has`.
 - **FFX's menus guide how things are modelled.** `Member->GetAbilities()` is what its menus list of what someone has learned, the
   overdrives and the aeons' special attacks included, and `Command->GetCategory()` says which list. Attack, Item and the buttons that
   open a menu are no abilities, and their category is `None`. What a fighter can choose in a battle, those included, is Battle's to tell.
@@ -543,7 +546,7 @@ Whether the save's HP follows a fight: **only its end.**
 - `FUN_0079b4f0` fills each fighter from the save as a battle starts. `FUN_00785fc0` copies them back in the update the battle
   ends, just before the fighters are freed. In between the fight's damage and healing never reach the save; a change of gear
   only cuts its HP and MP to a lower maximum. The results screen comes after the copy.
-- Copied back with them: the front line and reserves, and the overdrive gauge and mode. Someone knocked out is saved with 1 HP.
+- Copied back with them: the frontline and backline, and the overdrive gauge and mode. Someone knocked out is saved with 1 HP.
 - Written to the save at once, in a fight too: items, gil, gear and who wears it, abilities learned, kills. A change of gear
   also works out the save's stats anew.
 - FFX's own `FUN_00787230` answers from the battle while there is one and else from the save, for HP, MP and stats.
@@ -552,12 +555,12 @@ Whether the save's HP follows a fight: **only its end.**
   can change after any fight. `OnStatsChanged` tells of it.
 - A fighter's HP and MP are `ChrRam.hp` and `mp`, which a hit, a heal or a spell's cost changes as it lands. `current_hp` and `current_mp` are
   a copy FFX works out each hit on beforehand (`FUN_00789740`), which runs ahead, can go over the maximum and misses what a caster spends.
-- While Yuna has an aeon out, that aeon alone is the front line, and Yuna is in neither line.
-- The battle's line-up is at `Btl` + 0x1FC5 (front) and + 0x1FD3 (reserves), one byte for each character's id, 0xFF for none.
+- While Yuna has an aeon out, that aeon alone is the frontline, and Yuna is in neither line.
+- The battle's line-up is at `Btl` + 0x1FC5 (frontline) and + 0x1FD3 (backline), one byte for each character's id, 0xFF for none.
 
 | Channel | Is |
 |---|---|
-| `ffx.party` | the front line and reserves, and for each of the 18 whether they are in the party, HP, MP, stats, overdrive gauge and mode, AP, sphere levels and kills |
+| `ffx.party` | the frontline and backline, and for each of the 18 whether they are in the party, HP, MP, stats, overdrive gauge and mode, AP, sphere levels and enemies defeated |
 | `ffx.party.abilities` | the abilities and overdrive modes each has learned |
 | `ffx.party.models` | the models each of the 18 can have, which is how an actor's member is told (`MemberModels.cs`) |
 | `ffx.inventory` | gil, items with their counts, key items |
@@ -575,7 +578,7 @@ Whether the save's HP follows a fight: **only its end.**
   (`FUN_007ab910`) and nothing sorts them. So gained, lost, customized and worn are told by comparing slots, and `UFFXGearList` keeps a
   slot's object only while it holds the same piece.
 - On the results screen FFX counts gil up by one an update, so `OnGilChanged` fires for each step. AP counts up too, so
-  `OnLevelGained` fires as each level is reached.
+  `OnSphereLevelGained` fires as each level is reached.
 
 ### 7. add a story subsystem
 

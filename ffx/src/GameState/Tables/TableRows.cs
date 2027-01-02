@@ -5,15 +5,15 @@ namespace FfxUe5;
 // Bot: The channels ffx.tables.*: one of FFX's tables, whole.
 internal readonly record struct FfxTable<TRow>(List<TRow> Rows) where TRow : struct;
 
-// Bot: What using a command or an item does. RemovesStatuses: it takes the statuses away rather than giving them.
+// Bot: What using a command or an item does. Cleanse: it takes the statuses away rather than giving them.
 internal readonly record struct ActionEffect(
     int  Power,
     int  HitCount,
     FfxElement[] Elements,
     bool Physical,
     bool Magical,
-    bool Heals,
-    bool RemovesStatuses,
+    bool Heal,
+    bool Cleanse,
     List<StatusEffect> Statuses);
 
 internal readonly record struct CommandRow(
@@ -32,16 +32,16 @@ internal readonly record struct GearAbilityRow(
     FfxElement[] StrikeElements,
     FfxElement[] AbsorbedElements,
     FfxElement[] NullifiedElements,
-    FfxElement[] HalvedElements,
+    FfxElement[] ResistedElements,
     FfxElement[] WeakToElements,
     List<StatusEffect> InflictedStatuses,
     List<StatusEffect> ResistedStatuses,
     FfxStatus[] AutoStatuses,
     int StatIncrease,
     FfxStat[] IncreasedStats,
-    FfxGearTrait[] Traits);
+    FfxGearAbilityEffect[] Effects);
 
-// Bot: A last hit that does at least OverkillDamage is an overkill.
+// Bot: A last hit that does at least OverkillThreshold is an overkill.
 internal readonly record struct MonsterRow(
     int    Id,
     string Name,
@@ -49,11 +49,11 @@ internal readonly record struct MonsterRow(
     string ScanText,
     int Hp,
     int Mp,
-    int OverkillDamage,
+    int OverkillThreshold,
     StatsRecord Stats,
     FfxElement[] AbsorbedElements,
     FfxElement[] NullifiedElements,
-    FfxElement[] HalvedElements,
+    FfxElement[] ResistedElements,
     FfxElement[] WeakToElements,
     List<StatusEffect> ResistedStatuses,
     FfxStatus[] AutoStatuses);
@@ -71,7 +71,7 @@ internal enum FfxStat : byte
 }
 
 // Bot: AutoAbilityEffectsMap's, the gear abilities that change a rule rather than a number.
-internal enum FfxGearTrait : byte
+internal enum FfxGearAbilityEffect : byte
 {
     Sensor, FirstStrike, Initiative, CounterAttack, EvadeAndCounter, MagicCounter, MagicBooster, Alchemy, AutoPotion, AutoMed, AutoPhoenix,
     Piercing, HalfMpCost, OneMpCost, DoubleOverdrive, TripleOverdrive, SosOverdrive, OverdriveToAp, DoubleAp, TripleAp, NoAp, Pickpocket,

@@ -29,7 +29,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API UFFXPartyMember* GetMember(int32 CharacterId) const;
 
-    // Everyone in the party now, in the front line or not, without the aeons.
+    // Everyone in the party now, in the frontline or not, without the aeons.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API TArray<UFFXPartyMember*> GetMembers() const;
 
@@ -39,11 +39,11 @@ public:
 
     // The up to three who fight, in FFX's order. While Yuna has an aeon out, that aeon alone.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API TArray<UFFXPartyMember*> GetFrontLine() const;
+    FFXBRIDGE_API TArray<UFFXPartyMember*> GetFrontline() const;
 
-    // Those who can be switched in, in FFX's order.
+    // Those in the party who aren't fighting but can be switched in, in FFX's order.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API TArray<UFFXPartyMember*> GetReserves() const;
+    FFXBRIDGE_API TArray<UFFXPartyMember*> GetBackline() const;
 
     // Someone joined the party, or Yuna got an aeon. Their HP, stat, level and ability events don't tell of what they joined with.
     // Not for the party a loaded save or a new game brings: Session's OnGameLoaded and OnNewGameStarted tell of that.
@@ -54,7 +54,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyMemberEvent OnLeft;
 
-    // The front line or the reserves changed, or their order.
+    // The frontline or the backline changed, or their order.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyEvent OnFormationChanged;
 

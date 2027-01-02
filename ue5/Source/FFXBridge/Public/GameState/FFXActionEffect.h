@@ -32,13 +32,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
     FFXBRIDGE_API bool IsMagical() const;
 
-    // Whether it restores rather than damages.
+    // Whether what it does to HP, MP or the wait for the next turn is given rather than taken, as by Cure or Haste. FFX marks some
+    // that do nothing to them as heals too, such as Esuna.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
-    FFXBRIDGE_API bool Heals() const;
+    FFXBRIDGE_API bool IsHeal() const;
 
-    // Whether it takes its statuses away rather than giving them.
+    // Whether it takes its statuses away rather than giving them, good ones too, as Dispel does.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
-    FFXBRIDGE_API bool RemovesStatuses() const;
+    FFXBRIDGE_API bool IsCleanse() const;
 
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
     FFXBRIDGE_API TArray<UFFXStatusEffect*> GetStatuses() const;

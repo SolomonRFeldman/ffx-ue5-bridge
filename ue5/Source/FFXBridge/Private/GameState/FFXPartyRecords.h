@@ -25,7 +25,7 @@ struct FFFXMemberRecord
     UPROPERTY() int32 Ap = 0;
     UPROPERTY() int32 SphereLevels = 0;
     UPROPERTY() int32 SphereLevelsSpent = 0;
-    UPROPERTY() int32 Kills = 0;
+    UPROPERTY() int32 EnemiesDefeated = 0;
 };
 
 USTRUCT()
@@ -33,8 +33,8 @@ struct FFFXPartyRecord
 {
     GENERATED_BODY()
 
-    UPROPERTY() TArray<int32> FrontLine;
-    UPROPERTY() TArray<int32> Reserves;
+    UPROPERTY() TArray<int32> Frontline;
+    UPROPERTY() TArray<int32> Backline;
     // Bot: By their ids.
     UPROPERTY() TArray<FFFXMemberRecord> Characters;
 };

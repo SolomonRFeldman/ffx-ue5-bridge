@@ -29,7 +29,7 @@ enum class EFFXOverdriveMode : uint8
     Sufferer,
     Daredevil,
     Loner,
-    AeonsOnly = 19
+    Aeons = 19
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FFFXPartyEvent);

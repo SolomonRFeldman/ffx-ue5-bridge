@@ -16,39 +16,39 @@ internal static unsafe class GearAbilityTable
 
     private const int IdKind = 0x8000;
 
-    private static readonly (FfxGearTrait Trait, Func<AutoAbilityEffectsMap, bool> IsOn)[] Traits =
+    private static readonly (FfxGearAbilityEffect Effect, Func<AutoAbilityEffectsMap, bool> IsOn)[] Effects =
     [
-        (FfxGearTrait.Sensor,           map => map.has_sensor),
-        (FfxGearTrait.FirstStrike,      map => map.has_first_strike),
-        (FfxGearTrait.Initiative,       map => map.has_initiative),
-        (FfxGearTrait.CounterAttack,    map => map.has_counter_attack),
-        (FfxGearTrait.EvadeAndCounter,  map => map.has_evade_and_counter),
-        (FfxGearTrait.MagicCounter,     map => map.has_magic_counter),
-        (FfxGearTrait.MagicBooster,     map => map.has_magic_booster),
-        (FfxGearTrait.Alchemy,          map => map.has_alchemy),
-        (FfxGearTrait.AutoPotion,       map => map.has_auto_potion),
-        (FfxGearTrait.AutoMed,          map => map.has_auto_med),
-        (FfxGearTrait.AutoPhoenix,      map => map.has_auto_phoenix),
-        (FfxGearTrait.Piercing,         map => map.has_piercing),
-        (FfxGearTrait.HalfMpCost,       map => map.has_half_mp_cost),
-        (FfxGearTrait.OneMpCost,        map => map.has_one_mp_cost),
-        (FfxGearTrait.DoubleOverdrive,  map => map.has_double_overdrive),
-        (FfxGearTrait.TripleOverdrive,  map => map.has_triple_overdrive),
-        (FfxGearTrait.SosOverdrive,     map => map.has_sos_overdrive),
-        (FfxGearTrait.OverdriveToAp,    map => map.has_overdrive_to_ap),
-        (FfxGearTrait.DoubleAp,         map => map.has_double_ap),
-        (FfxGearTrait.TripleAp,         map => map.has_triple_ap),
-        (FfxGearTrait.NoAp,             map => map.has_no_ap),
-        (FfxGearTrait.Pickpocket,       map => map.has_pickpocket),
-        (FfxGearTrait.MasterThief,      map => map.has_master_thief),
-        (FfxGearTrait.BreakHpLimit,     map => map.has_break_hp_limit),
-        (FfxGearTrait.BreakMpLimit,     map => map.has_break_mp_limit),
-        (FfxGearTrait.BreakDamageLimit, map => map.has_break_damage_limit),
-        (FfxGearTrait.Gillionaire,      map => map.has_gillionaire),
-        (FfxGearTrait.HpStroll,         map => map.has_hp_stroll),
-        (FfxGearTrait.MpStroll,         map => map.has_mp_stroll),
-        (FfxGearTrait.NoEncounters,     map => map.has_no_encounters),
-        (FfxGearTrait.Capture,          map => map.has_capture),
+        (FfxGearAbilityEffect.Sensor,           map => map.has_sensor),
+        (FfxGearAbilityEffect.FirstStrike,      map => map.has_first_strike),
+        (FfxGearAbilityEffect.Initiative,       map => map.has_initiative),
+        (FfxGearAbilityEffect.CounterAttack,    map => map.has_counter_attack),
+        (FfxGearAbilityEffect.EvadeAndCounter,  map => map.has_evade_and_counter),
+        (FfxGearAbilityEffect.MagicCounter,     map => map.has_magic_counter),
+        (FfxGearAbilityEffect.MagicBooster,     map => map.has_magic_booster),
+        (FfxGearAbilityEffect.Alchemy,          map => map.has_alchemy),
+        (FfxGearAbilityEffect.AutoPotion,       map => map.has_auto_potion),
+        (FfxGearAbilityEffect.AutoMed,          map => map.has_auto_med),
+        (FfxGearAbilityEffect.AutoPhoenix,      map => map.has_auto_phoenix),
+        (FfxGearAbilityEffect.Piercing,         map => map.has_piercing),
+        (FfxGearAbilityEffect.HalfMpCost,       map => map.has_half_mp_cost),
+        (FfxGearAbilityEffect.OneMpCost,        map => map.has_one_mp_cost),
+        (FfxGearAbilityEffect.DoubleOverdrive,  map => map.has_double_overdrive),
+        (FfxGearAbilityEffect.TripleOverdrive,  map => map.has_triple_overdrive),
+        (FfxGearAbilityEffect.SosOverdrive,     map => map.has_sos_overdrive),
+        (FfxGearAbilityEffect.OverdriveToAp,    map => map.has_overdrive_to_ap),
+        (FfxGearAbilityEffect.DoubleAp,         map => map.has_double_ap),
+        (FfxGearAbilityEffect.TripleAp,         map => map.has_triple_ap),
+        (FfxGearAbilityEffect.NoAp,             map => map.has_no_ap),
+        (FfxGearAbilityEffect.Pickpocket,       map => map.has_pickpocket),
+        (FfxGearAbilityEffect.MasterThief,      map => map.has_master_thief),
+        (FfxGearAbilityEffect.BreakHpLimit,     map => map.has_break_hp_limit),
+        (FfxGearAbilityEffect.BreakMpLimit,     map => map.has_break_mp_limit),
+        (FfxGearAbilityEffect.BreakDamageLimit, map => map.has_break_damage_limit),
+        (FfxGearAbilityEffect.Gillionaire,      map => map.has_gillionaire),
+        (FfxGearAbilityEffect.HpStroll,         map => map.has_hp_stroll),
+        (FfxGearAbilityEffect.MpStroll,         map => map.has_mp_stroll),
+        (FfxGearAbilityEffect.NoEncounters,     map => map.has_no_encounters),
+        (FfxGearAbilityEffect.Capture,          map => map.has_capture),
     ];
 
     public static List<GearAbilityRow> Read()
@@ -65,7 +65,7 @@ internal static unsafe class GearAbilityTable
         AutoAbility* ability = FfxCall.MsGetRomAbility.fnptr!((uint)id, &text);
         if (ability == null) throw new InvalidOperationException($"FFX has no data for gear ability 0x{id:X4}");
 
-        AutoAbilityEffectsMap traits = ability->auto_ability_effects;
+        AutoAbilityEffectsMap effects = ability->auto_ability_effects;
         return new GearAbilityRow(
             id,
             FfxMenuText.Label((byte*)text + ability->name.standard.text_offset),
@@ -81,6 +81,6 @@ internal static unsafe class GearAbilityTable
             FfxTerms.Statuses(ability->status_auto_permanent, ability->status_auto_temporal, ability->status_auto_extra),
             ability->stat_inc_amount,
             FfxTerms.Flagged<FfxStat>((uint)ability->stat_inc_flags),
-            [.. Traits.Where(each => each.IsOn(traits)).Select(each => each.Trait)]);
+            [.. Effects.Where(each => each.IsOn(effects)).Select(each => each.Effect)]);
     }
 }

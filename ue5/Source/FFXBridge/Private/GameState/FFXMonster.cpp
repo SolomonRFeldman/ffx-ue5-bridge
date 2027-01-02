@@ -21,11 +21,11 @@ FString UFFXMonster::GetSensorText() const { return Row->SensorText; }
 FString UFFXMonster::GetScanText() const { return Row->ScanText; }
 int32 UFFXMonster::GetHp() const { return Row->Hp; }
 int32 UFFXMonster::GetMp() const { return Row->Mp; }
-int32 UFFXMonster::GetOverkillDamage() const { return Row->OverkillDamage; }
+int32 UFFXMonster::GetOverkillThreshold() const { return Row->OverkillThreshold; }
 UFFXStats* UFFXMonster::GetStats() const { return Stats; }
 TArray<EFFXElement> UFFXMonster::GetAbsorbedElements() const { return Row->AbsorbedElements; }
 TArray<EFFXElement> UFFXMonster::GetNullifiedElements() const { return Row->NullifiedElements; }
-TArray<EFFXElement> UFFXMonster::GetHalvedElements() const { return Row->HalvedElements; }
+TArray<EFFXElement> UFFXMonster::GetResistedElements() const { return Row->ResistedElements; }
 TArray<EFFXElement> UFFXMonster::GetWeakToElements() const { return Row->WeakToElements; }
 TArray<UFFXStatusEffect*> UFFXMonster::GetResistedStatuses() const { return ObjectPtrDecay(ResistedStatuses); }
 TArray<EFFXStatus> UFFXMonster::GetAutoStatuses() const { return Row->AutoStatuses; }

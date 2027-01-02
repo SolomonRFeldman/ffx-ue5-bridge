@@ -18,6 +18,6 @@ int32 UFFXActionEffect::GetHitCount() const { return Row->HitCount; }
 TArray<EFFXElement> UFFXActionEffect::GetElements() const { return Row->Elements; }
 bool UFFXActionEffect::IsPhysical() const { return Row->bPhysical; }
 bool UFFXActionEffect::IsMagical() const { return Row->bMagical; }
-bool UFFXActionEffect::Heals() const { return Row->bHeals; }
-bool UFFXActionEffect::RemovesStatuses() const { return Row->bRemovesStatuses; }
+bool UFFXActionEffect::IsHeal() const { return Row->bHeal; }
+bool UFFXActionEffect::IsCleanse() const { return Row->bCleanse; }
 TArray<UFFXStatusEffect*> UFFXActionEffect::GetStatuses() const { return ObjectPtrDecay(Statuses); }

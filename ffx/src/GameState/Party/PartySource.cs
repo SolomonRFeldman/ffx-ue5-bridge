@@ -16,10 +16,10 @@ internal static unsafe class PartySource
     private const byte NoOne = 0xFF;
 
     // Bot: Btl's own line-up, DAT_0112c895 and DAT_0112c8a3, which FUN_00786930 and FUN_007860b0 copy into the save.
-    private const int OffsetBattleFrontLine = 0x1FC5;
-    private const int OffsetBattleReserves  = 0x1FD3;
-    private const int FrontLinePlaces       = 3;
-    private const int ReservePlaces         = 17;
+    private const int OffsetBattleFrontline = 0x1FC5;
+    private const int OffsetBattleBackline  = 0x1FD3;
+    private const int FrontlinePlaces       = 3;
+    private const int BacklinePlaces        = 17;
 
     public static PartyRecord Read()
     {
@@ -35,8 +35,8 @@ internal static unsafe class PartySource
         }
 
         return new PartyRecord(
-            Present(inBattle ? battle + OffsetBattleFrontLine : (byte*)&save->party_frontline, FrontLinePlaces),
-            Present(inBattle ? battle + OffsetBattleReserves : (byte*)&save->party_backline, ReservePlaces),
+            Present(inBattle ? battle + OffsetBattleFrontline : (byte*)&save->party_frontline, FrontlinePlaces),
+            Present(inBattle ? battle + OffsetBattleBackline : (byte*)&save->party_backline, BacklinePlaces),
             characters);
     }
 

@@ -37,7 +37,7 @@ public:
 
     // Whether they are one of the up to three who fight.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API bool IsInFrontLine() const;
+    FFXBRIDGE_API bool IsInFrontline() const;
 
     // 0 while knocked out. FFX brings the fallen back with 1 as a battle ends.
     UFUNCTION(BlueprintPure, Category = "FFX|Party", meta = (DisplayName = "Get HP"))
@@ -79,7 +79,7 @@ public:
 
     // How many enemies they have defeated.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
-    FFXBRIDGE_API int32 GetKills() const;
+    FFXBRIDGE_API int32 GetEnemiesDefeated() const;
 
     // The weapon they wear, or none.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
@@ -102,8 +102,9 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
     FFFXPartyMemberEvent OnStatsChanged;
 
+    // They have gained sphere levels to spend.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")
-    FFFXSphereLevelEvent OnLevelGained;
+    FFFXSphereLevelEvent OnSphereLevelGained;
 
     // Fires once for each ability learned.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Party")

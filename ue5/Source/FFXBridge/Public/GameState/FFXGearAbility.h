@@ -44,7 +44,7 @@ public:
 
     // Damage of these is halved.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
-    FFXBRIDGE_API TArray<EFFXElement> GetHalvedElements() const;
+    FFXBRIDGE_API TArray<EFFXElement> GetResistedElements() const;
 
     // Damage of these is greater.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
@@ -68,8 +68,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
     FFXBRIDGE_API TArray<EFFXStat> GetIncreasedStats() const;
 
+    // What it does besides its elements, statuses and stats, such as Sensor.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
-    FFXBRIDGE_API TArray<EFFXGearTrait> GetTraits() const;
+    FFXBRIDGE_API TArray<EFFXGearAbilityEffect> GetEffects() const;
 
     // Bot: The bridge's.
     static UFFXGearAbility* Make(UObject& Keeper, const FFFXGearAbilityRecord& Row);

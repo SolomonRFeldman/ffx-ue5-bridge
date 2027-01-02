@@ -27,8 +27,8 @@ struct FFFXActionEffectRecord
     UPROPERTY() TArray<EFFXElement> Elements;
     UPROPERTY() bool bPhysical = false;
     UPROPERTY() bool bMagical = false;
-    UPROPERTY() bool bHeals = false;
-    UPROPERTY() bool bRemovesStatuses = false;
+    UPROPERTY() bool bHeal = false;
+    UPROPERTY() bool bCleanse = false;
     UPROPERTY() TArray<FFFXStatusEffectRecord> Statuses;
 };
 
@@ -80,14 +80,14 @@ struct FFFXGearAbilityRecord
     UPROPERTY() TArray<EFFXElement> StrikeElements;
     UPROPERTY() TArray<EFFXElement> AbsorbedElements;
     UPROPERTY() TArray<EFFXElement> NullifiedElements;
-    UPROPERTY() TArray<EFFXElement> HalvedElements;
+    UPROPERTY() TArray<EFFXElement> ResistedElements;
     UPROPERTY() TArray<EFFXElement> WeakToElements;
     UPROPERTY() TArray<FFFXStatusEffectRecord> InflictedStatuses;
     UPROPERTY() TArray<FFFXStatusEffectRecord> ResistedStatuses;
     UPROPERTY() TArray<EFFXStatus> AutoStatuses;
     UPROPERTY() int32 StatIncrease = 0;
     UPROPERTY() TArray<EFFXStat> IncreasedStats;
-    UPROPERTY() TArray<EFFXGearTrait> Traits;
+    UPROPERTY() TArray<EFFXGearAbilityEffect> Effects;
 };
 
 USTRUCT()
@@ -101,11 +101,11 @@ struct FFFXMonsterRecord
     UPROPERTY() FString ScanText;
     UPROPERTY() int32 Hp = 0;
     UPROPERTY() int32 Mp = 0;
-    UPROPERTY() int32 OverkillDamage = 0;
+    UPROPERTY() int32 OverkillThreshold = 0;
     UPROPERTY() FFFXStatsRecord Stats;
     UPROPERTY() TArray<EFFXElement> AbsorbedElements;
     UPROPERTY() TArray<EFFXElement> NullifiedElements;
-    UPROPERTY() TArray<EFFXElement> HalvedElements;
+    UPROPERTY() TArray<EFFXElement> ResistedElements;
     UPROPERTY() TArray<EFFXElement> WeakToElements;
     UPROPERTY() TArray<FFFXStatusEffectRecord> ResistedStatuses;
     UPROPERTY() TArray<EFFXStatus> AutoStatuses;

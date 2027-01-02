@@ -40,7 +40,7 @@ public:
 
     // A last hit that does at least this much is an overkill.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
-    FFXBRIDGE_API int32 GetOverkillDamage() const;
+    FFXBRIDGE_API int32 GetOverkillThreshold() const;
 
     // Its strength, defense and so on.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
@@ -56,7 +56,7 @@ public:
 
     // Damage of these is halved.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")
-    FFXBRIDGE_API TArray<EFFXElement> GetHalvedElements() const;
+    FFXBRIDGE_API TArray<EFFXElement> GetResistedElements() const;
 
     // Damage of these is greater.
     UFUNCTION(BlueprintPure, Category = "FFX|Tables")

@@ -4,7 +4,7 @@ namespace FfxUe5;
 
 // Bot: The channel ffx.party: characters by FFX's ids, the 7 of the party, Seymour and the aeons. While a battle has fighters,
 // its own values, as the save gets them only as it ends.
-internal readonly record struct PartyRecord(List<int> FrontLine, List<int> Reserves, MemberRecord[] Characters);
+internal readonly record struct PartyRecord(List<int> Frontline, List<int> Backline, MemberRecord[] Characters);
 
 // Bot: Stats are with gear and, in a battle, with what it has done to them. Ap counts towards the next sphere level.
 internal readonly record struct MemberRecord(
@@ -21,7 +21,7 @@ internal readonly record struct MemberRecord(
     int  Ap,
     int  SphereLevels,
     int  SphereLevelsSpent,
-    int  Kills);
+    int  EnemiesDefeated);
 
 // Bot: The channel ffx.party.abilities.
 internal readonly record struct AbilitiesRecord(LearnedRecord[] Characters);
@@ -37,5 +37,5 @@ internal readonly record struct MemberModelsRecord(int Id, int[] Models);
 internal enum FfxOverdriveMode : byte
 {
     Warrior, Comrade, Stoic, Healer, Tactician, Victim, Dancer, Avenger, Slayer, Hero, Rook, Victor, Coward, Ally, Sufferer, Daredevil, Loner,
-    AeonsOnly = 19,
+    Aeons = 19,
 }

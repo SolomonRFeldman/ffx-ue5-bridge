@@ -21,11 +21,11 @@ bool UFFXGearAbility::IsSos() const { return Row->bSos; }
 TArray<EFFXElement> UFFXGearAbility::GetStrikeElements() const { return Row->StrikeElements; }
 TArray<EFFXElement> UFFXGearAbility::GetAbsorbedElements() const { return Row->AbsorbedElements; }
 TArray<EFFXElement> UFFXGearAbility::GetNullifiedElements() const { return Row->NullifiedElements; }
-TArray<EFFXElement> UFFXGearAbility::GetHalvedElements() const { return Row->HalvedElements; }
+TArray<EFFXElement> UFFXGearAbility::GetResistedElements() const { return Row->ResistedElements; }
 TArray<EFFXElement> UFFXGearAbility::GetWeakToElements() const { return Row->WeakToElements; }
 TArray<UFFXStatusEffect*> UFFXGearAbility::GetInflictedStatuses() const { return ObjectPtrDecay(InflictedStatuses); }
 TArray<UFFXStatusEffect*> UFFXGearAbility::GetResistedStatuses() const { return ObjectPtrDecay(ResistedStatuses); }
 TArray<EFFXStatus> UFFXGearAbility::GetAutoStatuses() const { return Row->AutoStatuses; }
 int32 UFFXGearAbility::GetStatIncrease() const { return Row->StatIncrease; }
 TArray<EFFXStat> UFFXGearAbility::GetIncreasedStats() const { return Row->IncreasedStats; }
-TArray<EFFXGearTrait> UFFXGearAbility::GetTraits() const { return Row->Traits; }
+TArray<EFFXGearAbilityEffect> UFFXGearAbility::GetEffects() const { return Row->Effects; }
