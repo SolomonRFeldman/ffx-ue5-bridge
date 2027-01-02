@@ -1,9 +1,23 @@
 #include "GameState/FFXOverdrive.h"
 
+#include "GameState/FFXCommand.h"
 #include "GameState/FFXPartyMember.h"
-#include "GameState/FFXPartyRecords.h"
+#include "GameState/FFXPartyState.h"
+#include "GameState/FFXTableReader.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(FFXOverdrive)
+
+FString UFFXOverdrive::GetName() const
+{
+    const UFFXPartyMember& Member = *GetOuterUFFXPartyMember();
+    const FFFXCharacterRecord* Character = Member.State->Tables.Characters.Find(Member.Id);
+    return Character ? Character->OverdriveName : FString();
+}
+
+TArray<UFFXCommand*> UFFXOverdrive::GetCommands() const
+{
+    return GetOuterUFFXPartyMember()->GetAbilities().FilterByPredicate([](const UFFXCommand* Ability) { return Ability->GetKind() == EFFXCommandKind::Overdrive; });
+}
 
 float UFFXOverdrive::GetGauge() const
 {

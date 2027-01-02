@@ -56,15 +56,16 @@ public:
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API UFFXStats* GetStats() const;
 
-    // Their overdrive gauge and modes. The overdrives themselves are among their abilities.
+    // Their overdrive: its name, gauge, modes and the overdrives in it.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API UFFXOverdrive* GetOverdrive() const;
 
-    // Everything they can do in battle: FFX's basic commands such as Attack, their skills and spells, and their overdrives.
+    // The skills, spells, overdrives and so on they have learned, as FFX's menus list them. The kind of each tells which, and is
+    // never None.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API TArray<UFFXCommand*> GetAbilities() const;
 
-    // Whether they have learned a command, by its id.
+    // Whether they have learned an ability, by its id.
     UFUNCTION(BlueprintPure, Category = "FFX|Party")
     FFXBRIDGE_API bool HasAbility(int32 CommandId) const;
 

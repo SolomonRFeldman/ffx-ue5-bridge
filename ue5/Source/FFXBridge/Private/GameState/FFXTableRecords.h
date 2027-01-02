@@ -40,6 +40,7 @@ struct FFFXCommandRecord
     UPROPERTY() int32 Id = 0;
     UPROPERTY() FString Name;
     UPROPERTY() FString Description;
+    UPROPERTY() EFFXCommandKind Kind = EFFXCommandKind::None;
     UPROPERTY() int32 MpCost = 0;
     UPROPERTY() int32 OverdriveCost = 0;
     UPROPERTY() FFFXActionEffectRecord Effect;
@@ -118,6 +119,7 @@ struct FFFXCharacterRecord
 
     UPROPERTY() int32 Id = 0;
     UPROPERTY() FString Name;
+    UPROPERTY() FString OverdriveName;
 };
 
 USTRUCT()

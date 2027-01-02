@@ -11,10 +11,20 @@ internal static unsafe class ActionTables
 
     public static List<CommandRow> ReadCommands()
     {
+        var kinds = new Dictionary<int, FfxCommandKind>();
+        foreach (ListedAbility ability in AbilityTable.Read()) kinds[ability.Command] = ability.Kind;
+
         List<CommandRow> rows = [];
         foreach (CommandTable table in Commands)
             foreach (LoadedCommand command in CommandTables.All(table))
-                rows.Add(new CommandRow(command.Id, command.Name, command.Description, command.Data->mp_cost, command.Data->limit_cost, EffectOf(command.Data)));
+                rows.Add(new CommandRow(
+                    command.Id,
+                    command.Name,
+                    command.Description,
+                    kinds.GetValueOrDefault(command.Id, FfxCommandKind.None),
+                    command.Data->mp_cost,
+                    command.Data->limit_cost,
+                    EffectOf(command.Data)));
         return rows;
     }
 

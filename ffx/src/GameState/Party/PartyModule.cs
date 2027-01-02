@@ -24,7 +24,7 @@ public sealed class PartyModule : FhModule
     {
         _modelsChannel.Set(MemberModels.All);
 
-        // Bot: Whose an overdrive is comes from FFX's commands.
+        // Bot: What can be learned comes from one of them.
         if (!FfxTables.AreLoaded) return;
 
         _partyChannel.Set(PartySource.Read());

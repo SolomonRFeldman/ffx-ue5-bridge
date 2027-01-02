@@ -131,7 +131,7 @@ adds it, `Monster->GetCaptureCount()`.
 |---|---|---|
 | `UFFXPartyMember` | Party, aeons too | HP, MP, stats, abilities, overdrive, whether it is in the front line; its weapon and armour (Inventory's work), affection and celestial weapon (Story's), sphere grid node (Sphere Grid's), its actors |
 | `UFFXStats` | a party member; a monster of FFX's table; a combatant too once Battle's work uses it | strength, defense, magic, magic defense, agility, luck, evasion, accuracy |
-| `UFFXOverdrive` | a party member | how full the gauge is, whether it is ready, its mode, the modes learned |
+| `UFFXOverdrive` | a party member | its name, the overdrives in it, how full the gauge is, whether it is ready, its mode, the modes learned |
 | `UFFXGear` | Inventory | name, abilities, slots, power, the party member it is for, whether it is equipped |
 | `UFFXItem`, `UFFXKeyItem` | Inventory, the tables | name, description, what using it does; how many the party has, or whether it has it |
 | `UFFXCommand`, `UFFXGearAbility`, `UFFXMonster` | the tables, and whatever they belong to | what FFX's table says of it, below |
@@ -202,7 +202,7 @@ it's a table. A room's exits never change, but which room you're in does, so Roo
 
 | Table | Today | Research |
 |---|---|---|
-| Commands | name, description, cost, power, element | |
+| Commands | name, description, kind, cost, power, element | |
 | Items | name, description, effects | price |
 | Key items | name, description | |
 | Gear abilities | name, description, effects | price |
@@ -519,6 +519,11 @@ Settled with the user:
   `Member->GetActors()`. FFX can have several for one member, and which one is meant depends on what a mod is doing.
 - **A piece of gear tells who it is for**, `Gear->GetPartyMember()`, whoever has it on and also once it is gone. Fahrenheit calls it the
   owner, which sounds like having it. Outside Party a call says `PartyMember` in full, as a bare member doesn't say of what.
+- **FFX's menus guide how things are modelled.** `Member->GetAbilities()` is what its menus list of what someone has learned, the
+  overdrives and the aeons' special attacks included, and `Command->GetKind()` says which list. Attack, Item and the buttons that
+  open a menu are no abilities, and their kind is `None`. What a fighter can choose in a battle, those included, is Battle's to tell.
+- **An overdrive is a thing with many commands**, as on FFX's Overdrive screen: `Member->GetOverdrive()->GetName()` is Bushido and its
+  `GetCommands()` Dragon Fang and the rest, which are abilities too. Yuna's has none, and an aeon's has no name.
 
 Chosen while building, not by the user, so open to change:
 - To hear of everyone in the party, a mod binds to `GetMembers`, then in `OnJoined`, and unbinds in `OnLeft`. Loading a save or
@@ -553,7 +558,7 @@ Whether the save's HP follows a fight: **only its end.**
 | Channel | Is |
 |---|---|
 | `ffx.party` | the front line and reserves, and for each of the 18 whether they are in the party, HP, MP, stats, overdrive gauge and mode, AP, sphere levels and kills |
-| `ffx.party.abilities` | the commands and overdrive modes each has learned |
+| `ffx.party.abilities` | the abilities and overdrive modes each has learned |
 | `ffx.party.models` | the models each of the 18 can have, which is how an actor's member is told (`MemberModels.cs`) |
 | `ffx.inventory` | gil, items with their counts, key items |
 | `ffx.inventory.gear` | every weapon and piece of armour, with its name, abilities, who it is for and who wears it |
@@ -561,7 +566,10 @@ Whether the save's HP follows a fight: **only its end.**
 - How many actors a member has, seen 2026-12-31: one in a room, in a battle and in two scenes on Lake Macalania, where a close-up's
   model takes the usual one's place. As the Magus Sisters are summoned each has two, shown in turn or not at all, and Anima up to
   four, several shown at once. Which of them fights is the battle's to say, `Combatant->GetActor()`.
-- FFX keeps the overdrives learned in one map for everyone; the command's own data says whose each is.
+- FFX keeps what is learned of the overdrives and the aeons' own moves in one map for everyone. What its menus list, whose it is and
+  in what order comes from the kernel's `st_number`, which the Abilities, Overdrive, Status and Aeons screens and the Sphere Grid
+  read (`AbilityTable.cs`). A command's own row says only where it goes in the battle menu, where an aeon's are all on the main one.
+- Seymour's overdrive is named Attack there, and Yojimbo has Wakizashi twice, of which the status screen shows one.
 - FFX looks for items in the first 112 places of the save's 256 only.
 - A piece of gear keeps its slot in FFX's list for as long as the party has it: a new one takes the first free slot
   (`FUN_007ab910`) and nothing sorts them. So gained, lost, customized and worn are told by comparing slots, and `UFFXGearList` keeps a

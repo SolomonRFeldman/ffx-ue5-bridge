@@ -11,7 +11,7 @@ internal static class FfxTables
     private static readonly nint[] PointerRvas =
     [
         CommandTable.Commands.PointerRva, CommandTable.Monster1.PointerRva, CommandTable.Monster2.PointerRva,
-        CommandTable.Items.PointerRva, KeyItemTable.PointerRva, GearAbilityTable.PointerRva, .. MonsterTable.PointerRvas,
+        CommandTable.Items.PointerRva, KeyItemTable.PointerRva, GearAbilityTable.PointerRva, AbilityTable.PointerRva, .. MonsterTable.PointerRvas,
     ];
 
     public static bool AreLoaded => Array.TrueForAll(PointerRvas, rva => FhUtil.get_at<nint>(rva) != 0);

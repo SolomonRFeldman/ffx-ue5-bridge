@@ -50,6 +50,22 @@ enum class EFFXStatus : uint8
     Doom
 };
 
+// What kind of ability a command is, as FFX's menus sort them.
+// Bot: Numbered as the mod's FfxCommandKind.
+UENUM(BlueprintType)
+enum class EFFXCommandKind : uint8
+{
+    // No ability, such as Attack, Item or what a monster does.
+    None,
+    Skill,
+    Special,
+    WhiteMagic,
+    BlackMagic,
+    // An aeon's own, such as Sonic Wings.
+    SpecialAttack,
+    Overdrive
+};
+
 // Bot: Numbered as the mod's FfxStat.
 UENUM(BlueprintType)
 enum class EFFXStat : uint8

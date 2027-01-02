@@ -16,7 +16,8 @@ internal readonly record struct ActionEffect(
     bool RemovesStatuses,
     List<StatusEffect> Statuses);
 
-internal readonly record struct CommandRow(int Id, string Name, string Description, int MpCost, int OverdriveCost, ActionEffect Effect);
+internal readonly record struct CommandRow(
+    int Id, string Name, string Description, FfxCommandKind Kind, int MpCost, int OverdriveCost, ActionEffect Effect);
 
 internal readonly record struct ItemRow(int Id, string Name, string Description, bool UsableInBattle, bool UsableOutsideBattle, ActionEffect Effect);
 
@@ -57,7 +58,11 @@ internal readonly record struct MonsterRow(
     List<StatusEffect> ResistedStatuses,
     FfxStatus[] AutoStatuses);
 
-internal readonly record struct CharacterRow(int Id, string Name);
+// Bot: OverdriveName is their set's, such as Swordplay. Empty for an aeon.
+internal readonly record struct CharacterRow(int Id, string Name, string OverdriveName);
+
+// Bot: What FFX's menus list an ability under. None: a command they don't, such as Attack.
+internal enum FfxCommandKind : byte { None, Skill, Special, WhiteMagic, BlackMagic, SpecialAttack, Overdrive }
 
 // Bot: StatIncreaseFlags's bits.
 internal enum FfxStat : byte

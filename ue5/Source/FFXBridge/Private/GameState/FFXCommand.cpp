@@ -16,6 +16,7 @@ UFFXCommand* UFFXCommand::Make(UObject& Keeper, const FFFXCommandRecord& Row)
 int32 UFFXCommand::GetId() const { return Row->Id; }
 FString UFFXCommand::GetName() const { return Row->Name; }
 FString UFFXCommand::GetDescription() const { return Row->Description; }
+EFFXCommandKind UFFXCommand::GetKind() const { return Row->Kind; }
 int32 UFFXCommand::GetMpCost() const { return Row->MpCost; }
 int32 UFFXCommand::GetOverdriveCost() const { return Row->OverdriveCost; }
 UFFXActionEffect* UFFXCommand::GetEffect() const { return Effect; }
