@@ -65,10 +65,6 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXGearEvent OnGearLost;
 
-    // A piece got other abilities: the player customized it, or it grew stronger, as the Brotherhood does.
-    UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
-    FFFXGearEvent OnGearCustomized;
-
     // Bot: The bridge's: what an item and a key item answer from.
     int32 CountOf(int32 ItemId) const;
     bool Owns(int32 KeyItemId) const;

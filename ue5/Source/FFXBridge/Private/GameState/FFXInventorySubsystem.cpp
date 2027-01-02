@@ -118,11 +118,9 @@ void UFFXInventorySubsystem::RaiseGear(const TArray<UFFXGear*>& Had, const FFFXG
     {
         if (!Piece->IsPresent()) OnGearLost.Broadcast(Piece);
     }
-    for (int32 Index = 0; Index < Has.Num(); ++Index)
+    for (UFFXGear* Piece : Has)
     {
-        const int32 Old = Had.Find(Has[Index]);
-        if (Old == INDEX_NONE) OnGearObtained.Broadcast(Has[Index]);
-        else if (Before.Pieces[Old].Abilities != Now.Pieces[Index].Abilities) OnGearCustomized.Broadcast(Has[Index]);
+        if (!Had.Contains(Piece)) OnGearObtained.Broadcast(Piece);
     }
     RaiseWorn(Has, Had, Before, Now);
 }
