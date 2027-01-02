@@ -575,7 +575,7 @@ Whether the save's HP follows a fight: **only its end.**
 - Seymour's overdrive is named Attack there, and Yojimbo has Wakizashi twice, of which the status screen shows one.
 - FFX looks for items in the first 112 places of the save's 256 only.
 - A piece of gear keeps its slot in FFX's list for as long as the party has it: a new one takes the first free slot
-  (`FUN_007ab910`) and nothing sorts them. So gained, lost, customized and worn are told by comparing slots, and `UFFXGearList` keeps a
+  (`FUN_007ab910`) and nothing sorts them. So obtained, lost, customized and worn are told by comparing slots, and `UFFXGearList` keeps a
   slot's object only while it holds the same piece.
 - On the results screen FFX counts gil up by one an update, so `OnGilChanged` fires for each step. AP counts up too, so
   `OnSphereLevelGained` fires as each level is reached.

@@ -49,7 +49,7 @@ public:
     FFFXItemCountEvent OnItemCountChanged;
 
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
-    FFFXKeyItemEvent OnKeyItemGained;
+    FFFXKeyItemEvent OnKeyItemObtained;
 
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
     FFFXKeyItemEvent OnKeyItemLost;
@@ -59,7 +59,7 @@ public:
     FFFXGilEvent OnGilChanged;
 
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")
-    FFFXGearEvent OnGearGained;
+    FFFXGearEvent OnGearObtained;
 
     // They sold it, or the story took it. It answers with what it last was, and is no longer equipped.
     UPROPERTY(BlueprintAssignable, Category = "FFX|Inventory")

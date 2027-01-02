@@ -103,7 +103,7 @@ void UFFXInventorySubsystem::RaiseCarried(const FFFXInventoryRecord& Before, con
 
     for (const int32 Id : Now.KeyItems)
     {
-        if (!Before.KeyItems.Contains(Id)) OnKeyItemGained.Broadcast(State->Tables.KeyItems.Get(Id));
+        if (!Before.KeyItems.Contains(Id)) OnKeyItemObtained.Broadcast(State->Tables.KeyItems.Get(Id));
     }
     for (const int32 Id : Before.KeyItems)
     {
@@ -121,7 +121,7 @@ void UFFXInventorySubsystem::RaiseGear(const TArray<UFFXGear*>& Had, const FFFXG
     for (int32 Index = 0; Index < Has.Num(); ++Index)
     {
         const int32 Old = Had.Find(Has[Index]);
-        if (Old == INDEX_NONE) OnGearGained.Broadcast(Has[Index]);
+        if (Old == INDEX_NONE) OnGearObtained.Broadcast(Has[Index]);
         else if (Before.Pieces[Old].Abilities != Now.Pieces[Index].Abilities) OnGearCustomized.Broadcast(Has[Index]);
     }
     RaiseWorn(Has, Had, Before, Now);
